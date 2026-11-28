@@ -139,27 +139,42 @@ export async function verifyMasterAdminPasscode(
     return { valid: false, message: 'Passcode is required.' };
   }
 
-  // 1. Fast Web Crypto salted SHA-256 verification (works identically on Cloudflare Static Assets & Preview without env vars)
-  if (storedAdminHash && isHashedPassword(storedAdminHash)) {
-    const matchesStored = await verifyStoredPassword(cleanPass, storedAdminHash);
-    if (matchesStored) {
-      fetch('/api/auth/master/verify', {
+  const trimmedStored = (storedAdminHash || '').trim();
+  const hasCustomStoredPassword =
+    Boolean(trimmedStored) && trimmedStored !== DEFAULT_MASTER_VERIFIER_HASH;
+
+  // 1. If the admin has set a custom password (synced via Firebase RTDB), verify strictly against it
+  if (hasCustomStoredPassword) {
+    const matchesStored = await verifyStoredPassword(cleanPass, trimmedStored);
+    if (!matchesStored) {
+      return {
+        valid: false,
+        message: 'Invalid Master Admin credentials.',
+      };
+    }
+
+    // Obtain an in-memory backend session token if Node backend is available
+    try {
+      const res = await fetch('/api/auth/master/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ passcode: cleanPass }),
-      })
-        .then(async (res) => {
-          const ct = res.headers.get('content-type') || '';
-          if (res.ok && ct.includes('application/json')) {
-            const data = await res.json().catch(() => null);
-            if (data?.token) setApiSessionToken(data.token);
-          }
-        })
-        .catch(() => undefined);
-      return { valid: true };
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json().catch(() => null);
+        if (typeof data?.token === 'string' && data.token) {
+          setApiSessionToken(data.token);
+          return { valid: true, token: data.token };
+        }
+      }
+    } catch {
+      // Static host without /api backend
     }
+    return { valid: true };
   }
 
+  // 2. Otherwise (still using initial/default credential), verify against default hash or server secret
   const matchesDefaultHash = await verifyStoredPassword(cleanPass, DEFAULT_MASTER_VERIFIER_HASH);
   if (matchesDefaultHash) {
     fetch('/api/auth/master/verify', {
@@ -178,7 +193,7 @@ export async function verifyMasterAdminPasscode(
     return { valid: true };
   }
 
-  // 2. Fallback to server-side verification if custom server secret differs
+  // 3. Fallback to server-side verification only if no custom password is set in Firebase
   try {
     const res = await fetch('/api/auth/master/verify', {
       method: 'POST',

@@ -214,6 +214,56 @@ export function createApiApp(): express.Express {
   const DEFAULT_MASTER_SALT = '108d08133197debe60ff8ba1';
   const DEFAULT_MASTER_DIGEST_HEX =
     'bb9914cd7e862f0e15ab1d63be3a6bfbe857a428db612ee53d42cf1814dc9c7b';
+  const DEFAULT_MASTER_VERIFIER_HASH =
+    `$sha256$${DEFAULT_MASTER_SALT}$${DEFAULT_MASTER_DIGEST_HEX}`;
+  const FIREBASE_MASTER_USERS_URL =
+    'https://apexdevoloper-31068-default-rtdb.firebaseio.com/tenantsData/tenant-apex-main/users.json';
+
+  function verifyClientSaltedSha256Hash(plain: string, storedValue: string): boolean {
+    const cleanStored = (storedValue || '').trim();
+    if (!cleanStored) return false;
+    if (cleanStored.startsWith('$sha256$')) {
+      const rest = cleanStored.slice('$sha256$'.length);
+      const parts = rest.split('$');
+      if (parts.length !== 2) return false;
+      const [salt, expectedHex] = parts;
+      if (!salt || !expectedHex) return false;
+      const actualHex = crypto.createHash('sha256').update(`${salt}:${plain}`).digest('hex');
+      const a = Buffer.from(actualHex, 'utf8');
+      const b = Buffer.from(expectedHex, 'utf8');
+      return a.length === b.length && crypto.timingSafeEqual(a, b);
+    }
+    const a = crypto.createHash('sha256').update(plain).digest();
+    const b = crypto.createHash('sha256').update(cleanStored).digest();
+    return crypto.timingSafeEqual(a, b);
+  }
+
+  async function fetchSyncedMasterAdminPasswordHash(): Promise<string | null> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(FIREBASE_MASTER_USERS_URL, { signal: controller.signal });
+      clearTimeout(timeout);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const list = Array.isArray(data)
+        ? data
+        : data && typeof data === 'object'
+        ? Object.values(data)
+        : [];
+      const adminRec = list.find(
+        (u: any) =>
+          u &&
+          !u.isDeleted &&
+          (u.id === 'usr-admin-1' || String(u.username || '').trim().toLowerCase() === 'admin')
+      ) as { password?: string } | undefined;
+      return typeof adminRec?.password === 'string' && adminRec.password.trim()
+        ? adminRec.password.trim()
+        : null;
+    } catch {
+      return null;
+    }
+  }
 
   function verifyDefaultSaltedMasterDigest(plain: string): boolean {
     const actualHex = crypto
@@ -264,7 +314,7 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.post('/api/auth/master/verify', (req, res) => {
+  app.post('/api/auth/master/verify', async (req, res) => {
     const ip = String(req.ip || 'unknown');
     if (!checkAuthRateLimit(ip)) {
       res.status(429).json({
@@ -280,11 +330,20 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    const envPasscode = (process.env.MASTER_ADMIN_PASSCODE || '').trim();
-    const isMatch =
-      (envPasscode ? verifyEnvPasscode(passcode, envPasscode) : false) ||
-      (claimedMasterHash ? verifyScryptPasscode(passcode, claimedMasterHash) : false) ||
-      verifyDefaultSaltedMasterDigest(passcode);
+    const syncedRemoteHash = await fetchSyncedMasterAdminPasswordHash();
+    const hasCustomSyncedPassword =
+      Boolean(syncedRemoteHash) && syncedRemoteHash !== DEFAULT_MASTER_VERIFIER_HASH;
+
+    let isMatch = false;
+    if (hasCustomSyncedPassword && syncedRemoteHash) {
+      isMatch = verifyClientSaltedSha256Hash(passcode, syncedRemoteHash);
+    } else {
+      const envPasscode = (process.env.MASTER_ADMIN_PASSCODE || '').trim();
+      isMatch =
+        (envPasscode ? verifyEnvPasscode(passcode, envPasscode) : false) ||
+        (claimedMasterHash ? verifyScryptPasscode(passcode, claimedMasterHash) : false) ||
+        verifyDefaultSaltedMasterDigest(passcode);
+    }
 
     if (!isMatch) {
       recordAuthFailure(ip);

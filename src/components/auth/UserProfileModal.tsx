@@ -122,7 +122,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
     }
     setCurrentUser({
       ...currentUser,
-      ...updated,
+      fullName: cleanPersonalName,
+      username: username.trim(),
+      email: normalizedEmail || undefined,
     });
 
     setStatusMsg({ type: 'success', text: 'Profile & Account credentials updated successfully!' });

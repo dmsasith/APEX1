@@ -70,7 +70,7 @@ export const INITIAL_SITES: Site[] = [
     supervisorName: 'Sasith Dissanayake',
     location: 'Central Logistics Yard',
     contactNumber: '+94 77 123 4567',
-    createdAt: new Date().toISOString(),
+    createdAt: '2026-01-01T00:00:00.000Z',
   },
 ];
 
@@ -83,7 +83,7 @@ export const INITIAL_USERS: User[] = [
     role: 'Super Admin Central',
     password:
       '$sha256$108d08133197debe60ff8ba1$bb9914cd7e862f0e15ab1d63be3a6bfbe857a428db612ee53d42cf1814dc9c7b',
-    createdAt: new Date().toISOString(),
+    createdAt: '2026-01-01T00:00:00.000Z',
   },
 ];
 

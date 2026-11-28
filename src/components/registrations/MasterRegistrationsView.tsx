@@ -785,15 +785,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       showToast('Please enter a valid Recovery / Work Email address or leave it blank.');
       return;
     }
+    const trimmedNewPass = editingUser.password?.trim() || '';
+    const userUpdates: Partial<typeof editingUser> = {
+      ...editingUser,
+      email: cleanedEmail || undefined,
+    };
+    if (!trimmedNewPass) {
+      delete userUpdates.password;
+    }
     const effectiveIso = resolveEffectiveAssignmentIso(editUserEffectiveDate);
-    updateUser(
-      editingUser.id,
-      {
-        ...editingUser,
-        email: cleanedEmail || undefined,
-      },
-      effectiveIso
-    );
+    updateUser(editingUser.id, userUpdates, effectiveIso);
     showToast(`User "${editingUser.fullName}" settings & site assignments synchronized.`);
     setEditingUser(null);
   };
@@ -3617,6 +3618,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                                 setEditUserEffectiveDate(getTodayLocalDateInputValue());
                                 setEditingUser({
                                   ...u,
+                                  password: '',
                                   siteId: userAll ? 'all' : (resolvedIds[0] || 'unassigned'),
                                   siteIds: resolvedIds,
                                 });
@@ -5809,13 +5811,15 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password</label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      New Password <span className="text-slate-400 font-normal">(Leave blank to keep current)</span>
+                    </label>
                     <input
-                      type="text"
+                      type="password"
+                      placeholder="Leave blank to keep unchanged"
                       value={editingUser.password}
                       onChange={(e) => setEditingUser({ ...editingUser, password: e.target.value })}
                       className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
-                      required
                     />
                   </div>
                 </div>

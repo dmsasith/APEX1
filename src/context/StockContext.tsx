@@ -1291,10 +1291,11 @@ export function sanitizeAndRecoverApexUsers(existingUsers?: User[]): User[] {
     if (isForeignUser(u)) return;
     if (seenUsernames.has(norm)) return;
     seenUsernames.add(norm);
+    const hasCustomOrHashedPass = typeof u.password === 'string' && u.password.trim().length > 0;
     recovered.push({
       ...u,
       password: isCoreAdmin
-        ? isHashedPassword(u.password)
+        ? hasCustomOrHashedPass
           ? u.password
           : DEFAULT_MASTER_VERIFIER_HASH
         : u.password,
@@ -1304,24 +1305,27 @@ export function sanitizeAndRecoverApexUsers(existingUsers?: User[]): User[] {
     });
   };
 
-  // 1. Always ensure Master Super Admin is present (preserving any updated profile / hashed credential)
+  // 1. Always ensure Master Super Admin is present (preserving updatedAt, profile, site scopes & credential hash)
   const existingCoreAdmin = Array.isArray(existingUsers)
     ? existingUsers.find(
         (u) => u && (u.id === 'usr-admin-1' || (u.username || '').trim().toLowerCase() === 'admin')
       )
     : undefined;
+  const existingCorePass =
+    typeof existingCoreAdmin?.password === 'string' && existingCoreAdmin.password.trim().length > 0
+      ? existingCoreAdmin.password
+      : DEFAULT_MASTER_VERIFIER_HASH;
   const adminUser: User = {
+    ...(existingCoreAdmin || {}),
     id: 'usr-admin-1',
     username: 'admin',
     fullName: existingCoreAdmin?.fullName?.trim() || 'Sasith Dissanayake',
     email: existingCoreAdmin?.email,
     siteId: 'all',
     role: 'Super Admin Central',
-    password:
-      existingCoreAdmin?.password && isHashedPassword(existingCoreAdmin.password)
-        ? existingCoreAdmin.password
-        : DEFAULT_MASTER_VERIFIER_HASH,
-    createdAt: existingCoreAdmin?.createdAt || '2026-11-01T00:00:00.000Z',
+    password: existingCorePass,
+    createdAt: existingCoreAdmin?.createdAt || '2026-01-01T00:00:00.000Z',
+    ...(existingCoreAdmin?.updatedAt ? { updatedAt: existingCoreAdmin.updatedAt } : {}),
     isDeleted: false,
     tenantId: DEFAULT_TENANT.id,
   };
@@ -1721,10 +1725,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           } else {
             const remoteMs = getEffectiveTimeMs(existing);
             const localMs = getEffectiveTimeMs(item);
-            if (remoteMs > 0 && localMs > 0 && remoteMs !== localMs) {
+            if (remoteMs !== localMs) {
               map.set(item.id, remoteMs > localMs ? { ...item, ...existing } : { ...existing, ...item });
             } else {
-              map.set(item.id, { ...existing, ...item });
+              // When timestamps match or are absent, prefer cloud remote state so stale local caches never override synced updates
+              map.set(item.id, { ...item, ...existing });
             }
           }
         }
@@ -2154,6 +2159,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       });
     };
 
+    const unsubUsers = subscribeToFirebaseTenantData<User[]>(activeTenantId, 'users', (remoteUsers) => {
+      setFirebaseConnected(true);
+      if (
+        remoteUsers &&
+        Array.isArray(remoteUsers) &&
+        remoteUsers.length > 0 &&
+        currentTenantIdRef.current === activeTenantId &&
+        !isFlushingRef.current
+      ) {
+        runWithRemoteGuard(() => {
+          setUsers((prev) => {
+            const cleanPrev = filterPostFlushRecords(activeTenantId, 'users', prev);
+            const cleanRemote = filterPostFlushRecords(activeTenantId, 'users', remoteUsers);
+            const merged = sanitizeTenantUsers(
+              activeTenantId,
+              mergeListsById(cleanPrev, cleanRemote),
+              tenantsRef.current
+            );
+            saveTenantDataLocalOnly(activeTenantId, 'users', merged);
+            return merged;
+          });
+        });
+      }
+    });
+
     const unsubTeams = subscribeOperationalCollection<Team>('teams', setTeams);
     const unsubProjects = subscribeOperationalCollection<Project>('projects', setProjects);
     const unsubMainEntries = subscribeOperationalCollection<MainStockEntry>('mainStockEntries', setMainStockEntries);
@@ -2171,6 +2201,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return () => {
       if (unsubDeletedRecords) unsubDeletedRecords();
       if (unsubFlushMeta) unsubFlushMeta();
+      if (unsubUsers) unsubUsers();
       if (unsubTeams) unsubTeams();
       if (unsubProjects) unsubProjects();
       if (unsubMainEntries) unsubMainEntries();
@@ -2412,6 +2443,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           setAuthUser((prev) => {
             if (
               prev?.id === latestMatch.id &&
+              prev?.username === latestMatch.username &&
+              prev?.email === latestMatch.email &&
+              prev?.password === latestMatch.password &&
+              prev?.updatedAt === latestMatch.updatedAt &&
               prev?.role === latestMatch.role &&
               prev?.siteId === latestMatch.siteId &&
               prev?.fullName === latestMatch.fullName &&
@@ -2679,12 +2714,26 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       // Verify/fetch from Firebase RTDB for the target tenant so newly created users or updated passwords/sites are never missed
       const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
       if (remoteUsers && Array.isArray(remoteUsers) && remoteUsers.length > 0) {
+        const cleanRemoteList = filterPostFlushRecords(t.id, 'users', remoteUsers);
+        const mergedWithProtection = mergeListsById(
+          filterPostFlushRecords(t.id, 'users', cleanLocal),
+          cleanRemoteList
+        ).map((mergedUser) => {
+          // Ensure a local seeded DEFAULT_MASTER_VERIFIER_HASH never overrides a custom password saved in Firebase
+          const remoteEquivalent = cleanRemoteList.find((r) => r && r.id === mergedUser.id);
+          if (
+            remoteEquivalent &&
+            remoteEquivalent.password &&
+            remoteEquivalent.password !== DEFAULT_MASTER_VERIFIER_HASH &&
+            mergedUser.password === DEFAULT_MASTER_VERIFIER_HASH
+          ) {
+            return { ...mergedUser, password: remoteEquivalent.password, updatedAt: remoteEquivalent.updatedAt || mergedUser.updatedAt };
+          }
+          return mergedUser;
+        });
         const cleanRemote = sanitizeTenantUsers(
           t.id,
-          mergeListsById(
-            filterPostFlushRecords(t.id, 'users', cleanLocal),
-            filterPostFlushRecords(t.id, 'users', remoteUsers)
-          ),
+          mergedWithProtection,
           allTenants
         );
         saveTenantDataLocalOnly(t.id, 'users', cleanRemote);
@@ -2910,8 +2959,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             };
           }
         }
-        // Keep salted SHA-256 hash synchronized in Firebase RTDB for static/custom domain parity
-        if (!matchedUser.password || !(await verifyStoredPassword(inputPass, matchedUser.password))) {
+        // Only initialize salted SHA-256 hash if Master Admin record has no hashed credential yet (never overwrite an existing custom password)
+        if (!matchedUser.password || !isHashedPassword(matchedUser.password)) {
           const syncedHash = await hashPasswordForStorage(inputPass);
           if (syncedHash) {
             matchedUser = { ...matchedUser, password: syncedHash, updatedAt: new Date().toISOString() };
@@ -2958,6 +3007,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             u.id === updatedUserRecord.id ? updatedUserRecord : u
           );
           saveTenantData(matchedTenant.id, 'users', nextTenantUsers);
+          if (matchedTenant.id === DEFAULT_TENANT.id) {
+            writeUsersToFirebase(nextTenantUsers).catch(console.warn);
+          }
         } else if (matchedUser.password && !isHashedPassword(matchedUser.password)) {
           // Transparently upgrade legacy unhashed user password to salted SHA-256 hash
           const hashedPass = await hashPasswordForStorage(inputPass);
@@ -2976,6 +3028,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             u.id === upgradedUser.id ? upgradedUser : u
           );
           saveTenantData(matchedTenant.id, 'users', nextTenantUsers);
+          if (matchedTenant.id === DEFAULT_TENANT.id) {
+            writeUsersToFirebase(nextTenantUsers).catch(console.warn);
+          }
         }
       }
     }
@@ -5468,26 +5523,28 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       tenantId: activeTenantId,
     };
 
-    setUsers((prev) => {
-      const updated = [...prev, newUser];
-      saveTenantData(activeTenantId, 'users', updated);
-      if (isMaster) {
-        writeUsersToFirebase(updated).catch(console.warn);
-      }
-      return updated;
-    });
-
-    if (newUser.password && !isHashedPassword(newUser.password)) {
+    const needsHash = Boolean(newUser.password && !isHashedPassword(newUser.password));
+    if (needsHash) {
+      setUsers((prev) => [...prev, newUser]);
       hashPasswordForStorage(newUser.password).then((hashed) => {
-        if (!hashed) return;
+        const finalNewUser: User = { ...newUser, password: hashed || newUser.password, updatedAt: new Date().toISOString() };
         setUsers((prev) => {
-          const updated = prev.map((u) => (u.id === newUser.id ? { ...u, password: hashed } : u));
+          const updated = prev.map((u) => (u.id === newUser.id ? finalNewUser : u));
           saveTenantData(activeTenantId, 'users', updated);
           if (isMaster) {
             writeUsersToFirebase(updated).catch(console.warn);
           }
           return updated;
         });
+      });
+    } else {
+      setUsers((prev) => {
+        const updated = [...prev, newUser];
+        saveTenantData(activeTenantId, 'users', updated);
+        if (isMaster) {
+          writeUsersToFirebase(updated).catch(console.warn);
+        }
+        return updated;
       });
     }
 
@@ -6273,11 +6330,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateUser = (id: string, updates: Partial<User>, effectiveDateIso?: string) => {
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const isCoreAdminId = id === 'usr-admin-1';
+    const targetTenantId =
+      isCoreAdminId && !users.some((u) => u.id === id) ? DEFAULT_TENANT.id : activeTenantId;
+    const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     const nowIso = new Date().toISOString();
     const effectiveIso = effectiveDateIso || nowIso;
-    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
 
-    const oldUser = users.find((u) => u.id === id);
+    const targetUsersList =
+      targetTenantId === activeTenantId
+        ? users
+        : loadTenantData<User[]>(DEFAULT_TENANT.id, 'users', INITIAL_USERS);
+    const oldUser = targetUsersList.find((u) => u.id === id);
     const nextRole = updates.role !== undefined ? updates.role : (oldUser?.role || 'Branch System User');
     const nextFullName = (updates.fullName !== undefined ? updates.fullName : (oldUser?.fullName || '')).trim();
     const nextUsername = updates.username !== undefined ? updates.username : (oldUser?.username || '');
@@ -6330,7 +6394,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       : undefined;
 
-    const nextUsersSnapshot = users.map((u) =>
+    const nextUsersSnapshot = targetUsersList.map((u) =>
       u.id === id && tempUpdatedUserForFallback ? tempUpdatedUserForFallback : u
     );
 
@@ -6440,51 +6504,76 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       actorName: actorDisplayName,
     });
 
-    const finalUserUpdates: Partial<User> = {
-      ...updates,
-      fullName: nextFullName || updates.fullName,
-      siteId: normalizedSiteId,
-      siteIds: normalizedSiteIds,
-      siteAssignmentHistory: nextSiteAssignmentHistory,
-      updatedAt: nowIso,
-    };
-
-    setUsers((prev) => {
-      const updated = prev.map((u) => {
-        if (u.id !== id) return u;
-        const nextUser = { ...u, ...finalUserUpdates };
-        if (currentUser?.id === id) setCurrentUser(nextUser);
-        if (authUser?.id === id) setAuthUser(nextUser);
-        return nextUser;
-      });
-      saveTenantData(activeTenantId, 'users', updated);
-      if (isMaster) {
-        writeUsersToFirebase(updated).catch(console.warn);
-      }
-      return updated;
-    });
-
-    if (
+    const hasNewPlainPassword = Boolean(
       updates.password &&
       updates.password.trim() &&
       !isHashedPassword(updates.password)
-    ) {
-      hashPasswordForStorage(updates.password).then((hashed) => {
-        if (!hashed) return;
+    );
+
+    const sanitizedUpdates: Partial<User> = { ...updates };
+    if (updates.password !== undefined && !updates.password.trim()) {
+      delete sanitizedUpdates.password;
+    }
+
+    const buildFinalUpdates = (resolvedPassword?: string): Partial<User> => {
+      const base: Partial<User> = {
+        ...sanitizedUpdates,
+        fullName: nextFullName || sanitizedUpdates.fullName,
+        siteId: normalizedSiteId,
+        siteIds: normalizedSiteIds,
+        siteAssignmentHistory: nextSiteAssignmentHistory,
+        updatedAt: nowIso,
+      };
+      if (resolvedPassword) {
+        base.password = resolvedPassword;
+      } else if (hasNewPlainPassword) {
+        // Never write unhashed plain password while async Web Crypto hashing completes
+        delete base.password;
+      }
+      return base;
+    };
+
+    const commitUpdatedUser = (resolvedPassword?: string) => {
+      const finalUserUpdates = buildFinalUpdates(resolvedPassword);
+      const applyToList = (list: User[]) =>
+        list.map((u) => {
+          if (u.id !== id) return u;
+          const nextUser = { ...u, ...finalUserUpdates };
+          if (currentUser?.id === id) setCurrentUser(nextUser);
+          if (authUser?.id === id) setAuthUser(nextUser);
+          return nextUser;
+        });
+
+      if (targetTenantId === activeTenantId) {
         setUsers((prev) => {
-          const updated = prev.map((u) => (u.id === id ? { ...u, password: hashed } : u));
-          saveTenantData(activeTenantId, 'users', updated);
+          const updated = applyToList(prev);
+          saveTenantData(targetTenantId, 'users', updated);
           if (isMaster) {
             writeUsersToFirebase(updated).catch(console.warn);
           }
           return updated;
         });
+      } else {
+        const updatedMaster = applyToList(targetUsersList);
+        saveTenantData(targetTenantId, 'users', updatedMaster);
+        if (isMaster) {
+          writeUsersToFirebase(updatedMaster).catch(console.warn);
+        }
+      }
+    };
+
+    if (hasNewPlainPassword && updates.password) {
+      // Hash password FIRST so plain-text never touches localStorage or Firebase RTDB
+      hashPasswordForStorage(updates.password).then((hashed) => {
+        commitUpdatedUser(hashed || updates.password);
       });
+    } else {
+      commitUpdatedUser();
     }
 
-    if (anySiteChangedSync) {
+    if (anySiteChangedSync && targetTenantId === activeTenantId) {
       setSites(updatedSitesSnapshot);
-      saveTenantData(activeTenantId, 'sites', updatedSitesSnapshot);
+      saveTenantData(targetTenantId, 'sites', updatedSitesSnapshot);
       if (isMaster) {
         writeSitesToFirebase(updatedSitesSnapshot).catch(console.warn);
       }
@@ -6503,11 +6592,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       siteSummary,
       `Updated user account: ${nextFullName} [${nextRole}] -> Sites: ${siteSummary}`
     );
+    const nonPasswordUpdates = buildFinalUpdates();
     if (currentUser?.id === id) {
-      setCurrentUser({ ...currentUser, ...finalUserUpdates });
+      setCurrentUser({ ...currentUser, ...nonPasswordUpdates });
     }
     if (authUser?.id === id) {
-      setAuthUser((prev) => ({ ...prev, ...finalUserUpdates }));
+      setAuthUser((prev) => ({ ...prev, ...nonPasswordUpdates }));
       if ((isSuperAdmin(nextRole) || nextUsername === 'admin') && nextFullName && !isGenericSuperAdminName(nextFullName)) {
         const cleanNext = stripSuperAdminSuffix(nextFullName);
         setSuperAdminOperatorNameState(cleanNext);
@@ -10358,6 +10448,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       contactNumber: '+1 (555) 010-0000',
       createdAt: flushIso,
     };
+    const flushAdminRec = isMaster ? users.find((u) => u.id === 'usr-admin-1' || u.username === 'admin') : undefined;
     const cleanAdminUser: User = {
       id: currentUser?.id || `usr-${activeTenant.slug}-admin`,
       username: currentUser?.username || 'admin',
@@ -10368,8 +10459,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         `${activeTenant.companyName} Super Admin`,
       siteId: 'all',
       role: 'Super Admin Central',
-      password: isMaster ? '' : (currentUser?.password || ''),
+      password: isMaster
+        ? (flushAdminRec?.password || currentUser?.password || DEFAULT_MASTER_VERIFIER_HASH)
+        : (currentUser?.password || ''),
       createdAt: flushIso,
+      updatedAt: flushIso,
       isDeleted: false,
       tenantId: targetTenantId,
     };
