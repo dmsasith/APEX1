@@ -67,6 +67,7 @@ import {
   isGenericSuperAdminName,
   stripSuperAdminSuffix,
   doesAdminFirstNameMatch,
+  isTelecomNewConnectionSection,
 } from '../types';
 import { DEFAULT_SECTION_FORMATS, deriveCompanyMonogram } from '../utils/formatAnalyzerUtils';
 import { generateUniqueBarcode, matchItemByScannedCode } from '../utils/barcodeUtils';
@@ -1787,6 +1788,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setItems((prev) => filterPostFlushRecords(targetTenantId, 'items', prev));
     setTeams((prev) => filterPostFlushRecords(targetTenantId, 'teams', prev));
     setProjects((prev) => filterPostFlushRecords(targetTenantId, 'projects', prev));
+    setProjectTypes((prev) => filterPostFlushRecords(targetTenantId, 'projectTypes', prev));
     setMainStockEntries((prev) => filterPostFlushRecords(targetTenantId, 'mainStockEntries', prev));
     setStockRequests((prev) => filterPostFlushRecords(targetTenantId, 'stockRequests', prev));
     setTeamIssues((prev) => filterPostFlushRecords(targetTenantId, 'teamIssues', prev));
@@ -2099,6 +2101,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               setItems((prev) => filterPostFlushRecords(activeTenantId, 'items', prev));
               setTeams((prev) => filterPostFlushRecords(activeTenantId, 'teams', prev));
               setProjects((prev) => filterPostFlushRecords(activeTenantId, 'projects', prev));
+              setProjectTypes((prev) => {
+                const next = filterPostFlushRecords(activeTenantId, 'projectTypes', prev);
+                saveTenantDataLocalOnly(activeTenantId, 'projectTypes', next);
+                return next;
+              });
             });
           }
         }
@@ -3950,6 +3957,110 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     persistStateLocally('projectTypes', projectTypes);
   }, [projectTypes]);
+
+  // One-time cleanup: remove previously auto-resurrected/duplicate sections and keep only the latest registered NC section.
+  // Guarded in both localStorage and synced config so any sections added afterwards are preserved permanently.
+  useEffect(() => {
+    const targetTenantId = currentTenantIdRef.current || activeTenantId;
+    if (!targetTenantId || isFlushingRef.current) return;
+    if (config?.ncSectionCleanupV1Done) return;
+
+    const flagKey = `${STORAGE_KEY_PREFIX}pruned_sections_keep_latest_nc_v1_${targetTenantId}`;
+    try {
+      if (typeof window !== 'undefined' && localStorage.getItem(flagKey) === '1') {
+        return;
+      }
+    } catch {}
+
+    if (!Array.isArray(projectTypes) || projectTypes.length === 0) {
+      return;
+    }
+
+    const activeList = projectTypes.filter((pt) => pt && !pt.isDeleted);
+    const ncList = activeList.filter((pt) => isTelecomNewConnectionSection(pt));
+
+    if (ncList.length > 0 && activeList.length > 1) {
+      const sortedNc = [...ncList].sort((a, b) => {
+        const diff = extractRecordCreatedMs(b) - extractRecordCreatedMs(a);
+        return diff;
+      });
+      const keptNc = sortedNc[0];
+      const duplicateNcIds = new Set(
+        ncList.filter((pt) => pt.id !== keptNc.id).map((pt) => pt.id)
+      );
+      const removedIds = projectTypes
+        .filter((pt) => pt && pt.id && pt.id !== keptNc.id)
+        .map((pt) => pt.id);
+
+      if (removedIds.length > 0) {
+        markTenantRecordsDeleted(targetTenantId, removedIds);
+      }
+
+      if (duplicateNcIds.size > 0) {
+        setProjects((prev) => {
+          let changed = false;
+          const next = prev.map((p) => {
+            if (p.projectTypeId && duplicateNcIds.has(p.projectTypeId)) {
+              changed = true;
+              return { ...p, projectTypeId: keptNc.id, projectTypeName: keptNc.name };
+            }
+            return p;
+          });
+          if (changed) {
+            saveTenantData(targetTenantId, 'projects', next);
+          }
+          return changed ? next : prev;
+        });
+
+        setTeams((prev) => {
+          let changed = false;
+          const next = prev.map((t) => {
+            if (t.projectTypeId && duplicateNcIds.has(t.projectTypeId)) {
+              changed = true;
+              return { ...t, projectTypeId: keptNc.id, projectTypeName: keptNc.name };
+            }
+            return t;
+          });
+          if (changed) {
+            saveTenantData(targetTenantId, 'teams', next);
+          }
+          return changed ? next : prev;
+        });
+
+        setProjectUsages((prev) => {
+          let changed = false;
+          const next = prev.map((pu) => {
+            if (pu.projectTypeId && duplicateNcIds.has(pu.projectTypeId)) {
+              changed = true;
+              return { ...pu, projectTypeId: keptNc.id, projectTypeName: keptNc.name };
+            }
+            return pu;
+          });
+          if (changed) {
+            saveTenantData(targetTenantId, 'projectUsages', next);
+          }
+          return changed ? next : prev;
+        });
+      }
+
+      const nextSections = [keptNc];
+      saveTenantData(targetTenantId, 'projectTypes', nextSections);
+      setProjectTypes(nextSections);
+    }
+
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(flagKey, '1');
+      }
+    } catch {}
+
+    setConfig((prev) => {
+      if (prev.ncSectionCleanupV1Done) return prev;
+      const nextCfg = { ...prev, ncSectionCleanupV1Done: true };
+      saveTenantData(targetTenantId, 'config', nextCfg);
+      return nextCfg;
+    });
+  }, [projectTypes, config?.ncSectionCleanupV1Done, activeTenantId]);
 
   useEffect(() => {
     persistStateLocally('projectUsages', projectUsages);
@@ -7410,9 +7521,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteProjectType = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || activeTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     setProjectTypes((prev) => {
       const next = prev.filter((pt) => pt.id !== id);
-      saveTenantData(currentTenantIdRef.current, 'projectTypes', next);
+      saveTenantData(targetTenantId, 'projectTypes', next);
       return next;
     });
     addAuditLog(

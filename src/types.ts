@@ -128,6 +128,7 @@ export interface SystemConfig {
   barcodeSymbology?: 'CODE128' | 'CODE39' | 'EAN13';
   barcodePrefix?: string;
   usbScanMaxLatencyMs?: number;
+  ncSectionCleanupV1Done?: boolean;
 }
 
 export interface SiteSupervisorHistoryRecord {
