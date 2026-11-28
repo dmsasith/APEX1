@@ -759,8 +759,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setInlineNewFieldLabel('');
     setInlineNewFieldValue('');
 
-    const targetSec =
-      defaultSectionId || (sectionFilter !== 'all' ? sectionFilter : (activeProjectTypes[0]?.id || ''));
+    const targetSec = defaultSectionId ?? '';
     const targetSecObj = activeProjectTypes.find((pt) => pt.id === targetSec);
     const isTargetSecNc = isTelecomNewConnectionSection(targetSecObj);
 
@@ -776,23 +775,23 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     const defaultBranchObj = branchSites.find((b) => b.id === defaultBranchId);
 
     if (effectiveScope === 'sub') {
-      const candidateMain =
-        preselectedParent ||
-        activeProjects.find(
-          (p) =>
-            !p.parentProjectId &&
-            p.projectScope !== 'sub' &&
-            (!targetSec || p.projectTypeId === targetSec)
-        ) ||
-        mainProjects[0];
+      const candidateMain = preselectedParent;
       const resolvedParentSite = resolveProjectSite(candidateMain);
-      // If parent Main Project is ALL_AREAS, auto-select the Area user's Site Branch!
       const chosenBranchId =
-        resolvedParentSite.siteId && resolvedParentSite.siteId !== 'ALL_AREAS'
+        preselectedParent && resolvedParentSite.siteId && resolvedParentSite.siteId !== 'ALL_AREAS'
           ? resolvedParentSite.siteId
-          : defaultBranchId;
-      const chosenBranchObj = branchSites.find((b) => b.id === chosenBranchId);
-      const autoSub = buildAutoAreaSubProjectFields(candidateMain, chosenBranchId);
+          : 'ALL_AREAS';
+      const chosenBranchObj =
+        chosenBranchId !== 'ALL_AREAS' ? branchSites.find((b) => b.id === chosenBranchId) : undefined;
+      const subCount = activeProjects.filter((p) => getEffectiveScope(p) === 'sub').length;
+      const year = new Date().getFullYear();
+      const autoSub = candidateMain
+        ? buildAutoAreaSubProjectFields(candidateMain, chosenBranchId)
+        : {
+            subProjectId: `SUB-${year}-${String(subCount + 1).padStart(4, '0')}`,
+            subProjectName: '',
+            districtName: 'ALL AREAS',
+          };
 
       setParentProjectId(candidateMain?.id || '');
       setAssignedSiteId(chosenBranchId);
@@ -801,9 +800,13 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setCustomerName(candidateMain?.customerName || '');
       setCustomerPhone('');
       setSiteIdentifier('');
-      setProjectTypeId(candidateMain?.projectTypeId || targetSec);
+      setProjectTypeId(candidateMain?.projectTypeId ?? targetSec);
       setReferenceNo(candidateMain?.referenceNo || `REF-${String(activeProjects.length + 1).padStart(4, '0')}`);
-      setDistrict(autoSub.districtName || chosenBranchObj?.location || chosenBranchObj?.name || '');
+      setDistrict(
+        chosenBranchId === 'ALL_AREAS'
+          ? 'ALL AREAS'
+          : autoSub.districtName || chosenBranchObj?.location || chosenBranchObj?.name || ''
+      );
       setSubArea(chosenBranchObj?.name || '');
       setNcNumber('');
       setOntSerialNo('');
@@ -813,7 +816,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     } else if (effectiveScope === 'main') {
       const nextMain = getNextMainProjectSeq();
       setParentProjectId('');
-      setAssignedSiteId(isTargetSecNc ? 'ALL_AREAS' : defaultBranchId);
+      setAssignedSiteId('ALL_AREAS');
       setProjectId(nextMain.projectId);
       setProjectName('');
       setCustomerName('');
@@ -825,12 +828,12 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setExchangeArea('');
       setProjectTypeId(targetSec);
       setReferenceNo(nextMain.referenceNo);
-      setDistrict(isTargetSecNc ? 'ALL AREAS' : (defaultBranchObj?.location || defaultBranchObj?.name || ''));
+      setDistrict('ALL AREAS');
       setSubArea('');
     } else {
       const nextInd = getNextIndividualProjectSeq();
-      setParentProjectId(mainProjects[0]?.id || '');
-      setAssignedSiteId(defaultBranchId);
+      setParentProjectId('');
+      setAssignedSiteId('ALL_AREAS');
       setProjectId(nextInd.projectId);
       setProjectName('');
       setCustomerName('');
@@ -842,7 +845,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setExchangeArea('');
       setProjectTypeId(targetSec);
       setReferenceNo(nextInd.referenceNo);
-      setDistrict(defaultBranchObj?.location || defaultBranchObj?.name || '');
+      setDistrict('ALL AREAS');
       setSubArea('');
     }
 
@@ -859,9 +862,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         overrideSiteBranchId ||
         (resolvedParentSite.siteId && resolvedParentSite.siteId !== 'ALL_AREAS'
           ? resolvedParentSite.siteId
-          : assignedSiteId && assignedSiteId !== 'ALL_AREAS'
-          ? assignedSiteId
-          : userDefaultBranchSiteId || branchSites[0]?.id || '');
+          : assignedSiteId || 'ALL_AREAS');
       if (nextBranchId) {
         setAssignedSiteId(nextBranchId);
       }
@@ -873,7 +874,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           setProjectTypeId(parentObj.projectTypeId);
         }
         if (parentObj.customerName) setCustomerName(parentObj.customerName);
-        setDistrict(autoSub.districtName || parentObj.district || '');
+        setDistrict(
+          nextBranchId === 'ALL_AREAS'
+            ? 'ALL AREAS'
+            : autoSub.districtName || parentObj.district || ''
+        );
         if (parentObj.referenceNo) setReferenceNo(parentObj.referenceNo);
       }
     }
@@ -1788,7 +1793,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleOpenAddModal(undefined, 'sub', mainProjects[0]);
+                  handleOpenAddModal(undefined, 'sub');
                 }}
                 className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[11px] font-bold shrink-0 flex items-center gap-1 shadow-2xs cursor-pointer"
               >
@@ -2805,11 +2810,12 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       setProjectScope('main');
                       if (!editingProject) {
                         const nextMain = getNextMainProjectSeq();
+                        setParentProjectId('');
                         setProjectId(nextMain.projectId);
                         setReferenceNo(nextMain.referenceNo);
-                        if (isModalNewConnection && !assignedSiteId) {
-                          setAssignedSiteId('ALL_AREAS');
-                        }
+                        setAssignedSiteId('ALL_AREAS');
+                        setDistrict('ALL AREAS');
+                        setSubArea('');
                       }
                     }}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer ${
@@ -2832,21 +2838,16 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     type="button"
                     onClick={() => {
                       setProjectScope('sub');
-                      const defaultParent =
-                        selectableParentProjects.find((p) => p.id === parentProjectId) ||
-                        selectableParentProjects.find((p) => p.projectTypeId === projectTypeId) ||
-                        selectableParentProjects[0];
-                      const targetAreaBranchId =
-                        assignedSiteId && assignedSiteId !== 'ALL_AREAS'
-                          ? assignedSiteId
-                          : userDefaultBranchSiteId || branchSites[0]?.id || '';
-                      if (defaultParent) {
-                        handleParentProjectChange(defaultParent.id, targetAreaBranchId);
-                      } else if (targetAreaBranchId) {
-                        setAssignedSiteId(targetAreaBranchId);
-                        const autoSub = buildAutoAreaSubProjectFields(undefined, targetAreaBranchId);
-                        setProjectId(autoSub.subProjectId);
-                        setProjectName(autoSub.subProjectName);
+                      if (!editingProject) {
+                        setAssignedSiteId('ALL_AREAS');
+                        setDistrict('ALL AREAS');
+                        setSubArea('');
+                        if (!parentProjectId) {
+                          const subCount = activeProjects.filter((p) => getEffectiveScope(p) === 'sub').length;
+                          const year = new Date().getFullYear();
+                          setProjectId(`SUB-${year}-${String(subCount + 1).padStart(4, '0')}`);
+                          setProjectName('');
+                        }
                       }
                     }}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer ${
@@ -2871,8 +2872,12 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       setProjectScope('individual');
                       if (!editingProject) {
                         const nextInd = getNextIndividualProjectSeq();
+                        setParentProjectId('');
                         setProjectId(nextInd.projectId);
                         setReferenceNo(nextInd.referenceNo);
+                        setAssignedSiteId('ALL_AREAS');
+                        setDistrict('ALL AREAS');
+                        setSubArea('');
                       }
                     }}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer ${
@@ -3001,21 +3006,14 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     className="w-full px-3.5 py-2.5 border-2 border-emerald-400 rounded-xl text-xs sm:text-sm font-bold text-slate-900 bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none shadow-2xs cursor-pointer"
                   >
                     <option value="">-- Select Assigned Site Branch / Area * --</option>
-                    {projectScope !== 'sub' && (
-                      <option value="ALL_AREAS">
-                        🌐 ALL AREAS (All Site Branches — Any Site Can Request FOC &amp; Log Usage)
-                      </option>
-                    )}
+                    <option value="ALL_AREAS">
+                      🌐 ALL AREAS (All Site Branches — Any Site Can Request FOC &amp; Log Usage)
+                    </option>
                     {branchSites.map((bs) => (
                       <option key={bs.id} value={bs.id}>
                         🏢 {bs.name} {bs.location ? `(${bs.location})` : ''}
                       </option>
                     ))}
-                    {projectScope === 'sub' && (
-                      <option value="ALL_AREAS">
-                        🌐 ALL AREAS (All Site Branches)
-                      </option>
-                    )}
                   </select>
                   {assignedSiteId === 'ALL_AREAS' ? (
                     <p className="text-[11px] text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5 font-semibold leading-snug">
