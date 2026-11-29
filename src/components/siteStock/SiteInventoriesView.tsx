@@ -52,6 +52,7 @@ import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 export const SiteInventoriesView: React.FC = () => {
   const {
@@ -957,21 +958,21 @@ export const SiteInventoriesView: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
             {activeSection === 'inventory' ? (
-              <button
+              <SplitActionButton
+                tone="lime"
+                icon={Download}
                 onClick={exportSiteInventoryCsv}
-                className="px-4 py-2.5 bg-white hover:bg-emerald-50 text-slate-900 border border-white/90 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm shrink-0 cursor-pointer"
               >
-                <Download className="w-4 h-4 text-emerald-600" />
-                <span>Export Site Inventory (CSV)</span>
-              </button>
+                Export Site Inventory (CSV)
+              </SplitActionButton>
             ) : (
-              <button
+              <SplitActionButton
+                tone="sky"
+                icon={Download}
                 onClick={exportSiteUsageHistoryCsv}
-                className="px-4 py-2.5 bg-white hover:bg-emerald-50 text-slate-900 border border-white/90 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm shrink-0 cursor-pointer"
               >
-                <Download className="w-4 h-4 text-emerald-600" />
-                <span>Export Site Usage Vouchers (CSV)</span>
-              </button>
+                Export Site Usage Vouchers (CSV)
+              </SplitActionButton>
             )}
           </div>
         </div>

@@ -58,6 +58,7 @@ import {
 import { exportElementToPdf, printHtmlElement } from '../../utils/printUtils';
 import { matchDigitalSignature } from '../../utils/signatureUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { SplitActionButton } from '../common/SplitActionButton';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { SupplierReturnModal } from './SupplierReturnModal';
 import { DebitNoteModal } from './DebitNoteModal';
@@ -900,32 +901,29 @@ Email: ${tenantEmail}`;
 
           {/* Single-Line Primary & Secondary Action Buttons */}
           <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-            <button
-              type="button"
+            <SplitActionButton
+              tone="indigo"
+              icon={Building2}
               onClick={openAddSupplier}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800/85 hover:bg-slate-700/90 text-white border border-slate-600/80 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
             >
-              <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>+ Register Supplier</span>
-            </button>
+              Register Supplier
+            </SplitActionButton>
 
-            <button
-              type="button"
+            <SplitActionButton
+              tone="amber"
+              icon={RotateCcw}
               onClick={handleOpenCreateReturn}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>+ Return to Supplier</span>
-            </button>
+              Return to Supplier
+            </SplitActionButton>
 
-            <button
-              type="button"
+            <SplitActionButton
+              tone="emerald"
+              icon={Plus}
               onClick={openCreateOrder}
-              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 flex items-center gap-2 transition-all cursor-pointer shadow-md shadow-emerald-600/25 active:scale-95 whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>New Purchase Order (PO)</span>
-            </button>
+              New Purchase Order (PO)
+            </SplitActionButton>
           </div>
         </div>
 

@@ -33,6 +33,7 @@ import {
 import { formatNumber, formatDateTimeParts } from '../../utils/exportUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { SplitActionButton } from '../common/SplitActionButton';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import {
   useUsbBarcodeScanner,
@@ -774,17 +775,15 @@ export const BranchStockReturnView: React.FC = () => {
             </div>
 
             <div className="pt-2 flex justify-end">
-              <button
+              <SplitActionButton
                 type="submit"
+                tone="indigo"
+                icon={RotateCcw}
                 disabled={availableStockItems.length === 0}
-                className="px-5 py-2.5 bg-indigo-700 text-white rounded-lg text-xs font-bold hover:bg-indigo-800 transition-colors shadow-xs flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" />
-                <span>
-                  Process Return ({returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length}{' '}
-                  Item{returnRows.length === 1 ? '' : 's'}) to {returnDestinationName} &amp; Print Note
-                </span>
-              </button>
+                Process Return ({returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length}{' '}
+                Item{returnRows.length === 1 ? '' : 's'}) to {returnDestinationName} &amp; Print Note
+              </SplitActionButton>
             </div>
           </form>
         </div>

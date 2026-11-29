@@ -22,6 +22,7 @@ import { TeamInHandSummary } from '../../types';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 export const TeamInHandDashboard: React.FC = () => {
   const {
@@ -188,27 +189,27 @@ export const TeamInHandDashboard: React.FC = () => {
 
           {/* Global Export & Print Buttons */}
           <div className="no-print flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-            <button
+            <SplitActionButton
+              tone="ice"
+              icon={FileSpreadsheet}
               onClick={handleExportCsv}
-              className="px-4 py-2.5 bg-white hover:bg-emerald-50 text-slate-900 border border-white/90 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-              <span>Export to Excel / CSV</span>
-            </button>
-            <button
+              Export to Excel / CSV
+            </SplitActionButton>
+            <SplitActionButton
+              tone="emerald"
+              icon={Printer}
               onClick={handlePrintAll}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-600/25 cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-white" />
-              <span>Print Report</span>
-            </button>
-            <button
+              Print Report
+            </SplitActionButton>
+            <SplitActionButton
+              tone="lime"
+              icon={Download}
               onClick={handleDownloadPdfAll}
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4 text-white" />
-              <span>Download PDF</span>
-            </button>
+              Download PDF
+            </SplitActionButton>
           </div>
         </div>
       </div>

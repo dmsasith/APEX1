@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AlertTriangle, Trash2, X, Lock, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { isSuperAdmin, isCentralOrAllSiteAdmin } from '../../types';
+import { SplitActionButton } from './SplitActionButton';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -146,17 +147,14 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             >
               {cancelLabel}
             </button>
-            <button
+            <SplitActionButton
               type="submit"
+              tone={isDestructive ? 'coral' : 'indigo'}
+              icon={isDestructive ? Trash2 : AlertTriangle}
               disabled={isVerifying || (needsPassword && !adminPassword.trim())}
-              className={`px-4 py-2 rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                isDestructive
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                  : 'bg-slate-900 hover:bg-slate-800 text-white'
-              }`}
             >
               {isVerifying ? 'Verifying...' : confirmLabel}
-            </button>
+            </SplitActionButton>
           </div>
         </form>
       </div>

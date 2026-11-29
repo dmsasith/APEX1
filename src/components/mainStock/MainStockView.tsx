@@ -37,6 +37,7 @@ import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 export const MainStockView: React.FC = () => {
   const {
@@ -522,18 +523,20 @@ export const MainStockView: React.FC = () => {
 
           {isCentralAdmin ? (
             <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-              <button
+              <SplitActionButton
+                tone="emerald"
+                icon={ShoppingCart}
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent('app-navigate', { detail: 'procurement' }));
                 }}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-md shadow-emerald-600/25 shrink-0 cursor-pointer active:scale-95"
                 title="Create Material Requisition & Purchase Order to Suppliers"
               >
-                <ShoppingCart className="w-4 h-4" />
-                <span>Material Requisition (Supplier PO)</span>
-              </button>
+                Material Requisition (Supplier PO)
+              </SplitActionButton>
 
-              <button
+              <SplitActionButton
+                tone="indigo"
+                icon={PlusCircle}
                 onClick={() => {
                   const firstItem = items[0];
                   if (firstItem) {
@@ -542,11 +545,9 @@ export const MainStockView: React.FC = () => {
                   }
                   setShowLogModal(true);
                 }}
-                className="px-4 py-2.5 bg-slate-800/85 hover:bg-slate-700/90 text-white border border-slate-600/80 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm shrink-0 cursor-pointer active:scale-95"
               >
-                <PlusCircle className="w-4 h-4 text-emerald-400" />
-                <span>Log Manual / Spot Inbound</span>
-              </button>
+                Log Manual / Spot Inbound
+              </SplitActionButton>
             </div>
           ) : (
             <div className="px-3.5 py-2 bg-slate-950/60 border border-slate-700/80 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0">

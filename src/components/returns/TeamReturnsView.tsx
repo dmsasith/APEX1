@@ -30,6 +30,7 @@ import {
 import { formatNumber, formatDateTimeParts } from '../../utils/exportUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { SplitActionButton } from '../common/SplitActionButton';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import {
   useUsbBarcodeScanner,
@@ -832,21 +833,17 @@ export const TeamReturnsView: React.FC = () => {
               </div>
             </div>
 
-            <button
+            <SplitActionButton
               type="submit"
+              tone="purple"
+              size="lg"
+              icon={RotateCcw}
               disabled={eligibleItems.length === 0}
-              className={`w-full py-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer ${
-                eligibleItems.length === 0
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : 'bg-purple-800 hover:bg-purple-900 text-white'
-              }`}
+              className="w-full"
             >
-              <RotateCcw className="w-4 h-4" />
-              <span>
-                Record Return ({returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length}{' '}
-                Item{returnRows.length === 1 ? '' : 's'}) &amp; Generate Return Voucher
-              </span>
-            </button>
+              Record Return ({returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length}{' '}
+              Item{returnRows.length === 1 ? '' : 's'}) &amp; Generate Return Voucher
+            </SplitActionButton>
           </form>
         </div>
 

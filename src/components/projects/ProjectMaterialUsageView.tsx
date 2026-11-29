@@ -63,6 +63,7 @@ import {
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { matchDigitalSignature } from '../../utils/signatureUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
+import { SplitActionButton } from '../common/SplitActionButton';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import {
@@ -3816,29 +3817,17 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
               {/* Form Action Submit Button */}
               <div className="pt-3 flex justify-end">
-                <button
+                <SplitActionButton
                   type="submit"
+                  tone={isProjectSiteLocked ? 'coral' : 'emerald'}
+                  size="lg"
+                  icon={isProjectSiteLocked ? Lock : FolderKanban}
                   disabled={eligibleItems.length === 0 || isProjectSiteLocked}
-                  className={`px-6 py-3 rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-2 disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer active:scale-95 ${
-                    isProjectSiteLocked
-                      ? 'bg-rose-700 text-white'
-                      : 'bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white'
-                  }`}
                 >
-                  {isProjectSiteLocked ? (
-                    <>
-                      <Lock className="w-4 h-4 text-rose-200" />
-                      <span>
-                        Locked — Selected project not under {currentUser?.fullName || 'User'}&apos;s site ({userSiteLabel})
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <FolderKanban className="w-4 h-4 text-emerald-300" />
-                      <span>Record Material Usage & Deduct In-Hand Stock</span>
-                    </>
-                  )}
-                </button>
+                  {isProjectSiteLocked
+                    ? `Locked — Selected project not under ${currentUser?.fullName || 'User'}'s site (${userSiteLabel})`
+                    : 'Record Material Usage & Deduct In-Hand Stock'}
+                </SplitActionButton>
               </div>
             </form>
           </div>

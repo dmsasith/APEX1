@@ -43,6 +43,7 @@ import { BarcodeLabelModal } from '../common/BarcodeLabelModal';
 import { ItemImageUploader } from '../common/ItemImageUploader';
 import { generateUniqueBarcode, generateNextSequentialItemCode } from '../../utils/barcodeUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
+import { SplitActionButton } from '../common/SplitActionButton';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 interface ItemsManagementViewProps {
@@ -351,62 +352,55 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto 2xl:justify-end">
-            {/* Download Template Button */}
-            <button
+            <SplitActionButton
+              tone="ice"
+              icon={Download}
               onClick={downloadSampleExcelTemplate}
-              className="px-3.5 py-2.5 bg-white hover:bg-emerald-50 text-emerald-900 border border-white/90 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
               title="Download formatted .xlsx sample template matching assembly unit specifications"
             >
-              <Download className="w-4 h-4 text-emerald-600" />
-              <span>Download Sample Template (.xlsx)</span>
-            </button>
+              Download Sample Template (.xlsx)
+            </SplitActionButton>
 
-            {/* Export to Excel */}
-            <button
+            <SplitActionButton
+              tone="slate"
+              icon={FileSpreadsheet}
               onClick={() => exportItemsToExcel(activeItems)}
-              className="px-3.5 py-2.5 bg-slate-800/85 hover:bg-slate-700/90 text-white border border-slate-600/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
               title="Export all current active catalog items to Excel"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-              <span>Export Catalog ({activeItems.length})</span>
-            </button>
+              Export Catalog ({activeItems.length})
+            </SplitActionButton>
 
-            {/* Print Catalog Sheet (with 'Print with Image' option) */}
-            <button
-              type="button"
+            <SplitActionButton
+              tone="amber"
+              icon={Printer}
               onClick={() => setShowCatalogPrintModal(true)}
-              className="px-3.5 py-2.5 bg-amber-600 hover:bg-amber-500 text-white border border-amber-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
               title="Print Master Item Catalog Sheet with optional item photos"
             >
-              <Printer className="w-4 h-4 text-amber-100" />
-              <span>Print Item Sheet ({filteredItems.length})</span>
-            </button>
+              Print Item Sheet ({filteredItems.length})
+            </SplitActionButton>
 
-            {/* Print Barcode Labels */}
-            <button
-              type="button"
+            <SplitActionButton
+              tone="indigo"
+              icon={ScanLine}
               onClick={() => setLabelPrintItems(filteredItems.length > 0 ? filteredItems : activeItems)}
-              className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
               title="Print Code-128 / Code-39 Barcode Sticker Sheet for items"
             >
-              <ScanLine className="w-4 h-4 text-indigo-100" />
-              <span>Print Barcode Labels ({filteredItems.length})</span>
-            </button>
+              Print Barcode Labels ({filteredItems.length})
+            </SplitActionButton>
 
-            {/* Manual Add Item (Central Admin Only) */}
             {isCentralAdmin ? (
-              <button
+              <SplitActionButton
+                tone="emerald"
+                icon={PlusCircle}
                 onClick={() => {
                   const defaultType = selectedItemType === 'Machinery' ? 'Machinery' : 'Material';
                   setNewItemType(defaultType);
                   setNewItemCode(generateNextSequentialItemCode(items, defaultType));
                   setShowCreateModal(true);
                 }}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-600/25 cursor-pointer"
               >
-                <PlusCircle className="w-4 h-4 text-white" />
-                <span>+ Add Item</span>
-              </button>
+                Add Item
+              </SplitActionButton>
             ) : (
               <div className="px-3.5 py-2.5 bg-slate-950/60 border border-slate-700/80 text-slate-200 rounded-xl text-xs font-medium flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-emerald-400" />
@@ -461,24 +455,15 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                 }}
                 className="hidden"
               />
-              <button
-                type="button"
+              <SplitActionButton
+                tone="lime"
+                icon={isParsing ? RefreshCw : Upload}
                 disabled={isParsing}
                 onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-2 transition-colors shadow-xs cursor-pointer"
+                iconClassName={isParsing ? 'animate-spin' : ''}
               >
-                {isParsing ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Parsing Excel Sheet...</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-4 h-4" />
-                    <span>Select Excel File (.xlsx)</span>
-                  </>
-                )}
-              </button>
+                {isParsing ? 'Parsing Excel Sheet...' : 'Select Excel File (.xlsx)'}
+              </SplitActionButton>
             </div>
           </div>
         ) : (

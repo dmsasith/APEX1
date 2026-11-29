@@ -40,6 +40,7 @@ import {
 } from '../../utils/barcodeUtils';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 export const IssueToTeamsView: React.FC = () => {
   const {
@@ -707,19 +708,17 @@ export const IssueToTeamsView: React.FC = () => {
               </span>
             </div>
 
-            <button
+            <SplitActionButton
               type="button"
+              tone="sky"
+              size="lg"
+              icon={Send}
               disabled={!dispatchItemsList.length || !selectedTeamId}
               onClick={handleProcessDispatch}
-              className={`w-full py-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-xs ${
-                !dispatchItemsList.length || !selectedTeamId
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : 'bg-blue-700 hover:bg-blue-800 text-white'
-              }`}
+              className="w-full"
             >
-              <Send className="w-4 h-4" />
-              <span>Issue Stock & Generate Official Issue Note</span>
-            </button>
+              Issue Stock &amp; Generate Official Issue Note
+            </SplitActionButton>
           </div>
         </div>
       </div>

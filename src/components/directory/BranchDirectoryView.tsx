@@ -37,6 +37,7 @@ import { useStock } from '../../context/StockContext';
 import { formatNumber, exportToCsv, formatDateTime } from '../../utils/exportUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { matchDigitalSignature } from '../../utils/signatureUtils';
+import { SplitActionButton } from '../common/SplitActionButton';
 import {
   Site,
   Team,
@@ -327,30 +328,30 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
               <PenTool className="w-3.5 h-3.5 shrink-0" />
               <span>Off Digital Signature</span>
             </label>
-            <button
-              type="button"
+            <SplitActionButton
+              tone="ice"
+              icon={FileSpreadsheet}
               onClick={handleExportCsv}
-              className="flex-1 sm:flex-initial px-4 py-2.5 bg-white hover:bg-emerald-50 text-slate-900 border border-white/90 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+              className="flex-1 sm:flex-initial"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-              <span>Export Members (Excel)</span>
-            </button>
-            <button
-              type="button"
+              Export Members (Excel)
+            </SplitActionButton>
+            <SplitActionButton
+              tone="emerald"
+              icon={Printer}
               onClick={handlePrint}
-              className="flex-1 sm:flex-initial px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-md shadow-emerald-600/25 cursor-pointer"
+              className="flex-1 sm:flex-initial"
             >
-              <Printer className="w-4 h-4 text-white" />
-              <span>Print Directory Report</span>
-            </button>
-            <button
-              type="button"
+              Print Directory Report
+            </SplitActionButton>
+            <SplitActionButton
+              tone="lime"
+              icon={Download}
               onClick={handleDownloadPdf}
-              className="flex-1 sm:flex-initial px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial"
             >
-              <Download className="w-4 h-4 text-white" />
-              <span>Download PDF</span>
-            </button>
+              Download PDF
+            </SplitActionButton>
           </div>
         </div>
 

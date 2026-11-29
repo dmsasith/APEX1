@@ -44,6 +44,7 @@ import {
   HardHat,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
+import { SplitActionButton } from '../common/SplitActionButton';
 import {
   Project,
   ProjectScope,
@@ -1644,25 +1645,23 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-2 w-full 2xl:w-auto 2xl:justify-end">
-            <button
-              type="button"
+            <SplitActionButton
+              tone="slate"
+              icon={Download}
               onClick={handleDownloadSampleCsv}
-              className="px-3 py-2.5 bg-slate-800/85 hover:bg-slate-700/90 text-slate-100 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border border-slate-600/80 shadow-sm whitespace-nowrap cursor-pointer"
               title="Download CSV Template with sample format"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Sample CSV</span>
-            </button>
+              Sample CSV
+            </SplitActionButton>
 
-            <button
-              type="button"
+            <SplitActionButton
+              tone="ice"
+              icon={Upload}
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-2.5 bg-white hover:bg-emerald-50 text-emerald-900 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors border border-white/90 shadow-sm cursor-pointer whitespace-nowrap"
               title="Import projects from CSV file"
             >
-              <Upload className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Import CSV</span>
-            </button>
+              Import CSV
+            </SplitActionButton>
 
             <input
               type="file"
@@ -1672,46 +1671,42 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
               className="hidden"
             />
 
-            <button
-              type="button"
+            <SplitActionButton
+              tone="sky"
+              icon={FileSpreadsheet}
               onClick={handleExportProjectsCsv}
-              className="px-3 py-2.5 bg-slate-800/85 hover:bg-slate-700/90 text-slate-100 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border border-slate-600/80 shadow-sm whitespace-nowrap cursor-pointer"
               title="Export project catalog to CSV"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Export CSV</span>
-            </button>
+              Export CSV
+            </SplitActionButton>
 
-            <button
-              type="button"
+            <SplitActionButton
+              tone="amber"
+              icon={Layers}
               onClick={() => {
                 setActiveTab('sections');
                 handleOpenAddSectionModal();
               }}
-              className="px-3.5 py-2.5 bg-slate-950/80 hover:bg-slate-800 text-white border border-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
             >
-              <Layers className="w-4 h-4 text-emerald-400" />
-              <span>+ New Section Registry</span>
-            </button>
+              New Section Registry
+            </SplitActionButton>
 
-            <button
-              type="button"
+            <SplitActionButton
+              tone="indigo"
+              icon={FolderTree}
               onClick={() => handleOpenAddModal(undefined, 'main')}
-              className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-indigo-600/25 cursor-pointer whitespace-nowrap"
               title="Register a Major Umbrella Project that holds multiple Sub-Projects and receives bulk Client Free Stock"
             >
-              <FolderTree className="w-4 h-4 text-indigo-100" />
-              <span>+ Main Project</span>
-            </button>
+              Main Project
+            </SplitActionButton>
 
-            <button
-              type="button"
+            <SplitActionButton
+              tone="emerald"
+              icon={Plus}
               onClick={() => handleOpenAddModal(undefined, 'individual')}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-600/25 cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4 text-white" />
-              <span>Register Project</span>
-            </button>
+              Register Project
+            </SplitActionButton>
           </div>
         </div>
       </div>
@@ -3256,9 +3251,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                 >
                   Cancel
                 </button>
-                <button
+                <SplitActionButton
                   type="submit"
-                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                  tone="emerald"
+                  icon={CheckCircle2}
                 >
                   {editingProject
                     ? 'Save Changes'
@@ -3267,7 +3263,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     : projectScope === 'sub'
                     ? 'Register Sub-Project (Site Area)'
                     : 'Register Project'}
-                </button>
+                </SplitActionButton>
               </div>
             </form>
           </div>

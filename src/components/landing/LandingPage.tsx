@@ -57,6 +57,7 @@ import {
   extractYouTubeVideoInfo,
 } from '../../types';
 import { CurrencyRateSelector } from '../subscription/CurrencyRateSelector';
+import { SplitActionButton } from '../common/SplitActionButton';
 import {
   type FxRatesMap,
   convertUsdToCurrency,
@@ -1315,32 +1316,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 </div>
 
                 {/* Hero CTAs */}
-                <div className="relative z-10 mt-6 sm:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
-                  <button
+                <div className="relative z-10 mt-6 sm:mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-4 max-w-md sm:max-w-none mx-auto">
+                  <SplitActionButton
+                    tone="amber"
+                    size="lg"
+                    icon={ArrowRight}
                     onClick={() => setIsSignupOpen(true)}
-                    className="w-full sm:w-auto px-5 sm:px-7 py-3 sm:py-3.5 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#071026] font-black rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 sm:gap-2.5 shadow-xl shadow-amber-500/25 ring-1 ring-white/45 transition-all cursor-pointer active:scale-95 whitespace-nowrap"
+                    className="w-full sm:w-auto"
                   >
-                    <span>Start {pricingMetrics.trialDays}-Day Free Trial</span>
-                    <span className="text-[#071026]/75 font-bold text-[11px] sm:text-xs">($0 Today)</span>
-                    <ArrowRight className="w-4 h-4 text-[#071026] stroke-[2.5]" />
-                  </button>
+                    Start {pricingMetrics.trialDays}-Day Free Trial ($0 Today)
+                  </SplitActionButton>
 
-                  <button
+                  <SplitActionButton
+                    tone="emerald"
+                    size="lg"
+                    icon={LogIn}
                     onClick={onOpenLogin}
-                    className="w-full sm:w-auto px-4 sm:px-6 py-3 sm:py-3.5 bg-white/[0.08] hover:bg-white/[0.15] backdrop-blur-xl text-white border border-white/25 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] cursor-pointer whitespace-nowrap"
+                    className="w-full sm:w-auto"
                   >
-                    <LogIn className="w-4 h-4 text-amber-400" />
-                    <span>Client Sign In / Workspace Login</span>
-                  </button>
+                    Client Sign In / Workspace Login
+                  </SplitActionButton>
 
-                  <button
-                    type="button"
+                  <SplitActionButton
+                    tone="sky"
+                    size="lg"
+                    icon={BookOpen}
                     onClick={handleOpenGuideTab}
-                    className="w-full sm:w-auto px-4 sm:px-5 py-3 sm:py-3.5 bg-amber-400/12 hover:bg-amber-400/20 backdrop-blur-xl text-amber-200 border border-amber-300/35 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                    className="w-full sm:w-auto"
                   >
-                    <BookOpen className="w-4 h-4 text-amber-300" />
-                    <span>Read Full User Guide & PDF</span>
-                  </button>
+                    Read Full User Guide &amp; PDF
+                  </SplitActionButton>
                 </div>
 
                 {/* Trust Guarantees */}
@@ -2829,12 +2834,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     <span className="font-medium">Instant activation via Bank QR or direct wire transfer slip upload.</span>
                   </div>
                 </div>
-                <button
+                <SplitActionButton
+                  tone="amber"
+                  icon={ArrowRight}
                   onClick={() => setIsSignupOpen(true)}
-                  className="px-4 py-2.5 bg-[#081024] hover:bg-[#0f1d3d] text-amber-300 rounded-xl font-bold text-xs shrink-0 transition cursor-pointer whitespace-nowrap"
+                  className="shrink-0"
                 >
                   Start Free Trial First
-                </button>
+                </SplitActionButton>
               </div>
             </div>
           </section>

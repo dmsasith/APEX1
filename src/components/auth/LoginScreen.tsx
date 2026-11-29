@@ -30,6 +30,7 @@ import { TenantSignupModal } from '../landing/TenantSignupModal';
 import { TermsConditionsModal } from '../landing/TermsConditionsModal';
 import { LegalDocId } from '../landing/legalPoliciesData';
 import { isGenericSuperAdminName, stripSuperAdminSuffix } from '../../types';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 const PRESET_ICONS = [
   { id: 'building', icon: Building2 },
@@ -605,21 +606,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                     >
                       Back
                     </button>
-                    <button
+                    <SplitActionButton
                       type="submit"
+                      tone="indigo"
+                      size="lg"
+                      icon={ShieldCheck}
                       disabled={isSubmitting}
-                      className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 hover:from-blue-800 hover:to-indigo-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 border border-amber-400/40 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                      className="flex-1"
                     >
-                      <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
-                      <span>
-                        {isSubmitting
-                          ? 'Verifying...'
-                          : superAdminIdentityStep.mode === 'verify-first-name'
-                          ? 'Verify First Name & Enter'
-                          : 'Register Name & Enter'}
-                      </span>
-                      <ArrowRight className="w-4 h-4 shrink-0" />
-                    </button>
+                      {isSubmitting
+                        ? 'Verifying...'
+                        : superAdminIdentityStep.mode === 'verify-first-name'
+                        ? 'Verify First Name & Enter'
+                        : 'Register Name & Enter'}
+                    </SplitActionButton>
                   </div>
                 </form>
               ) : (
@@ -717,15 +717,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                   </div>
 
                   {/* Submit Button */}
-                  <button
+                  <SplitActionButton
                     type="submit"
+                    tone="emerald"
+                    size="lg"
+                    icon={Lock}
                     disabled={isSubmitting}
-                    className="w-full mt-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 border border-white/30 shadow-[0_10px_25px_-5px_rgba(16,185,129,0.45),inset_0_1.5px_0_rgba(255,255,255,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:scale-98 cursor-pointer disabled:opacity-50"
+                    className="w-full mt-2"
                   >
-                    <LogIn className="w-4 h-4" />
-                    <span>{isSubmitting ? 'Signing In...' : 'Log In to Workspace'}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                    {isSubmitting ? 'Signing In...' : 'Log In to Workspace'}
+                  </SplitActionButton>
                 </form>
               )}
 

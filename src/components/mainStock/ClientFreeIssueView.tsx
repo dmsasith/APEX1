@@ -53,6 +53,7 @@ import { matchDigitalSignature } from '../../utils/signatureUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
+import { SplitActionButton } from '../common/SplitActionButton';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
@@ -1197,27 +1198,27 @@ export const ClientFreeIssueView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-            <button
+            <SplitActionButton
+              tone="slate"
+              icon={Download}
               onClick={handleExportCsv}
-              className="px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-xl text-xs font-semibold text-slate-200 hover:text-white transition-all flex items-center gap-2 cursor-pointer shadow-xs"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </button>
-            <button
+              Export CSV
+            </SplitActionButton>
+            <SplitActionButton
+              tone="emerald"
+              icon={Plus}
               onClick={handleOpenNewClientModal}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-md shadow-emerald-600/25"
             >
-              <Plus className="w-4 h-4" />
-              <span>New Client Register</span>
-            </button>
-            <button
+              New Client Register
+            </SplitActionButton>
+            <SplitActionButton
+              tone="indigo"
+              icon={PlusCircle}
               onClick={() => handleOpenLogModal()}
-              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-md shadow-indigo-600/30"
             >
-              <PlusCircle className="w-4 h-4" />
-              <span>Log Client Shipment (DN)</span>
-            </button>
+              Log Client Shipment (DN)
+            </SplitActionButton>
           </div>
         </div>
 

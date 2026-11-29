@@ -41,6 +41,7 @@ import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 export const StockRequestsView: React.FC = () => {
   const {
@@ -848,16 +849,18 @@ export const StockRequestsView: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
             {isCentralAdmin && stockRequests.length > 0 && (
-              <button
+              <SplitActionButton
+                tone="coral"
+                icon={Trash2}
                 onClick={handleClearAllRequests}
-                className="px-3.5 py-2.5 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 border border-rose-400/40 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
                 title="Clear all material transfer requisitions"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear All Requests</span>
-              </button>
+                Clear All Requests
+              </SplitActionButton>
             )}
-            <button
+            <SplitActionButton
+              tone="emerald"
+              icon={Plus}
               onClick={() => {
                 const targetSite = formSiteId || defaultSite;
                 const sortedMat = sortItemsForRequestingSite(activeMaterialItems, targetSite);
@@ -866,11 +869,9 @@ export const StockRequestsView: React.FC = () => {
                 }
                 setShowSubmitModal(true);
               }}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-600/25 cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-white" />
-              <span>New Stock Requirement Form</span>
-            </button>
+              New Stock Requirement Form
+            </SplitActionButton>
           </div>
         </div>
       </div>

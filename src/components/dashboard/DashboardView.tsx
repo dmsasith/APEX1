@@ -19,6 +19,7 @@ import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { getThemeConfig } from '../../utils/themeUtils';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 interface DashboardViewProps {
   onNavigate: (tabId: string) => void;
@@ -160,39 +161,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
           {/* Fast Action Toolbar */}
           <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
-            <button
-              type="button"
+            <SplitActionButton
+              tone="ice"
+              icon={FileSpreadsheet}
               onClick={() => onNavigate('items')}
-              className="h-10 px-4 bg-white hover:bg-emerald-50 text-slate-900 border border-white/80 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-all shadow-sm cursor-pointer"
               title="Import assembly units from Excel or manage catalog"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Items (Excel Import)</span>
-            </button>
-            <button
-              type="button"
+              Items (Excel Import)
+            </SplitActionButton>
+            <SplitActionButton
+              tone="indigo"
+              icon={PlusCircle}
               onClick={() => onNavigate('main-stock')}
-              className="h-10 px-4 bg-indigo-600/90 hover:bg-indigo-500 text-white border border-indigo-400/40 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-all shadow-sm cursor-pointer"
             >
-              <PlusCircle className="w-4 h-4 text-indigo-100 shrink-0" />
-              <span>Receive Stock (Main)</span>
-            </button>
-            <button
-              type="button"
+              Receive Stock (Main)
+            </SplitActionButton>
+            <SplitActionButton
+              tone="emerald"
+              icon={ArrowRightLeft}
               onClick={() => onNavigate('requests')}
-              className="h-10 px-4 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/50 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-all shadow-md shadow-emerald-600/25 cursor-pointer"
             >
-              <ArrowRightLeft className="w-4 h-4 shrink-0" />
-              <span>Stock Requisition</span>
-            </button>
-            <button
-              type="button"
+              Stock Requisition
+            </SplitActionButton>
+            <SplitActionButton
+              tone="sky"
+              icon={Send}
               onClick={() => onNavigate('dispatch')}
-              className="h-10 px-4 bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/50 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-all shadow-md shadow-sky-600/25 cursor-pointer"
             >
-              <Send className="w-4 h-4 shrink-0" />
-              <span>Issue to Team</span>
-            </button>
+              Issue to Team
+            </SplitActionButton>
           </div>
         </div>
       </div>

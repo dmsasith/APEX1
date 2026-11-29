@@ -19,6 +19,7 @@ import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { AuditAction } from '../../types';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
+import { SplitActionButton } from '../common/SplitActionButton';
 
 export const AuditTrailReportsView: React.FC = () => {
   const { auditLogs, sites, config, clearAuditLogs, deleteAuditLog } = useStock();
@@ -120,27 +121,27 @@ export const AuditTrailReportsView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-            <button
+            <SplitActionButton
+              tone="ice"
+              icon={Download}
               onClick={exportAuditCsv}
-              className="px-4 py-2.5 bg-white hover:bg-emerald-50 text-slate-900 border border-white/90 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
             >
-              <Download className="w-4 h-4 text-emerald-600" />
-              <span>Export CSV</span>
-            </button>
-            <button
+              Export CSV
+            </SplitActionButton>
+            <SplitActionButton
+              tone="emerald"
+              icon={Printer}
               onClick={() => printHtmlElement('audit-trail-printable-area', 'System_Audit_Trail_Ledger')}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-600/25 cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-white" />
-              <span>Print Ledger</span>
-            </button>
-            <button
+              Print Ledger
+            </SplitActionButton>
+            <SplitActionButton
+              tone="lime"
+              icon={Download}
               onClick={() => downloadElementAsPdf('audit-trail-printable-area', 'System_Audit_Trail_Ledger')}
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4 text-white" />
-              <span>Download PDF</span>
-            </button>
+              Download PDF
+            </SplitActionButton>
           </div>
         </div>
       </div>
