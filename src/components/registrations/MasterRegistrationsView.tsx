@@ -99,6 +99,7 @@ import {
   getUserCompleteSiteAssignmentHistory,
   resolveEffectiveAssignmentIso,
 } from '../../utils/userAssignmentUtils';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 interface MasterRegistrationsViewProps {
   initialTab?: 'items' | 'sites' | 'users' | 'teams' | 'clients';
@@ -1378,6 +1379,33 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     });
   };
 
+  const filteredCatalogItems = activeItems.filter((i) => {
+    if (itemReservationFilter === 'general') {
+      return !i.isProjectReserved && (!i.reservedProjectId || i.reservedProjectId === 'none');
+    }
+    if (itemReservationFilter === 'reserved') {
+      return i.isProjectReserved || (i.reservedProjectId && i.reservedProjectId !== 'none');
+    }
+    return true;
+  });
+  const topLevelHierarchicalSites = hierarchicalSites.filter((s) => !isSubSite(s));
+  const filteredMasterClients = activeClients.filter((c) => {
+    const q = clientSearchQuery.toLowerCase();
+    return (
+      !q ||
+      c.clientCode.toLowerCase().includes(q) ||
+      c.name.toLowerCase().includes(q) ||
+      (c.contactPerson || '').toLowerCase().includes(q) ||
+      (c.category || '').toLowerCase().includes(q)
+    );
+  });
+
+  const masterItemsPagination = usePagination(filteredCatalogItems, DEFAULT_PAGE_SIZE, itemReservationFilter);
+  const masterSitesPagination = usePagination(topLevelHierarchicalSites, DEFAULT_PAGE_SIZE);
+  const masterUsersPagination = usePagination(activeUsers, DEFAULT_PAGE_SIZE);
+  const masterTeamsPagination = usePagination(activeTeams, DEFAULT_PAGE_SIZE);
+  const masterClientsPagination = usePagination(filteredMasterClients, DEFAULT_PAGE_SIZE, clientSearchQuery);
+
   return (
     <div className="space-y-6">
       {/* Toast Notification (Top Banner + Floating Viewport Toast) */}
@@ -1981,7 +2009,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
             </div>
           </div>
 
-            <div className="overflow-x-auto flex-1 max-h-[500px]">
+            <div className="overflow-x-auto flex-1">
               <table className="w-full min-w-[820px] text-[13.5px] text-left table-fixed">
                 <thead className="bg-slate-100/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 font-bold uppercase text-xs tracking-wider border-b border-slate-200 dark:border-slate-800 sticky top-0 backdrop-blur-xs">
                   <tr>
@@ -2005,20 +2033,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                  {activeItems.length === 0 ? (
+                  {filteredCatalogItems.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-slate-400">
-                        No active items in catalog. Register an item on the left.
+                        {activeItems.length === 0
+                          ? 'No active items in catalog. Register an item on the left.'
+                          : 'No items match the selected reservation filter.'}
                       </td>
                     </tr>
                   ) : (
-                    activeItems
-                      .filter((i) => {
-                        if (itemReservationFilter === 'general') return !i.isProjectReserved && (!i.reservedProjectId || i.reservedProjectId === 'none');
-                        if (itemReservationFilter === 'reserved') return i.isProjectReserved || (i.reservedProjectId && i.reservedProjectId !== 'none');
-                        return true;
-                      })
-                      .map((i) => {
+                    masterItemsPagination.paginatedItems.map((i) => {
                       const mainStock = getMainWarehouseStock(i.id);
                       const isChecked = selectedItemIds.includes(i.id);
 
@@ -2117,6 +2141,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar pagination={masterItemsPagination} itemLabel="items" />
           </div>
         </div>
       )}
@@ -3052,8 +3077,9 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               };
 
               return (
+                <div className="space-y-4">
                 <div className={`grid grid-cols-1 ${activeSites.length > 1 ? '2xl:grid-cols-2' : ''} gap-4 items-start`}>
-                  {topLevelSites.map((s) => {
+                  {masterSitesPagination.paginatedItems.map((s) => {
                     const childSubs = isRegionalSiteBranch(s) ? getChildSubSites(s.id, activeSites) : [];
                     if (childSubs.length === 0) {
                       return renderSiteCard(s, false);
@@ -3109,7 +3135,14 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     );
                   })}
 
-                  {orphanSubSites.map((orphan) => renderSiteCard(orphan, true))}
+                  {masterSitesPagination.currentPage === masterSitesPagination.totalPages &&
+                    orphanSubSites.map((orphan) => renderSiteCard(orphan, true))}
+                </div>
+                <TablePaginationBar
+                  pagination={masterSitesPagination}
+                  itemLabel="branches"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800"
+                />
                 </div>
               );
             })()}
@@ -3460,7 +3493,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       </td>
                     </tr>
                   ) : (
-                    activeUsers.map((u) => {
+                    masterUsersPagination.paginatedItems.map((u) => {
                     const isAll = isUserAllSites(u);
                     const assignedSiteIds = getUserAssignedSiteIds(u, activeSites);
                     const assignedSiteObjs = isAll
@@ -3644,6 +3677,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               </tbody>
               </table>
             </div>
+            <TablePaginationBar pagination={masterUsersPagination} itemLabel="users" />
           </div>
         </div>
         </div>
@@ -4020,8 +4054,9 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 </p>
               </div>
             ) : (
+              <div className="space-y-4">
               <div className={`grid grid-cols-1 ${activeTeams.length > 1 ? '2xl:grid-cols-2' : ''} gap-4`}>
-                {activeTeams.map((t, idx) => {
+                {masterTeamsPagination.paginatedItems.map((t, idx) => {
                   const s = activeSites.find((site) => site.id === t.assignedSiteId);
                   const isChecked = selectedTeamIds.includes(t.id);
                   const hasMembers = t.members && t.members.length > 0;
@@ -4081,7 +4116,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                                 </span>
                                 <span aria-hidden="true">·</span>
                                 <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
-                                  SQ-{String(idx + 1).padStart(4, '0')}
+                                  SQ-{String(masterTeamsPagination.startIndex + idx + 1).padStart(4, '0')}
                                 </span>
                               </div>
                               <div className="text-[10px] font-semibold text-sky-700 dark:text-sky-400 leading-tight mt-0.5">
@@ -4508,6 +4543,12 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     </div>
                   );
                 })}
+              </div>
+              <TablePaginationBar
+                pagination={masterTeamsPagination}
+                itemLabel="teams"
+                className="rounded-2xl border border-slate-200 dark:border-slate-800"
+              />
               </div>
             )}
           </div>
@@ -5084,20 +5125,15 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 <p className="font-extrabold text-sm text-slate-800 dark:text-slate-200">No Clients Registered Yet</p>
                 <p className="mt-1">Use the New Client Register form on the left or inside Client Free Stock (FOC) to add your first Client / Principal.</p>
               </div>
+            ) : filteredMasterClients.length === 0 ? (
+              <div className="p-10 text-center bg-white/90 dark:bg-slate-900/90 rounded-[22px] border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-500">
+                <p className="font-extrabold text-sm text-slate-800 dark:text-slate-200">No Matching Clients Found</p>
+                <p className="mt-1">Try adjusting your search query.</p>
+              </div>
             ) : (
+              <div className="space-y-4">
               <div className={`grid grid-cols-1 ${activeClients.length > 1 ? '2xl:grid-cols-2' : ''} gap-4`}>
-                {activeClients
-                  .filter((c) => {
-                    const q = clientSearchQuery.toLowerCase();
-                    return (
-                      !q ||
-                      c.clientCode.toLowerCase().includes(q) ||
-                      c.name.toLowerCase().includes(q) ||
-                      (c.contactPerson || '').toLowerCase().includes(q) ||
-                      (c.category || '').toLowerCase().includes(q)
-                    );
-                  })
-                  .map((c) => {
+                {masterClientsPagination.paginatedItems.map((c) => {
                     const isSelected = selectedClientIds.includes(c.id);
                     const focVoucherCount = clientFreeIssues.filter(
                       (v) => !v.isDeleted && v.clientName.trim().toLowerCase() === c.name.trim().toLowerCase()
@@ -5230,6 +5266,12 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       </div>
                     );
                   })}
+              </div>
+              <TablePaginationBar
+                pagination={masterClientsPagination}
+                itemLabel="clients"
+                className="rounded-2xl border border-slate-200 dark:border-slate-800"
+              />
               </div>
             )}
           </div>

@@ -78,6 +78,7 @@ import {
   matchCountryByDialPrefix,
 } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
 import {
   getEffectiveSectionCoreLabels,
@@ -1642,6 +1643,12 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     }
     return true;
   });
+
+  const usagesPagination = usePagination(
+    filteredUsages,
+    DEFAULT_PAGE_SIZE,
+    `${projectFilter}|${teamFilter}|${sectionFilter}|${searchFilter}`
+  );
 
   // Reconcile project calculations (supports Major / Main Project family aggregation + Sub-Project breakdown)
   const reconcileProject = projects.find((p) => p.id === reconcileProjectId) || activeProjects[0];
@@ -4128,7 +4135,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                     </td>
                   </tr>
                 ) : (
-                  filteredUsages.map((usage) => {
+                  usagesPagination.paginatedItems.map((usage) => {
                     const totalInstalledQty = usage.items.reduce((s, i) => s + Number(i.quantity || 0), 0);
                     const totalWastageQty = usage.items.reduce((s, i) => s + Number(i.wastageQuantity || 0), 0);
                     const totalCombinedQty = totalInstalledQty + totalWastageQty;
@@ -4272,6 +4279,17 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
               </tbody>
             </table>
           </div>
+          <TablePaginationBar
+            currentPage={usagesPagination.currentPage}
+            totalPages={usagesPagination.totalPages}
+            totalItems={usagesPagination.totalItems}
+            startIndex={usagesPagination.startIndex}
+            endIndex={usagesPagination.endIndex}
+            pageSize={usagesPagination.pageSize}
+            onPageChange={usagesPagination.setCurrentPage}
+            onPageSizeChange={usagesPagination.setPageSize}
+            itemLabel="usage vouchers"
+          />
         </div>
       )}
 

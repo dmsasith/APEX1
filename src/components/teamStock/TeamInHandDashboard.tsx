@@ -21,6 +21,7 @@ import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { TeamInHandSummary } from '../../types';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 export const TeamInHandDashboard: React.FC = () => {
   const {
@@ -58,6 +59,12 @@ export const TeamInHandDashboard: React.FC = () => {
       );
     return matchesSite && matchesSearch;
   });
+
+  const teamsPagination = usePagination(
+    filteredSummaries,
+    DEFAULT_PAGE_SIZE,
+    `${siteFilter}|${searchQuery}`
+  );
 
   // KPI calculations (kept strictly separated between Active Assigned Site Stock and Stock to Return to Previous Sites)
   const totalAssignedCurrentSites = allTeamsInHandStock.reduce(
@@ -340,7 +347,7 @@ export const TeamInHandDashboard: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredSummaries.map((summary) => {
+                teamsPagination.paginatedItems.map((summary) => {
                   const isExpanded = expandedTeamId === summary.team.id;
                   const isTemp = summary.team.assignmentStatus === 'Temporary';
                   const prevReturnGroups = summary.previousSitesStockToReturn || [];
@@ -656,6 +663,18 @@ export const TeamInHandDashboard: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={teamsPagination.currentPage}
+          totalPages={teamsPagination.totalPages}
+          totalItems={teamsPagination.totalItems}
+          startIndex={teamsPagination.startIndex}
+          endIndex={teamsPagination.endIndex}
+          pageSize={teamsPagination.pageSize}
+          onPageChange={teamsPagination.setCurrentPage}
+          onPageSizeChange={teamsPagination.setPageSize}
+          itemLabel="crews"
+          className="no-print"
+        />
       </div>
 
       {/* Printable Modal for Single Team Report */}

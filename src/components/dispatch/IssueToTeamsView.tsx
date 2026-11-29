@@ -39,6 +39,7 @@ import {
   playScanBeep,
 } from '../../utils/barcodeUtils';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
+import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 export const IssueToTeamsView: React.FC = () => {
   const {
@@ -273,6 +274,8 @@ export const IssueToTeamsView: React.FC = () => {
     if (!isSiteRestricted) return true;
     return userHasSiteAccess(currentUser, iss.siteId, activeSites);
   });
+
+  const issuesPagination = usePagination(visibleIssues, DEFAULT_PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -775,7 +778,7 @@ export const IssueToTeamsView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                visibleIssues.map((iss) => {
+                issuesPagination.paginatedItems.map((iss) => {
                   const s = sites.find((site) => site.id === iss.siteId);
                   const t = teams.find((team) => team.id === iss.teamId);
                   const dtParts = formatDateTimeParts(iss.issueDate);
@@ -861,6 +864,17 @@ export const IssueToTeamsView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={issuesPagination.currentPage}
+          totalPages={issuesPagination.totalPages}
+          totalItems={issuesPagination.totalItems}
+          pageSize={issuesPagination.pageSize}
+          startIndex={issuesPagination.startIndex}
+          endIndex={issuesPagination.endIndex}
+          onPageChange={issuesPagination.setCurrentPage}
+          onPageSizeChange={issuesPagination.setPageSize}
+          itemLabel="issue notes"
+        />
       </div>
 
       {/* Official Issue Note Printable Modal */}

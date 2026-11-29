@@ -63,6 +63,7 @@ import { ConfirmModal } from '../common/ConfirmModal';
 import { TenantWorkspaceInspectorModal } from './TenantWorkspaceInspectorModal';
 import { TenantPackageEditModal } from './TenantPackageEditModal';
 import { TenantWorkspaceEditModal } from './TenantWorkspaceEditModal';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 export const SaasMasterAdminView: React.FC = () => {
   const {
@@ -258,6 +259,12 @@ export const SaasMasterAdminView: React.FC = () => {
     }
     return matchesSearch;
   });
+
+  const tenantsPagination = usePagination(
+    filteredTenants,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${filterStatus}`
+  );
 
   const handleExtendTrial = (tenant: Tenant) => {
     const currentExpiryMs = getSubscriptionStatusSummary(tenant.subscription).expiryMs;
@@ -1944,7 +1951,7 @@ export const SaasMasterAdminView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredTenants.map((tenant) => {
+                tenantsPagination.paginatedItems.map((tenant) => {
                   const isCurrent = tenant.id === currentTenant.id;
                   const subSummary = getSubscriptionStatusSummary(tenant.subscription);
 
@@ -2123,6 +2130,17 @@ export const SaasMasterAdminView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={tenantsPagination.currentPage}
+          totalPages={tenantsPagination.totalPages}
+          totalItems={tenantsPagination.totalItems}
+          startIndex={tenantsPagination.startIndex}
+          endIndex={tenantsPagination.endIndex}
+          pageSize={tenantsPagination.pageSize}
+          onPageChange={tenantsPagination.setCurrentPage}
+          onPageSizeChange={tenantsPagination.setPageSize}
+          itemLabel="workspaces"
+        />
       </div>
 
       {/* Tenant Workspace Inspector Modal (Isolated from Gateway) */}

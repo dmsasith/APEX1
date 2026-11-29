@@ -36,6 +36,7 @@ import { ConfirmModal } from '../common/ConfirmModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 export const MainStockView: React.FC = () => {
   const {
@@ -361,6 +362,34 @@ export const MainStockView: React.FC = () => {
   const totalRestoredUnits = useMemo(() => {
     return damagedRestorations.filter((dr) => !dr.isDeleted).reduce((sum, dr) => sum + Number(dr.quantity), 0);
   }, [damagedRestorations]);
+
+  const activeDamagedRestorations = useMemo(
+    () => damagedRestorations.filter((dr) => !dr.isDeleted),
+    [damagedRestorations]
+  );
+
+  const inventoryPagination = usePagination(
+    filteredItems,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${categoryFilter}|${itemTypeFilter}|${availabilityFilter}|${onlyAvailable}`
+  );
+  const goodReturnsPagination = usePagination(
+    filteredGoodReturns,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${returnedSiteFilter}`
+  );
+  const damagedCatalogPagination = usePagination(
+    filteredDamagedCatalog,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${categoryFilter}`
+  );
+  const damagedReturnsPagination = usePagination(
+    filteredDamagedReturns,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${returnedSiteFilter}`
+  );
+  const restorationsPagination = usePagination(activeDamagedRestorations, DEFAULT_PAGE_SIZE);
+  const historyPagination = usePagination(filteredHistory, DEFAULT_PAGE_SIZE, searchQuery);
 
   const handleOpenRestoreModal = (item: Item, damagedBalance: number) => {
     setRestoreModalItem({
@@ -1001,7 +1030,7 @@ export const MainStockView: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredItems.map((item) => {
+                  inventoryPagination.paginatedItems.map((item) => {
                     const stock = getMainWarehouseStock(item.id);
                     const isExpanded = expandedTraceItemId === item.id;
                     return (
@@ -1123,6 +1152,17 @@ export const MainStockView: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePaginationBar
+            currentPage={inventoryPagination.currentPage}
+            totalPages={inventoryPagination.totalPages}
+            totalItems={inventoryPagination.totalItems}
+            startIndex={inventoryPagination.startIndex}
+            endIndex={inventoryPagination.endIndex}
+            pageSize={inventoryPagination.pageSize}
+            onPageChange={inventoryPagination.setCurrentPage}
+            onPageSizeChange={inventoryPagination.setPageSize}
+            itemLabel="items"
+          />
         </div>
       )}
 
@@ -1217,7 +1257,7 @@ export const MainStockView: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredGoodReturns.map((br) => {
+                    goodReturnsPagination.paginatedItems.map((br) => {
                       const itm = items.find((i) => i.id === br.itemId);
                       return (
                         <tr key={br.id} className="hover:bg-slate-50/70 transition-colors">
@@ -1272,6 +1312,17 @@ export const MainStockView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar
+              currentPage={goodReturnsPagination.currentPage}
+              totalPages={goodReturnsPagination.totalPages}
+              totalItems={goodReturnsPagination.totalItems}
+              startIndex={goodReturnsPagination.startIndex}
+              endIndex={goodReturnsPagination.endIndex}
+              pageSize={goodReturnsPagination.pageSize}
+              onPageChange={goodReturnsPagination.setCurrentPage}
+              onPageSizeChange={goodReturnsPagination.setPageSize}
+              itemLabel="return slips"
+            />
           </div>
         </div>
       )}
@@ -1380,7 +1431,7 @@ export const MainStockView: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredDamagedCatalog.map((row) => (
+                    damagedCatalogPagination.paginatedItems.map((row) => (
                       <tr key={row.item.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
                           {row.item.itemCode}
@@ -1439,6 +1490,17 @@ export const MainStockView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar
+              currentPage={damagedCatalogPagination.currentPage}
+              totalPages={damagedCatalogPagination.totalPages}
+              totalItems={damagedCatalogPagination.totalItems}
+              startIndex={damagedCatalogPagination.startIndex}
+              endIndex={damagedCatalogPagination.endIndex}
+              pageSize={damagedCatalogPagination.pageSize}
+              onPageChange={damagedCatalogPagination.setCurrentPage}
+              onPageSizeChange={damagedCatalogPagination.setPageSize}
+              itemLabel="damaged items"
+            />
           </div>
 
           {/* Section 2: Chronological Damaged Returns from Sites */}
@@ -1475,7 +1537,7 @@ export const MainStockView: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredDamagedReturns.map((br) => {
+                    damagedReturnsPagination.paginatedItems.map((br) => {
                       const itm = items.find((i) => i.id === br.itemId);
                       return (
                         <tr key={br.id} className="hover:bg-slate-50/70 transition-colors">
@@ -1530,6 +1592,17 @@ export const MainStockView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar
+              currentPage={damagedReturnsPagination.currentPage}
+              totalPages={damagedReturnsPagination.totalPages}
+              totalItems={damagedReturnsPagination.totalItems}
+              startIndex={damagedReturnsPagination.startIndex}
+              endIndex={damagedReturnsPagination.endIndex}
+              pageSize={damagedReturnsPagination.pageSize}
+              onPageChange={damagedReturnsPagination.setCurrentPage}
+              onPageSizeChange={damagedReturnsPagination.setPageSize}
+              itemLabel="damaged slips"
+            />
           </div>
 
           {/* Section 3: Repaired & Restored to Main Stock Log */}
@@ -1564,9 +1637,7 @@ export const MainStockView: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    damagedRestorations
-                      .filter((dr) => !dr.isDeleted)
-                      .map((dr) => {
+                    restorationsPagination.paginatedItems.map((dr) => {
                         const itm = items.find((i) => i.id === dr.itemId);
                         return (
                           <tr key={dr.id} className="hover:bg-slate-50/70 transition-colors">
@@ -1604,6 +1675,17 @@ export const MainStockView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar
+              currentPage={restorationsPagination.currentPage}
+              totalPages={restorationsPagination.totalPages}
+              totalItems={restorationsPagination.totalItems}
+              startIndex={restorationsPagination.startIndex}
+              endIndex={restorationsPagination.endIndex}
+              pageSize={restorationsPagination.pageSize}
+              onPageChange={restorationsPagination.setCurrentPage}
+              onPageSizeChange={restorationsPagination.setPageSize}
+              itemLabel="restorations"
+            />
           </div>
         </div>
       )}
@@ -1635,7 +1717,7 @@ export const MainStockView: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredHistory.map((entry) => {
+                  historyPagination.paginatedItems.map((entry) => {
                     const itm = items.find((i) => i.id === entry.itemId);
                     const totalCost = Math.round(Number(entry.quantity) * Number(entry.unitCost));
                     return (
@@ -1737,6 +1819,17 @@ export const MainStockView: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePaginationBar
+            currentPage={historyPagination.currentPage}
+            totalPages={historyPagination.totalPages}
+            totalItems={historyPagination.totalItems}
+            startIndex={historyPagination.startIndex}
+            endIndex={historyPagination.endIndex}
+            pageSize={historyPagination.pageSize}
+            onPageChange={historyPagination.setCurrentPage}
+            onPageSizeChange={historyPagination.setPageSize}
+            itemLabel="inbound entries"
+          />
         </div>
       )}
 

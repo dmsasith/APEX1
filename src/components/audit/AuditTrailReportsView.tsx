@@ -18,6 +18,7 @@ import { formatDateTime, exportToCsv } from '../../utils/exportUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { AuditAction } from '../../types';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 export const AuditTrailReportsView: React.FC = () => {
   const { auditLogs, sites, config, clearAuditLogs, deleteAuditLog } = useStock();
@@ -57,6 +58,12 @@ export const AuditTrailReportsView: React.FC = () => {
 
     return matchesAction && matchesSite && matchesSearch;
   });
+
+  const logsPagination = usePagination(
+    filteredLogs,
+    DEFAULT_PAGE_SIZE,
+    `${filterAction}|${filterSite}|${searchQuery}`
+  );
 
   const exportAuditCsv = () => {
     const rows = filteredLogs.map((log) => ({
@@ -244,7 +251,7 @@ export const AuditTrailReportsView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((log) => (
+                logsPagination.paginatedItems.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50">
                     <td className="py-3 px-3 text-slate-600 whitespace-nowrap font-mono text-xs">
                       {formatDateTime(log.timestamp)}
@@ -298,6 +305,17 @@ export const AuditTrailReportsView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={logsPagination.currentPage}
+          totalPages={logsPagination.totalPages}
+          totalItems={logsPagination.totalItems}
+          pageSize={logsPagination.pageSize}
+          startIndex={logsPagination.startIndex}
+          endIndex={logsPagination.endIndex}
+          onPageChange={logsPagination.setCurrentPage}
+          onPageSizeChange={logsPagination.setPageSize}
+          itemLabel="audit logs"
+        />
       </div>
 
       {toastMessage && (

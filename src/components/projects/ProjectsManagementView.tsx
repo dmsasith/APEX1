@@ -73,6 +73,7 @@ import {
   getEffectiveSectionCoreLabels,
   getEffectiveSectionCustomFields,
 } from '../../utils/sectionTemplates';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 interface ProjectsManagementViewProps {
   initialTab?: 'projects' | 'sections';
@@ -706,6 +707,12 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
     return result;
   }, [activeProjects, searchQuery, siteBranchFilter, districtFilter, sectionFilter, scopeFilter, parentFilterId, branchSites, sites]);
+
+  const projectsPagination = usePagination(
+    filteredProjects,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${siteBranchFilter}|${districtFilter}|${sectionFilter}|${scopeFilter}|${parentFilterId}`
+  );
 
   // Duplicate / existing project match check in modal
   const existingMatchesInModal = useMemo(() => {
@@ -2106,7 +2113,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       </td>
                     </tr>
                   ) : (
-                    filteredProjects.map((p) => {
+                    projectsPagination.paginatedItems.map((p) => {
                       const effScope = getEffectiveScope(p);
                       const childSubs = activeProjects.filter((sp) => sp.parentProjectId === p.id);
                       const parentProj = p.parentProjectId
@@ -2468,6 +2475,17 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar
+              currentPage={projectsPagination.currentPage}
+              totalPages={projectsPagination.totalPages}
+              totalItems={projectsPagination.totalItems}
+              startIndex={projectsPagination.startIndex}
+              endIndex={projectsPagination.endIndex}
+              pageSize={projectsPagination.pageSize}
+              onPageChange={projectsPagination.setCurrentPage}
+              onPageSizeChange={projectsPagination.setPageSize}
+              itemLabel="projects"
+            />
           </div>
         </div>
       )}

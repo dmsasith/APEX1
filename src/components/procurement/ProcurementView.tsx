@@ -65,6 +65,7 @@ import { SettleReturnModal } from './SettleReturnModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 export const ProcurementView: React.FC = () => {
   const {
@@ -768,6 +769,22 @@ Email: ${tenantEmail}`;
     });
   }, [activeSupplierReturns, searchQuery, returnStatusFilter]);
 
+  const ordersPagination = usePagination(
+    filteredOrders,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${statusFilter}`
+  );
+  const returnsPagination = usePagination(
+    filteredReturns,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${returnStatusFilter}`
+  );
+  const suppliersPagination = usePagination(
+    filteredSuppliers,
+    DEFAULT_PAGE_SIZE,
+    searchQuery
+  );
+
   // Summary KPI calculations
   const totalPoValue = useMemo(
     () => activePurchaseOrders.reduce((sum, po) => sum + (po.grandTotal || 0), 0),
@@ -1213,7 +1230,7 @@ Email: ${tenantEmail}`;
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredOrders.map((po) => {
+              {ordersPagination.paginatedItems.map((po) => {
                 const isReceived = po.status === 'Received into Main Stock';
                 const isPartial = po.status === 'Partially Received';
                 const isDraft = po.status === 'Draft';
@@ -1389,6 +1406,18 @@ Email: ${tenantEmail}`;
               })}
             </div>
           )}
+          <TablePaginationBar
+            currentPage={ordersPagination.currentPage}
+            totalPages={ordersPagination.totalPages}
+            totalItems={ordersPagination.totalItems}
+            startIndex={ordersPagination.startIndex}
+            endIndex={ordersPagination.endIndex}
+            pageSize={ordersPagination.pageSize}
+            onPageChange={ordersPagination.setCurrentPage}
+            onPageSizeChange={ordersPagination.setPageSize}
+            itemLabel="purchase orders"
+            className="rounded-xl border border-slate-200"
+          />
         </div>
       )}
 
@@ -1415,7 +1444,7 @@ Email: ${tenantEmail}`;
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredReturns.map((ret) => {
+              {returnsPagination.paginatedItems.map((ret) => {
                 const totalUnits = ret.items.reduce((s, i) => s + i.quantity, 0);
                 const isDraft = ret.status === 'Draft';
                 const isDispatched = ret.status === 'Dispatched to Supplier';
@@ -1565,6 +1594,18 @@ Email: ${tenantEmail}`;
               })}
             </div>
           )}
+          <TablePaginationBar
+            currentPage={returnsPagination.currentPage}
+            totalPages={returnsPagination.totalPages}
+            totalItems={returnsPagination.totalItems}
+            startIndex={returnsPagination.startIndex}
+            endIndex={returnsPagination.endIndex}
+            pageSize={returnsPagination.pageSize}
+            onPageChange={returnsPagination.setCurrentPage}
+            onPageSizeChange={returnsPagination.setPageSize}
+            itemLabel="supplier returns"
+            className="rounded-xl border border-slate-200"
+          />
         </div>
       )}
 
@@ -1591,7 +1632,7 @@ Email: ${tenantEmail}`;
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredSuppliers.map((s) => {
+              {suppliersPagination.paginatedItems.map((s) => {
                 const supplierPoCount = activePurchaseOrders.filter((po) => po.supplierId === s.id).length;
 
                 return (
@@ -1698,6 +1739,18 @@ Email: ${tenantEmail}`;
               })}
             </div>
           )}
+          <TablePaginationBar
+            currentPage={suppliersPagination.currentPage}
+            totalPages={suppliersPagination.totalPages}
+            totalItems={suppliersPagination.totalItems}
+            startIndex={suppliersPagination.startIndex}
+            endIndex={suppliersPagination.endIndex}
+            pageSize={suppliersPagination.pageSize}
+            onPageChange={suppliersPagination.setCurrentPage}
+            onPageSizeChange={suppliersPagination.setPageSize}
+            itemLabel="suppliers"
+            className="rounded-xl border border-slate-200"
+          />
         </div>
       )}
 

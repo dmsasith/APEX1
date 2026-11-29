@@ -39,6 +39,7 @@ import {
   matchItemByScannedCode,
   playScanBeep,
 } from '../../utils/barcodeUtils';
+import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 export const BranchStockReturnView: React.FC = () => {
   const {
@@ -357,6 +358,12 @@ export const BranchStockReturnView: React.FC = () => {
     }
     return true;
   });
+
+  const branchReturnsPagination = usePagination(
+    filteredReturns,
+    DEFAULT_PAGE_SIZE,
+    `${searchFilter}|${filterBranchId}`
+  );
 
   return (
     <div className="space-y-6">
@@ -928,7 +935,7 @@ export const BranchStockReturnView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredReturns.map((ret) => {
+                branchReturnsPagination.paginatedItems.map((ret) => {
                   const itm = items.find((i) => i.id === ret.itemId);
                   const dtParts = formatDateTimeParts(ret.returnDate);
 
@@ -1007,6 +1014,17 @@ export const BranchStockReturnView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={branchReturnsPagination.currentPage}
+          totalPages={branchReturnsPagination.totalPages}
+          totalItems={branchReturnsPagination.totalItems}
+          pageSize={branchReturnsPagination.pageSize}
+          startIndex={branchReturnsPagination.startIndex}
+          endIndex={branchReturnsPagination.endIndex}
+          onPageChange={branchReturnsPagination.setCurrentPage}
+          onPageSizeChange={branchReturnsPagination.setPageSize}
+          itemLabel="branch return notes"
+        />
       </div>
 
       {/* Printable Voucher Modal */}

@@ -56,6 +56,7 @@ import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryP
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 interface NewItemRow {
   itemId: string;
@@ -877,6 +878,27 @@ export const ClientFreeIssueView: React.FC = () => {
     sites,
   ]);
 
+  const activeProjectSummaries = useMemo(
+    () => projectSummaries.filter((p) => p.items.length > 0),
+    [projectSummaries]
+  );
+
+  const projectBalancesPagination = usePagination(
+    activeProjectSummaries,
+    DEFAULT_PAGE_SIZE,
+    `${selectedProjectFilter}|${searchQuery}`
+  );
+  const vouchersPagination = usePagination(
+    filteredVouchers,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${selectedProjectFilter}|${selectedClientFilter}`
+  );
+  const clientsPagination = usePagination(
+    filteredRegisteredClients,
+    DEFAULT_PAGE_SIZE,
+    `${selectedClientFilter}|${searchQuery}`
+  );
+
   // Form Row management
   const handleItemSelect = (index: number, itemId: string) => {
     const selected = activeItems.find((i) => i.id === itemId) || items.find((i) => i.id === itemId);
@@ -1420,9 +1442,7 @@ export const ClientFreeIssueView: React.FC = () => {
                   )}
                 </div>
 
-                {projectSummaries
-                  .filter((p) => p.items.length > 0)
-                  .map(
+                {projectBalancesPagination.paginatedItems.map(
                     (
                       {
                         project,
@@ -2283,6 +2303,18 @@ export const ClientFreeIssueView: React.FC = () => {
                       );
                     }
                   )}
+                <TablePaginationBar
+                  currentPage={projectBalancesPagination.currentPage}
+                  totalPages={projectBalancesPagination.totalPages}
+                  totalItems={projectBalancesPagination.totalItems}
+                  startIndex={projectBalancesPagination.startIndex}
+                  endIndex={projectBalancesPagination.endIndex}
+                  pageSize={projectBalancesPagination.pageSize}
+                  onPageChange={projectBalancesPagination.setCurrentPage}
+                  onPageSizeChange={projectBalancesPagination.setPageSize}
+                  itemLabel="projects"
+                  className="rounded-xl border border-slate-200"
+                />
               </div>
             )}
           </div>
@@ -2315,7 +2347,7 @@ export const ClientFreeIssueView: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium">
-                    {filteredVouchers.map((v) => {
+                    {vouchersPagination.paginatedItems.map((v) => {
                       const totalUnits = v.items.reduce((acc, it) => acc + it.quantity, 0);
                       const registeredClient = activeClients.find(
                         (c) => c.name.trim().toLowerCase() === v.clientName.trim().toLowerCase()
@@ -2410,6 +2442,17 @@ export const ClientFreeIssueView: React.FC = () => {
                     })}
                   </tbody>
                 </table>
+                <TablePaginationBar
+                  currentPage={vouchersPagination.currentPage}
+                  totalPages={vouchersPagination.totalPages}
+                  totalItems={vouchersPagination.totalItems}
+                  startIndex={vouchersPagination.startIndex}
+                  endIndex={vouchersPagination.endIndex}
+                  pageSize={vouchersPagination.pageSize}
+                  onPageChange={vouchersPagination.setCurrentPage}
+                  onPageSizeChange={vouchersPagination.setPageSize}
+                  itemLabel="vouchers"
+                />
               </div>
             )}
           </div>
@@ -2461,7 +2504,7 @@ export const ClientFreeIssueView: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredRegisteredClients.map((client) => {
+                {clientsPagination.paginatedItems.map((client) => {
                   const clientVouchers = activeVouchers.filter(
                     (v) => v.clientName.trim().toLowerCase() === client.name.trim().toLowerCase()
                   );
@@ -2571,6 +2614,18 @@ export const ClientFreeIssueView: React.FC = () => {
                 })}
               </div>
             )}
+            <TablePaginationBar
+              currentPage={clientsPagination.currentPage}
+              totalPages={clientsPagination.totalPages}
+              totalItems={clientsPagination.totalItems}
+              startIndex={clientsPagination.startIndex}
+              endIndex={clientsPagination.endIndex}
+              pageSize={clientsPagination.pageSize}
+              onPageChange={clientsPagination.setCurrentPage}
+              onPageSizeChange={clientsPagination.setPageSize}
+              itemLabel="clients"
+              className="rounded-xl border border-slate-200"
+            />
           </div>
         )}
       </div>

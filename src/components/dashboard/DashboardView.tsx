@@ -18,6 +18,7 @@ import {
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { getThemeConfig } from '../../utils/themeUtils';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 interface DashboardViewProps {
   onNavigate: (tabId: string) => void;
@@ -107,6 +108,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         }
       });
     });
+
+  const lowStockPagination = usePagination(lowStockItemsList, DEFAULT_PAGE_SIZE);
 
   // Summary Metrics
   const totalMainStockUnits = activeItems.reduce(
@@ -443,9 +446,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                     </td>
                   </tr>
                 ) : (
-                  lowStockItemsList.map((alert, idx) => (
+                  lowStockPagination.paginatedItems.map((alert, idx) => (
                     <tr
-                      key={`${alert.locationName}-${alert.itemCode}-${idx}`}
+                      key={`${alert.locationName}-${alert.itemCode}-${lowStockPagination.startIndex + idx}`}
                       className="hover:bg-amber-50/40 transition-colors"
                     >
                       <td className="py-3 px-4 text-slate-700 font-medium whitespace-nowrap">
@@ -497,6 +500,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               </tbody>
             </table>
           </div>
+          <TablePaginationBar
+            currentPage={lowStockPagination.currentPage}
+            totalPages={lowStockPagination.totalPages}
+            totalItems={lowStockPagination.totalItems}
+            startIndex={lowStockPagination.startIndex}
+            endIndex={lowStockPagination.endIndex}
+            pageSize={lowStockPagination.pageSize}
+            onPageChange={lowStockPagination.setCurrentPage}
+            onPageSizeChange={lowStockPagination.setPageSize}
+            itemLabel="alerts"
+          />
         </div>
 
         {/* Right Column: Recent System Transactions */}

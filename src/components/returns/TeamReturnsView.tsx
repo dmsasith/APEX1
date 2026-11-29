@@ -37,6 +37,7 @@ import {
   playScanBeep,
 } from '../../utils/barcodeUtils';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
+import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 export const TeamReturnsView: React.FC = () => {
   const {
@@ -359,6 +360,8 @@ export const TeamReturnsView: React.FC = () => {
     if (!isSiteRestricted) return true;
     return userHasSiteAccess(currentUser, ret.siteId, activeSites);
   });
+
+  const returnsPagination = usePagination(visibleReturns, DEFAULT_PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -1069,7 +1072,7 @@ export const TeamReturnsView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                visibleReturns.map((ret) => {
+                returnsPagination.paginatedItems.map((ret) => {
                   const s = sites.find((site) => site.id === ret.siteId);
                   const t = teams.find((team) => team.id === ret.teamId);
                   const itm = items.find((i) => i.id === ret.itemId);
@@ -1149,6 +1152,17 @@ export const TeamReturnsView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={returnsPagination.currentPage}
+          totalPages={returnsPagination.totalPages}
+          totalItems={returnsPagination.totalItems}
+          pageSize={returnsPagination.pageSize}
+          startIndex={returnsPagination.startIndex}
+          endIndex={returnsPagination.endIndex}
+          onPageChange={returnsPagination.setCurrentPage}
+          onPageSizeChange={returnsPagination.setPageSize}
+          itemLabel="return vouchers"
+        />
       </div>
 
       {/* Printable Modal */}

@@ -51,6 +51,7 @@ import {
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 export const SiteInventoriesView: React.FC = () => {
   const {
@@ -841,6 +842,27 @@ export const SiteInventoriesView: React.FC = () => {
     () => activeItems.filter((i) => siteItemReconciliationMap.get(i.id)?.hasCentralFoc),
     [activeItems, siteItemReconciliationMap]
   );
+
+  const siteItemsPagination = usePagination(
+    filteredItems,
+    DEFAULT_PAGE_SIZE,
+    `${selectedSiteId}|${searchQuery}|${categoryFilter}|${stockScopeFilter}`
+  );
+  const siteFocItemsPagination = usePagination(siteFocItemsList, DEFAULT_PAGE_SIZE, selectedSiteId);
+  const siteFocRequestsPagination = usePagination(siteFocRequests, DEFAULT_PAGE_SIZE, selectedSiteId);
+  const siteFocMaterialsPagination = usePagination(siteFocMaterials, DEFAULT_PAGE_SIZE, selectedSiteId);
+  const siteUsagesPagination = usePagination(
+    filteredSiteUsages,
+    DEFAULT_PAGE_SIZE,
+    `${selectedSiteId}|${historyTeamFilter}|${historySearch}`
+  );
+  const siteDamagedCatalogPagination = usePagination(
+    filteredSiteDamagedCatalog,
+    DEFAULT_PAGE_SIZE,
+    `${selectedSiteId}|${damagedSearchQuery}`
+  );
+  const siteDamagedInboundPagination = usePagination(siteDamagedInboundRecords, DEFAULT_PAGE_SIZE, selectedSiteId);
+  const siteDamagedOutboundPagination = usePagination(siteDamagedOutboundRecords, DEFAULT_PAGE_SIZE, selectedSiteId);
 
   const exportSiteInventoryCsv = () => {
     if (!selectedSite) return;
@@ -1674,7 +1696,7 @@ export const SiteInventoriesView: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredItems.map((item) => {
+                    siteItemsPagination.paginatedItems.map((item) => {
                       const stock = getSiteItemStock(selectedSiteId, item.id);
                       const rec = siteItemReconciliationMap.get(item.id);
                       const hasCentralFoc = Boolean(rec?.hasCentralFoc);
@@ -1901,6 +1923,7 @@ export const SiteInventoriesView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar pagination={siteItemsPagination} itemLabel="items" />
           </div>
         </div>
       )}
@@ -1976,7 +1999,7 @@ export const SiteInventoriesView: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-indigo-100">
-                    {siteFocItemsList.map((itm) => {
+                    {siteFocItemsPagination.paginatedItems.map((itm) => {
                       const rec = siteItemReconciliationMap.get(itm.id)!;
                       const isExpanded = expandedFocTabTraceItemId === itm.id;
                       return (
@@ -2080,6 +2103,7 @@ export const SiteInventoriesView: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              <TablePaginationBar pagination={siteFocItemsPagination} itemLabel="FOC items" />
             </div>
           )}
 
@@ -2098,7 +2122,7 @@ export const SiteInventoriesView: React.FC = () => {
           ) : (
             <div className="space-y-4">
               {/* Approved / Accepted FOC Stock Transfer Requests */}
-              {siteFocRequests.map((req) => (
+              {siteFocRequestsPagination.paginatedItems.map((req) => (
                 <div key={req.id} className="bg-white border border-indigo-200 rounded-xl p-5 shadow-xs space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -2188,9 +2212,14 @@ export const SiteInventoriesView: React.FC = () => {
                   )}
                 </div>
               ))}
+              <TablePaginationBar
+                pagination={siteFocRequestsPagination}
+                itemLabel="FOC site transfers"
+                className="rounded-xl border border-indigo-200"
+              />
 
               {/* Initial Central FOC Vouchers Allocated to this Site */}
-              {siteFocMaterials.map((foc) => (
+              {siteFocMaterialsPagination.paginatedItems.map((foc) => (
                 <div key={foc.id} className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -2255,6 +2284,11 @@ export const SiteInventoriesView: React.FC = () => {
                   )}
                 </div>
               ))}
+              <TablePaginationBar
+                pagination={siteFocMaterialsPagination}
+                itemLabel="FOC receipts"
+                className="rounded-xl border border-slate-200"
+              />
             </div>
           )}
         </div>
@@ -2389,7 +2423,7 @@ export const SiteInventoriesView: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredSiteUsages.map((pu) => {
+              {siteUsagesPagination.paginatedItems.map((pu) => {
                 const totalRowQty = pu.items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
 
                 return (
@@ -2526,6 +2560,11 @@ export const SiteInventoriesView: React.FC = () => {
                   </div>
                 );
               })}
+              <TablePaginationBar
+                pagination={siteUsagesPagination}
+                itemLabel="usage vouchers"
+                className="rounded-xl border border-slate-200"
+              />
             </div>
           )}
         </div>
@@ -2684,7 +2723,7 @@ export const SiteInventoriesView: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredSiteDamagedCatalog.map((row) => {
+                    siteDamagedCatalogPagination.paginatedItems.map((row) => {
                       const canReturn = row.availableDamagedBalance > 0;
                       const isSel = selectedDamagedItemIds.includes(row.item.id);
                       return (
@@ -2763,6 +2802,7 @@ export const SiteInventoriesView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar pagination={siteDamagedCatalogPagination} itemLabel="damaged items" />
           </div>
 
           {/* Two-Column Voucher Ledgers: Inbound Damaged vs Outbound Upstream BRM */}
@@ -2781,7 +2821,7 @@ export const SiteInventoriesView: React.FC = () => {
                     No inbound damaged return vouchers yet.
                   </div>
                 ) : (
-                  siteDamagedInboundRecords.map((rec) => (
+                  siteDamagedInboundPagination.paginatedItems.map((rec) => (
                     <div key={rec.id} className="p-3.5 flex items-start justify-between gap-3 text-xs hover:bg-slate-50/70">
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -2810,6 +2850,7 @@ export const SiteInventoriesView: React.FC = () => {
                   ))
                 )}
               </div>
+              <TablePaginationBar pagination={siteDamagedInboundPagination} itemLabel="inbound vouchers" />
             </div>
 
             {/* Outbound Upstream Damaged BRM Dispatches */}
@@ -2826,7 +2867,7 @@ export const SiteInventoriesView: React.FC = () => {
                     No damaged stock dispatched upstream from this site yet.
                   </div>
                 ) : (
-                  siteDamagedOutboundRecords.map((br) => {
+                  siteDamagedOutboundPagination.paginatedItems.map((br) => {
                     const itmObj = items.find((i) => i.id === br.itemId);
                     return (
                       <div key={br.id} className="p-3.5 flex items-start justify-between gap-3 text-xs hover:bg-slate-50/70">
@@ -2864,6 +2905,7 @@ export const SiteInventoriesView: React.FC = () => {
                   })
                 )}
               </div>
+              <TablePaginationBar pagination={siteDamagedOutboundPagination} itemLabel="outbound dispatches" />
             </div>
           </div>
         </div>

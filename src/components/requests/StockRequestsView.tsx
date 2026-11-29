@@ -40,6 +40,7 @@ import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
+import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 
 export const StockRequestsView: React.FC = () => {
   const {
@@ -804,6 +805,25 @@ export const StockRequestsView: React.FC = () => {
     return true;
   });
 
+  const displayedRequests = visibleRequests.filter((req) => {
+    if (statusFilter === 'pending') return req.status === 'Pending Approval';
+    if (statusFilter === 'in-transit') return req.status === 'Approved / In-Transit';
+    if (statusFilter === 'accepted') return req.status === 'Accepted';
+    if (statusFilter === 'rejected') return req.status === 'Rejected';
+    return true;
+  });
+
+  const requestsPagination = usePagination(
+    displayedRequests,
+    DEFAULT_PAGE_SIZE,
+    `${statusFilter}|${requestTypeFilter}|${selectedBranchFilter}|${tableSearchQuery}`
+  );
+  const focMaterialsPagination = usePagination(
+    filteredClientFocMaterials,
+    DEFAULT_PAGE_SIZE,
+    `${selectedBranchFilter}|${tableSearchQuery}`
+  );
+
   return (
     <div className="space-y-6">
       {/* Header bar */}
@@ -920,7 +940,7 @@ export const StockRequestsView: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredClientFocMaterials.map((foc: ClientFreeIssueEntry) => (
+              {focMaterialsPagination.paginatedItems.map((foc: ClientFreeIssueEntry) => (
                 <div key={foc.id} className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2">
@@ -1002,6 +1022,18 @@ export const StockRequestsView: React.FC = () => {
                   )}
                 </div>
               ))}
+              <TablePaginationBar
+                currentPage={focMaterialsPagination.currentPage}
+                totalPages={focMaterialsPagination.totalPages}
+                totalItems={focMaterialsPagination.totalItems}
+                startIndex={focMaterialsPagination.startIndex}
+                endIndex={focMaterialsPagination.endIndex}
+                pageSize={focMaterialsPagination.pageSize}
+                onPageChange={focMaterialsPagination.setCurrentPage}
+                onPageSizeChange={focMaterialsPagination.setPageSize}
+                itemLabel="FOC shipments"
+                className="rounded-xl border border-slate-200"
+              />
             </div>
           )}
         </div>
@@ -1164,17 +1196,7 @@ export const StockRequestsView: React.FC = () => {
                 : 'All Material Transfer Requisitions'}
             </h2>
             <span className="text-xs text-slate-500 font-mono">
-              (
-              {
-                visibleRequests.filter((req) => {
-                  if (statusFilter === 'pending') return req.status === 'Pending Approval';
-                  if (statusFilter === 'in-transit') return req.status === 'Approved / In-Transit';
-                  if (statusFilter === 'accepted') return req.status === 'Accepted';
-                  if (statusFilter === 'rejected') return req.status === 'Rejected';
-                  return true;
-                }).length
-              }{' '}
-              notes)
+              ({displayedRequests.length} notes)
             </span>
           </div>
 
@@ -1214,28 +1236,14 @@ export const StockRequestsView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleRequests.filter((req) => {
-                if (statusFilter === 'pending') return req.status === 'Pending Approval';
-                if (statusFilter === 'in-transit') return req.status === 'Approved / In-Transit';
-                if (statusFilter === 'accepted') return req.status === 'Accepted';
-                if (statusFilter === 'rejected') return req.status === 'Rejected';
-                return true;
-              }).length === 0 ? (
+              {displayedRequests.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400 text-sm">
                     No stock transfer requisitions match this filter.
                   </td>
                 </tr>
               ) : (
-                visibleRequests
-                  .filter((req) => {
-                    if (statusFilter === 'pending') return req.status === 'Pending Approval';
-                    if (statusFilter === 'in-transit') return req.status === 'Approved / In-Transit';
-                    if (statusFilter === 'accepted') return req.status === 'Accepted';
-                    if (statusFilter === 'rejected') return req.status === 'Rejected';
-                    return true;
-                  })
-                  .map((req) => {
+                requestsPagination.paginatedItems.map((req) => {
                   const site = sites.find((s) => s.id === req.siteId);
                   const isSiteReceiver = isCentralAdmin || userHasSiteAccess(currentUser, req.siteId, activeSites);
                   const dtParts = formatDateTimeParts(req.requestedDate);
@@ -1538,6 +1546,17 @@ export const StockRequestsView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={requestsPagination.currentPage}
+          totalPages={requestsPagination.totalPages}
+          totalItems={requestsPagination.totalItems}
+          startIndex={requestsPagination.startIndex}
+          endIndex={requestsPagination.endIndex}
+          pageSize={requestsPagination.pageSize}
+          onPageChange={requestsPagination.setCurrentPage}
+          onPageSizeChange={requestsPagination.setPageSize}
+          itemLabel="requisitions"
+        />
       </div>
 
       {/* CREATE REQUISITION FORM MODAL */}

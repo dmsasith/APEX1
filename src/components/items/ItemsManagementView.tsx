@@ -43,6 +43,7 @@ import { BarcodeLabelModal } from '../common/BarcodeLabelModal';
 import { ItemImageUploader } from '../common/ItemImageUploader';
 import { generateUniqueBarcode, generateNextSequentialItemCode } from '../../utils/barcodeUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
+import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 interface ItemsManagementViewProps {
   initialType?: 'all' | 'Material' | 'Machinery';
@@ -172,6 +173,12 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
 
     return matchesSearch && matchesCategory && matchesType;
   });
+
+  const itemsPagination = usePagination(
+    filteredItems,
+    DEFAULT_PAGE_SIZE,
+    `${searchQuery}|${selectedCategory}|${selectedItemType}`
+  );
 
   // Handle file selection and parsing
   const handleFileProcess = async (file: File) => {
@@ -665,13 +672,14 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item, index) => {
+                itemsPagination.paginatedItems.map((item, index) => {
                   const stock = getMainWarehouseStock(item.id);
+                  const rowNumber = itemsPagination.startIndex + index + 1;
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-2.5 px-1.5 text-center font-mono text-slate-400 text-[11px]">
-                        {index + 1}
+                        {rowNumber}
                       </td>
                       <td className="py-2.5 px-2 font-mono text-slate-900">
                         <div className="flex flex-wrap items-center gap-1">
@@ -793,6 +801,17 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={itemsPagination.currentPage}
+          totalPages={itemsPagination.totalPages}
+          totalItems={itemsPagination.totalItems}
+          pageSize={itemsPagination.pageSize}
+          startIndex={itemsPagination.startIndex}
+          endIndex={itemsPagination.endIndex}
+          onPageChange={itemsPagination.setCurrentPage}
+          onPageSizeChange={itemsPagination.setPageSize}
+          itemLabel="items"
+        />
       </div>
 
       {/* Excel Import Preview & Mode Selection Modal */}

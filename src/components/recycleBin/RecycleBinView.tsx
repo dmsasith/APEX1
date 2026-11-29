@@ -17,6 +17,7 @@ import { useStock } from '../../context/StockContext';
 import { formatDateTime } from '../../utils/exportUtils';
 import { RecycleEntityType, RecycleBinItem, isSuperAdmin } from '../../types';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 export const RecycleBinView: React.FC = () => {
   const {
@@ -71,6 +72,12 @@ export const RecycleBinView: React.FC = () => {
       item.deletedBy.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesType && matchesSearch;
   });
+
+  const recyclePagination = usePagination(
+    filteredItems,
+    DEFAULT_PAGE_SIZE,
+    `${filterType}|${searchQuery}`
+  );
 
   const selectableItems = filteredItems.filter((i) => isCentralAdmin || i.type !== 'team');
 
@@ -342,7 +349,7 @@ export const RecycleBinView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item) => {
+                recyclePagination.paginatedItems.map((item) => {
                   const isChecked = selectedIds.includes(item.id);
                   const isTeamLocked = item.type === 'team' && !isCentralAdmin;
 
@@ -408,6 +415,17 @@ export const RecycleBinView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePaginationBar
+          currentPage={recyclePagination.currentPage}
+          totalPages={recyclePagination.totalPages}
+          totalItems={recyclePagination.totalItems}
+          pageSize={recyclePagination.pageSize}
+          startIndex={recyclePagination.startIndex}
+          endIndex={recyclePagination.endIndex}
+          onPageChange={recyclePagination.setCurrentPage}
+          onPageSizeChange={recyclePagination.setPageSize}
+          itemLabel="archived records"
+        />
       </div>
 
       {/* Confirmation Modal for Emptying Entire Recycle Bin */}
