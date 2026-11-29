@@ -1180,7 +1180,7 @@ export const ClientFreeIssueView: React.FC = () => {
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 -mb-10 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+        <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="space-y-2 min-w-0 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
               <Gift className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
@@ -1197,7 +1197,7 @@ export const ClientFreeIssueView: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+          <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
             <SplitActionButton
               tone="slate"
               icon={Download}

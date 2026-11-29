@@ -293,7 +293,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 -mb-10 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-5">
+        <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="space-y-1.5 min-w-0 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
               <span>Organization Hierarchy & Workforce</span>
@@ -310,9 +310,9 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+          <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
             <label
-              className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold cursor-pointer select-none transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-full border text-xs font-bold cursor-pointer select-none transition-colors ${
                 offDigitalSignature
                   ? 'bg-rose-500/20 border-rose-400 text-rose-200'
                   : 'bg-white/10 hover:bg-white/20 border-white/20 text-slate-200'
@@ -332,7 +332,6 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
               tone="ice"
               icon={FileSpreadsheet}
               onClick={handleExportCsv}
-              className="flex-1 sm:flex-initial"
             >
               Export Members (Excel)
             </SplitActionButton>
@@ -340,7 +339,6 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
               tone="emerald"
               icon={Printer}
               onClick={handlePrint}
-              className="flex-1 sm:flex-initial"
             >
               Print Directory Report
             </SplitActionButton>
@@ -348,7 +346,6 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
               tone="lime"
               icon={Download}
               onClick={handleDownloadPdf}
-              className="flex-1 sm:flex-initial"
             >
               Download PDF
             </SplitActionButton>
@@ -440,7 +437,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
         </div>
 
         {/* Horizontal Quick Branch Pills for fast navigation */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin pt-1 border-t border-slate-100">
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
           <button
             type="button"
             onClick={() => setSelectedSiteId('all')}

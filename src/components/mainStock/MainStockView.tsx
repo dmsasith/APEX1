@@ -506,7 +506,7 @@ export const MainStockView: React.FC = () => {
         <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/3 -mb-8 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-5">
+        <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="space-y-1.5 min-w-0 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
               <span>Central Depot</span>
@@ -522,7 +522,7 @@ export const MainStockView: React.FC = () => {
           </div>
 
           {isCentralAdmin ? (
-            <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+            <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
               <SplitActionButton
                 tone="emerald"
                 icon={ShoppingCart}
@@ -576,9 +576,9 @@ export const MainStockView: React.FC = () => {
       {/* Unified Enterprise Command & Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         {/* Tier 1: Tactile Mode Buttons + Search Input */}
-        <div className="px-3.5 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 bg-slate-50/80 border-b border-slate-200/90">
+        <div className="px-3.5 sm:px-5 py-3 flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 bg-slate-50/80 border-b border-slate-200/90">
           {/* Separated Mode Buttons */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 xl:pb-0">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('inventory')}
@@ -669,7 +669,7 @@ export const MainStockView: React.FC = () => {
           </div>
 
           {/* Global Search Input */}
-          <div className="relative w-full xl:w-72 2xl:w-80 shrink-0">
+          <div className="relative w-full 2xl:w-80 shrink-0">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
               type="text"
