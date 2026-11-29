@@ -141,7 +141,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           style={{ backgroundColor: theme.secondaryHex }}
         />
 
-        <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-5">
+        <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="min-w-0 space-y-1.5">
             <div className={`flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide ${theme.accentText}`}>
               <span>Enterprise Operations Overview</span>
@@ -159,7 +159,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
 
           {/* Fast Action Toolbar */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 w-full xl:w-auto justify-start xl:justify-end">
+          <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
             <button
               type="button"
               onClick={() => onNavigate('items')}

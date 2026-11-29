@@ -809,12 +809,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setSiteIdentifier('');
       setProjectTypeId(candidateMain?.projectTypeId ?? targetSec);
       setReferenceNo(candidateMain?.referenceNo || `REF-${String(activeProjects.length + 1).padStart(4, '0')}`);
-      setDistrict(
-        chosenBranchId === 'ALL_AREAS'
-          ? 'ALL AREAS'
-          : autoSub.districtName || chosenBranchObj?.location || chosenBranchObj?.name || ''
-      );
-      setSubArea(chosenBranchObj?.name || '');
+      setDistrict('');
+      setSubArea('');
       setNcNumber('');
       setOntSerialNo('');
       setCustomerAddress('');
@@ -835,7 +831,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setExchangeArea('');
       setProjectTypeId(targetSec);
       setReferenceNo(nextMain.referenceNo);
-      setDistrict('ALL AREAS');
+      setDistrict('');
       setSubArea('');
     } else {
       const nextInd = getNextIndividualProjectSeq();
@@ -852,7 +848,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setExchangeArea('');
       setProjectTypeId(targetSec);
       setReferenceNo(nextInd.referenceNo);
-      setDistrict('ALL AREAS');
+      setDistrict('');
       setSubArea('');
     }
 
@@ -1025,6 +1021,18 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     if (effectiveProjectId !== projectId) setProjectId(effectiveProjectId);
     if (effectiveProjectName !== projectName) setProjectName(effectiveProjectName);
 
+    const requiresDistrictAndSubArea = !isNcMode && projectScope === 'individual';
+    if (requiresDistrictAndSubArea) {
+      if (!district.trim()) {
+        setFormError('District is required.');
+        return;
+      }
+      if (!subArea.trim()) {
+        setFormError('Sub Area is required.');
+        return;
+      }
+    }
+
     if (customerPhone.trim()) {
       const mobileCheck = analyzeCountryPhone(customerPhone, {
         tenantCountry: phoneCountry || currentTenant?.country,
@@ -1074,10 +1082,13 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         projectTypeId: projectTypeId || undefined,
         projectTypeName: pTypeName || undefined,
         referenceNo: referenceNo.trim(),
-        district:
-          district.trim() ||
-          (isAllAreasBranch ? 'ALL AREAS' : selectedBranchObj?.location || selectedBranchObj?.name || ''),
-        subArea: subArea.trim() || (selectedBranchObj?.name || ''),
+        district: requiresDistrictAndSubArea
+          ? district.trim()
+          : district.trim() ||
+            (isAllAreasBranch ? 'ALL AREAS' : selectedBranchObj?.location || selectedBranchObj?.name || ''),
+        subArea: requiresDistrictAndSubArea
+          ? subArea.trim()
+          : subArea.trim() || (selectedBranchObj?.name || ''),
         customFieldValues: finalCustomFieldValues,
       });
 
@@ -1112,10 +1123,13 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         projectTypeId: projectTypeId || undefined,
         projectTypeName: pTypeName || undefined,
         referenceNo: referenceNo.trim(),
-        district:
-          district.trim() ||
-          (isAllAreasBranch ? 'ALL AREAS' : selectedBranchObj?.location || selectedBranchObj?.name || ''),
-        subArea: subArea.trim() || (selectedBranchObj?.name || ''),
+        district: requiresDistrictAndSubArea
+          ? district.trim()
+          : district.trim() ||
+            (isAllAreasBranch ? 'ALL AREAS' : selectedBranchObj?.location || selectedBranchObj?.name || ''),
+        subArea: requiresDistrictAndSubArea
+          ? subArea.trim()
+          : subArea.trim() || (selectedBranchObj?.name || ''),
         customFieldValues: finalCustomFieldValues,
         status: 'Active',
       });
@@ -1613,9 +1627,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 -mb-10 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-5">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase">
+        <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
+          <div className="space-y-1.5 min-w-0 max-w-2xl">
+            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
               <span>Infrastructure Projects</span>
               <span aria-hidden="true" className="text-emerald-400/50">·</span>
               <span className="text-emerald-200">Main Projects, Sub-Projects & Standalone Registry</span>
@@ -1629,7 +1643,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full 2xl:w-auto 2xl:justify-end">
             <button
               type="button"
               onClick={handleDownloadSampleCsv}
@@ -2832,7 +2846,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         setProjectId(nextMain.projectId);
                         setReferenceNo(nextMain.referenceNo);
                         setAssignedSiteId('ALL_AREAS');
-                        setDistrict('ALL AREAS');
+                        setDistrict('');
                         setSubArea('');
                       }
                     }}
@@ -2858,7 +2872,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       setProjectScope('sub');
                       if (!editingProject) {
                         setAssignedSiteId('ALL_AREAS');
-                        setDistrict('ALL AREAS');
+                        setDistrict('');
                         setSubArea('');
                         if (!parentProjectId) {
                           const subCount = activeProjects.filter((p) => getEffectiveScope(p) === 'sub').length;
@@ -2894,7 +2908,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         setProjectId(nextInd.projectId);
                         setReferenceNo(nextInd.referenceNo);
                         setAssignedSiteId('ALL_AREAS');
-                        setDistrict('ALL AREAS');
+                        setDistrict('');
                         setSubArea('');
                       }
                     }}
@@ -3003,15 +3017,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       const nextId = e.target.value;
                       setAssignedSiteId(nextId);
                       if (nextId === 'ALL_AREAS') {
-                        if (!district.trim() || branchSites.some((b) => b.name === district || b.location === district)) {
-                          setDistrict('ALL AREAS');
-                        }
                         return;
                       }
                       const chosenSite = branchSites.find((b) => b.id === nextId);
                       if (chosenSite) {
-                        setDistrict(chosenSite.location || chosenSite.name);
-                        setSubArea(chosenSite.name);
                         // If registering a Sub-Project, auto-update Sub-Project ID & Sub-Project Name to match the selected Site Area!
                         if (projectScope === 'sub' && !editingProject) {
                           const parentObj = activeProjects.find((p) => p.id === parentProjectId);
@@ -3212,9 +3221,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">District</label>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">District *</label>
                         <input
                           type="text"
+                          required
                           value={district}
                           onChange={(e) => setDistrict(e.target.value)}
                           placeholder="e.g. Colombo, Kandy, Galle"
@@ -3223,9 +3233,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Sub Area</label>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Sub Area *</label>
                         <input
                           type="text"
+                          required
                           value={subArea}
                           onChange={(e) => setSubArea(e.target.value)}
                           placeholder="e.g. Kollupitiya, Sector 4"

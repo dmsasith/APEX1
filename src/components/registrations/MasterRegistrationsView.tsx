@@ -1445,9 +1445,9 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
         <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full bg-emerald-500/5 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/3 -mb-8 w-64 h-64 rounded-full bg-indigo-500/5 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-bold tracking-wider uppercase">
+        <div className="relative z-10 flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-5">
+          <div className="space-y-1.5 min-w-0 max-w-2xl">
+            <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-bold tracking-wider uppercase">
               <Database className="w-3 h-3 text-emerald-400" />
               <span>System Master Registry</span>
             </div>
@@ -1460,7 +1460,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           </div>
 
           {/* High-End Segmented Control Bar */}
-          <div className="bg-slate-950/60 p-1.5 rounded-2xl border border-slate-800 backdrop-blur-md shrink-0 flex flex-wrap sm:flex-nowrap gap-1">
+          <div className="bg-slate-950/60 p-1.5 rounded-2xl border border-slate-800 backdrop-blur-md w-full 2xl:w-auto flex flex-wrap gap-1">
             <button
               onClick={() => setActiveTab('items')}
               className={`px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
