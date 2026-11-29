@@ -25,7 +25,6 @@ import {
   UserCheck,
   ChevronDown,
   ChevronUp,
-  Plus,
   Trash2,
   ArrowRight,
   ArrowDown,
@@ -50,11 +49,16 @@ import {
 } from '../../types';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
-import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 
-export const SiteInventoriesView: React.FC = () => {
+interface SiteInventoriesViewProps {
+  onNavigateToIssueSubSites?: (sourceSiteId: string) => void;
+}
+
+export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
+  onNavigateToIssueSubSites,
+}) => {
   const {
     sites,
     activeSites,
@@ -66,7 +70,6 @@ export const SiteInventoriesView: React.FC = () => {
     currentUser,
     stockRequests,
     acceptStockRequest,
-    issueStockToSubSite,
     returnMultipleStockFromBranchToMain,
     projectUsages,
     teams,
@@ -413,54 +416,12 @@ export const SiteInventoriesView: React.FC = () => {
   const [receivedItems, setReceivedItems] = useState<Array<{ itemId: string; receivedQty: number | '' }>>([]);
   const [receivingNotes, setReceivingNotes] = useState('');
 
-  // Regional Branch -> Direct Issue to Sub-Site Modal State
-  const [showIssueToSubSiteModal, setShowIssueToSubSiteModal] = useState(false);
-  const [subSiteIssueTargetId, setSubSiteIssueTargetId] = useState('');
-  const [subSiteIssueRows, setSubSiteIssueRows] = useState<Array<{ itemId: string; quantity: number | '' }>>([]);
-  const [subSiteIssuePurpose, setSubSiteIssuePurpose] = useState('');
-  const [subSiteIssueAutoAccept, setSubSiteIssueAutoAccept] = useState(true);
-  const [subSiteIssueError, setSubSiteIssueError] = useState('');
-
-  const handleOpenIssueToSubSiteModal = () => {
+  const handleOpenIssueToSubSitesView = () => {
     if (!selectedSite || selectedSiteSubSites.length === 0) return;
-    setSubSiteIssueTargetId(selectedSiteSubSites[0].id);
-    const firstAvail =
-      activeItems.find((i) => getSiteItemStock(selectedSite.id, i.id).availableBalance > 0) || activeItems[0];
-    setSubSiteIssueRows(firstAvail ? [{ itemId: firstAvail.id, quantity: 1 }] : []);
-    setSubSiteIssuePurpose('');
-    setSubSiteIssueAutoAccept(true);
-    setSubSiteIssueError('');
-    setShowIssueToSubSiteModal(true);
-  };
-
-  const handleSubmitIssueToSubSite = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSite) return;
-    setSubSiteIssueError('');
-    try {
-      const normalizedRows = subSiteIssueRows.map((r) => ({
-        itemId: r.itemId,
-        quantity: Number(r.quantity || 0),
-      }));
-      if (normalizedRows.some((r) => !r.itemId || r.quantity <= 0)) {
-        setSubSiteIssueError('Please enter a valid quantity greater than zero for every item.');
-        return;
-      }
-      const req = issueStockToSubSite({
-        sourceSiteId: selectedSite.id,
-        subSiteId: subSiteIssueTargetId,
-        items: normalizedRows,
-        purpose: subSiteIssuePurpose,
-        autoAccept: subSiteIssueAutoAccept,
-      });
-      const destSub = selectedSiteSubSites.find((s) => s.id === subSiteIssueTargetId);
-      setShowIssueToSubSiteModal(false);
-      setToastMessage(
-        `Issued ${req.requestNoteNumber} from ${selectedSite.name} to Sub-Site ${destSub?.name || ''} (${req.status}).`
-      );
-      setTimeout(() => setToastMessage(null), 5000);
-    } catch (err: any) {
-      setSubSiteIssueError(err?.message || 'Could not issue stock to Sub-Site.');
+    if (onNavigateToIssueSubSites) {
+      onNavigateToIssueSubSites(selectedSite.id);
+    } else {
+      window.dispatchEvent(new CustomEvent('app-navigate', { detail: 'issue-sub-sites' }));
     }
   };
 
@@ -1348,14 +1309,15 @@ export const SiteInventoriesView: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {selectedSiteSubSites.length > 0 && (
-              <button
+              <SplitActionButton
                 type="button"
-                onClick={handleOpenIssueToSubSiteModal}
-                className="px-3.5 py-2 bg-sky-700 hover:bg-sky-600 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                tone="sky"
+                size="md"
+                icon={Send}
+                onClick={handleOpenIssueToSubSitesView}
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>Issue Stock to Sub-Site ({selectedSiteSubSites.length})</span>
-              </button>
+                Issue Stock to Sub-Site ({selectedSiteSubSites.length})
+              </SplitActionButton>
             )}
             {siteCentralFocItemsCount > 0 && (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-900 border border-indigo-300 font-bold">
@@ -3059,195 +3021,6 @@ export const SiteInventoriesView: React.FC = () => {
             };
           })}
         />
-      )}
-      {/* Direct Issue Stock to Child Sub-Site Modal */}
-      {showIssueToSubSiteModal && selectedSite && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 border border-slate-200 my-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-sky-700 text-white flex items-center justify-center shrink-0">
-                  <Send className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-slate-900">
-                    Issue Stock from {selectedSite.name} to Sub-Site Branch
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Transfer materials directly from this Regional Branch&apos;s available yard stock to a child Sub-Site.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowIssueToSubSiteModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {subSiteIssueError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{subSiteIssueError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmitIssueToSubSite} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wide">
-                    Destination Sub-Site Branch *
-                  </label>
-                  <select
-                    value={subSiteIssueTargetId}
-                    onChange={(e) => setSubSiteIssueTargetId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 bg-white focus:ring-2 focus:ring-sky-600 focus:outline-none"
-                    required
-                  >
-                    {selectedSiteSubSites.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        ↳ {sub.name} ({sub.location || 'Sub-Site'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wide">
-                    Purpose / Transfer Reference
-                  </label>
-                  <input
-                    type="text"
-                    value={subSiteIssuePurpose}
-                    onChange={(e) => setSubSiteIssuePurpose(e.target.value)}
-                    placeholder={`e.g. Sub-site stock allocation from ${selectedSite.name}`}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-sky-600 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                    Items to Issue from {selectedSite.name} Yard
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextItm =
-                        activeItems.find(
-                          (i) =>
-                            getSiteItemStock(selectedSite.id, i.id).availableBalance > 0 &&
-                            !subSiteIssueRows.some((r) => r.itemId === i.id)
-                        ) || activeItems[0];
-                      if (nextItm) {
-                        setSubSiteIssueRows((prev) => [...prev, { itemId: nextItm.id, quantity: 1 }]);
-                      }
-                    }}
-                    className="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Item</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
-                  {subSiteIssueRows.map((row, idx) => {
-                    const parentBal = row.itemId
-                      ? getSiteItemStock(selectedSite.id, row.itemId).availableBalance
-                      : 0;
-                    const itmObj = items.find((i) => i.id === row.itemId);
-                    return (
-                      <div
-                        key={idx}
-                        className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center gap-3"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <SearchableItemSelect
-                            selectedItemId={row.itemId}
-                            onSelectItem={(selected) =>
-                              setSubSiteIssueRows((prev) =>
-                                prev.map((r, i) => (i === idx ? { ...r, itemId: selected.id } : r))
-                              )
-                            }
-                            siteId={selectedSite.id}
-                            onlyAvailableStock={true}
-                            showStockBadge={true}
-                          />
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <div className="text-right">
-                            <div className="text-[10px] font-bold text-slate-500">
-                              Avl: <span className="font-mono text-slate-900">{formatNumber(parentBal)} {itmObj?.unit}</span>
-                            </div>
-                            <input
-                              type="number"
-                              min="0.01"
-                              max={parentBal > 0 ? parentBal : undefined}
-                              step="any"
-                              value={row.quantity}
-                              onChange={(e) => {
-                                const val = e.target.value === '' ? '' : Number(e.target.value);
-                                setSubSiteIssueRows((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, quantity: val } : r))
-                                );
-                              }}
-                              placeholder="0"
-                              className="w-24 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-right bg-white focus:ring-2 focus:ring-sky-600 focus:outline-none"
-                              required
-                            />
-                          </div>
-                          {subSiteIssueRows.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSubSiteIssueRows((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-950 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={subSiteIssueAutoAccept}
-                  onChange={(e) => setSubSiteIssueAutoAccept(e.target.checked)}
-                  className="rounded border-sky-400 text-sky-700 focus:ring-sky-600"
-                />
-                <span>
-                  <strong>Immediate Receive into Sub-Site Yard</strong> (uncheck to mark shipment as In-Transit for Sub-Site gate verification)
-                </span>
-              </label>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowIssueToSubSiteModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Confirm &amp; Issue to Sub-Site</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
       {/* Upstream Damaged Return Modal (Sub-Site -> Parent Regional OR Regional -> Central HQ) */}
       {showDamagedReturnModal && selectedSite && (

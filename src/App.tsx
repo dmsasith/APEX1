@@ -27,6 +27,7 @@ import {
   FileText,
   Award,
   Trash2,
+  GitBranch,
 } from 'lucide-react';
 import { StockProvider } from './context/StockContext';
 import { Header } from './components/Header';
@@ -37,6 +38,7 @@ import { ClientFreeIssueView } from './components/mainStock/ClientFreeIssueView'
 import { MasterRegistrationsView } from './components/registrations/MasterRegistrationsView';
 import { StockRequestsView } from './components/requests/StockRequestsView';
 import { IssueToTeamsView } from './components/dispatch/IssueToTeamsView';
+import { IssueToSubSitesView } from './components/dispatch/IssueToSubSitesView';
 import { TeamReturnsView } from './components/returns/TeamReturnsView';
 import { BranchStockReturnView } from './components/returns/BranchStockReturnView';
 import { TeamInHandDashboard } from './components/teamStock/TeamInHandDashboard';
@@ -65,6 +67,7 @@ import { verifyPaymentsLkSubscription } from './utils/paymentsLkClient';
 
 function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void } = {}) {
   const [currentTab, setCurrentTab] = useState('dashboard');
+  const [subSiteIssueSourceSiteId, setSubSiteIssueSourceSiteId] = useState<string>('');
   const [showMobileGlassMenu, setShowMobileGlassMenu] = useState(false);
   const [paymentToast, setPaymentToast] = useState<{ type: 'success' | 'info' | 'warn'; text: string } | null>(null);
   const { config, currentUser, currentTenant, updateTenantSubscription, pendingRequestsCount } = useStock();
@@ -177,6 +180,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     { id: 'items', label: 'Items & Catalog', icon: FileSpreadsheet },
     { id: 'requests', label: '2. Site Requests', icon: ArrowRightLeft },
     { id: 'site-stock', label: 'Branch Stock', icon: Building2 },
+    { id: 'issue-sub-sites', label: 'Issue to Sub-Sites', icon: GitBranch },
     { id: 'branch-directory', label: 'Branch Staff & Teams', icon: IdCard },
     { id: 'dispatch', label: '3. Issue to Teams', icon: Send },
     { id: 'team-stock', label: 'Team In-Hand', icon: Users2 },
@@ -205,6 +209,12 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
 
   const handleSelectTab = useCallback((tab: string) => {
     setCurrentTab(tab);
+  }, []);
+
+  const handleNavigateToIssueSubSites = useCallback((sourceSiteId: string) => {
+    setSubSiteIssueSourceSiteId(sourceSiteId);
+    setCurrentTab('issue-sub-sites');
+    setShowMobileGlassMenu(false);
   }, []);
 
   const handleOpenPendingRequests = useCallback(() => {
@@ -255,6 +265,8 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         return <StockRequestsView />;
       case 'dispatch':
         return <IssueToTeamsView />;
+      case 'issue-sub-sites':
+        return <IssueToSubSitesView initialSourceSiteId={subSiteIssueSourceSiteId} />;
       case 'returns':
         return <TeamReturnsView />;
       case 'branch-returns':
@@ -262,7 +274,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       case 'team-stock':
         return <TeamInHandDashboard />;
       case 'site-stock':
-        return <SiteInventoriesView />;
+        return <SiteInventoriesView onNavigateToIssueSubSites={handleNavigateToIssueSubSites} />;
       case 'branch-directory':
       case 'branch-staff-teams':
         return <BranchDirectoryView onNavigate={handleSelectTab} />;

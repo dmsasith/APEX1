@@ -22,6 +22,7 @@ import {
   Compass,
   IdCard,
   Gift,
+  GitBranch,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
 import { getThemeConfig } from '../utils/themeUtils';
@@ -104,6 +105,11 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
           id: 'site-stock',
           label: 'Site Branch Stock',
           icon: Building2,
+        },
+        {
+          id: 'issue-sub-sites',
+          label: 'Issue to Sub-Sites',
+          icon: GitBranch,
         },
         {
           id: 'dispatch',
