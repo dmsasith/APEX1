@@ -2517,28 +2517,20 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   Load ready-to-use industry section templates across all <strong>11 Utility &amp; Specialty Contracting Trades</strong> (Telecom, Water, Electric, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire &amp; Civil/Road) — and add your own custom fields with <strong>+ Add Field</strong>.
                 </p>
               </div>
-              <button
-                type="button"
+              <SplitActionButton
+                tone="emerald"
+                icon={Plus}
                 onClick={() => handleOpenAddSectionModal('standard')}
-                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer shrink-0"
+                className="shrink-0"
               >
-                <Plus className="w-4 h-4" />
-                <span>+ Create New Section / Load Template</span>
-              </button>
+                Create New Section / Load Template
+              </SplitActionButton>
             </div>
 
             {/* 1-Click International Section Template Loaders */}
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                  Ready-Made Project Templates (Click Any Industry to Add):
-                </span>
-                <span className="text-[11px] font-bold text-emerald-700">
-                  All 11 trades are also available in the dropdown
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {CORE_UTILITY_PRESET_KEYS.map((presetKey) => {
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4">
+              {(() => {
+                const renderPresetQuickCard = (presetKey: SectionIndustryPreset) => {
                   const meta = INDUSTRY_SECTION_PRESETS[presetKey];
                   const theme = SECTION_PRESET_THEMES[presetKey];
                   const QuickIcon = theme.icon;
@@ -2547,54 +2539,51 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       key={presetKey}
                       type="button"
                       onClick={() => handleOpenAddSectionModal(presetKey)}
-                      className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between gap-2 shadow-2xs ${theme.quickBtn}`}
+                      className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between gap-2.5 shadow-2xs hover:shadow-md ${theme.quickBtn}`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${theme.unselectedIcon}`}>
-                            <QuickIcon className="w-3.5 h-3.5" />
-                          </span>
-                          <span className="text-xs font-extrabold leading-snug">{meta.defaultSectionName}</span>
-                        </div>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${theme.unselectedIcon}`}>
+                          <QuickIcon className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="text-xs font-extrabold leading-snug pt-0.5">{meta.defaultSectionName}</span>
                       </div>
-                      <div className="flex items-center justify-between gap-1 text-[11px] opacity-85">
-                        <span>6 Core + {meta.defaultCustomFields.length} Fields</span>
-                        <span className="px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-bold border border-black/10 shrink-0">
+                      <div className="flex items-center justify-between gap-2 text-[11px] opacity-85 pt-1 border-t border-black/5">
+                        <span className="font-medium">6 Core + {meta.defaultCustomFields.length} Fields</span>
+                        <span className="px-1.5 py-0.5 rounded-md bg-white/85 text-[10px] font-mono font-bold border border-black/10 shrink-0">
                           {meta.defaultCode}
                         </span>
                       </div>
                     </button>
                   );
-                })}
-              </div>
+                };
 
-              {/* More Contracting Trades Quick-Load */}
-              <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
-                <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                  More Contracting Trades (Click Any to Add):
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {SPECIALTY_TRADE_PRESET_KEYS.map((presetKey) => {
-                    const meta = INDUSTRY_SECTION_PRESETS[presetKey];
-                    const theme = SECTION_PRESET_THEMES[presetKey];
-                    const TradeIcon = theme.icon;
-                    return (
-                      <button
-                        key={presetKey}
-                        type="button"
-                        onClick={() => handleOpenAddSectionModal(presetKey)}
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer shadow-2xs ${theme.quickBtn}`}
-                      >
-                        <TradeIcon className="w-3.5 h-3.5 shrink-0" />
-                        <span>{meta.defaultSectionName}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-mono font-bold border border-black/10">
-                          {meta.defaultCode}
+                return (
+                  <>
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                          Utility &amp; Energy Industries (Click Any to Add):
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                        <span className="text-[11px] font-bold text-emerald-700">
+                          All 11 industries available
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {CORE_UTILITY_PRESET_KEYS.map(renderPresetQuickCard)}
+                      </div>
+                    </div>
+
+                    <div className="pt-3.5 border-t border-slate-200/90 space-y-2.5">
+                      <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                        Building, Interior &amp; Civil Industries (Click Any to Add):
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {SPECIALTY_TRADE_PRESET_KEYS.map(renderPresetQuickCard)}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
