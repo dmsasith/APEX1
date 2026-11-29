@@ -953,6 +953,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     e.preventDefault();
     setFormError('');
 
+    if (!projectTypeId) {
+      setFormError('Please select a Project Section / Type first before filling or saving project details.');
+      return;
+    }
+
     const selectedTypeObj = activeProjectTypes.find((pt) => pt.id === projectTypeId);
     const pTypeName = selectedTypeObj ? selectedTypeObj.name : '';
     const isNcMode = isTelecomNewConnectionSection(selectedTypeObj, editingProject?.projectTypeName);
@@ -2761,13 +2766,30 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             )}
 
             <form onSubmit={handleSaveProject} className="space-y-4">
-              {/* PROJECT SECTION / TYPE SELECTOR AT TOP */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-emerald-700" />
-                    <span>Project Section / Type *</span>
-                  </label>
+              {/* STEP 1: PROMINENT PROJECT SECTION / TYPE SELECTOR AT TOP */}
+              <div
+                className={`p-4 rounded-xl space-y-2.5 transition-all ${
+                  !projectTypeId
+                    ? 'bg-gradient-to-r from-emerald-50 via-teal-50/80 to-white border-2 border-emerald-500 shadow-md ring-2 ring-emerald-500/20'
+                    : 'bg-emerald-50/50 border-2 border-emerald-300'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                        !projectTypeId
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'bg-emerald-700 text-white'
+                      }`}
+                    >
+                      {!projectTypeId ? 'Step 1 · Select First' : '✓ Step 1 · Section Selected'}
+                    </span>
+                    <label className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <Layers className="w-4 h-4 text-emerald-700" />
+                      <span>Project Section / Type *</span>
+                    </label>
+                  </div>
                   <div className="flex items-center gap-3">
                     {selectedModalSection && (
                       <button
@@ -2794,12 +2816,23 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   </div>
                 </div>
                 <select
+                  required
                   value={projectTypeId}
                   onChange={(e) => {
+                    const prevSecId = projectTypeId;
                     const nextSecId = e.target.value;
                     setProjectTypeId(nextSecId);
-                    if (projectScope === 'sub') {
-                      const nextSecObj = activeProjectTypes.find((pt) => pt.id === nextSecId);
+                    const nextSecObj = activeProjectTypes.find((pt) => pt.id === nextSecId);
+                    if (!editingProject && !prevSecId && nextSecObj && isTelecomNewConnectionSection(nextSecObj)) {
+                      setProjectScope('main');
+                      const nextMain = getNextMainProjectSeq();
+                      setParentProjectId('');
+                      setProjectId(nextMain.projectId);
+                      setReferenceNo(nextMain.referenceNo);
+                      setAssignedSiteId('ALL_AREAS');
+                      setDistrict('');
+                      setSubArea('');
+                    } else if (projectScope === 'sub') {
                       const matchingMain = activeProjects.find((p) => {
                         if (p.parentProjectId || p.projectScope === 'sub') return false;
                         if (p.ncNumber && getEffectiveScope(p) !== 'main') return false;
@@ -2814,21 +2847,40 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       setParentProjectId(matchingMain?.id || '');
                     }
                   }}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+                  className={`w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none cursor-pointer transition-all ${
+                    !projectTypeId
+                      ? 'border-2 border-emerald-500 text-emerald-950 shadow-xs'
+                      : 'border border-emerald-400 text-slate-900'
+                  }`}
                 >
-                  <option value="">General Project (No specific section)</option>
+                  <option value="">-- Select Section --</option>
                   {activeProjectTypes.map((pt) => (
                     <option key={pt.id} value={pt.id}>
                       {pt.name} {pt.code ? `(${pt.code})` : ''}
                     </option>
                   ))}
                 </select>
+                {!projectTypeId && (
+                  <p className="text-[11px] font-semibold text-emerald-900 flex items-center gap-1.5">
+                    <span>
+                      {activeProjectTypes.length === 0
+                        ? 'No sections found yet — click "+ Add New Section" above to create a section first.'
+                        : 'Select a Project Section first above, then fill in the remaining project details below.'}
+                    </span>
+                  </p>
+                )}
               </div>
 
-              {/* STEP 1: SELECT PROJECT STRUCTURE TYPE (AVAILABLE FOR BOTH NEW CONNECTIONS & STANDARD PROJECTS) */}
+              <div
+                aria-disabled={!projectTypeId}
+                className={`space-y-4 transition-opacity ${
+                  !projectTypeId ? 'opacity-45 pointer-events-none select-none' : ''
+                }`}
+              >
+              {/* STEP 2: SELECT PROJECT STRUCTURE TYPE (AVAILABLE FOR BOTH NEW CONNECTIONS & STANDARD PROJECTS) */}
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
                 <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  1. Select Project Structure Type *
+                  2. Select Project Structure Type *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
@@ -3243,6 +3295,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                 )}
               </>
 
+              </div>
+
               <div className="flex justify-end gap-2 pt-4 border-t border-slate-200">
                 <button
                   type="button"
@@ -3255,6 +3309,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   type="submit"
                   tone="emerald"
                   icon={CheckCircle2}
+                  disabled={!projectTypeId}
                 >
                   {editingProject
                     ? 'Save Changes'
