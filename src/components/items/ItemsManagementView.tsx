@@ -33,6 +33,9 @@ import { formatNumber, formatDate } from '../../utils/exportUtils';
 import {
   isMachineryItem,
   getItemClassification,
+  INDUSTRY_ITEM_CATEGORIES,
+  GENERAL_MATERIAL_CATEGORIES,
+  STANDARD_MATERIAL_CATEGORIES,
   STANDARD_MACHINERY_CATEGORIES,
   STANDARD_MACHINERY_UNITS,
   STANDARD_MATERIAL_UNITS,
@@ -96,13 +99,45 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   const [newItemCode, setNewItemCode] = useState(() => generateNextSequentialItemCode(items, 'Material'));
   const [newItemBarcode, setNewItemBarcode] = useState('');
   const [newItemName, setNewItemName] = useState('');
-  const [newItemCategory, setNewItemCategory] = useState('Assembly Units (Manholes & Handholes)');
+  const [newItemCategory, setNewItemCategory] = useState<string>(INDUSTRY_ITEM_CATEGORIES[0]);
   const [newItemUnit, setNewItemUnit] = useState('Pcs');
   const [newItemPrice, setNewItemPrice] = useState<number | ''>(150);
   const [newItemThreshold, setNewItemThreshold] = useState<number | ''>(config.defaultLowStockThreshold);
   const [newItemDesc, setNewItemDesc] = useState('');
   const [newItemImageUrl, setNewItemImageUrl] = useState<string | undefined>(undefined);
   const [newItemImageSizeKb, setNewItemImageSizeKb] = useState<number | undefined>(undefined);
+
+  // Custom Material Categories (+ Add New)
+  const [customMaterialCategories, setCustomMaterialCategories] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('custom_material_categories');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showCreateAddCategory, setShowCreateAddCategory] = useState(false);
+  const [createCustomCategoryInput, setCreateCustomCategoryInput] = useState('');
+  const [showEditAddCategory, setShowEditAddCategory] = useState(false);
+  const [editCustomCategoryInput, setEditCustomCategoryInput] = useState('');
+
+  const customAndCatalogMaterialCategories = Array.from(
+    new Set([
+      ...customMaterialCategories,
+      ...activeItems
+        .filter((i) => !isMachineryItem(i) && i.category)
+        .map((i) => i.category.trim()),
+    ])
+  ).filter(
+    (c) =>
+      c &&
+      !STANDARD_MATERIAL_CATEGORIES.some((std) => std.toLowerCase() === c.toLowerCase()) &&
+      !STANDARD_MACHINERY_CATEGORIES.some((m) => m.toLowerCase() === c.toLowerCase())
+  );
+
+  const allMaterialCategories = Array.from(
+    new Set([...STANDARD_MATERIAL_CATEGORIES, ...customAndCatalogMaterialCategories])
+  );
 
   // Edit Item Modal
   const [editingItem, setEditingItem] = useState<
@@ -111,6 +146,31 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
       lowStockThreshold: number | '';
     }) | null
   >(null);
+
+  const handleSaveNewMaterialCategory = (mode: 'create' | 'edit') => {
+    const trimmed = (mode === 'create' ? createCustomCategoryInput : editCustomCategoryInput).trim();
+    if (!trimmed) return;
+    const existing = allMaterialCategories.find((c) => c.toLowerCase() === trimmed.toLowerCase());
+    const chosen = existing || trimmed;
+    if (!existing) {
+      const updated = [...customMaterialCategories, trimmed];
+      setCustomMaterialCategories(updated);
+      try {
+        localStorage.setItem('custom_material_categories', JSON.stringify(updated));
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    if (mode === 'create') {
+      setNewItemCategory(chosen);
+      setCreateCustomCategoryInput('');
+      setShowCreateAddCategory(false);
+    } else if (editingItem) {
+      setEditingItem({ ...editingItem, category: chosen });
+      setEditCustomCategoryInput('');
+      setShowEditAddCategory(false);
+    }
+  };
 
   // Image Lightbox Preview & Printable Catalog Sheet Modal
   const [previewImageItem, setPreviewImageItem] = useState<Item | null>(null);
@@ -1148,8 +1208,16 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     <label className="block text-xs font-semibold text-slate-700">
                       Category *
                     </label>
-                    {newItemType === 'Machinery' && (
+                    {newItemType === 'Machinery' ? (
                       <span className="text-[10px] text-amber-700 font-bold">Standard Fleet Equipment</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowCreateAddCategory(!showCreateAddCategory)}
+                        className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-lg cursor-pointer"
+                      >
+                        + Add New
+                      </button>
                     )}
                   </div>
 
@@ -1181,14 +1249,77 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                       />
                     </div>
                   ) : (
-                    <input
-                      type="text"
-                      placeholder="e.g. Assembly Units (Manholes & Handholes), Cables, Pipes..."
-                      value={newItemCategory}
-                      onChange={(e) => setNewItemCategory(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                      required
-                    />
+                    <div className="space-y-2">
+                      <select
+                        value={allMaterialCategories.includes(newItemCategory) ? newItemCategory : INDUSTRY_ITEM_CATEGORIES[0]}
+                        onChange={(e) => {
+                          if (e.target.value === '__add_new__') {
+                            setShowCreateAddCategory(true);
+                            return;
+                          }
+                          setNewItemCategory(e.target.value);
+                        }}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-medium"
+                      >
+                        <optgroup label="11 Core Contracting Industries">
+                          {INDUSTRY_ITEM_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="General Engineering & Materials">
+                          {GENERAL_MATERIAL_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {customAndCatalogMaterialCategories.length > 0 && (
+                          <optgroup label="Custom Added Categories">
+                            {customAndCatalogMaterialCategories.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <option value="__add_new__">+ Add New Category...</option>
+                      </select>
+
+                      {showCreateAddCategory && (
+                        <div className="flex gap-1.5 p-2 bg-emerald-50 border border-emerald-200 rounded-lg">
+                          <input
+                            type="text"
+                            placeholder="Enter new category name..."
+                            value={createCustomCategoryInput}
+                            onChange={(e) => setCreateCustomCategoryInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveNewMaterialCategory('create');
+                              }
+                            }}
+                            className="flex-1 px-2.5 py-1.5 border border-emerald-300 rounded-md text-xs bg-white focus:outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveNewMaterialCategory('create')}
+                            className="px-2.5 py-1.5 bg-emerald-600 text-white font-bold rounded-md text-xs cursor-pointer"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowCreateAddCategory(false)}
+                            className="px-2 py-1.5 text-slate-500 hover:text-slate-800 text-xs cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -1441,12 +1572,77 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                       />
                     </div>
                   ) : (
-                    <input
-                      type="text"
-                      value={editingItem.category}
-                      onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                    />
+                    <div className="space-y-1.5">
+                      <select
+                        value={editingItem.category}
+                        onChange={(e) => {
+                          if (e.target.value === '__add_new__') {
+                            setShowEditAddCategory(true);
+                            return;
+                          }
+                          setEditingItem({ ...editingItem, category: e.target.value });
+                        }}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-medium"
+                      >
+                        <optgroup label="11 Core Contracting Industries">
+                          {INDUSTRY_ITEM_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="General Engineering & Materials">
+                          {GENERAL_MATERIAL_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {(customAndCatalogMaterialCategories.length > 0 ||
+                          (editingItem.category && !allMaterialCategories.includes(editingItem.category))) && (
+                          <optgroup label="Custom Added Categories">
+                            {Array.from(
+                              new Set([
+                                ...customAndCatalogMaterialCategories,
+                                ...(editingItem.category && !allMaterialCategories.includes(editingItem.category)
+                                  ? [editingItem.category]
+                                  : []),
+                              ])
+                            ).map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <option value="__add_new__">+ Add New Category...</option>
+                      </select>
+                      {showEditAddCategory && (
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="New category..."
+                            value={editCustomCategoryInput}
+                            onChange={(e) => setEditCustomCategoryInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveNewMaterialCategory('edit');
+                              }
+                            }}
+                            className="flex-1 px-2.5 py-1.5 border border-emerald-300 rounded-md text-xs bg-white focus:outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveNewMaterialCategory('edit')}
+                            className="px-2.5 py-1.5 bg-emerald-600 text-white font-bold rounded-md text-xs cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 

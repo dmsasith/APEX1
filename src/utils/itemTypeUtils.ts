@@ -77,6 +77,36 @@ export function getItemClassification(item: {
   return isMachineryItem(item) ? 'Machinery' : 'Material';
 }
 
+export const INDUSTRY_ITEM_CATEGORIES = [
+  'Electrical & Power',
+  'Telecom, FTTH & Fiber',
+  'Solar PV & Net-Metering',
+  'Water Supply & Pipeline',
+  'Pantry Cupboards & Joinery',
+  'Ceiling Installation (Gypsum, PVC & T-Grid)',
+  'Landscaping, Hardscaping & Irrigation',
+  'Aluminum Fabrication & Glazing',
+  'HVAC, AC & Refrigeration',
+  'CCTV, Security & Fire Alarm',
+  'Civil, Road & Municipal',
+] as const;
+
+export const GENERAL_MATERIAL_CATEGORIES = [
+  'Structural Steel',
+  'Civil & Concrete',
+  'Safety & PPE',
+  'Hardware & Fasteners',
+  'Telecom & Signal',
+  'Equipment & Tools',
+] as const;
+
+export const STANDARD_MATERIAL_CATEGORIES = [
+  ...INDUSTRY_ITEM_CATEGORIES,
+  ...GENERAL_MATERIAL_CATEGORIES,
+] as const;
+
+export type StandardMaterialCategory = (typeof STANDARD_MATERIAL_CATEGORIES)[number];
+
 /**
  * Standard categories requested specifically for Machinery & Equipment
  */
