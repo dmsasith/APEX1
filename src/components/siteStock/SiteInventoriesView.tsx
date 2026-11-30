@@ -1285,11 +1285,65 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
       )}
 
       {/* Selected Site Details Banner */}
-      {selectedSite && (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-700 shadow-2xs">
+      {selectedSite && (() => {
+        const topRegionalList = branchSites.filter((s) => !isSubSite(s));
+        const clusterRootId = isSubSite(selectedSite)
+          ? (selectedSiteParent?.id || selectedSite.parentSiteId || selectedSite.id)
+          : selectedSite.id;
+        const clusterIdx = topRegionalList.findIndex((s) => s.id === clusterRootId);
+        const DISPLAY_THEMES = [
+          {
+            banner: 'bg-gradient-to-r from-emerald-50/75 via-white to-teal-50/50 border-emerald-200/85',
+            titleGradient: 'from-emerald-700 via-teal-600 to-cyan-600',
+          },
+          {
+            banner: 'bg-gradient-to-r from-indigo-50/75 via-white to-blue-50/50 border-indigo-200/85',
+            titleGradient: 'from-indigo-700 via-blue-600 to-cyan-600',
+          },
+          {
+            banner: 'bg-gradient-to-r from-violet-50/75 via-white to-purple-50/50 border-violet-200/85',
+            titleGradient: 'from-violet-700 via-purple-600 to-fuchsia-600',
+          },
+          {
+            banner: 'bg-gradient-to-r from-amber-50/75 via-white to-orange-50/50 border-amber-200/85',
+            titleGradient: 'from-amber-600 via-orange-600 to-rose-600',
+          },
+          {
+            banner: 'bg-gradient-to-r from-sky-50/75 via-white to-cyan-50/50 border-sky-200/85',
+            titleGradient: 'from-sky-700 via-cyan-600 to-blue-600',
+          },
+          {
+            banner: 'bg-gradient-to-r from-rose-50/75 via-white to-pink-50/50 border-rose-200/85',
+            titleGradient: 'from-rose-600 via-pink-600 to-orange-500',
+          },
+        ];
+        const activeTheme =
+          clusterIdx >= 0
+            ? DISPLAY_THEMES[clusterIdx % DISPLAY_THEMES.length]
+            : DISPLAY_THEMES[4];
+
+        const formatScriptSiteName = (rawName: string) => {
+          const trimmed = rawName.trim();
+          const hasLower = /[a-z]/.test(trimmed);
+          if (hasLower) return trimmed;
+          return trimmed
+            .toLowerCase()
+            .replace(/\b([a-z])/g, (m) => m.toUpperCase());
+        };
+
+        return (
+        <div className={`${activeTheme.banner} border rounded-xl p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-700 shadow-2xs`}>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-bold text-slate-900 text-sm">{selectedSite.name}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3
+                className={`inline-block text-2xl sm:text-[32px] leading-tight tracking-wide pr-2 pb-0.5 bg-gradient-to-r ${activeTheme.titleGradient} bg-clip-text text-transparent select-none`}
+                style={{
+                  fontFamily: "'Lobster', cursive",
+                  filter: 'drop-shadow(0 2px 5px rgba(15, 23, 42, 0.10))',
+                }}
+              >
+                {formatScriptSiteName(selectedSite.name)}
+              </h3>
               {isSubSite(selectedSite) ? (
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-900 border border-sky-300 uppercase">
                   Sub-Site Branch • Supplied by: {selectedSiteParent?.name || selectedSite.parentSiteName || 'Parent Branch'}
@@ -1337,7 +1391,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 1: LIVE YARD STOCK */}
       {activeSection === 'inventory' && (
