@@ -4205,16 +4205,16 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           })()}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-700">
-              <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-xs border-b border-slate-200">
+            <table className="w-full text-left text-xs text-slate-700 table-auto">
+              <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-3.5">Voucher #</th>
-                  <th className="py-3 px-3.5">Date</th>
-                  <th className="py-3 px-3.5">Project & Section</th>
-                  <th className="py-3 px-3.5">Team & Supervisor</th>
-                  <th className="py-3 px-4 min-w-[320px]">Materials Consumed & Wastage</th>
-                  <th className="py-3 px-3.5">Work Scope</th>
-                  <th className="py-3 px-3.5 text-right">Actions</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Voucher #</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Date</th>
+                  <th className="py-2.5 px-2.5">Project & Section</th>
+                  <th className="py-2.5 px-2.5">Team & Supervisor</th>
+                  <th className="py-2.5 px-2.5">Materials Consumed & Wastage</th>
+                  <th className="py-2.5 px-2.5">Work Scope</th>
+                  <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -4232,7 +4232,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
                     return (
                       <tr key={usage.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-3 px-3.5 font-mono font-bold text-teal-700 whitespace-nowrap align-top">
+                        <td className="py-2.5 px-2.5 font-mono font-bold text-teal-700 whitespace-nowrap align-top">
                           <div>{usage.usageVoucherNumber}</div>
                           {usage.editHistory && usage.editHistory.length > 0 && (
                             <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-sans font-extrabold">
@@ -4241,22 +4241,24 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-3.5 whitespace-nowrap text-slate-600 font-mono text-xs align-top">
+                        <td className="py-2.5 px-2.5 text-slate-600 font-mono text-[11px] align-top max-w-[115px] whitespace-normal leading-tight">
                           <div>{formatDateTime(pickBestTimestamp(usage.date, usage.createdAt, usage.usageDate))}</div>
                           {usage.lastEditedBy && (
-                            <div className="mt-1 text-[10px] font-sans font-bold text-amber-800">
+                            <div className="mt-1 text-[10px] font-sans font-bold text-amber-800 break-words">
                               Edited by: {usage.lastEditedBy}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-3.5 align-top">
-                          <div className="font-bold text-slate-900 text-sm">{usage.projectName}</div>
+                        <td className="py-2.5 px-2.5 align-top min-w-[150px] max-w-[215px]">
+                          <div className="font-bold text-slate-900 text-xs leading-snug break-words">
+                            {usage.projectName}
+                          </div>
                           {(usage.parentProjectName || projects.find((p) => p.id === usage.projectId)?.parentProjectName) && (
-                            <div className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded inline-block mt-0.5">
+                            <div className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded inline-block mt-0.5">
                               ↳ Under Main: {usage.parentProjectName || projects.find((p) => p.id === usage.projectId)?.parentProjectName}
                             </div>
                           )}
-                          <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1 mt-1">
                             {usage.projectTypeName && (
                               <span className="bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">
                                 {usage.projectTypeName}
@@ -4268,20 +4270,22 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                             <button
                               type="button"
                               onClick={() => setFullSiteReportProjectId(usage.parentProjectId || usage.projectId)}
-                              className="text-xs font-bold text-teal-700 hover:text-teal-900 underline ml-1 cursor-pointer"
+                              className="text-[11px] font-bold text-teal-700 hover:text-teal-900 underline cursor-pointer"
                             >
                               Full Site Report
                             </button>
                           </div>
                         </td>
-                        <td className="py-3 px-3.5 align-top">
-                          <div className="font-bold text-slate-900">{usage.teamName}</div>
-                          <div className="text-xs text-slate-500">
+                        <td className="py-2.5 px-2.5 align-top min-w-[105px] max-w-[155px]">
+                          <div className="font-bold text-slate-900 text-xs leading-snug break-words">
+                            {usage.teamName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 leading-snug break-words mt-0.5">
                             Lead: {usage.supervisorOrLeader || usage.supervisorOrLeaderName}
                           </div>
                         </td>
-                        <td className="py-3 px-4 min-w-[320px] align-top">
-                          <div className="text-xs font-bold text-slate-500 mb-1 flex flex-wrap items-center gap-1.5">
+                        <td className="py-2.5 px-2.5 align-top min-w-[220px] max-w-[330px]">
+                          <div className="text-[11px] font-bold text-slate-500 mb-1 flex flex-wrap items-center gap-1.5">
                             <span>Installed: <strong>{formatNumber(totalInstalledQty)}</strong></span>
                             {totalWastageQty > 0 && (
                               <span className="text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
@@ -4289,10 +4293,10 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               </span>
                             )}
                             <span className="text-slate-400">
-                              (Total Deducted: <strong>{formatNumber(totalCombinedQty)}</strong> across {usage.items.length} item{usage.items.length === 1 ? '' : 's'})
+                              (Total: <strong>{formatNumber(totalCombinedQty)}</strong> · {usage.items.length} item{usage.items.length === 1 ? '' : 's'})
                             </span>
                           </div>
-                          <div className="space-y-1">
+                          <div className="flex flex-col items-start gap-1">
                             {usage.items.map((row) => {
                               const itm = items.find((i) => i.id === row.itemId);
                               const wQty = Number(row.wastageQuantity || 0);
@@ -4302,30 +4306,30 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               return (
                                 <div
                                   key={row.itemId}
-                                  className="flex items-center gap-1.5 flex-wrap bg-slate-50 px-2 py-1 rounded border border-slate-200/80 text-xs"
+                                  className="inline-flex items-center gap-1.5 flex-wrap bg-slate-50 px-2 py-1 rounded border border-slate-200/80 text-xs max-w-full"
                                 >
-                                  <span className="font-mono font-bold text-slate-900 bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                                  <span className="font-mono font-bold text-slate-900 bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[11px]">
                                     {itm?.itemCode || 'ITEM'}
                                   </span>
-                                  <span className="font-bold text-slate-900 text-sm">
+                                  <span className="font-bold text-slate-900 text-xs">
                                     {itm?.itemName || 'Material Item'}
                                   </span>
                                   {isFocItemRow && focMeta?.clientName && (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300">
                                       🎁 FOC Client: {focMeta.clientName}
                                     </span>
                                   )}
                                   <span className="text-slate-300">·</span>
-                                  <span className="font-mono font-extrabold text-teal-800 text-sm">
+                                  <span className="font-mono font-extrabold text-teal-800 text-xs whitespace-nowrap">
                                     Used: {formatNumber(row.quantity)} {itm?.unit}
                                   </span>
                                   {wQty > 0 && (
-                                    <span className="font-mono font-bold text-amber-800 bg-amber-100/80 border border-amber-300 px-1.5 py-0.5 rounded text-xs">
+                                    <span className="font-mono font-bold text-amber-800 bg-amber-100/80 border border-amber-300 px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap">
                                       + Wastage: {formatNumber(wQty)} {itm?.unit} (Total: {formatNumber(Number(row.quantity || 0) + wQty)})
                                     </span>
                                   )}
                                   {row.remark && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200 text-[11px] font-semibold">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200 text-[11px] font-semibold">
                                       Remark: {row.remark}
                                     </span>
                                   )}
@@ -4376,26 +4380,29 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                             </details>
                           )}
                         </td>
-                        <td className="py-3 px-3.5 max-w-xs truncate text-slate-600 align-top">
+                        <td
+                          className="py-2.5 px-2.5 min-w-[130px] max-w-[190px] whitespace-normal break-words leading-snug text-slate-600 align-top"
+                          title={usage.workDetails || 'N/A'}
+                        >
                           {usage.workDetails || 'N/A'}
                         </td>
-                        <td className="py-3 px-3.5 text-right whitespace-nowrap align-top">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-2.5 px-2.5 text-right whitespace-nowrap align-top">
+                          <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => setSelectedUsageForPrint(usage)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded border border-teal-200 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded border border-teal-200 cursor-pointer"
                               title="Print Usage Voucher"
                             >
-                              <Printer className="w-3.5 h-3.5" />
+                              <Printer className="w-3 h-3" />
                               <span>Voucher</span>
                             </button>
 
                             <button
                               onClick={() => handleOpenEditVoucher(usage)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded border border-amber-300 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded border border-amber-300 cursor-pointer"
                               title="Edit saved Usage Voucher (logged with your name)"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
+                              <Edit2 className="w-3 h-3" />
                               <span>Edit</span>
                             </button>
 
@@ -4413,7 +4420,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                     },
                                   })
                                 }
-                                className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                                className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
                                 title="Delete Record"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
