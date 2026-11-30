@@ -18,6 +18,7 @@ import {
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { getThemeConfig } from '../../utils/themeUtils';
+import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 
@@ -112,11 +113,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
   const lowStockPagination = usePagination(lowStockItemsList, DEFAULT_PAGE_SIZE);
 
-  // Summary Metrics
-  const totalMainStockUnits = activeItems.reduce(
-    (sum, item) => sum + getMainWarehouseStock(item.id).availableBalance,
-    0
-  );
+  // Summary Metrics (Separated cleanly by Meters, Pieces, Machinery, and other units)
+  let mainMetersQty = 0;
+  let mainPcsQty = 0;
+  let mainMachineryQty = 0;
+  const otherMaterialUnitsMap: Record<string, number> = {};
+
+  activeItems.forEach((item) => {
+    const bal = getMainWarehouseStock(item.id).availableBalance;
+    if (isMachineryItem(item)) {
+      mainMachineryQty += bal;
+      return;
+    }
+    const normUnit = (item.unit || '').trim().toLowerCase();
+    if (['m', 'meter', 'meters', 'mtr', 'mtrs'].includes(normUnit)) {
+      mainMetersQty += bal;
+    } else if (['pcs', 'pc', 'piece', 'pieces', 'nos', 'no', 'ea', 'unit', 'units'].includes(normUnit)) {
+      mainPcsQty += bal;
+    } else if (bal > 0) {
+      const label = (item.unit || 'Other').trim() || 'Other';
+      otherMaterialUnitsMap[label] = (otherMaterialUnitsMap[label] || 0) + bal;
+    }
+  });
+
+  const otherMaterialUnitEntries = Object.entries(otherMaterialUnitsMap).filter(([, qty]) => qty > 0);
 
   const totalMainStockValue = activeItems.reduce(
     (sum, item) =>
@@ -255,10 +275,43 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="relative z-10 my-3">
-            <div className="text-[36px] leading-none font-extrabold tracking-tight text-white tabular-nums">
-              {formatNumber(totalMainStockUnits)}
+          <div className="relative z-10 my-2.5">
+            <div className="grid grid-cols-3 gap-1.5">
+              <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-sky-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-300 shrink-0" />
+                  <span className="truncate">Meters (m)</span>
+                </div>
+                <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
+                  {formatNumber(mainMetersQty)}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 shrink-0" />
+                  <span className="truncate">Pieces (pcs)</span>
+                </div>
+                <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
+                  {formatNumber(mainPcsQty)}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0" />
+                  <span className="truncate">Machinery</span>
+                </div>
+                <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
+                  {formatNumber(mainMachineryQty)}
+                </div>
+              </div>
             </div>
+            {otherMaterialUnitEntries.length > 0 && (
+              <div className="mt-1.5 text-[10.5px] font-semibold text-indigo-100/90 truncate tabular-nums">
+                Other Units: {otherMaterialUnitEntries.map(([u, q]) => `${formatNumber(q)} ${u}`).join(' · ')}
+              </div>
+            )}
           </div>
 
           <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between gap-2 w-full text-xs">
