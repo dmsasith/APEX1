@@ -150,7 +150,9 @@ export function exportBackupToExcel(backup: StockBackup, filename?: string) {
           'Item Code': itm?.itemCode || row.itemId,
           'Item Name': itm?.itemName || '',
           'Used Qty': row.quantity,
+          'Wastage Qty': row.wastageQuantity || 0,
           'Unit': itm?.unit || '',
+          'Item Remark / Pole No.': row.remark || '',
           'Logged By': u.loggedBy,
           'Work Details': u.workDetails || '',
         });

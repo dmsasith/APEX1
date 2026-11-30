@@ -91,6 +91,7 @@ interface ItemEntryRow {
   itemId: string;
   quantity: number | '';
   wastageQuantity?: number | '';
+  remark?: string;
 }
 
 interface ProjectMaterialUsageViewProps {
@@ -747,7 +748,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
   // Multi-row items table
   const [itemRows, setItemRows] = useState<ItemEntryRow[]>([
-    { itemId: activeItems[0]?.id || '', quantity: '', wastageQuantity: '' },
+    { itemId: activeItems[0]?.id || '', quantity: '', wastageQuantity: '', remark: '' },
   ]);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -790,12 +791,13 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         itemId: t.itemId,
         quantity: typeof t.suggestedQty === 'number' ? t.suggestedQty : '',
         wastageQuantity: '',
+        remark: '',
       }));
       setItemRows(templateRows);
       setSuccessToast(`Loaded BOM template for "${sec.name}" (${templateRows.length} items) & filtered teams registered under "${sec.name}".`);
     } else {
       // STRICT ISOLATION: Reset items so previous section's template is never retained
-      setItemRows([{ itemId: activeItems[0]?.id || '', quantity: '', wastageQuantity: '' }]);
+      setItemRows([{ itemId: activeItems[0]?.id || '', quantity: '', wastageQuantity: '', remark: '' }]);
       if (sec) {
         setSuccessToast(`Section "${sec.name}" selected. Showing projects & teams registered under "${sec.name}".`);
       }
@@ -1002,6 +1004,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           itemId: t.itemId,
           quantity: typeof t.suggestedQty === 'number' ? t.suggestedQty : '',
           wastageQuantity: '',
+          remark: '',
         }));
         setItemRows(initialRows);
       }
@@ -1052,7 +1055,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   // Row operations
   const handleAddItemRow = () => {
     const unselected = activeItems.find((itm) => !itemRows.some((r) => r.itemId === itm.id));
-    setItemRows([...itemRows, { itemId: unselected?.id || activeItems[0]?.id || '', quantity: '', wastageQuantity: '' }]);
+    setItemRows([...itemRows, { itemId: unselected?.id || activeItems[0]?.id || '', quantity: '', wastageQuantity: '', remark: '' }]);
   };
 
   const handleBarcodeScannedUsageItem = (item: Item) => {
@@ -1066,9 +1069,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         return next;
       }
       if (prev.length === 1 && (!prev[0].itemId || prev[0].quantity === '')) {
-        return [{ itemId: item.id, quantity: 1, wastageQuantity: '' }];
+        return [{ itemId: item.id, quantity: 1, wastageQuantity: '', remark: '' }];
       }
-      return [...prev, { itemId: item.id, quantity: 1, wastageQuantity: '' }];
+      return [...prev, { itemId: item.id, quantity: 1, wastageQuantity: '', remark: '' }];
     });
     if (item.isProjectReserved && item.reservedProjectId) {
       setProjectEntryMode('existing');
@@ -1262,10 +1265,12 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         return;
       }
 
+      const cleanRemark = (row.remark || '').trim();
       validRows.push({
         itemId: row.itemId,
         quantity: qty,
         ...(wastageQty > 0 ? { wastageQuantity: wastageQty } : {}),
+        ...(cleanRemark ? { remark: cleanRemark } : {}),
       });
     }
 
@@ -1543,10 +1548,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
             itemId: t.itemId,
             quantity: typeof t.suggestedQty === 'number' ? t.suggestedQty : '',
             wastageQuantity: '',
+            remark: '',
           }))
         );
       } else {
-        setItemRows([{ itemId: activeItems[0]?.id || '', quantity: '', wastageQuantity: '' }]);
+        setItemRows([{ itemId: activeItems[0]?.id || '', quantity: '', wastageQuantity: '', remark: '' }]);
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to log project material usage.');
@@ -1565,6 +1571,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         itemId: i.itemId,
         quantity: i.quantity,
         wastageQuantity: i.wastageQuantity ?? '',
+        remark: i.remark ?? '',
       }))
     );
     setEditError('');
@@ -1589,10 +1596,12 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         setEditError(`Row #${i + 1}: Please enter a valid quantity greater than 0.`);
         return;
       }
+      const cleanRemark = (r.remark || '').trim();
       validRows.push({
         itemId: r.itemId,
         quantity: q,
         ...(wq > 0 ? { wastageQuantity: wq } : {}),
+        ...(cleanRemark ? { remark: cleanRemark } : {}),
       });
     }
 
@@ -1640,7 +1649,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       const matchTeam = (pu.teamName || '').toLowerCase().includes(q);
       const matchLead = (pu.supervisorOrLeader || pu.supervisorOrLeaderName || '').toLowerCase().includes(q);
       const matchDetails = (pu.workDetails || '').toLowerCase().includes(q);
-      return matchVoucher || matchProj || matchParent || matchTeam || matchLead || matchDetails;
+      const matchItemRemarks = pu.items.some((r) => (r.remark || '').toLowerCase().includes(q));
+      return matchVoucher || matchProj || matchParent || matchTeam || matchLead || matchDetails || matchItemRemarks;
     }
     return true;
   });
@@ -1806,6 +1816,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       wastageQty: number;
       totalConsumedQty: number;
       lineCost: number;
+      remark: string;
     }
 
     interface TeamReportGroup {
@@ -1903,6 +1914,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           wastageQty,
           totalConsumedQty,
           lineCost,
+          remark: (row.remark || '').trim(),
         });
 
         const curMat = teamEntry!.materialsMap.get(row.itemId) || {
@@ -3366,6 +3378,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               itemId: fm.itemId,
                               quantity: '',
                               wastageQuantity: '',
+                              remark: '',
                             }));
                           if (focRows.length > 0) {
                             setItemRows(focRows);
@@ -3683,21 +3696,36 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                                 Total Deduct
                               </label>
-                              <div
-                                className={`text-xs font-black px-2 py-2 rounded-lg border text-center font-mono ${
-                                  isOverLimit
-                                    ? 'bg-rose-100 text-rose-900 border-rose-300'
-                                    : totalRowDeducted > 0
-                                    ? 'bg-indigo-50 text-indigo-900 border-indigo-200'
-                                    : 'bg-slate-50 text-slate-400 border-slate-200'
-                                }`}
-                              >
-                                {formatNumber(totalRowDeducted)} {itemObj?.unit || ''}
+                                <div
+                                  className={`text-xs font-black px-2 py-2 rounded-lg border text-center font-mono ${
+                                    isOverLimit
+                                      ? 'bg-rose-100 text-rose-900 border-rose-300'
+                                      : totalRowDeducted > 0
+                                      ? 'bg-indigo-50 text-indigo-900 border-indigo-200'
+                                      : 'bg-slate-50 text-slate-400 border-slate-200'
+                                  }`}
+                                >
+                                  {formatNumber(totalRowDeducted)} {itemObj?.unit || ''}
+                                </div>
                               </div>
                             </div>
+
+                            {/* Row 3: Per-Item Remark / Pole Number / Span / Serial */}
+                            <div className="pt-2 border-t border-slate-100">
+                              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                Item Remark / Pole No. / Serial (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                disabled={isProjectSiteLocked}
+                                value={row.remark ?? ''}
+                                onChange={(e) => handleRowChange(idx, 'remark', e.target.value)}
+                                placeholder="e.g. Pole No. P-12 / P-14, Span 45m, DP Box #3, Serial or location note..."
+                                className="w-full text-xs font-medium px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-50/70 focus:bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
+                              />
+                            </div>
                           </div>
-                        </div>
-                      );
+                        );
                     })}
                   </div>
                 </div>
@@ -4210,6 +4238,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                   {wQty > 0 && (
                                     <span className="font-mono font-bold text-amber-800 bg-amber-100/80 border border-amber-300 px-1.5 py-0.5 rounded text-xs">
                                       + Wastage: {formatNumber(wQty)} {itm?.unit} (Total: {formatNumber(Number(row.quantity || 0) + wQty)})
+                                    </span>
+                                  )}
+                                  {row.remark && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200 text-[11px] font-semibold">
+                                      Remark: {row.remark}
                                     </span>
                                   )}
                                 </div>
@@ -4822,38 +4855,53 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                 {editItemRows.map((r, i) => {
                   const itm = items.find((x) => x.id === r.itemId);
                   return (
-                    <div key={i} className="grid grid-cols-12 items-center gap-2 bg-white p-2 border border-slate-200 rounded-lg">
-                      <div className="col-span-6 text-xs font-semibold text-slate-800">
-                        [{itm?.itemCode}] {itm?.itemName || r.itemId} ({itm?.unit || 'units'})
+                    <div key={i} className="bg-white p-2.5 border border-slate-200 rounded-lg space-y-2">
+                      <div className="grid grid-cols-12 items-center gap-2">
+                        <div className="col-span-6 text-xs font-semibold text-slate-800">
+                          [{itm?.itemCode}] {itm?.itemName || r.itemId} ({itm?.unit || 'units'})
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={r.quantity}
+                            onChange={(e) => {
+                              const next = [...editItemRows];
+                              next[i].quantity = e.target.value !== '' ? Number(e.target.value) : '';
+                              setEditItemRows(next);
+                            }}
+                            placeholder="Used"
+                            className="w-full px-2 py-1 border border-slate-300 rounded text-xs font-mono text-center font-bold"
+                          />
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={r.wastageQuantity ?? ''}
+                            onChange={(e) => {
+                              const next = [...editItemRows];
+                              next[i].wastageQuantity = e.target.value !== '' ? Number(e.target.value) : '';
+                              setEditItemRows(next);
+                            }}
+                            placeholder="0"
+                            className="w-full px-2 py-1 border border-amber-300 bg-amber-50/40 rounded text-xs font-mono text-center font-bold text-amber-900"
+                          />
+                        </div>
                       </div>
-                      <div className="col-span-3">
+                      <div>
                         <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          value={r.quantity}
+                          type="text"
+                          value={r.remark ?? ''}
                           onChange={(e) => {
                             const next = [...editItemRows];
-                            next[i].quantity = e.target.value !== '' ? Number(e.target.value) : '';
+                            next[i].remark = e.target.value;
                             setEditItemRows(next);
                           }}
-                          placeholder="Used"
-                          className="w-full px-2 py-1 border border-slate-300 rounded text-xs font-mono text-center font-bold"
-                        />
-                      </div>
-                      <div className="col-span-3">
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          value={r.wastageQuantity ?? ''}
-                          onChange={(e) => {
-                            const next = [...editItemRows];
-                            next[i].wastageQuantity = e.target.value !== '' ? Number(e.target.value) : '';
-                            setEditItemRows(next);
-                          }}
-                          placeholder="0"
-                          className="w-full px-2 py-1 border border-amber-300 bg-amber-50/40 rounded text-xs font-mono text-center font-bold text-amber-900"
+                          placeholder="Item Remark / Pole No. / Serial (Optional)"
+                          className="w-full px-2.5 py-1 border border-slate-200 rounded bg-slate-50/70 focus:bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-500"
                         />
                       </div>
                     </div>
@@ -4948,6 +4996,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                           'Installed Qty': line.installedQty,
                           'Wastage Qty': line.wastageQty,
                           'Total Consumed (Installed + Wastage)': line.totalConsumedQty,
+                          'Item Remark / Pole No.': line.remark || '',
                           'Unit Cost': line.unitCost,
                           'Total Cost': line.lineCost,
                         });
@@ -4968,6 +5017,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         'Installed Qty': teamGrp.teamTotalInstalled,
                         'Wastage Qty': teamGrp.teamTotalWastage,
                         'Total Consumed (Installed + Wastage)': teamGrp.teamTotalConsumed,
+                        'Item Remark / Pole No.': '',
                         'Unit Cost': '',
                         'Total Cost': teamGrp.teamTotalCost,
                       });
@@ -4990,6 +5040,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         'Installed Qty': mat.installedQty,
                         'Wastage Qty': mat.wastageQty,
                         'Total Consumed (Installed + Wastage)': mat.totalConsumedQty,
+                        'Item Remark / Pole No.': '',
                         'Unit Cost': mat.unitCost,
                         'Total Cost': mat.totalCost,
                       });
@@ -5011,6 +5062,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                       'Installed Qty': fullSiteReportData.grandTotalInstalled,
                       'Wastage Qty': fullSiteReportData.grandTotalWastage,
                       'Total Consumed (Installed + Wastage)': fullSiteReportData.grandTotalConsumed,
+                      'Item Remark / Pole No.': '',
                       'Unit Cost': '',
                       'Total Cost': fullSiteReportData.grandTotalCost,
                     });
@@ -5352,6 +5404,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                     <th className="py-1.5 px-2.5">Voucher #</th>
                                     <th className="py-1.5 px-2.5">Scope / Sub-Project</th>
                                     <th className="py-1.5 px-2.5">Item</th>
+                                    <th className="py-1.5 px-2.5">Remark / Pole No.</th>
                                     <th className="py-1.5 px-2.5 text-right">Installed</th>
                                     <th className="py-1.5 px-2.5 text-right">Wastage</th>
                                     <th className="py-1.5 px-2.5 text-right">Total</th>
@@ -5365,6 +5418,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                       <td className="py-1.5 px-2.5 text-slate-700">{vl.subProjectName}</td>
                                       <td className="py-1.5 px-2.5 font-semibold text-slate-900">
                                         [{vl.itemCode}] {vl.itemName} ({vl.unit})
+                                      </td>
+                                      <td className="py-1.5 px-2.5 text-xs text-slate-700">
+                                        {vl.remark || '—'}
                                       </td>
                                       <td className="py-1.5 px-2.5 text-right font-mono font-bold text-teal-700">
                                         {formatNumber(vl.installedQty)}
@@ -5573,16 +5629,18 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
             const itm = items.find((i) => i.id === row.itemId);
             const instQty = Number(row.quantity || 0);
             const wastQty = Number(row.wastageQuantity || 0);
+            const qtySummary =
+              wastQty > 0
+                ? `Installed: ${formatNumber(instQty)} | Wastage: ${formatNumber(wastQty)} (Total: ${formatNumber(instQty + wastQty)})`
+                : `Installed: ${formatNumber(instQty)}`;
+            const cleanRemark = (row.remark || '').trim();
             return {
               itemCode: itm?.itemCode || 'CODE',
               itemName: itm?.itemName || 'Material Item',
               category: itm?.category || 'Telecom Equipment',
               quantity: instQty + wastQty,
               unit: itm?.unit || 'Nos',
-              remarks:
-                wastQty > 0
-                  ? `Installed: ${formatNumber(instQty)} | Wastage: ${formatNumber(wastQty)} (Total: ${formatNumber(instQty + wastQty)})`
-                  : `Installed: ${formatNumber(instQty)}`,
+              remarks: cleanRemark ? `${cleanRemark} · ${qtySummary}` : qtySummary,
             };
           })}
         />

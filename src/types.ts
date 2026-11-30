@@ -808,6 +808,7 @@ export interface ProjectUsageItemRow {
   itemId: string;
   quantity: number;
   wastageQuantity?: number;
+  remark?: string;
 }
 
 export interface ProjectMaterialUsage {

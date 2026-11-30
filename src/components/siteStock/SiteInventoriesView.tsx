@@ -663,6 +663,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         const matchTeam = (pu.teamName || '').toLowerCase().includes(q);
         const matchSupervisor = (pu.supervisorOrLeaderName || pu.supervisorOrLeader || '').toLowerCase().includes(q);
         const matchWork = (pu.workDetails || '').toLowerCase().includes(q);
+        const matchRemarks = pu.items.some((r) => (r.remark || '').toLowerCase().includes(q));
         return (
           matchVoucher ||
           matchProject ||
@@ -671,7 +672,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           matchPhone ||
           matchTeam ||
           matchSupervisor ||
-          matchWork
+          matchWork ||
+          matchRemarks
         );
       }
       return true;
@@ -2496,6 +2498,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             <th className="py-2.5 px-3.5">Category</th>
                             <th className="py-2.5 px-3.5 text-center">Unit</th>
                             <th className="py-2.5 px-3.5 text-right font-bold text-slate-900">Qty Consumed</th>
+                            <th className="py-2.5 px-3.5">Remark / Pole No.</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -2513,6 +2516,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                 <td className="py-2.5 px-3.5 text-center font-medium text-slate-600">{itm?.unit || 'units'}</td>
                                 <td className="py-2.5 px-3.5 text-right font-mono font-extrabold text-teal-800">
                                   {formatNumber(row.quantity)} {itm?.unit}
+                                </td>
+                                <td className="py-2.5 px-3.5 text-xs text-slate-700">
+                                  {row.remark ? (
+                                    <span className="inline-block px-2 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200 font-semibold">
+                                      {row.remark}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400">—</span>
+                                  )}
                                 </td>
                               </tr>
                             );
@@ -3012,12 +3024,14 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           notes={`Work Scope / Details: ${selectedUsageForPrint.workDetails || 'General site material consumption'}`}
           items={selectedUsageForPrint.items.map((row) => {
             const itm = items.find((i) => i.id === row.itemId);
+            const cleanRem = (row.remark || '').trim();
             return {
               itemCode: itm?.itemCode || 'ITEM',
               itemName: itm?.itemName || 'Material Item',
               category: itm?.category || 'General',
               quantity: row.quantity,
               unit: itm?.unit || 'units',
+              ...(cleanRem ? { remarks: cleanRem } : {}),
             };
           })}
         />
