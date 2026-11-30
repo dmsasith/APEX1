@@ -65,6 +65,84 @@ export function detectSinhalaOrSinglishInput(text: string): boolean {
 
 const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
   {
+    id: 'issue-to-sub-sites-dedicated-tab',
+    suggestedTab: 'issue-sub-sites',
+    keywords: [
+      'issue to sub-sites',
+      'issue to sub sites',
+      'issue stock to sub-site',
+      'issue sub-site',
+      'issue sub site',
+      'sub-site transfer',
+      'sub site transfer',
+      'immediate receive',
+      'sub site walata',
+      'sub sites walata',
+    ],
+    phrases: [
+      'issue to sub-sites',
+      'issue stock to sub-site',
+      'redirect to issue to sub-sites',
+      'regional branch to sub site',
+      'sub-site walata badu issue',
+      'sub site ekata issue',
+      'issue to sub sites tab',
+    ],
+    answerEn: () =>
+      `**Dedicated "Issue to Sub-Sites" Tab & Direct Redirect from Site Branch Stock:**\n\n` +
+      `1. **Sidebar Location ("Issue to Sub-Sites"):** Found directly below **Site Branch Stock** under **Site Operations** in the navigation menu (using the same fast two-step layout as **Issue to Teams**).\n` +
+      `2. **Direct Redirect from Site Branch Stock:** When viewing a Regional Branch in **Site Branch Stock**, clicking **Issue Stock to Sub-Site (...)** no longer opens a cramped popup modal — it navigates straight into the **Issue to Sub-Sites** tab with that exact Regional Branch pre-selected!\n` +
+      `3. **Step-by-Step Regional -> Sub-Site Dispatch:**\n` +
+      `   • Pick your **Regional Branch** and select the linked **Target Sub-Site** (automatically filtered to child sub-sites of that Regional yard).\n` +
+      `   • Choose **Priority** (*Normal*, *Urgent*, *Emergency*) and toggle **Immediate Receive** (posts straight to Sub-Site inventory) or **In-Transit** dispatch.\n` +
+      `   • Scan barcodes or click **+** on yard inventory rows to assemble multiple items, add optional dispatch remarks, submit, and print official **Sub-Site Transfer Notes** from the paginated history table below.`,
+    answerSi: () =>
+      `**වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක සහ Site Branch Stock සිට Direct Redirect වීම:**\n\n` +
+      `1. **Menu එකේ පිහිටීම:** වම් පස මෙනුවේ **Site Operations** යටතේ **Site Branch Stock** වලට පහළින්ම **"Issue to Sub-Sites"** ටැබ් එක ඇත (**Issue to Teams** ආකෘතියටම සකසා ඇත).\n` +
+      `2. **Site Branch Stock සිට කෙලින්ම Redirect වීම:** Regional ශාඛාවක **"Issue Stock to Sub-Site (...)"** බටන් එක එබූ විට අමතර Window එකක් Open නොවී එම Regional ශාඛාව තෝරාගෙන කෙලින්ම **"Issue to Sub-Sites"** ටැබ් එක ඇතුළටම යොමු වේ!\n` +
+      `3. **Regional සිට Sub-Site වෙත බඩු නිකුත් කරන ආකාරය:**\n` +
+      `   • **Regional Branch** සහ ඊට අදාළ **Target Sub-Site** තෝරන්න.\n` +
+      `   • **Priority** (*Normal*, *Urgent*, *Emergency*) සහ **Immediate Receive** (එවෙලේම Sub-Site තොගයට එකතු වේ) හෝ **In-Transit** ලෙස තෝරන්න.\n` +
+      `   • Barcode Scanner හෝ **+** බටන් මගින් භාණ්ඩ කිහිපයක් එකතු කර Submit කර, පහළ වගුවෙන් නිල **Transfer Note** Print කරගන්න.`,
+  },
+  {
+    id: 'usage-item-remark-pole-no',
+    suggestedTab: 'project-usage',
+    keywords: [
+      'pole',
+      'pole no',
+      'pole number',
+      'pole numbers',
+      'remark',
+      'item remark',
+      'span',
+      'dp box',
+      'serial note',
+    ],
+    phrases: [
+      'pole number',
+      'pole no',
+      'item remark',
+      'remark per item',
+      'remark danda',
+      'pole numbers',
+      'kanu anka',
+      'usage remark',
+    ],
+    answerEn: () =>
+      `**Per-Item "Remark / Pole No. / Serial" in Material Usage, Reports & Excel/CSV:**\n\n` +
+      `1. **Daily Progress / Material Usage Entry:** Every material line item now has a dedicated optional **Item Remark / Pole No. / Serial (Optional)** input right alongside **Qty Used** and **Wastage Qty** (ideal for pole numbers, span IDs, DP boxes, or serial notes).\n` +
+      `2. **Editable Anytime:** Open **Usage Vouchers History -> Edit** on any saved **PU** voucher to update individual item remarks or pole numbers.\n` +
+      `3. **Visible & Searchable Everywhere:**\n` +
+      `   • Search vouchers directly by pole number/remark inside **Usage Vouchers History** and **Site Branch Stock -> Site Material Usage Vouchers** (which displays a dedicated **Remark / Pole No.** column).\n` +
+      `   • Included clearly on Printable **PU Vouchers**, **"Full Report for This Site (Project)"**, and exported **Excel / CSV** files.`,
+    answerSi: () =>
+      `**Material Usage හි සෑම භාණ්ඩයකටම Remark / Pole Number (කණු අංක) ඇතුළත් කිරීම:**\n\n` +
+      `1. **Usage ඇතුළත් කිරීම:** **"Material Usage / Daily Progress Entry"** හි සෑම Item එකක් සඳහාම **Qty Used** සහ **Wastage Qty** සමඟ **"Item Remark / Pole No. / Serial (Optional)"** තීරුවක් ඇත — එමගින් ඒ ඒ භාණ්ඩයට අදාළ Pole Numbers, Span ID හෝ සටහන් දැමිය හැක.\n` +
+      `2. **පසුව වෙනස් කිරීම (Edit Voucher):** පැරණි **PU** වවුචරයක් **Edit** කර භාණ්ඩයට අදාළ Remark / Pole No. පසුව වෙනස් කළ හැක.\n` +
+      `3. **සෑම වාර්තාවකම හා Search හි පෙන්වීම:** Usage History Search, **Site Branch Stock -> Site Material Usage Vouchers** වගුව (**Remark / Pole No.** තීරුව), Printable PU වවුචර්, **"Full Report for This Site (Project)"** සහ **Excel / CSV** Export සියල්ලෙහිම පැහැදිලිව පෙන්වයි.`,
+  },
+  {
     id: 'sub-site-branch-hierarchy',
     suggestedTab: 'site-stock',
     keywords: [
@@ -77,7 +155,6 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'sub branch',
       '3-tier',
       'three tier',
-      'issue stock to sub-site',
       'sub-site stock',
       'parent avl',
       'upstream return',
@@ -90,12 +167,10 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'sub site branch',
       'sub-site branch',
       'create sub-site',
-      'issue stock to sub-site',
       'parent site branch',
       'regional site branch',
       'sub site ekata',
       'sub-site ekak hadanne',
-      'sub site ekata badu',
       '3-tier warehouse',
       'delete sub site',
       'cannot delete sub-site',
@@ -104,11 +179,11 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     answerEn: () =>
       `**How the 3-Tier Hierarchy, Sub-Site Stock/FOC Lock & Site "Damaged Returns" Tab Work:**\n\n` +
       `**1. Regional Branches, Nested Sub-Sites & Custody Lock:**\n` +
-      `• In **Master Registrations -> Sites / Branches**, select **🏢 Regional Site Branch** (under Central HQ) OR **↳ Sub-Site Branch** (under a **Parent Regional Site Branch ***).\n` +
+      `• In **Master Registrations -> Add Site Branches**, select **🏢 Regional Site Branch** (under Central HQ) OR **↳ Sub-Site Branch** (under a **Parent Regional Site Branch ***).\n` +
       `• **Sub-Site Stock & FOC Lock:** Once even a single stock dispatch, Client FOC allocation, team issue, usage, or return exists for a Sub-Site, **deleting that Sub-Site OR changing its Parent Regional Branch / Hierarchy Tier is strictly locked** so branch balances and Client FOC custody never get corrupted.\n` +
       `• Both Regional Site Branches and Sub-Site Branches support **Field Teams** normally inside their own tier.\n\n` +
-      `**2. Supplying Stock to a Sub-Site Branch:**\n` +
-      `• **Direct Parent Dispatch ("Issue Stock to Sub-Site"):** In **Site Branch Stock**, select the Parent Regional Site Branch and click **Issue Stock to Sub-Site** to send usable stock straight down to a child Sub-Site.\n` +
+      `**2. Supplying Stock to a Sub-Site Branch (2 Ways):**\n` +
+      `• **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Open **Issue to Sub-Sites** right under **Site Branch Stock** (or click **Issue Stock to Sub-Site** inside Site Branch Stock to jump straight there with the Regional Branch pre-selected).\n` +
       `• **Parent-Routed Stock Requisition (RN):** Sub-Site requisitions automatically route to their **Parent Regional Site Branch** (showing live **Parent Avl:**) instead of Central HQ.\n\n` +
       `**3. Site Branch Stock "Damaged Returns" Tab & Upstream BRM Returns:**\n` +
       `• Inside **Site Branch Stock**, switch to the dedicated **Damaged Returns** tab to view all **Damaged / Scrap** items returned by Field Teams (and child Sub-Sites on Regional sites) quarantined separately from usable stock.\n` +
@@ -116,11 +191,11 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     answerSi: () =>
       `**3-Tier ශාඛා ව්‍යුහය, Sub-Site ආරක්ෂණ Lock එක සහ Site "Damaged Returns" ටැබ් එක ක්‍රියාත්මක වන ආකාරය:**\n\n` +
       `**1. Regional & Sub-Site Branches සහ Sub-Site Stock/FOC Lock:**\n` +
-      `• **Master Registrations -> Sites / Branches** හි **🏢 Regional Site Branch** හෝ **↳ Sub-Site Branch (Parent Regional Site එකක් යටතේ)** සාදාගත හැක.\n` +
+      `• **Master Registrations -> Add Site Branches** හි **🏢 Regional Site Branch** හෝ **↳ Sub-Site Branch (Parent Regional Site එකක් යටතේ)** සාදාගත හැක.\n` +
       `• **Sub-Site Stock / FOC Lock:** Sub-Site එකක් Register කළ පසු එයට **එක් භාණ්ඩයක් හෝ Client FOC තොගයක් ලබා දී ඇත්නම්**, FOC සහ තොග ගණනය කිරීම් අවුල් වීම වැළැක්වීම සඳහා **එම Sub-Site එක Delete කිරීම හෝ වෙනත් Parent Regional Branch එකකට මාරු කිරීම ස්වයංක්‍රීයව Lock කෙරේ**.\n` +
       `• Regional සහ Sub-Site දෙකේම සාමාන්‍ය පරිදි **Field Teams** ක්‍රියාත්මක වේ.\n\n` +
       `**2. Sub-Site එකකට බඩු නිකුත් කරන ක්‍රම 2:**\n` +
-      `• **Site Branch Stock -> "Issue Stock to Sub-Site":** Parent Regional Site තොගයෙන් කෙලින්ම Sub-Site එකට බඩු යැවීම.\n` +
+      `• **වෙනම "Issue to Sub-Sites" ටැබ් එක (හෝ Site Stock සිට "Issue Stock to Sub-Site" Redirect):** Parent Regional Site තොගයෙන් කෙලින්ම Sub-Site එකට බඩු යැවීම.\n` +
       `• **Parent-Routed Requisition (RN):** Sub-Site එකක් දමන Stock Requisition ඉබේම එහි **Parent Regional Branch** වෙත යොමු වේ (**Parent Avl:** සමඟ).\n\n` +
       `**3. Site Branch Stock හි "Damaged Returns" ටැබ් එක සහ Upstream BRM Return:**\n` +
       `• **Site Branch Stock** ඇතුළත ඇති **Damaged Returns** ටැබ් එක මගින් Field Teams සහ Sub-Sites වෙතින් **Damaged / Scrap** ලෙස Return වූ භාණ්ඩ සාමාන්‍ය තොගයෙන් වෙන්ව බලාගත හැක.\n` +
@@ -413,6 +488,14 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'electric',
       'solar',
       'add field',
+      '11',
+      'joinery',
+      'ceiling',
+      'landscaping',
+      'aluminum',
+      'hvac',
+      'cctv',
+      'civil',
     ],
     phrases: [
       'new section registry',
@@ -424,6 +507,8 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'create new section',
       'create section',
       'configure material template',
+      '11 contracting',
+      '11 trade',
       'section hadala',
       'sections hadala',
       'template hadana',
@@ -432,21 +517,14 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'add field',
     ],
     answerEn: (ctx) =>
-      `**How to Create Project Sections Using International Templates (Telecom, Water, Electric, Solar), Add Custom Fields ("+ Add Field") & Configure Material Templates (BOM):**\n\n` +
-      `**Part 1 — Create a Project Section with International Industry Templates & "+ Add Field":**\n` +
-      `1. Open **Project & New Section Registry** -> **New Section Registry & Material Templates** tab and click **+ Add New Section** (or click any of the 1-click Quick-Load Template buttons at the top).\n` +
-      `2. Under **1. Load International Industry Standard Section Template**, select:\n` +
-      `   • **Telecom New Connection (ITU-T G.984 / FTTH)**\n` +
-      `   • **Water Supply & Utility Project (ISO 4064 / AWWA)**\n` +
-      `   • **Electrical Power & Service Connection (IEC 60364 / IEEE)**\n` +
-      `   • **Solar PV & Net-Metering Project (IEC 62446 / UL 1741)**\n` +
-      `   • **Standard / Custom Engineering Project (ISO 21500 / EPC)**\n` +
-      `3. Selecting any template automatically loads its Section Name, Code, Theme Color, 6 Core Field Labels, and pre-configured International Technical Fields.\n` +
-      `4. Click **+ Add Field** inside the modal to add as many custom fields as you need (Field Label, Placeholder/Example, Required toggle), or click **Configure Fields / + Add Field** on any existing section card anytime.\n\n` +
+      `**How to Create Project Sections Across All 11 Contracting Trades, Add Custom Fields ("+ Add Field") & Configure Material Templates (BOM):**\n\n` +
+      `**Part 1 — Create a Project Section Across 11 Ready-Made Contracting Trades:**\n` +
+      `1. Open **Project & New Section Registry -> New Section Registry & Material Templates** tab and click any uniform template card across **all 11 contracting trades** (or **+ Create New Section / Load Template**):\n` +
+      `   • **Utility & Energy (4):** Telecom New Connection, Water Supply, Electrical Power, Solar PV & Renewable Energy\n` +
+      `   • **Specialty Contracting & Civil (7):** Pantry Cupboards & Joinery, Ceiling Installation, Landscaping & Irrigation, Aluminum & Glazing, HVAC & Refrigeration, CCTV/Security/Fire, Civil, Road & Municipal\n` +
+      `2. Loading any card auto-populates Section Name, Code, Theme Color, 6 Core Field Labels & International Technical Fields. Add unlimited custom fields via **+ Add Field**.\n\n` +
       `**Part 2 — Configure a Default Material Template (BOM) for that Section:**\n` +
-      `1. Click **Configure Material Template** (or **Edit Material Template (BOM)**) on your section card.\n` +
-      `2. Select standard items routinely used in this section, enter optional **Suggested Qty**, and click **Save Material Template**.\n` +
-      `3. Whenever a user selects this section in **Material Usage / Daily Progress Entry**, these template items load automatically!${
+      `1. Click **Configure Material Template** on your section card, pick standard items + optional **Suggested Qty**, and click **Save Material Template**.${
         ctx.activeProjectSectionsCount
           ? `\n\n📌 *Current Workspace Status:* **${ctx.activeProjectSectionsCount} project section(s)** configured${
               ctx.projectSectionNames && ctx.projectSectionNames.length > 0
@@ -456,20 +534,13 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
           : ''
       }`,
     answerSi: (ctx) =>
-      `**International Templates (Telecom, Water, Electric, Solar) සහ "+ Add Field" භාවිතා කර අලුත් Project Section එකක් සහ Material Template (BOM) එකක් සකස් කරන ආකාරය:**\n\n` +
-      `**1 වන පියවර — International Template එකක් තෝරා "+ Add Field" මගින් අලුත් Fields එකතු කිරීම:**\n` +
-      `1. වම් පස මෙනුවෙන් **"Project & New Section Registry"** වෙත ගොස් **"New Section Registry & Material Templates"** ටැබ් එකෙහි **"+ Add New Section"** ක්ලික් කරන්න (නැතිනම් උඩින්ම ඇති Telecom, Water, Electric, Solar Quick-Load බටන් එකක් ඔබන්න).\n` +
-      `2. **"1. Load International Industry Standard Section Template"** යටතේ අවශ්‍ය ක්ෂේත්‍රය තෝරන්න:\n` +
-      `   • **Telecom New Connection (ITU-T G.984 / FTTH)**\n` +
-      `   • **Water Supply & Utility Project (ISO 4064 / AWWA)**\n` +
-      `   • **Electrical Power & Service Connection (IEC 60364 / IEEE)**\n` +
-      `   • **Solar PV & Net-Metering Project (IEC 62446 / UL 1741)**\n` +
-      `   • **Standard / Custom Engineering Project (ISO 21500 / EPC)**\n` +
-      `3. එවිට එම ක්ෂේත්‍රයට අදාළ ජාත්‍යන්තර Core Fields 6 සහ අමතර Technical Fields සියල්ල ස්වයංක්‍රීයව Load වේ.\n` +
-      `4. **"+ Add Field"** බටන් එක එබීමෙන් ඔබට අවශ්‍ය තවත් ඕනෑම අලුත් Field එකක් (Field Name, Placeholder, Required) එතැනට එකතු කර **"Create Section"** ක්ලික් කරන්න.\n\n` +
-      `**2 වන පියවර — එම Section එකට Default Material Template (BOM) එකක් සෑදීම:**\n` +
-      `1. Section Card එක මත ඇති **"Configure Material Template"** බටන් එක ක්ලික් කරන්න.\n` +
-      `2. එම Section එකට නිතර වැය වන Items සහ සාමාන්‍ය ප්‍රමාණය (**Suggested Qty**) ඇතුළත් කර **"Save Material Template"** ක්ලික් කරන්න.${
+      `**කර්මාන්ත 11ම සඳහා Uniform Section Templates, "+ Add Field" සහ Material Template (BOM) සකස් කරන ආකාරය:**\n\n` +
+      `**1 වන පියවර — කර්මාන්ත 11 Section Template එකක් තෝරා "+ Add Field" මගින් Fields එකතු කිරීම:**\n` +
+      `1. **"Project & New Section Registry -> New Section Registry & Material Templates"** ටැබ් එකෙහි **කර්මාන්ත 11** සඳහාම Uniform Cards ඇත:\n` +
+      `   • Telecom, Water, Electrical Power, Solar PV, Pantry/Joinery, Ceilings, Landscaping, Aluminum & Glazing, HVAC, CCTV/Fire, සහ Civil/Road\n` +
+      `2. ඕනෑම Card එකක් ක්ලික් කළ විට අදාළ Core Fields සහ Technical Fields ස්වයංක්‍රීයව Load වන අතර **"+ Add Field"** මගින් අමතර Fields එකතු කළ හැක.\n\n` +
+      `**2 වන පියවර — Default Material Template (BOM) එකක් සෑදීම:**\n` +
+      `• Section Card එක මත **"Configure Material Template"** ක්ලික් කර නිතර වැය වන Items සහ **Suggested Qty** Save කරන්න.${
         ctx.activeProjectSectionsCount
           ? `\n\n📌 *දැනට පද්ධතියේ Project Sections **${ctx.activeProjectSectionsCount}ක්** සකස් කර ඇත.*`
           : ''
@@ -558,10 +629,12 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'sub area',
       'assigned site branch',
       'all areas',
+      'select section',
     ],
     phrases: [
       'how to register a project',
       'register new project',
+      'select section first',
       'import projects',
       'project master list',
       'project ekak hadanne',
@@ -569,19 +642,17 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'all areas branch',
     ],
     answerEn: (ctx) =>
-      `**How to Register & Manage Projects (Main, Sub-Project, Individual, New Connections & "ALL AREAS"):**\n\n` +
-      `1. **Open Project Registry:** Click **Project & New Section Registry** in the left sidebar and click **Register Project**.\n` +
-      `2. **Choose Project Structure Type:** Select **🏢 Major / Main Project** (or **Main Project for New Connections**), **↳ Sub-Project** (or **Under Main Project**), or **📄 Individual / Standalone**.\n` +
-      `3. **Select Assigned Site Branch * (or "🌐 ALL AREAS"):** Choose the project's Site Branch, OR select **🌐 ALL AREAS (All Site Branches)** if the contract runs across multiple branches so any site can request its FOC stock and log field usage.\n` +
-      `4. **Enter Project Details & Save:** Fill in Project ID (0001 sequential), Reference No, Name, Client, District, and section technical fields.${
+      `**How to Register Projects ("-- Select Section --" First Guard, Main / Sub / Individual & "ALL AREAS"):**\n\n` +
+      `1. **Open Project Registry:** Click **Project & New Section Registry -> Register Project**.\n` +
+      `2. **Choose "-- Select Section --" First:** The highlighted **Project Section / Type *** selector at the very top starts on **\`-- Select Section --\`** (replacing any generic default) and unlocks the rest of the project form once a real Section is picked.\n` +
+      `3. **Choose Structure Type & Branch / "🌐 ALL AREAS":** Select **Major / Main Project**, **Sub-Project**, or **Individual**, then pick an **Assigned Site Branch *** (or **🌐 ALL AREAS** for island-wide contracts), Project ID, Name, Client, District & Sub Area.${
         ctx.activeProjectsCount ? `\n\n📌 *Currently **${ctx.activeProjectsCount} active project(s)** are registered.*` : ''
       }`,
     answerSi: (ctx) =>
-      `**අලුත් Project එකක් (Main, Sub, Individual, New Connection සහ "ALL AREAS") ලියාපදිංචි කරන ආකාරය:**\n\n` +
-      `1. වම් පස මෙනුවෙන් **"Project & New Section Registry" -> "Register Project"** ක්ලික් කරන්න.\n` +
-      `2. ව්‍යාපෘති වර්ගය (**🏢 Major / Main Project**, **↳ Sub-Project**, හෝ **📄 Individual / Standalone**) තෝරන්න.\n` +
-      `3. **"Assigned Site Branch *" තේරීම (හෝ "🌐 ALL AREAS"):** අදාළ Site Branch එක තෝරන්න; නැතිනම් ලංකාවේම / ඕනෑම Site එකක භාවිත වන Project එකක් නම් **"🌐 ALL AREAS (All Site Branches)"** තෝරන්න.\n` +
-      `4. Project ID (0001 සිට ඉබේම සෑදේ), නම, Client සහ Section Fields පුරවා Save කරන්න.${
+      `**අලුත් Project එකක් ("-- Select Section --" මුලින් තෝරා Main / Sub / Individual / "ALL AREAS") ලියාපදිංචි කරන ආකාරය:**\n\n` +
+      `1. **"Project & New Section Registry" -> "Register Project"** ක්ලික් කරන්න.\n` +
+      `2. **මුලින්ම "-- Select Section --" තෝරන්න:** Form එකේ ඉහළින්ම කැපී පෙනෙන **Project Section / Type *** Dropdown එකෙන් අදාළ Section එක තේරූ පසුවම පහළ Project විස්තර Unlock වේ.\n` +
+      `3. **වර්ගය හා Branch / "🌐 ALL AREAS":** Main, Sub, හෝ Individual තෝරා Branch (හෝ **🌐 ALL AREAS**), Project ID, නම, Client, District & Sub Area පුරවා Save කරන්න.${
         ctx.activeProjectsCount ? `\n\n📌 *දැනට සක්‍රීය Projects **${ctx.activeProjectsCount}ක්** ලියාපදිංචි කර ඇත.*` : ''
       }`,
   },
@@ -617,26 +688,16 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'site ekakata newei',
     ],
     answerEn: () =>
-      `**How to Record Material Usage / Daily Progress Entry (Strict Section-Filtered Teams & Workflows):**\n\n` +
-      `1. **Select Project Section (Strict Team Filter):** Open **Material Usage / Daily Progress Entry** and select your **Project Section** (e.g., New Connection, Cable, Civil, Water, Electrical, Solar). The **Executing Field Team *** dropdown immediately filters to **ONLY Field Teams registered under that selected section** — preventing cross-section mix-ups.\n` +
-      `2. **If a Utility New Connection Section is Selected (Simple 1-2-3 Workflow):**\n` +
-      `   • **Step 1 — Team & Area Selection (Locked Until Refresh):** Select Site Branch, Section-Filtered Field Team, and Working Area and click **Confirm & Lock Team / Area**.\n` +
-      `   • **Step 2 — Select NC Line or "+ Register New Connection":** Search existing lines or register a new connection right inside Step 2.\n` +
-      `   • **Step 3 — Material Usage:** Enter consumed materials (**Qty Used** + **Wastage Qty**) and submit.\n` +
-      `3. **If a Standard Section is Selected (Main / Sub / Individual Projects):**\n` +
-      `   • Filters strictly to **ONLY projects & teams registered under that section**. Non-matching branch projects safely lock Step 4.\n` +
-      `   • Enter **Qty Used (Installed)** and **Wastage Qty** per material (validated live against **Team In-Hand**).\n` +
-      `4. **Usage Vouchers History -> "Full Report for This Site (Project)":** Select any project to print/export separate **Team-by-Team Subtotals** + **Full Site Grand Total**.`,
+      `**How to Record Material Usage / Daily Progress Entry (Section-Filtered Teams & Per-Item Pole No./Remarks):**\n\n` +
+      `1. **Select Project Section (Strict Team Filter):** Open **Material Usage / Daily Progress Entry** and select your **Project Section**. **Executing Field Team *** immediately filters strictly to **ONLY Field Teams registered under that section**.\n` +
+      `2. **Utility New Connection Sections (1-2-3 Workflow):** Lock Site, Team & Area -> Pick/Register Connection -> Enter **Qty Used**, **Wastage Qty**, plus optional **Item Remark / Pole No. / Serial (Optional)** per item.\n` +
+      `3. **Standard Sections (Main / Sub / Individual):** Enter **Qty Used (Installed)**, **Wastage Qty**, and **Item Remark / Pole No. / Serial (Optional)** per material row (validated live against **Team In-Hand**). Remarks/pole numbers display in Usage History, Voucher Edit, Site Branch Usage Vouchers, Printable PU Vouchers, Full Site Reports & Excel/CSV.\n` +
+      `4. **Usage Vouchers History -> "Full Report for This Site (Project)":** Print/export Team-by-Team Subtotals + Consolidated Grand Total.`,
     answerSi: () =>
-      `**Material Usage / Daily Progress Entry හරහා භාවිතය සටහන් කිරීම (Section අනුව Filter වන Teams සමඟ):**\n\n` +
-      `1. **Project Section තේරීම (Strict Team Filter):** **"Material Usage / Daily Progress Entry"** වෙත ගොස් ඉහළින් අදාළ **Project Section** එක (උදා: New Connection, Cable, Civil) තෝරන්න. එවිට **Executing Field Team *** තුළ පෙන්වන්නේ **එම Section එක යටතේ Register කළ Teams පමණි** (කිසිදාක Teams මාරු නොවේ)!\n` +
-      `2. **New Connection Section තේරූ විට (සරල 1, 2, 3 පියවර):**\n` +
-      `   • **පියවර 1 — Team & Area Selection:** අදාළ Section එකේ Field Team එක සහ Area එක තෝරා Confirm කළ පසු Page එක Refresh කරන තුරු Lock වේ.\n` +
-      `   • **පියවර 2 — Select NC Line හෝ "+ Register New Connection":** Connection line එක තෝරන්න නැතිනම් එතැනම register කරන්න.\n` +
-      `   • **පියවර 3 — Material Usage:** වැය වූ Materials (**Qty Used** + **Wastage Qty**) ඇතුළත් කර Submit කරන්න.\n` +
-      `3. **සාමාන්‍ය Section එකක් තේරූ විට:**\n` +
-      `   • එම Section එකට අදාළ Projects සහ Teams පමණක් පෙන්වයි (**Qty Used** සහ **Wastage Qty** සටහන් කළ හැක).\n` +
-      `4. **Full Report for This Site (Project):** **"Usage Vouchers History"** මගින් Teams වෙන වෙනම භාවිතය සහ සම්පූර්ණ Grand Total ලබාගත හැක.`,
+      `**Material Usage / Daily Progress Entry හරහා භාවිතය සහ Pole No. / Remarks සටහන් කිරීම:**\n\n` +
+      `1. **Project Section තේරීම:** **"Material Usage / Daily Progress Entry"** හි Section එක තේරූ විට **Executing Field Team *** තුළ පෙන්වන්නේ **එම Section එකේ Teams පමණි**.\n` +
+      `2. **Qty Used, Wastage Qty සහ Item Remark / Pole No.:** සෑම භාණ්ඩයකටම භාවිත ප්‍රමාණය, Wastage සහ **Item Remark / Pole No. / Serial (Optional)** (කණු අංක/සටහන්) ඇතුළත් කළ හැක. එය Edit, Site Usage Vouchers, Printable PU වවුචර්, Full Site Report හා Excel/CSV සියල්ලෙහිම පෙන්වයි.\n` +
+      `3. **Full Report for This Site (Project):** **"Usage Vouchers History"** මගින් Teams වෙන වෙනම භාවිතය සහ සම්පූර්ණ Grand Total ලබාගන්න.`,
   },
   {
     id: 'wastage-and-full-site-report',
@@ -694,7 +755,7 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
   {
     id: 'site-transfer',
     suggestedTab: 'requests',
-    keywords: ['transfer', 'request', 'requisition', 'dispatch', 'branch yard', 'send stock', 'yawanne', 'illanne'],
+    keywords: ['transfer', 'request', 'requisition', 'dispatch', 'branch yard', 'send stock', 'yawanne', 'illanne', 'select request branch'],
     phrases: [
       'request and transfer',
       'transfer stock',
@@ -702,27 +763,28 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'stock request',
       'stock requisitions',
       'new stock requirement',
+      'select request branch',
       'site ekata badu',
       'branch ekata badu',
     ],
     answerEn: (ctx) =>
-      `**How to Request & Transfer Stock (Normal Stock vs. Assigned/ALL AREAS Client FOC) from Main Warehouse to a Branch Yard:**\n\n` +
-      `1. **Open Stock Requisitions:** Go to **Stock Requisitions** from the left sidebar and click **+ New Stock Requirement Form**.\n` +
-      `2. **Select Requesting Site Branch & Choose Request Tab:**\n` +
-      `   • **Tab 1 — 1. Normal Stock Request:** Request regular warehouse stock. Low-stock items at your site automatically appear at the top with a **⚠️ Site Low** badge and live **Site Avl:** + **Main:** balances.\n` +
-      `   • **Tab 2 — 2. Client Free Stock for Assigned Project Request:** Shows Major/Main Projects and Individual Projects assigned to your selected Site Branch **PLUS any "🌐 ALL AREAS (All Site Branches)" projects** so island-wide FOC stock can be requested by any site.\n` +
-      `3. **Approve, Dispatch & "Central FOC" Badge in Site Branch Stock:** Once approved by HQ and confirmed at the site, FOC transfers carry a distinct **🎁 Central FOC** badge & color highlight inside **Site Branch Stock** so branch teams always know which items belong to Central Client FOC.${
+      `**How to Request & Transfer Stock ("-- Select Request Branch --" Default + Normal vs. Client FOC):**\n\n` +
+      `1. **Open Stock Requisitions & Pick Branch:** Go to **Stock Requisitions -> + New Stock Requirement Form**. For multi-site/admin users, **Requesting Site Branch *** safely defaults to **\`-- Select Request Branch --\`** so a branch is never accidentally mis-selected.\n` +
+      `2. **Choose Request Mode:**\n` +
+      `   • **Tab 1 — 1. Normal Stock Request:** Low-stock items at your site sort to the top (**⚠️ Site Low**) with live **Site Avl:** + **Main:** / **Parent Avl:** balances.\n` +
+      `   • **Tab 2 — 2. Client Free Stock for Assigned Project Request:** Shows Major/Main Projects and Individual Projects assigned to your selected Site Branch **PLUS any "🌐 ALL AREAS (All Site Branches)" projects**.\n` +
+      `3. **Approve, Dispatch & "Central FOC" Badge in Site Branch Stock:** Approved FOC transfers show a highlighted **🎁 Central FOC** tag inside **Site Branch Stock** (Sub-Site requisitions automatically route upstream to their Parent Regional Branch).${
         ctx.pendingRequestsCount
           ? `\n\n📌 *Live Status:* **${ctx.pendingRequestsCount} pending stock request(s)** waiting for action.`
           : ''
       }`,
     answerSi: (ctx) =>
-      `**Main Warehouse සිට Branch / Site එකකට බඩු Request කර Transfer කරගන්නා ආකාරය (Normal Stock සහ Assigned / ALL AREAS FOC):**\n\n` +
-      `1. **"Stock Requisitions"** වෙත ගොස් **"+ New Stock Requirement Form"** ක්ලික් කර **"Requesting Site Branch *"** තෝරන්න.\n` +
+      `**Main Warehouse සිට Branch / Site එකකට බඩු Request කර Transfer කරගන්නා ආකාරය ("-- Select Request Branch --" Default සහ Normal / FOC):**\n\n` +
+      `1. **Requesting Site Branch තේරීම:** **"Stock Requisitions" -> "+ New Stock Requirement Form"** විවෘත කළ විට Default ලෙස **\`-- Select Request Branch --\`** පෙන්වන අතර ඔබේ නිවැරදි Branch එක තෝරන්න.\n` +
       `2. **ටැබ් දෙකෙන් අදාළ වර්ගය තේරීම:**\n` +
       `   • **1. Normal Stock Request:** සාමාන්‍ය ගබඩා තොග ඉල්ලුම් කිරීමට (**"⚠️ Site Low"** භාණ්ඩ උඩින්ම පෙන්වයි).\n` +
-      `   • **2. Client Free Stock for Assigned Project Request:** තෝරාගත් Site Branch එකට අදාළ Projects මෙන්ම **"🌐 ALL AREAS (All Site Branches)"** ලෙස සෑදූ පොදු Projects ද පෙන්වන බැවින් ඕනෑම Site එකකට එම FOC බඩු Request කළ හැක.\n` +
-      `3. **Site Branch Stock හි "Central FOC" ලෙස වෙන් කර පෙන්වීම:** Approve වී Site එකට ලැබුණු පසු **"Site Branch Stock"** තුළ Central FOC වෙතින් ආ බඩු **"🎁 Central FOC"** Badge/Tag එකක් සහ වර්ණ Highlight එකකින් වෙන් කර පෙන්වයි.${
+      `   • **2. Client Free Stock for Assigned Project Request:** තෝරාගත් Site Branch එකට අදාළ Projects මෙන්ම **"🌐 ALL AREAS"** පොදු Projects ද පෙන්වයි.\n` +
+      `3. **Site Branch Stock හි "Central FOC" හා Sub-Site Routing:** Sub-Site ඉල්ලුම් ඉබේම Parent Regional වෙත යොමු වන අතර FOC බඩු **"🎁 Central FOC"** Badge එකකින් වෙන් කර පෙන්වයි.${
         ctx.pendingRequestsCount
           ? `\n\n📌 *දැනට පද්ධතියේ Pending Requests **${ctx.pendingRequestsCount}ක්** ඇත.*`
           : ''
@@ -916,29 +978,31 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
   {
     id: 'registrations-setup',
     suggestedTab: 'registrations',
-    keywords: ['register', 'master setup', 'master registrations', 'new branch', 'new site', 'new team', 'crew member', 'team member'],
+    keywords: ['register', 'master setup', 'master registrations', 'new branch', 'new site', 'new team', 'crew member', 'team member', 'add new category', '11 categories', 'client register'],
     phrases: [
       'how to register',
       'master registrations',
       'register a branch',
       'register a team',
       'add team members',
+      'add new category',
+      'new client register',
+      'add items',
       'site ekak hadanne',
       'team ekak hadanne',
     ],
     answerEn: (ctx) =>
-      `**Workspace Signup (View-Only Auto Slug & All Countries), Master Registrations & Governance:**\n\n` +
-      `• **New Tenant Registration Form:** **Workspace Slug / Identifier** ("app/...") is auto-generated from the Company Name and strictly **View-Only** (non-editable). **Operating Country** provides a **Search & Select** picker covering **all ~197 countries of the world** (syncing default currency & phone validation).\n` +
-      `• **Sites / Branches (3-Tier · 20 Included + HQ):** Create **Regional Site Branches** or child **Sub-Site Branches** (Sub-Sites lock against delete/reassignment once stock or FOC is issued).\n` +
-      `• **Field Teams (View-Only Except Main Admin):** Creating/editing Teams belongs strictly to **Main Admin**; non-Main-Admin staff view Teams as **View-Only** and can only execute **Own-Site Team Transfers** (with officer name logged in Team History).\n` +
-      `• **Users & Site Assignment History:** Track **Previous Sites, Start Dates & End Dates** whenever users/supervisors are assigned to new branches.\n\n` +
+      `**Master Registrations Split-Pill Tabs, 11 Contracting Categories (+ Add New Category) & Tenant Governance:**\n\n` +
+      `• **Glossy Split-Pill Tabs in Master Registrations:** Switch cleanly between **Add Items**, **Add Site Branches**, **Add System Users**, **Add Field Working Teams**, and **New Client Register**.\n` +
+      `• **11 Contracting Categories + Custom Category Builder:** The Master Item Creation Form & Item Catalog include all **11 Contracting Industry Categories** (*Electrical & Power, Telecom/FTTH, Solar PV, Water Supply, Pantry Cupboards & Joinery, Ceilings, Landscaping, Aluminum & Glazing, HVAC, CCTV/Fire, Civil & Road*) plus **"+ Add New Category..."** to create your own anytime.\n` +
+      `• **Sites / Branches (3-Tier · 20 Included + HQ):** Create **Regional Site Branches** or child **Sub-Site Branches** (Sub-Sites lock once stock or FOC is issued).\n` +
+      `• **Field Teams & Users:** Main Admin controls Teams (View-Only for staff + Own-Site Team Transfers) and tracks User/Supervisor **Previous Sites, Start Dates & End Dates**.\n\n` +
       `📌 *Workspace Summary:* **${ctx.activeItemsCount ?? 0}** Items · **${ctx.activeSitesCount ?? 0}** Branches · **${ctx.activeTeamsCount ?? 0}** Teams.`,
     answerSi: (ctx) =>
-      `**නව Tenant ලියාපදිංචිය (View-Only Slug සහ සියලුම රටවල්), Master Registrations සහ Governance:**\n\n` +
-      `• **නව ආයතන ලියාපදිංචිය:** Company Name අනුව **Workspace Slug / Identifier** ඉබේම සෑදෙන අතර එය Edit කළ නොහැකි **View-Only** ක්ෂේත්‍රයකි. **Operating Country** තුළ ලෝකයේ **සියලුම රටවල් (~197)** Search & Select කළ හැක.\n` +
-      `• **Sites / Branches (20ක් ඇතුළත් + Sub-Site Lock):** Regional හා Sub-Site Branches සෑදීම (බඩු/FOC දුන් Sub-Site Lock වේ).\n` +
-      `• **Teams (Main Admin හැර View-Only):** Teams සෑදීම/Edit කිරීම Main Admin සතු වන අතර අනිත් Users ලට Teams **View-Only** වේ; තම Site එකේ Team Transfer පමණක් කළ හැකි අතර නිලධාරියාගේ නම **Team History** හි සටහන් වේ.\n` +
-      `• **Users & Site History:** නිලධාරීන් වෙනත් Site වලට Assign කරද්දී **Previous Sites, Start Dates & End Dates** ඉතිහාසය සුරැකේ.\n\n` +
+      `**Master Registrations Split-Pill බටන්, කර්මාන්ත කාණ්ඩ 11 (+ Add New Category) සහ Governance:**\n\n` +
+      `• **Master Registrations Split-Pill බටන්:** **Add Items**, **Add Site Branches**, **Add System Users**, **Add Field Working Teams**, සහ **New Client Register** ලෙස පැහැදිලිව වෙන් කර ඇත.\n` +
+      `• **කර්මාන්ත කාණ්ඩ 11 + Add New Category:** Item Form හා Catalog හි ප්‍රධාන කර්මාන්ත කාණ්ඩ 11ම මෙන්ම **\`+ Add New Category...\`** මගින් අලුත් කාණ්ඩ සෑදීමටද පුළුවන.\n` +
+      `• **Sites / Branches (20ක් ඇතුළත් + Sub-Site Lock) & Teams:** Regional / Sub-Site ශාඛා සෑදීම, Main Admin Teams පාලනය සහ Users **Site Assignment History** සුරැකේ.\n\n` +
       `📌 *දැනට පද්ධතියේ:* Items **${ctx.activeItemsCount ?? 0}**ක් · Branches **${ctx.activeSitesCount ?? 0}**ක් · Teams **${ctx.activeTeamsCount ?? 0}**ක් ඇත.`,
   },
   {
@@ -1295,13 +1359,11 @@ export function resolveSmartSystemSupportAnswer(
       reply:
         `**ApexStox (Apex Stock) Enterprise — සම්පූර්ණ මගපෙන්වීම:**\n\n` +
         `ඔබ දැනට **${ctx.userRole || 'Staff'}** ලෙස **${ctx.branchName || 'All Branches'}** හි සිටී. පද්ධතියේ ප්‍රධාන සහ නවතම විශේෂාංග:\n` +
-        `1. **නව Tenant Registry:** View-Only Auto Workspace Slug + ලෝකයේ සියලුම රටවල් (~197) Search & Select කිරීම.\n` +
-        `2. **Teams View-Only & ස්වකීය Site Transfer වගකීම:** Main Admin හැර අනිත් Users ලට Teams View-Only වන අතර තම Site එකේ Team Transfer පමණක් කර **Team History** හි නිලධාරි වගකීම සටහන් වේ.\n` +
-        `3. **User / Supervisor Site Assignment History:** Previous Sites, Start Dates සහ End Dates ඉතිහාසය සුරැකේ.\n` +
-        `4. **3-Tier Item Summary Flow & Sub-Site Stock/FOC Lock:** Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance පිළිවෙළ සහ **Damaged Returns** ටැබ් එක.\n` +
-        `5. **අනිවාර්ය Team Project Sections & 0 Balance Lock:** **\`Alex NC Team 1\`** / **\`Alex Civil Team 1\`** වෙනම නම් සහ Usage හි Section Teams Filter.\n` +
-        `6. **Document Templates & "Off Digital Signature":** ISO 9001:2015 Formats, Digital Signatures සහ පෑනෙන් අත්සන් තැබීමේ **"Off Digital Signature"**.\n` +
-        `7. **Multi-Currency Subscriptions (LKR + USD/EUR/GBP/AUD/SGD Real-Time FX) & Glass Tone Themes 9:** සජීවී විනිමය අනුපාත සහිත කාඩ් ගෙවීම් සහ **"Sapphire & Gold"** Themes.\n\n` +
+        `1. **වෙනම "Issue to Sub-Sites" ටැබ් & Direct Redirect:** Site Branch Stock යටතේ ඇති ටැබ් එකෙන් Regional සිට Sub-Sites වෙත Barcode Scanner සහ Transfer Notes සමඟ කෙලින්ම බඩු නිකුත් කිරීම.\n` +
+        `2. **Material Usage හි Per-Item Remark / Pole No.:** සෑම Item එකකටම කණු අංක/සටහන් දැමීම (Edit, Site Usage Vouchers, Full Site Reports, Excel/CSV & Print).\n` +
+        `3. **කර්මාන්ත කාණ්ඩ 11 + Add New Category & Section Templates:** Item Form හි කර්මාන්ත 11, Uniform Section Cards 11, Project හදද්දී මුලින් \`-- Select Section --\` තේරීම.\n` +
+        `4. **Stock Requisition \`-- Select Request Branch --\` & Split-Pill බටන්:** වැරදි branch තේරීම වැළැක්වීම සහ Master Registrations Add Items / New Client Register බටන්.\n` +
+        `5. **3-Tier Item Summary, පියවර 5 Client FOC & "Off Digital Signature":** ISO Formats, Hand-Sign මුද්‍රණ සහ Real-Time FX Subscriptions.\n\n` +
         `ඉහත Quick Help බටන් එකක් තෝරන්න හෝ ඔබට දැනගැනීමට අවශ්‍ය ඕනෑම කොටසක් ගැන අහන්න!`,
     };
   }
@@ -1311,13 +1373,11 @@ export function resolveSmartSystemSupportAnswer(
     reply:
       `**ApexStox (Apex Stock) Enterprise — Complete Feature Guide:**\n\n` +
       `You are logged in as **${ctx.userRole || 'Staff'}** (${ctx.branchName || 'All Branches'}). Key modules & latest updates:\n` +
-      `1. **New Tenant Registration:** Auto-generated **View-Only** Workspace Slug + Searchable **All ~197 World Countries** selector.\n` +
-      `2. **Teams View-Only Except Main Admin & Own-Site Transfer Accountability:** Only Main Admin can create/edit/delete Teams; site staff have View-Only Teams + **Own-Site Team Transfers** with acting officer logged in **Team History**.\n` +
-      `3. **User / Supervisor Site Assignment History:** Records **Previous Sites, Start Dates & End Dates** on every site reassignment.\n` +
-      `4. **Adaptive 3-Tier Item Summary Flow & Sub-Site Lock:** Sequential **Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance**, plus **"Damaged Returns"** tab.\n` +
-      `5. **Mandatory Team Project Sections & 0-Balance Lock:** Separate section naming (**\`Alex NC Team 1\`** / **\`Alex Civil Team 1\`**) and strict section filtering in Material Usage.\n` +
-      `6. **Document Templates & "Off Digital Signature":** ISO 9001:2015 formats, Signers, Digital Signatures & wet-ink pen signing mode.\n` +
-      `7. **Multi-Currency Billing (LKR, USD, EUR, GBP, AUD, SGD with Real-Time FX) & 9 Glass Tone Themes:** Live FX rates across Payments.lk / Stripe & Header theme switcher.\n\n` +
+      `1. **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Right under Site Branch Stock — dispatch Regional stock to linked Sub-Sites with barcode scanning & Transfer Notes.\n` +
+      `2. **Per-Item Remark / Pole No. in Material Usage:** Log pole numbers/serial notes on every material line (searchable in Usage History & Site Stock Vouchers, shown in Full Reports, Print & Excel/CSV).\n` +
+      `3. **11 Contracting Categories (+ Add New) & 11 Trade Section Templates:** Full 11-industry dropdown & uniform templates, plus **\`-- Select Section --\`** first guard in Register Project.\n` +
+      `4. **\`-- Select Request Branch --\` Default Guard & Split-Pill Master Registry Tabs:** Clear branch picker guard on Stock Requisitions plus **Add Items / Add Site Branches / New Client Register** tabs.\n` +
+      `5. **3-Tier Item Summary, 5-Stage Client FOC & "Off Digital Signature":** ISO 9001:2015 formats, wet-ink signing mode & multi-currency FX billing.\n\n` +
       `Click any **Quick Help** topic above or ask about any specific feature!`,
   };
 }

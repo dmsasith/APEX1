@@ -35,6 +35,30 @@ interface QuickPrompt {
 
 const QUICK_PROMPTS: QuickPrompt[] = [
   {
+    id: 'issue-to-sub-sites-tab',
+    labelEn: '🌿 "Issue to Sub-Sites" Tab & Direct Redirect?',
+    labelSi: '🌿 වෙනම "Issue to Sub-Sites" ටැබ් සහ Direct Redirect?',
+    promptEn: 'How do the dedicated "Issue to Sub-Sites" sidebar tab (under Site Branch Stock) and clicking "Issue Stock to Sub-Site" inside Site Branch Stock to redirect straight there work?',
+    promptSi: 'Site Branch Stock ට යටින් ඇති වෙනම "Issue to Sub-Sites" ටැබ් එකෙන් Regional සිට Sub-Site වලට බඩු නිකුත් කරන්නේ සහ Site Branch Stock එකෙන් කෙලින්ම එතැනට Redirect වෙන්නේ කොහොමද?',
+    targetTab: 'issue-sub-sites',
+  },
+  {
+    id: 'usage-item-remark-pole-no',
+    labelEn: '📍 Material Usage Pole No. / Item Remarks?',
+    labelSi: '📍 Material Usage හි Pole No. / Item Remark දාන්නේ කොහොමද?',
+    promptEn: 'How do I enter per-item Pole Numbers, Span IDs, or Remarks ("Item Remark / Pole No. / Serial") in Material Usage / Daily Progress Entry and view or export them in Vouchers, Full Site Reports & Excel?',
+    promptSi: 'Material Usage දාද්දී සෑම භාණ්ඩයකටම Pole Numbers / Item Remarks දාන්නේ කොහොමද? ඒවා Edit, Print Vouchers, Full Site Reports සහ Excel වල පෙන්වනවාද?',
+    targetTab: 'project-usage',
+  },
+  {
+    id: 'eleven-industries-categories-sections',
+    labelEn: '🏭 11 Contracting Categories, + Add New & Select Section?',
+    labelSi: '🏭 කර්මාන්ත 11 Categories, Add New & Select Section මුලින්?',
+    promptEn: 'How do the 11 Contracting Industry Item Categories (+ Add New Category...), 11 uniform Contracting Trade Section Templates, and the "-- Select Section --" first rule in Register Project work?',
+    promptSi: 'Item Form එකේ කර්මාන්ත කාණ්ඩ 11 + Add New Category, කර්මාන්ත 11 Uniform Section Templates සහ Project හදද්දී "-- Select Section --" මුලින් තේරීම වැඩ කරන්නේ කොහොමද?',
+    targetTab: 'registrations',
+  },
+  {
     id: 'team-project-section-isolation',
     labelEn: '👷 Team Project Section & 0-Balance Lock?',
     labelSi: '👷 Team Section අනිවාර්ය කිරීම සහ 0 Balance Lock?',
@@ -46,9 +70,17 @@ const QUICK_PROMPTS: QuickPrompt[] = [
     id: 'sub-site-hierarchy',
     labelEn: '🏢 Sub-Site Lock & "Damaged Returns" Tab?',
     labelSi: '🏢 Sub-Site Lock සහ "Damaged Returns" ටැබ්?',
-    promptEn: 'How do the 3-tier Sub-Site Stock/FOC deletion & parent-switch lock, direct "Issue Stock to Sub-Site", and the new "Damaged Returns" quarantine tab inside Site Branch Stock work?',
+    promptEn: 'How do the 3-tier Sub-Site Stock/FOC deletion & parent-switch lock, upstream BRM routing, and the "Damaged Returns" quarantine tab inside Site Branch Stock work?',
     promptSi: 'Sub-Site එකකට බඩු/FOC දුන් පසු Delete හා Parent මාරු කිරීම Lock වීම සහ Site Branch Stock ඇතුළත "Damaged Returns" ටැබ් එකෙන් Damaged බඩු ආපසු යවන්නේ කොහොමද?',
     targetTab: 'site-stock',
+  },
+  {
+    id: 'site-transfer',
+    labelEn: '📥 Stock Requisitions ("-- Select Request Branch --")?',
+    labelSi: '📥 Stock Requisitions ("Select Request Branch" Default)?',
+    promptEn: 'How do the default "-- Select Request Branch --" guard and 2-Tab Stock Requisitions (Normal Stock vs. Assigned/ALL AREAS Client FOC) work when requesting stock for a Regional or Sub-Site branch?',
+    promptSi: 'Stock Requisitions දාද්දී Default "-- Select Request Branch --" තේරීම සහ Normal / Assigned FOC ටැබ් 2න් බඩු Request කරන්නේ කොහොමද?',
+    targetTab: 'requests',
   },
   {
     id: 'super-admin-first-name',
@@ -60,10 +92,10 @@ const QUICK_PROMPTS: QuickPrompt[] = [
   },
   {
     id: 'telecom-new-connection-nc',
-    labelEn: '🌐 Telecom, Water, Electric & Solar Templates + "+ Add Field"?',
-    labelSi: '🌐 Telecom, Water, Electric, Solar Templates සහ "+ Add Field"?',
-    promptEn: 'How do the International Section Templates (Telecom New Connection, Water Project, Electrical Power, Solar PV) and the "+ Add Field" custom field builder work for registration and 3-step Daily Progress?',
-    promptSi: 'Telecom New Connection, Water Project, Electric, Solar Project සඳහා International Section Templates load කරලා "+ Add Field" මගින් අලුත් fields දාලා Register සහ 1-2-3 Daily Progress කරන්නේ කොහොමද?',
+    labelEn: '🌐 11 Trade Section Templates + "+ Add Field"?',
+    labelSi: '🌐 කර්මාන්ත 11 Section Templates සහ "+ Add Field"?',
+    promptEn: 'How do the 11 uniform Contracting Trade Section Templates (Telecom, Water, Electric, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) and "+ Add Field" work for registration and 3-step Daily Progress?',
+    promptSi: 'Telecom, Water, Electric, Solar ඇතුළු කර්මාන්ත 11ක Section Templates load කරලා "+ Add Field" මගින් අලුත් fields දාලා Register සහ 1-2-3 Daily Progress කරන්නේ කොහොමද?',
     targetTab: 'projects',
   },
   {
@@ -123,28 +155,12 @@ const QUICK_PROMPTS: QuickPrompt[] = [
     targetTab: 'project-usage',
   },
   {
-    id: 'project-sections-templates',
-    labelEn: '🧩 New Section Templates & "+ Add Field" Builder?',
-    labelSi: '🧩 අලුත් Project Sections, "+ Add Field" සහ BOM Templates?',
-    promptEn: 'How do I create a new Project Section using International Industry Templates (Telecom, Water, Electric, Solar), add custom fields with "+ Add Field", and configure its Default Material Template (BOM)?',
-    promptSi: 'Project & New Section Registry එකේ International Templates (Telecom, Water, Electric, Solar) තෝරලා, "+ Add Field" වලින් අලුත් Fields දාලා, Material Template (BOM) එකක් හදන්නේ කොහොමද?',
-    targetTab: 'projects',
-  },
-  {
     id: 'grn',
     labelEn: '📦 How to add Main Stock (GRN)?',
     labelSi: '📦 Main Stock එකට GRN දාන්නේ කොහොමද?',
     promptEn: 'How do I add new stock (GRN) to the Central Main Warehouse step by step?',
     promptSi: 'Main Stock එකට අලුතින් බඩු (GRN) ඇතුළත් කරන්නේ කොහොමද? පියවරෙන් පියවර කියන්න.',
     targetTab: 'main-stock',
-  },
-  {
-    id: 'site-transfer',
-    labelEn: '🏢 How to transfer stock to a Branch?',
-    labelSi: '🏢 Branch / Site එකකට බඩු යවන්නේ කොහොමද?',
-    promptEn: 'How do we request and transfer stock from the Main Warehouse to a Branch Yard?',
-    promptSi: 'Main Stock එකේ ඉඳන් වෙනත් Branch / Site එකකට බඩු Request කරලා Transfer කරගන්නේ කොහොමද?',
-    targetTab: 'requests',
   },
   {
     id: 'team-issue',
@@ -155,19 +171,11 @@ const QUICK_PROMPTS: QuickPrompt[] = [
     targetTab: 'dispatch',
   },
   {
-    id: 'project-usage',
-    labelEn: '🏗️ Usage & Section-Filtered Teams?',
-    labelSi: '🏗️ Material Usage & Section Teams Filter?',
-    promptEn: 'How do strict Project Section filtering of Executing Field Teams, Site Branch Lock, Qty Used + Wastage Qty entry, and Material Usage / Daily Progress Entry work?',
-    promptSi: 'Material Usage / Daily Progress Entry හි Section එක තේරූ විට එම Section එකේ Teams පමණක් Filter වී පෙන්වීම, Site Lock සහ Wastage Qty ඇතුළත් කරන්නේ කොහොමද?',
-    targetTab: 'project-usage',
-  },
-  {
     id: 'wastage-full-site-report',
     labelEn: '📊 Wastage & Full Site (Project) Report?',
     labelSi: '📊 Wastage සහ Full Site (Project) Report ගන්නේ කොහොමද?',
-    promptEn: 'How do I enter Wastage Qty and print or export the Full Report for This Site (Project) showing Team-by-Team Totals and the Full Grand Total?',
-    promptSi: 'Wastage Qty ඇතුළත් කරලා Usage Vouchers History වලින් Teams වෙන වෙනම සහ Full Grand Total පෙන්වන Full Report for This Site (Project) ගන්නේ කොහොමද?',
+    promptEn: 'How do I enter Wastage Qty & Pole No. / Item Remarks and print or export the Full Report for This Site (Project) showing Team-by-Team Totals and the Full Grand Total?',
+    promptSi: 'Wastage Qty සහ Pole No. / Remark ඇතුළත් කරලා Usage Vouchers History වලින් Teams වෙන වෙනම සහ Full Grand Total පෙන්වන Full Report for This Site (Project) ගන්නේ කොහොමද?',
     targetTab: 'project-usage',
   },
   {
@@ -180,10 +188,10 @@ const QUICK_PROMPTS: QuickPrompt[] = [
   },
   {
     id: 'setup',
-    labelEn: '⚙️ Items (<200KB Photo), Sites & Teams?',
-    labelSi: '⚙️ Items (200KB Photo), Sites සහ Teams ලියාපදිංචිය?',
-    promptEn: 'How do I register new Items with <200KB auto-compressed photos ("Print with Image"), Branch Yards, Field Teams, and Users in Master Registrations?',
-    promptSi: 'Master Registrations හරහා 200KB ට අඩු Photo සහිතව Items ("Print with Image"), Branches, Teams සහ Users ලියාපදිංචි කරන්නේ කොහොමද?',
+    labelEn: '⚙️ Master Registry Split-Pill Tabs & Items?',
+    labelSi: '⚙️ Master Registry Split-Pill බටන් සහ Items?',
+    promptEn: 'How do I use the glossy split-pill tabs (Add Items, Add Site Branches, Add System Users, Add Field Working Teams, New Client Register) and upload <200KB item photos in Master Registrations?',
+    promptSi: 'Master Registrations හි Add Items, Add Site Branches, Add System Users, Add Field Working Teams සහ New Client Register බටන් වලින් දත්ත ඇතුළත් කරන්නේ කොහොමද?',
     targetTab: 'registrations',
   },
   {
@@ -203,6 +211,7 @@ const MODULE_LABELS: Record<string, { en: string; si: string }> = {
   procurement: { en: 'Open Supplier Orders (PO)', si: 'Supplier Orders (PO) වෙත යන්න' },
   requests: { en: 'Open Stock Requisitions', si: 'Stock Requisitions වෙත යන්න' },
   'site-stock': { en: 'Open Site Branch Stock', si: 'Site Branch Stock වෙත යන්න' },
+  'issue-sub-sites': { en: 'Open Issue to Sub-Sites', si: 'Issue to Sub-Sites වෙත යන්න' },
   dispatch: { en: 'Open Issue to Teams', si: 'Issue to Teams වෙත යන්න' },
   'team-stock': { en: 'Open Team In-Hand Stock', si: 'Team In-Hand Stock වෙත යන්න' },
   projects: { en: 'Open Project & New Section Registry', si: 'Project & New Section Registry වෙත යන්න' },
@@ -223,8 +232,8 @@ const getWelcomeMessage = (lang: 'en' | 'si'): ChatMessage => ({
   role: 'model',
   text:
     lang === 'en'
-      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **New Tenant Registry:** Auto-generated **View-Only** Workspace Slug & Searchable **All ~197 World Countries** selector\n• **Teams Governance & User Site History:** View-Only Teams for non-Main-Admin, **Own-Site Team Transfers** logged with acting officer in Team History, plus **User/Supervisor Previous Sites (Start & End Dates)**\n• **Adaptive 3-Tier Item Summary & Sub-Site Lock:** Sequential `Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance` flow & **"Damaged Returns"** tab\n• **Multi-Currency Subscriptions (LKR + USD, EUR, GBP, AUD, SGD Real-Time FX)**, **5-Stage Client FOC**, **"Off Digital Signature"**, and **9 Glass Tone Themes**.\n\nSelect a quick topic above or type your question below!'
-      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ නවතම විශේෂාංග සහ පහසුකම් ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **නව Tenant Registry:** View-Only Auto Workspace Slug සහ ලෝකයේ **සියලුම රටවල් (~197)** Search & Select කිරීම\n• **Teams View-Only, Site Transfer & User Site History:** Main Admin හැර අනිත් අයට Teams View-Only, තම Site එකේ Team Transfer වගකීම Team History හි පෙන්වීම සහ Users/Supervisors **Previous Sites (Start/End Dates)** ඉතිහාසය\n• **3-Tier Item Summary Flow & Sub-Site Lock:** `Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance` පිළිවෙළ සහ **"Damaged Returns"** ටැබ් එක\n• **මුදල් ඒකක 6 Real-Time FX Subscriptions (LKR, USD, EUR, GBP, AUD, SGD)**, **පියවර 5 FOC**, සහ **"Off Digital Signature"**.\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
+      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **Dedicated "Issue to Sub-Sites" Navigation Tab & Direct Redirect:** Right under Site Branch Stock — issue Regional stock directly to child Sub-Sites using barcode/inventory assembly & printable Transfer Notes\n• **Per-Item Remark / Pole No. on Material Usage:** Record pole numbers, span IDs, or serial notes per material line across Daily Usage, Edit Voucher, Usage History, Site Stock Vouchers, Full Site Reports & Excel/CSV\n• **11 Contracting Item Categories & Section Templates:** Full 11-industry dropdown + **`+ Add New Category...`**, uniform 11-trade template cards, and **`-- Select Section --`** first guard inside Register Project\n• **Safe `-- Select Request Branch --` Default & Split-Pill Controls:** Prevents wrong-branch requisitions plus consistent **`Add Items` / `Add Site Branches` / `New Client Register`** tabs, **5-Stage Client FOC**, **"Off Digital Signature"**, and **9 Glass Tone Themes**.\n\nSelect a quick topic above or type your question below!'
+      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ නවතම විශේෂාංග සහ පහසුකම් ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **වෙනම "Issue to Sub-Sites" ටැබ් එක සහ Direct Redirect:** Site Branch Stock ට යටින් Regional සිට Sub-Sites වෙත Barcode Scanner සහ Transfer Notes සමඟ කෙලින්ම බඩු නිකුත් කිරීම\n• **Material Usage හි සෑම Item එකටම Remark / Pole No.:** කණු අංක (Pole Numbers) හෝ විශේෂ සටහන් Daily Usage, Edit, Site Usage Vouchers, Full Site Reports, Excel/CSV සහ Print වල ඇතුළත් කිරීම\n• **කර්මාන්ත කාණ්ඩ 11 + Add New Category සහ 11 Trade Section Templates:** Master Item Form හි කර්මාන්ත 11 + අලුත් කාණ්ඩ, Project හදද්දී මුලින් **`-- Select Section --`** තේරීම\n• **ආරක්ෂිත `-- Select Request Branch --` Default, Split-Pill බටන්, පියවර 5 FOC සහ "Off Digital Signature".**\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 });
 

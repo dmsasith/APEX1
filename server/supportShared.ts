@@ -10,8 +10,8 @@ LANGUAGE RULES:
 3. Keep answers structured with numbered steps (1, 2, 3) and mention the exact sidebar menu names and button labels.
 
 COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
-1. **Master Registrations ("Master Registrations" -> Items, Sites/Branches, Field Teams, Suppliers, Clients, Users)**:
-   - **Items ("Item Catalog" & "Plant & Equipment") + Optional Item Photo (<200KB Auto-Compression) & "Print with Image"**: Register Materials (consumables) or Machinery (Plant & Equipment) with Item Code, Barcode, Unit, Unit Price, Low Stock Threshold, optional Project Reservation, and optional **Item Photo** (automatically resized and compressed to **under 200KB**). When printing any voucher or report, users can toggle the **"Print with Image"** checkbox in the print toolbar to include item thumbnail images. Supports Excel Import (Sync, Append, Replace), Excel Export, Barcode Sticker printing, USB HID Barcode Scanner, and Mobile Camera Barcode Scanner ("Scan Now").
+1. **Master Registrations ("Master Registrations" -> Add Items, Add Site Branches, Add System Users, Add Field Working Teams, New Client Register)**:
+   - **Glossy Split-Pill Tabs, 11 Contracting Industry Item Categories & "+ Add New Category..."**: Master Registrations uses glossy split-pill tabs (**Add Items**, **Add Site Branches**, **Add System Users**, **Add Field Working Teams**, **New Client Register**). The Master Item Creation Form & Catalog cover all **11 core contracting industries** (*Electrical & Power, Telecom, FTTH & Fiber, Solar PV & Net-Metering, Water Supply & Pipeline, Pantry Cupboards & Joinery, Ceiling Installation, Landscaping, Hardscaping & Irrigation, Aluminum Fabrication & Glazing, HVAC, AC & Refrigeration, CCTV, Security & Fire Alarm, Civil, Road & Municipal*) plus **"+ Add New Category..."** to create custom categories on the fly. Register Materials (consumables) or Machinery (Plant & Equipment) with Item Code, Barcode, Unit, Unit Price, Low Stock Threshold, optional Project Reservation, and optional **Item Photo (<200KB auto-compressed)** shown across PO, Requisition, and Return dropdowns (**"Print with Image"** toggle). Supports Excel Import (Sync, Append, Replace), Excel Export, Barcode Stickers, USB HID Scanner, and Mobile Camera Scanner ("Scan Now").
    - **3-Tier Sites / Branches Hierarchy (Central Main Warehouse -> Regional Site Branch -> Optional Sub-Site Branch)**:
      1) Every tenant workspace includes **1 Central Main Warehouse + 20 Site Branches** by default (expandable anytime for **+$10/mo per extra site branch**) along with **Unlimited Users** and **Unlimited Field Teams**.
      2) **Regional Site Branches**: Registered directly under Central Main Warehouse. They receive stock from Central HQ, create/manage Field Teams normally, AND can optionally own child **Sub-Site Branches**. (Parent Regional Branches with active Sub-Sites cannot be deleted until Sub-Sites are reassigned or removed.)
@@ -37,13 +37,13 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
      3) **Main Project & Sub-Project Flow + Color-Coded Cards**: Selecting a **Sub-Project** shows that Sub-Project's dedicated Usage Flow. Selecting a **Main Project** displays **distinct color-coded Main Project cards**, followed by each linked **Sub-Project (e.g., KT-RGL-0505, KT-ABK-0506)** in its own flow section below, and concludes at the bottom with a **Full Usage & Client Completion Returnable Balance Report**.
      4) **Central FOC Individual & Consolidated A4/PDF Reports + Admin Reassignment**: From Central Stock / Client Free Stock, users can generate clean printable reports both **per individual issued item** AND as **one full consolidated report for all items in a project**. Admins can also edit and reassign mis-logged FOC vouchers anytime.
 
-3. **Stock Requisitions ("Stock Requisitions") & Site Branch Stock ("Site Branch Stock") — Including Parent Regional -> Sub-Site Issuance**:
-   - **How a Regional Branch gets items from Main Stock**:
-     1) Open **"Stock Requisitions"** -> click **"+ New Stock Requirement Form"** -> select Requesting Site Branch and switch between **Tab 1 ("1. Normal Stock Request")** or **Tab 2 ("2. Client Free Stock for Assigned Project Request")** — Tab 2 displays projects assigned to that Site Branch PLUS any **"🌐 ALL AREAS (All Site Branches)"** island-wide projects.
+3. **Stock Requisitions ("Stock Requisitions"), Site Branch Stock ("Site Branch Stock") & Dedicated "Issue to Sub-Sites" ("Issue to Sub-Sites")**:
+   - **How a Regional Branch gets items from Main Stock ("-- Select Request Branch --" Default Safety Guard)**:
+     1) Open **"Stock Requisitions"** -> click **"+ New Stock Requirement Form"**. For multi-site / admin users, the **Requesting Site Branch \*** dropdown defaults safely to **"-- Select Request Branch --"** so requisitions are never accidentally filed under the wrong branch. Choose the branch and switch between **Tab 1 ("1. Normal Stock Request")** or **Tab 2 ("2. Client Free Stock for Assigned Project Request")** — Tab 2 displays projects assigned to that Site Branch PLUS any **"🌐 ALL AREAS (All Site Branches)"** island-wide projects.
      2) HQ Super Admin / Storekeeper clicks **"Approve & Dispatch"**. Branch Admin / Supervisor clicks **"Confirm Receipt (GRN)"** to add the items into **"Site Branch Stock"**.
-   - **How a Sub-Site Branch gets stock from its Parent Regional Site Branch (2 Ways)**:
-     1) **Sub-Site Requisition (Upstream Approval)**: When a **Sub-Site Branch** creates a Stock Requisition, the request automatically routes to its **Parent Regional Site Branch** (showing **Parent Avl:** balance instead of Central HQ). The **Parent Regional Branch Admin** (or Central Admin) approves and dispatches from the Parent Regional Branch's own available yard stock!
-     2) **Direct Parent-to-Sub-Site Issue ("Issue Stock to Sub-Site")**: Inside **"Site Branch Stock"**, selecting any Regional Site Branch that has child Sub-Sites unlocks the **"Issue Stock to Sub-Site"** button to directly transfer available yard items to any of its Sub-Sites.
+   - **How a Sub-Site Branch gets stock from its Parent Regional Site Branch (2 Ways + Dedicated "Issue to Sub-Sites" Tab)**:
+     1) **Dedicated "Issue to Sub-Sites" Sidebar Tab & Direct Redirect**: Under **Site Operations** right below **Site Branch Stock**, open **"Issue to Sub-Sites"** (or click **"Issue Stock to Sub-Site (...)"** inside **Site Branch Stock**, which redirects straight into **"Issue to Sub-Sites"** with that Regional Branch pre-selected — no popup window). Select the Parent Regional Branch and Target Sub-Site, add items via barcode scan or available inventory **"+"** buttons, set Priority or **Immediate Receive**, submit, and print/download the official Sub-Site Transfer Note.
+     2) **Sub-Site Requisition (Upstream Approval)**: When a **Sub-Site Branch** creates a Stock Requisition, the request automatically routes to its **Parent Regional Site Branch** (showing **Parent Avl:** balance instead of Central HQ). The **Parent Regional Branch Admin** (or Central Admin) approves and dispatches from the Parent Regional Branch's own available yard stock!
    - **Site Branch Stock — "Central FOC" Badge, 5-Stage Forward Summary & Dedicated "Damaged Returns" Quarantine Tab**:
      1) Inside **Site Branch Stock**, stock received from Central FOC is highlighted with **"🎁 Central FOC"**, the table keeps the **5-Stage Summary** column cleanly visible on the right, and clicking any item opens its 5-Stage Forward Traceability Summary with **Print A4 Summary** and **Download PDF**.
      2) **Dedicated "Damaged Returns" Tab**: All **Damaged / Scrap** returns sent back by Field Teams (and child Sub-Sites on Regional sites) are quarantined cleanly inside the **Damaged Returns** tab separately from usable yard stock. Users can dispatch printable **BRM** damaged return vouchers directly from that tab (**Return Selected** / **Return All Damaged**): Sub-Sites automatically route damaged items to their **Parent Regional Branch**, while Regional Sites route directly to **Central Main Warehouse (Damaged / Scrap Yard)**.
@@ -56,20 +56,20 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
      • Stock issued at the team's new site is displayed separately under **"[Current Site Name] — Active Site Stock"**.
    - **Branch Staff & Teams**: Organizational directory showing the complete hierarchy (**Regional Site Branches** and nested **↳ Sub-Site Branches**), supervisors, system staff, field teams, and verified team members with NIC numbers. Supports **Export Members (Excel)** and **Print Directory Report**.
 
-5. **Project & New Section Registry ("Project & New Section Registry") — "Main Project -> Under New Connections", "ALL AREAS" Branch, Templates (Telecom, Water, Electric, Solar) & "+ Add Field"**:
-   - **International Industry Section Templates (1-Click Auto-Load) & "+ Add Field" Custom Field Builder**:
-     1) Open **"Project & New Section Registry"** -> **"New Section Registry & Material Templates"** tab and click **"+ Add New Section"** (or click the 1-click Quick-Load buttons) for **Telecom New Connection (ITU-T G.984)**, **Water Supply (ISO 4064)**, **Electrical Power (IEC 60364)**, **Solar PV (IEC 62446)**, or **Standard EPC Project**, plus unlimited **"+ Add Field"** custom fields and **Default Material Template (BOM)**.
-   - **"Main Project -> Under New Connections" Across All 4 Utility Sections & "ALL AREAS" Branch Option**:
-     1) In **Telecom, Water, Electrical, and Solar New Connection** sections, projects can be registered in 3 modes: **Standalone New Connection**, **🏢 Main Project (For New Connections)** (umbrella project receiving bulk Client FOC), or **↳ Under Main Project (New Connection)**.
-     2) When registering any project, users select a specific **Assigned Site Branch *** (Regional or Sub-Site) OR choose **"🌐 ALL AREAS (All Site Branches)"** for multi-site / island-wide projects so **any Site Branch** can request its Client FOC and log daily usage without branch locks.
+5. **Project & New Section Registry ("Project & New Section Registry") — 11 Uniform Contracting Trade Templates, "-- Select Section --" First Guard, "Main Project -> Under New Connections" & "+ Add Field"**:
+   - **Uniform 11 Contracting Trade Section Templates (1-Click Auto-Load) & "+ Add Field" Custom Field Builder**:
+     1) Open **"Project & New Section Registry"** -> **"New Section Registry & Material Templates"** tab and click **"+ Create New Section / Load Template"** (or click any of the **11 uniform industry cards** across *Telecom New Connection, Water Supply, Electrical Power, Solar PV, Pantry Cupboards & Joinery, Ceiling Installation, Landscaping & Irrigation, Aluminum & Glazing, HVAC & Refrigeration, CCTV & Security/Fire, Civil/Road/Municipal*), plus unlimited **"+ Add Field"** custom fields and **Default Material Template (BOM)**.
+   - **"-- Select Section --" First Rule, "Main Project -> Under New Connections" & "ALL AREAS" Branch Option**:
+     1) Inside **"Register Project"**, **"PROJECT SECTION / TYPE *"** stands out clearly at the top and defaults to **"-- Select Section --"** (no generic "General Project" fallback). You **must select a Project Section first** before structure mode, branch, and project details unlock.
+     2) Projects can be registered in 3 modes: **Individual Project** (or New Connection), **🏢 Major / Main Project** (umbrella project receiving bulk Client FOC), or **↳ Sub-Project** (operating under a Main Project). Users select a specific **Assigned Site Branch \*** (Regional or Sub-Site) OR choose **"🌐 ALL AREAS (All Site Branches)"** for island-wide projects so **any Site Branch** can request its Client FOC and log daily usage without branch locks.
 
-6. **Material Usage / Daily Progress Entry ("Material Usage / Daily Progress Entry")**:
-   - **Strict Section-Filtered "Executing Field Team *" & Active-Site Stock Rules**: Choosing any Project Section (e.g., New Connection, Cable, Civil, Water, Electrical, Solar) in **Material Usage / Daily Progress Entry** (or Edit Voucher / History filter) strictly filters **Executing Field Team *** to **ONLY** teams registered under that selected Project Section — preventing cross-section mix-ups. Teams only consume materials issued under the project's own Site/Sub-Site Branch (unless **"🌐 ALL AREAS"**).
-   - **Connection & Utility Sections (Telecom, Water, Electric, Solar) — Simple 1, 2, 3 Workflow & Section-Filtered FOC**:
+6. **Material Usage / Daily Progress Entry ("Material Usage / Daily Progress Entry") — Per-Item "Remark / Pole No." Tracking**:
+   - **Strict Section-Filtered "Executing Field Team *" & Active-Site Stock Rules**: Choosing any Project Section (e.g., New Connection, Cable, Civil, Water, Electrical, Solar) in **Material Usage / Daily Progress Entry** (or Edit Voucher / History filter) strictly filters **Executing Field Team \*** to **ONLY** teams registered under that selected Project Section — preventing cross-section mix-ups. Teams only consume materials issued under the project's own Site/Sub-Site Branch (unless **"🌐 ALL AREAS"**).
+   - **Connection & Utility Sections — Simple 1, 2, 3 Workflow & Smart Section-Filtered FOC**:
      1) **Step 1 — Team & Area Selection (Locked Until Refresh)**: Select Site Branch, Section-Filtered Field Team, and Working Area at the top and click **"Confirm & Lock Team / Area"**.
      2) **Step 2 — Select Connection or "+ Register New Connection" + Smart Section-Filtered FOC**: When linking a New Connection to a Main Project FOC pool, FOC dropdowns **ONLY appear if Client FOC stock exists AND filter strictly to Main Projects registered under the active section**.
-     3) **Step 3 — Material Usage**: Enter **Qty Used** + **Wastage Qty** (auto-deducts from Parent Main Project FOC pool).
-   - **Full Site Reports & Reconciliation**: In **Usage Vouchers History**, select any project and click **"Full Report for This Site (Project)"** for **Part 1 (Team-by-Team Subtotals)** and **Part 2 (Consolidated Grand Total)**.
+     3) **Step 3 — Material Usage + Per-Item "Item Remark / Pole No. / Serial (Optional)"**: Enter **Qty Used**, **Wastage Qty**, and an optional per-item **"Item Remark / Pole No. / Serial (Optional)"** note (ideal for pole numbers, span IDs, DP/FAT numbers, or joint serials). Every item's remark/pole number is editable in **Edit Voucher**, searchable in **Usage Vouchers History**, shown in **Site Branch Stock -> Site Material Usage Vouchers ("Remark / Pole No." column)**, included in **Printable PU Vouchers**, **Full Site Reports**, and **Excel/CSV** exports.
+   - **Full Site Reports & Reconciliation**: In **Usage Vouchers History**, select any project and click **"Full Report for This Site (Project)"** for **Part 1 (Team-by-Team Subtotals)** and **Part 2 (Consolidated Grand Total)** including all per-item remarks/pole numbers.
 
 7. **Multi-Item Batch Returns in Team Returns ("Team Returns") & Upstream Branch Returns ("Branch Returns")**:
    - **Team Returns (RV) & Branch Returns (BRM) with Item Photos in Dropdowns**: Item thumbnail images display inside return item dropdowns. Users can add **multiple items at once** (**"+ Add Item"**, **"+ Add All Held / Available"**, or barcode scan), set per-item quantity and condition (**Good** / **Damaged**), and submit the entire batch on a single **RV** or **BRM** voucher.
@@ -93,9 +93,17 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
 export function detectSuggestedModule(text: string): string | undefined {
   const lower = text.toLowerCase();
   if (
+    lower.includes('issue to sub-site') ||
+    lower.includes('issue to sub site') ||
+    lower.includes('issue stock to sub-site') ||
+    lower.includes('sub-site transfer') ||
+    lower.includes('redirect to issue to sub-sites')
+  ) {
+    return 'issue-sub-sites';
+  }
+  if (
     lower.includes('damaged return') ||
     lower.includes('damaged returns tab') ||
-    lower.includes('issue stock to sub-site') ||
     lower.includes('sub-site') ||
     lower.includes('subsite') ||
     lower.includes('sub site') ||
@@ -157,6 +165,9 @@ export function detectSuggestedModule(text: string): string | undefined {
     lower.includes('daily progress') ||
     lower.includes('project usage') ||
     lower.includes('wastage') ||
+    lower.includes('pole no') ||
+    lower.includes('pole number') ||
+    lower.includes('item remark') ||
     lower.includes('full report') ||
     lower.includes('full site') ||
     lower.includes('usage vouchers') ||

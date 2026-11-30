@@ -106,47 +106,47 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     icon: Boxes,
     steps: [
       {
-        stepTitle: '1. Head Office Adds Materials, Plant & Tools (<200KB Photos + Single-Shot Scanner)',
+        stepTitle: '1. Head Office Adds Materials, Plant & Tools (11 Contracting Categories + "+ Add New Category...")',
         detail:
-          'Only Head Office (Main Admin) creates and manages "Master Registrations -> Item Catalog" (or imports via Excel/CSV). Optionally attach an Item Photo — automatically compressed under 200KB — which displays inside Item Catalog, PO, Requisition, and Return dropdowns, and can be printed using "Print with Image". Mobile Camera & USB Barcode scanners capture once and auto-stop to prevent duplicate scans.',
+          'Only Head Office (Main Admin) creates and manages "Master Registrations" using glossy split-pill tabs (Add Items, Add Site Branches, Add System Users, Add Field Working Teams, New Client Register) or imports via Excel/CSV. The Item Form & Catalog include all 11 core contracting industries (Electrical & Power, Telecom/FTTH, Solar PV, Water Supply, Joinery/Cupboards, Ceilings, Landscaping, Aluminum & Glazing, HVAC, CCTV/Fire, Civil/Road) plus "+ Add New Category..." for custom categories. Attach an optional Item Photo (<200KB auto-compressed) shown across PO, Requisition & Return dropdowns ("Print with Image"), plus Single-Shot Barcode Scanner.',
       },
       {
-        stepTitle: '2. Register Approved Suppliers (With Payment Terms) & Project Clients',
+        stepTitle: '2. Register Approved Suppliers (With Payment Terms) & New Client Register',
         detail:
-          'Add Suppliers with Contact, Email, Tax/BRN, and Payment Terms (Net 15, Net 30, Net 60, Advance 50% / Balance on Delivery, Cash on Delivery, or Immediate Bank Transfer) for Purchase Orders & Debit Notes. Register Clients / Principals separately so every project and Client Free Stock (FOC) batch traces back cleanly.',
+          'Add Suppliers with Contact, Email, Tax/BRN, and Payment Terms (Net 15, Net 30, Net 60, Advance 50% / Balance on Delivery, Cash on Delivery, or Immediate Bank Transfer) for Purchase Orders & Debit Notes. Register Clients / Principals under "New Client Register" so every project and Client Free Stock (FOC) batch traces back cleanly.',
       },
     ],
     keyOutputs: [
-      'Head Office-Controlled Sequential 0001 Item Catalog & Machinery Registry',
+      '11 Contracting Industry Item Categories + "+ Add New Category..." & Glossy Split-Pill Tabs',
       '<200KB Auto-Compressed Item Photos & Single-Shot Barcode Scanner',
-      'Approved Supplier Terms Directory & Client Registry',
+      'Approved Supplier Terms Directory & Client Register',
     ],
   },
   {
     id: 'ch-03',
     number: 'Chapter 03',
     category: 'setup',
-    categoryLabel: 'Step 03 · 3-Tier Branches & Branch-Assigned Projects',
-    title: 'Set Up Regional Branches, Sub-Sites (With Lock) & Assign Projects to Branches',
+    categoryLabel: 'Step 03 · 3-Tier Branches, 11 Trade Templates & Projects',
+    title: 'Set Up Regional Branches, Sub-Sites (With Lock) & Assign Projects (Select Section First)',
     summary:
-      'Build your 3-Tier warehouse hierarchy (Main HQ -> Regional Branches -> Optional Sub-Sites) and bind each Project cleanly to its executing Site Branch.',
+      'Build your 3-Tier warehouse hierarchy (Main HQ -> Regional Branches -> Optional Sub-Sites), load 1-click templates across 11 contracting trades, and bind every Project cleanly to its Section & Site Branch.',
     icon: FolderKanban,
     steps: [
       {
         stepTitle: '1. 3-Tier Branches (Main HQ -> Regional -> Optional Sub-Site) & Sub-Site Protection Lock',
         detail:
-          'Under "Master Registrations -> Sites / Branches", Head Office creates Regional Branches under Central Main Warehouse, plus optional child Sub-Site Branches nested beneath a Regional Branch. PROTECTION RULE: Once any stock dispatch, Client FOC allocation, team issue, usage, or return exists on a Sub-Site, deleting that Sub-Site OR changing its Parent Regional Branch is permanently LOCKED.',
+          'Under "Master Registrations -> Add Site Branches", Head Office creates Regional Branches under Central Main Warehouse, plus optional child Sub-Site Branches nested beneath a Regional Branch. PROTECTION RULE: Once any stock dispatch, Client FOC allocation, team issue, usage, or return exists on a Sub-Site, deleting that Sub-Site OR changing its Parent Regional Branch is permanently LOCKED.',
       },
       {
-        stepTitle: '2. Assigning Projects to Branches ("Assigned Site Branch *" or "ALL AREAS") + Custom Fields',
+        stepTitle: '2. 11 Contracting Trade Templates, "-- Select Section --" First Guard & Branch Assignment',
         detail:
-          'In "Project & New Section Registry", load 1-click International Templates (Telecom FTTH, Water Supply, Electrical Power, Solar PV, or EPC) and add custom fields with "+ Add Field". When registering any Standalone Project, Main Project, or Under Main Project, you assign it to a specific Regional/Sub-Site Branch — or pick "🌐 ALL AREAS (All Site Branches)" for island-wide contracts usable by any branch.',
+          'In "Project & New Section Registry", uniform template cards cover all 11 Utility & Specialty Contracting Trades (Telecom, Water, Electrical, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) with "+ Add Field". When clicking "Register Project", the "-- Select Section --" prompt highlights at the very top and unlocks Project details only after choosing a Section, then binds the Project to its Site Branch (or "ALL AREAS").',
       },
     ],
     keyOutputs: [
       '3-Tier Branch Hierarchy (HQ -> Regional -> Optional Sub-Site) + Sub-Site Stock/FOC Lock',
+      '11 Contracting Trade Section Templates + "-- Select Section --" First Project Rule',
       'Branch-Locked Project Assignment + "ALL AREAS" Multi-Site Support',
-      'Telecom, Water, Electrical & Solar Templates + "+ Add Field" Builder',
     ],
   },
   {
@@ -241,9 +241,9 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     icon: Send,
     steps: [
       {
-        stepTitle: '1. Tab 1 (Normal Stock Request) & Tab 2 (Branch-Matched + ALL AREAS Client FOC Request)',
+        stepTitle: '1. "-- Select Request Branch --" Guard + Tab 1 (Normal) & Tab 2 (Branch/ALL AREAS FOC)',
         detail:
-          'Open "Stock Requisitions -> + New Stock Requirement Form" and pick your Requesting Site Branch. Use Tab 1 ("Normal Stock Request", auto-sorting "Site Low" items to the top) or Tab 2 ("Client Free Stock for Assigned Project Request"), which automatically filters to ONLY Client FOC pools assigned to that Site Branch plus any "ALL AREAS" projects.',
+          'Open "Stock Requisitions -> + New Stock Requirement Form". For multi-site & admin users, Requesting Site Branch safely defaults to "-- Select Request Branch --" so you consciously pick the right yard before submitting! Then choose Tab 1 ("Normal Stock Request", auto-sorting "Site Low" items on top) or Tab 2 ("Client Free Stock for Assigned Project Request", filtered to that branch plus "ALL AREAS" projects).',
       },
       {
         stepTitle: '2. Automatic Routing: Regional Requests Go to Main HQ; Sub-Site Requests Go to Parent Regional',
@@ -252,7 +252,7 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
       },
     ],
     keyOutputs: [
-      '2-Tab Stock Requisitions (Normal Low-Stock Sorted + Branch-Matched Client FOC)',
+      '"-- Select Request Branch --" Safety Default + 2-Tab Stock Requisitions (Normal & FOC)',
       'Regional Requisitions Route to Main HQ; Sub-Site Requisitions Auto-Route to Parent Regional Branch',
     ],
   },
@@ -260,26 +260,26 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     id: 'ch-08',
     number: 'Chapter 08',
     category: 'operations',
-    categoryLabel: 'Step 08 · Dispatch, Direct Sub-Site Issue & Site Stock',
-    title: 'Approve, Dispatch & Direct "Issue Stock to Sub-Site" into Site Branch Stock',
+    categoryLabel: 'Step 08 · Dispatch, "Issue to Sub-Sites" Tab & Site Stock',
+    title: 'Dedicated "Issue to Sub-Sites" Navigation Tab, Direct Redirect & "Central FOC" Site Stock',
     summary:
-      'Central HQ and Parent Regional Branches fulfill site requisitions or push stock directly downward to Sub-Sites with full FOC highlights.',
+      'Fulfill site requisitions or push Regional yard stock directly down to linked Sub-Sites through the dedicated "Issue to Sub-Sites" workflow right under Site Branch Stock.',
     icon: CheckCircle2,
     steps: [
       {
-        stepTitle: '1. Approve Requisitions, Confirm Receipt (GRN) & Direct "Issue Stock to Sub-Site"',
+        stepTitle: '1. Dedicated "Issue to Sub-Sites" Tab & Direct Redirect from Site Branch Stock',
         detail:
-          'Main HQ approves & dispatches Regional requisitions, while Parent Regional Branch Admins (or Central Admin) approve Sub-Site requisitions — and the receiving site clicks "Confirm Receipt (GRN)" to add items into "Site Branch Stock". Regional Branches owning child Sub-Sites can also click "Issue Stock to Sub-Site" directly inside Site Branch Stock to send available yard materials down anytime.',
+          'Under Site Operations right below Site Branch Stock sits the dedicated "Issue to Sub-Sites" tab (matching the two-step Issue to Teams layout). Pick a Regional Branch, choose a linked Child Sub-Site, set Priority (Normal / Urgent / Emergency) & Immediate Receive or In-Transit dispatch, assemble items via Barcode Scan or +, and print Transfer Notes. Clicking "Issue Stock to Sub-Site" inside Site Branch Stock redirects straight into this view with your Regional Branch pre-loaded!',
       },
       {
         stepTitle: '2. Site Branch Stock Ledger — "Central FOC" Highlights & 5-Stage Forward Summary',
         detail:
-          'Inside "Site Branch Stock (Site Inventories)", stock received from Client Free Stock displays a bright "Central FOC" badge for clear segregation. Clicking any branch item opens its 5-Stage Forward Traceability Summary with single-click Print A4 Summary & Download PDF.',
+          'Once HQ approves Regional requisitions or Regional dispatches to Sub-Sites and the yard clicks "Confirm Receipt (GRN)", stock enters "Site Branch Stock". Client FOC items display a bright "Central FOC" badge, and clicking any item opens its 5-Stage Forward Traceability Summary with single-click Print A4 Summary & Download PDF.',
       },
     ],
     keyOutputs: [
-      'Atomic HQ -> Regional & Parent Regional -> Sub-Site Stock Transfers',
-      'Direct "Issue Stock to Sub-Site" Button on Parent Regional Yards',
+      'Dedicated "Issue to Sub-Sites" Sidebar Tab + Direct Redirect from Site Branch Stock',
+      'Atomic HQ -> Regional & Parent Regional -> Sub-Site Transfers with Barcode/Transfer Notes',
       '"Central FOC" Badge Highlights & Printable 5-Stage Branch Forward Summaries',
     ],
   },
@@ -321,20 +321,20 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     icon: HardHat,
     steps: [
       {
-        stepTitle: '1. Strict Section-Filtered Teams, 1-2-3 Connection Workflow & Active-Site Stock Guard',
+        stepTitle: '1. Strict Section-Filtered Teams, 1-2-3 Connection Flow & Per-Item Remark / Pole No.',
         detail:
-          'In "Material Usage / Daily Progress Entry", selecting any Project Section (e.g., New Connection, Cable, Civil, Water, Electrical, Solar) strictly filters "Executing Field Team *" to ONLY teams registered under that section — preventing cross-section mistakes! Utility New Connection sections guide users cleanly in 3 steps: (1) Lock Site, Section-Filtered Team & Working Area -> (2) Pick/Register Connection -> (3) Enter Qty Used + Wastage Qty (consuming only the project\'s assigned branch stock unless "ALL AREAS").',
+          'In "Material Usage / Daily Progress Entry", selecting any Project Section strictly filters "Executing Field Team *" to ONLY teams registered under that section — preventing cross-section mistakes! Utility New Connection sections run in 3 clear steps: (1) Lock Site, Section-Filtered Team & Area -> (2) Pick/Register Connection -> (3) Enter Qty Used, Wastage Qty, plus an optional "Item Remark / Pole No. / Serial (Optional)" field on every individual material line (ideal for pole numbers, span IDs, or serial notes).',
       },
       {
-        stepTitle: '2. Automatic FOC Detection & Reduction + Color-Coded 5-Stage Reconciliation & Full Site Reports',
+        stepTitle: '2. Automatic FOC Reduction, Searchable Remarks, Excel/CSV & Full Site Reports',
         detail:
-          'When logging usage under a Main Project (such as New Connections), Client FOC dropdowns appear ONLY if matching FOC exists for that active section/branch, and submitting usage AUTOMATICALLY REDUCES (deducts) Installed + Wastage quantities from that Main Project FOC pool in real time! Color-coded Main Project cards show each Sub-Project\'s individual 5-Stage flow (Receipt -> Site Issue -> Team Issue -> Usage -> Completion Returnable Balance) plus "Full Report for This Site (Project)" in Usage History.',
+          'When logging usage under a Main Project, Client FOC pools auto-detect and reduce (Used + Wastage) in real time. Every item\'s "Remark / Pole No." is searchable in Usage History & Site Branch Usage Vouchers, editable in the Edit Voucher modal, printed clearly on PU Vouchers & "Full Report for This Site (Project)" tables, and exported inside Excel/CSV sheets alongside 5-Stage Reconciliation.',
       },
     ],
     keyOutputs: [
-      'Strict Section-to-Team Filtering in Material Usage (No Cross-Section Mix-Ups)',
+      'Strict Section-to-Team Filtering + Per-Item "Remark / Pole No. / Serial" Field',
       'Automatic Client FOC Detection & Real-Time Pool Reduction on Usage Entry',
-      '5-Stage Main/Sub-Project Reconciliation & Full Consolidated Site Reports',
+      'Printable PU Vouchers, Full Consolidated Site Reports & Excel/CSV with Pole No. / Remarks',
     ],
   },
   {
@@ -438,47 +438,47 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     icon: Boxes,
     steps: [
       {
-        stepTitle: '1. Head Office මගින් භාණ්ඩ හා යන්ත්‍රෝපකරණ දැමීම (<200KB Photos & Single-Shot Scanner)',
+        stepTitle: '1. Head Office මගින් භාණ්ඩ හා යන්ත්‍රෝපකරණ දැමීම (කර්මාන්ත 11 + Add New Category)',
         detail:
-          'Master Registrations -> Item Catalog තුළ භාණ්ඩ හා යන්ත්‍රෝපකරණ ඇතුළත් කිරීම (හෝ Excel Import) සිදු කරන්නේ Head Office (Main Admin) පමණි. අවශ්‍ය නම් භාණ්ඩයේ Photo එකක් Upload කළ හැකි අතර එය 200KB ට අඩුවෙන් Auto-Compress වී PO, Requisitions සහ Returns Dropdown වලද පෙන්වයි ("Print with Image" මගින් Print කළ හැක). Barcode Scanner එක වරක් Detect වූ සැණින් ඉබේම නතර වේ ("Scan Now").',
+          'Master Registrations හි අලුත් Split-Pill බටන් (Add Items, Add Site Branches, Add System Users, Add Field Working Teams, New Client Register) භාවිතයෙන් Head Office පමණක් භාණ්ඩ ඇතුළත් කරයි. Item Form සහ Catalog හි ප්‍රධාන කර්මාන්ත 11ම (Electrical & Power, Telecom/FTTH, Solar PV, Water Supply, Joinery/Cupboards, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) මෙන්ම "+ Add New Category..." මගින් අලුත් කාණ්ඩ සෑදීමටද පුළුවන (<200KB Photos සහ Single-Shot Scanner සමඟ).',
       },
       {
-        stepTitle: '2. Suppliers (Payment Terms සමඟ) සහ Clients ලියාපදිංචි කිරීම',
+        stepTitle: '2. Suppliers (Payment Terms සමඟ) සහ New Client Register ලියාපදිංචි කිරීම',
         detail:
-          'සැපයුම්කරුවන් (Suppliers) ලියාපදිංචි කිරීමේදී ගෙවීමේ කොන්දේසි (Net 15, Net 30, Net 60, Advance 50% / Balance on Delivery, Cash on Delivery, Immediate Bank Transfer) තෝරාගත හැක. ව්‍යාපෘති සහ Client Free Stock (FOC) සඳහා Clients ලියාපදිංචි කිරීමද මෙහිදී සිදු කෙරේ.',
+          'සැපයුම්කරුවන් (Suppliers) ලියාපදිංචි කිරීමේදී ගෙවීමේ කොන්දේසි (Net 15, Net 30, Net 60, Advance 50%, Cash on Delivery, Immediate Bank Transfer) තෝරාගත හැක. ව්‍යාපෘති සහ Client Free Stock (FOC) සඳහා "New Client Register" යටතේ Clients ලියාපදිංචි කෙරේ.',
       },
     ],
     keyOutputs: [
-      'Head Office මගින් පමණක් පාලනය වන 0001 අංකිත Item Catalog සහ Machinery ලැයිස්තුව',
+      'කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." සහ ලස්සන Split-Pill බටන්',
       '200KB ට අඩුවෙන් Compress වන Item Photos + Single-Shot Barcode Scanner',
-      'Payment Terms සහිත Suppliers සහ Clients නාමාවලිය',
+      'Payment Terms සහිත Suppliers සහ New Client Register නාමාවලිය',
     ],
   },
   {
     id: 'ch-03',
     number: '03 වන පරිච්ඡේදය',
     category: 'setup',
-    categoryLabel: 'පියවර 03 · ශාඛා, Sub-Sites සහ Branch Projects',
-    title: '3-Tier ශාඛා (Sub-Site Lock) සෑදීම සහ Branch වලට අදාළව Projects Assign කිරීම',
+    categoryLabel: 'පියවර 03 · ශාඛා, කර්මාන්ත 11 Templates සහ Branch Projects',
+    title: '3-Tier ශාඛා (Sub-Site Lock), කර්මාන්ත 11 Templates සහ "-- Select Section --" මුලින් තේරීම',
     summary:
-      'Main HQ යටතේ Regional ශාඛා හා Sub-Sites සාදා, සෑම ව්‍යාපෘතියක්ම අදාළ ශාඛාවට නිවැරදිව සම්බන්ධ කරන (Assign) ආකාරය.',
+      'Regional ශාඛා හා Sub-Sites සාදා, කර්මාන්ත 11ක Uniform Template Cards වලින් Section සාදා, සෑම Project එකක්ම මුලින්ම Section එක තෝරා Branch එකට Assign කරන ආකාරය.',
     icon: FolderKanban,
     steps: [
       {
         stepTitle: '1. 3-Tier ශාඛා ව්‍යුහය (HQ -> Regional -> Sub-Site) සහ Sub-Site ආරක්ෂණ Lock එක',
         detail:
-          '"Master Registrations -> Sites / Branches" තුළ Main HQ යටතේ Regional Site Branches ද, අවශ්‍ය නම් Regional Branch එකක් යටතේ Sub-Site Branches ද Head Office මගින් සාදයි. වැදගත් නීතිය: Sub-Site එකකට බඩු හෝ Client FOC ලබාදුන් පසු එම Sub-Site එක Delete කිරීම හෝ Parent Regional Branch එක මාරු කිරීම සම්පූර්ණයෙන්ම LOCK වේ.',
+          '"Master Registrations -> Add Site Branches" තුළ Main HQ යටතේ Regional Site Branches ද, අවශ්‍ය නම් Regional Branch එකක් යටතේ Sub-Site Branches ද Head Office මගින් සාදයි. වැදගත් නීතිය: Sub-Site එකකට බඩු හෝ Client FOC ලබාදුන් පසු එම Sub-Site එක Delete කිරීම හෝ Parent Regional Branch එක මාරු කිරීම සම්පූර්ණයෙන්ම LOCK වේ.',
       },
       {
-        stepTitle: '2. Branch අනුව Project Assign වීම ("Assigned Site Branch *" හෝ "ALL AREAS")',
+        stepTitle: '2. කර්මාන්ත 11 Section Templates සහ Project හදද්දී "-- Select Section --" මුලින් තේරීම',
         detail:
-          '"Project & New Section Registry" හි International Section Templates (Telecom FTTH, Water, Electrical, Solar, EPC) Load කර "+ Add Field" මගින් අමතර Fields එක් කළ හැක. සෑම Standalone, Main Project හෝ Under Main Project එකක්ම Register කිරීමේදී එය ක්‍රියාත්මක වන නිශ්චිත Regional/Sub-Site Branch එකට Assign කෙරේ — නැතහොත් මුළු රටේම ශාඛා සඳහා "🌐 ALL AREAS (All Site Branches)" තෝරාගත හැක.',
+          '"Project & New Section Registry" හි ප්‍රධාන කර්මාන්ත 11 (Telecom, Water, Electrical, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) සඳහාම Uniform Template Cards සහ "+ Add Field" ඇත. "Register Project" ක්ලික් කළ විට මුලින්ම "-- Select Section --" කැපී පෙනෙන අතර අදාළ Section එක තේරූ පසුවම ඉතිරි Project විස්තර Unlock වී Site Branch (හෝ "ALL AREAS") වෙත Assign කෙරේ.',
       },
     ],
     keyOutputs: [
       'HQ -> Regional -> Sub-Site 3-Tier ව්‍යුහය + බඩු/FOC ඇති Sub-Site Delete/Move Lock',
+      'කර්මාන්ත 11 Uniform Section Templates + මුලින්ම "-- Select Section --" තේරීමේ නීතිය',
       'සෑම Project එකක්ම අදාළ Site Branch එකට Assign වීම (හෝ ALL AREAS)',
-      'Telecom, Water, Electrical, Solar Templates + "+ Add Field" පහසුකම',
     ],
   },
   {
@@ -573,9 +573,9 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     icon: Send,
     steps: [
       {
-        stepTitle: '1. Tab 1 (සාමාන්‍ය Stock Request) සහ Tab 2 (තම Branch එකේ + ALL AREAS Client FOC Request)',
+        stepTitle: '1. "-- Select Request Branch --" ආරක්ෂාව + Tab 1 (Normal) සහ Tab 2 (Client FOC)',
         detail:
-          '"Stock Requisitions -> + New Stock Requirement Form" හි Requesting Site Branch තෝරන්න. Tab 1 ("Normal Stock Request") හි අඩු තොග ("Site Low") උඩින්ම පෙන්වන අතර, Tab 2 ("Client Free Stock for Assigned Project Request") හි පෙන්වන්නේ එම ශාඛාවට Assign කළ FOC Projects සහ "ALL AREAS" Projects පමණි.',
+          '"Stock Requisitions -> + New Stock Requirement Form" විවෘත කළ විට (ශාඛා කිහිපයක්/Admin සඳහා) වැරදී වෙන ශාඛාවකින් ඉල්ලුම් වීම වැළැක්වීමට Default ලෙස "-- Select Request Branch --" පෙන්වන අතර, ඔබේ නිවැරදි ශාඛාව තෝරා Tab 1 ("Normal Stock Request") හෝ Tab 2 ("Client Free Stock for Assigned Project Request") වෙතින් බඩු ඉල්ලුම් කළ හැක.',
       },
       {
         stepTitle: '2. ස්වයංක්‍රීය යොමු වීම: Regional ඉල්ලුම් HQ වෙතත්, Sub-Site ඉල්ලුම් Parent Regional වෙතත්',
@@ -584,7 +584,7 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
       },
     ],
     keyOutputs: [
-      'Normal (Low-Stock Top) සහ Branch-Matched FOC ටැබ් 2ක Stock Requisitions (RN)',
+      '"-- Select Request Branch --" ආරක්ෂිත Default + ටැබ් 2ක Stock Requisitions (RN)',
       'Regional -> HQ හා Sub-Site -> Parent Regional Branch ස්වයංක්‍රීය යොමු වීම',
     ],
   },
@@ -592,26 +592,26 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     id: 'ch-08',
     number: '08 වන පරිච්ඡේදය',
     category: 'operations',
-    categoryLabel: 'පියවර 08 · අනුමත කිරීම, Sub-Site Dispatch සහ ශාඛා තොග',
-    title: 'බඩු අනුමත කර ශාඛාවට Receive කිරීම, සෘජු "Issue Stock to Sub-Site" සහ "Central FOC"',
+    categoryLabel: 'පියවර 08 · වෙනම "Issue to Sub-Sites" ටැබ් සහ ශාඛා තොග',
+    title: 'වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක, Direct Redirect සහ "Central FOC"',
     summary:
-      'ඉල්ලුම් කළ බඩු HQ හෝ Regional ශාඛාවෙන් අනුමත කර ශාඛා ගබඩාවට ලබාගැනීම සහ Regional සිට Sub-Site වෙත සෘජුව බඩු නිකුත් කිරීම.',
+      'Site Branch Stock වලට යටින් ඇති වෙනම "Issue to Sub-Sites" ටැබ් එක මගින් Regional ශාඛාවෙන් Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම සහ ශාඛා තොග ලබාගැනීම.',
     icon: CheckCircle2,
     steps: [
       {
-        stepTitle: '1. Requisition Approve, Confirm Receipt (GRN) සහ සෘජු "Issue Stock to Sub-Site"',
+        stepTitle: '1. වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක සහ Site Branch Stock Direct Redirect',
         detail:
-          'Regional ඉල්ලුම් Central HQ මගින් ද, Sub-Site ඉල්ලුම් එහි Parent Regional Branch Admin (හෝ Central Admin) මගින් ද Approve කර Dispatch කරන අතර, ලැබෙන ශාඛාව "Confirm Receipt (GRN)" කළ සැණින් "Site Branch Stock" වෙත එකතු වේ. Sub-Sites ඇති Regional Branch වලට Site Branch Stock ඇතුළතින්ම "Issue Stock to Sub-Site" මගින් කෙලින්ම බඩු යැවීමටද පුළුවන.',
+          'වම් මෙනුවේ Site Operations යටතේ Site Branch Stock ට පහළින්ම "Issue to Sub-Sites" ටැබ් එක ඇත (Issue to Teams ආකෘතියටම). Regional ශාඛාව සහ Child Sub-Site තෝරා, Barcode Scan හෝ + මගින් භාණ්ඩ එකතු කර Priority හා Immediate Receive සමඟ Transfer Note Print කළ හැක. "Site Branch Stock" ඇතුළත "Issue Stock to Sub-Site" බටන් එක එබූ විටත් වෙන Window එකක් Open නොවී කෙලින්ම එම ශාඛාව තෝරාගෙන මෙම ටැබ් එකටම පිවිසේ!',
       },
       {
         stepTitle: '2. Site Branch Stock වගුව — "Central FOC" Badge සහ 5-Stage Forward Summary',
         detail:
-          '"Site Branch Stock (Site Inventories)" තුළ Client FOC මගින් ලැබුණු භාණ්ඩ "Central FOC" Badge එකෙන් පැහැදිලිව වෙන් කර පෙන්වයි. ඕනෑම භාණ්ඩයක් මත ක්ලික් කර 5-Stage Forward Traceability Summary බැලීමටත්, Print A4 / PDF ගැනීමටත් හැක.',
+          'HQ හෝ Regional ශාඛාවෙන් Approve වී ලැබෙන බඩු "Confirm Receipt (GRN)" කළ සැණින් "Site Branch Stock" වෙත එකතු වේ. Client FOC භාණ්ඩ "Central FOC" Badge එකෙන් පැහැදිලිව වෙන් කර පෙන්වන අතර භාණ්ඩයක් මත ක්ලික් කර 5-Stage Forward Summary හා PDF ගත හැක.',
       },
     ],
     keyOutputs: [
+      'වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක + Site Stock සිට Direct Redirect',
       'HQ -> Regional සහ Parent Regional -> Sub-Site නිවැරදි තොග හුවමාරු',
-      'Regional ශාඛා තුළ සෘජු "Issue Stock to Sub-Site" පහසුකම',
       '"Central FOC" Badge Highlight සහ Printable 5-Stage Forward Summary',
     ],
   },
@@ -653,20 +653,20 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     icon: HardHat,
     steps: [
       {
-        stepTitle: '1. Section අනුව Filter වන Teams, 1-2-3 Connection ක්‍රමය සහ අදාළ Site තොග පමණක් භාවිතය',
+        stepTitle: '1. Section-Filtered Teams, 1-2-3 Connection ක්‍රමය සහ සෑම Item එකටම Remark / Pole No.',
         detail:
-          '"Material Usage / Daily Progress Entry" හි අදාළ Project Section එක තේරූ සැණින් "Executing Field Team *" Dropdown එකේ පෙන්වන්නේ එම Section එකට Register කළ Teams පමණි (Sections අතර Teams කිසිදා මාරු නොවේ). New Connection Sections (Telecom, Water, Electric, Solar) පියවර 1-2-3 ලෙස Team Lock -> Connection -> Qty Used + Wastage ලෙස පහසුවෙන් සටහන් කෙරේ (Team එක Project එකට අයත් Branch බඩු පමණක් භාවිත කරයි).',
+          '"Material Usage / Daily Progress Entry" හි අදාළ Project Section එක තේරූ සැණින් "Executing Field Team *" Dropdown එකේ පෙන්වන්නේ එම Section එකට Register කළ Teams පමණි. Qty Used සහ Wastage Qty සමඟ සෑම භාණ්ඩයකටම "Item Remark / Pole No. / Serial (Optional)" ඇතුළත් කිරීමට වෙනම තීරුවක් ඇත — කණු අංක (Pole Numbers), Span ID හෝ විශේෂ සටහන් ඒ ඒ භාණ්ඩය ඉදිරියෙන්ම සටහන් කළ හැක!',
       },
       {
-        stepTitle: '2. Client FOC Auto-Detect හා ස්වයංක්‍රීය අඩුවීම (Auto Reduction) + පියවර 5 Reconciliation සහ Full Site Report',
+        stepTitle: '2. Auto FOC අඩුවීම + Reports, Vouchers හා Excel/CSV තුළ Pole No. / Remark පෙන්වීම',
         detail:
-          'Main Project එකක් යටතේ Usage දමන විට එම ශාඛාවට හා Section එකට Client FOC තොග ඇත්නම් පද්ධතිය එය ස්වයංක්‍රීයව Auto-Detect කර පෙන්වන අතර, Qty Used + Wastage Qty Submit කළ සැණින් Main Project FOC තොගයෙන් එම ප්‍රමාණය ඉබේම අඩු වේ (Automatic Reduction)! වර්ණ ගැන්වූ Main/Sub-Project Reconciliation කාඩ් මගින් 5-Stage ප්‍රගතිය හා Project අවසානයේ Client Returnable Balance ලැබෙන අතර "Full Report for This Site (Project)" Print/PDF කළ හැක.',
+          'Main Project FOC තොග ඇත්නම් ස්වයංක්‍රීයව Auto-Detect වී භාවිත හා අපතේ ප්‍රමාණ ඉබේම අඩු වේ. සෑම Item එකකටම දමන "Remark / Pole No." විස්තරය Usage History Search, Edit Voucher, Site Branch Usage Vouchers, Printable PU වවුචර්, "Full Report for This Site (Project)" සහ Excel/CSV වාර්තා සියල්ලෙහිම පැහැදිලිව සටහන් වේ.',
       },
     ],
     keyOutputs: [
-      'Usage හි අදාළ Section Teams පමණක් පෙන්වීම (Zero Cross-Section Errors)',
+      'Section Teams පමණක් පෙන්වීම + සෑම Item එකටම "Remark / Pole No. / Serial" ඇතුළත් කිරීම',
       'Usage දමද්දී Client FOC ස්වයංක්‍රීයව Auto-Detect වී ශේෂයෙන් ඉබේම අඩු වීම',
-      'වර්ණ ගැන්වූ 5-Stage Main/Sub-Project Reconciliation සහ Full Site A4/PDF Reports',
+      'Pole No. / Remarks සහිත Print Vouchers, Full Site A4/PDF Reports සහ Excel/CSV',
     ],
   },
   {
@@ -826,13 +826,16 @@ const FEATURE_SUMMARY_LIST_EN: FeatureSummaryGroup[] = [
       'User / Supervisor Site Assignment History: Logs Previous Sites with Exact Start Dates & End Dates on Every Reassignment',
       'Branch-Assigned Projects & Auto-Detected Client FOC Branch Lock + Automatic FOC Pool Reduction on Daily Usage',
       'Included Capacity: Unlimited Users, Unlimited Field Teams & 1 Central HQ + 20 Regional/Sub-Site Branches (+$10/mo extra site)',
+      '11 Core Contracting Item Categories + "+ Add New Category..." Custom Category Builder',
+      'Glossy Split-Pill Master Registry Tabs ("Add Items", "Add Site Branches", "Add System Users", "Add Field Working Teams", "New Client Register")',
       'Super Admin Personal Accountability: Mandatory Full Name on signup + First-Name check on login stamped as "[Name] (as Super Admin)"',
       'Adaptive 3-Tier Item Summary Flow: Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance',
     ],
   },
   {
-    group: 'Warehouse, 5-Stage Client FOC Reconciliation & End-to-End Traceability',
+    group: 'Warehouse, Issue to Sub-Sites Tab, 5-Stage Client FOC & Traceability',
     items: [
+      'Dedicated "Issue to Sub-Sites" Navigation Tab Under Site Branch Stock + Direct Redirect with Pre-Selected Regional Branch',
       '5-Stage Standard Client FOC Reconciliation Flow: Initial Central Receipt -> Site Issue -> Team Issue -> Usage & Wastage -> Completion Returnable Balance',
       'Color-Coded Main Project Cards + Sub-Project Individual Flow (KT-RGL-0505, KT-ABK-0506) & Full Consolidated Balance Report',
       'Central FOC A4/PDF Reports: Generate Separate Reports per Issued Item OR One Full Consolidated Report for the Entire Project',
@@ -846,22 +849,22 @@ const FEATURE_SUMMARY_LIST_EN: FeatureSummaryGroup[] = [
     ],
   },
   {
-    group: 'Field Operations, Mandatory Team Sections, Multi-Site "ALL AREAS" & Batch Returns',
+    group: 'Field Operations, Per-Item Pole No./Remarks, Section Templates & Batch Returns',
     items: [
+      'Per-Item "Item Remark / Pole No. / Serial (Optional)" Field on Every Material Row in Daily Usage, Edit Voucher, Usage Reports, Excel/CSV & Printouts',
+      '11 Uniform Contracting Trade Section Templates + "-- Select Section --" First Guard Inside Register Project',
       'Mandatory Project Section on Field Teams + Multi-Section Separate Naming ("Alex NC Team 1" / "Alex Civil Team 1") & 0 In-Hand Section Lock',
       'Strict Usage Section-to-Team Filter: Choosing a Project Section in Material Usage filters "Executing Field Team *" strictly to that section\'s teams',
       '"ALL AREAS (All Site Branches)" Universal Branch Option: Register Island-Wide Projects/FOC Accessible by Any Site Branch',
       'Main Project -> Under New Connections Hierarchy Across All 4 Utility Sections (Telecom, Water, Electrical, Solar)',
       'Section-Filtered Client FOC Visibility: Only Shows FOC Main Projects Belonging to the Active NC Section When FOC Exists',
-      'International Industry Section Templates + "+ Add Field" Dynamic Custom Field Builder',
+      '2-Tab Stock Requisitions (RN) with Default "-- Select Request Branch --" Guard (Normal Stock vs. Assigned/ALL AREAS Client FOC)',
       'Field Team Site Transfer Workflow: "Temporary Assigned to - [New Site]" -> Permanent "[Team Name] (Ref: [Previous Site])" & Assigned Sites History',
       'Site-Separated Team In-Hand Stock: Unreturned Old-Site Stock Under "Stock to Return - [Site Name]" (Never Combined with New Site Stock)',
       'Team Name Integrity Lock After Stock Issue + Active-Site Material Usage Enforcement',
       'Multi-Item Batch Returns in Both Team Returns (RV) & Branch Returns (BRM) ("+ Add Item" / "+ Add All Held or Available")',
       '3-Step Connection Daily Progress (Telecom, Water, Electric, Solar): Step 1 Team & Area (Locked Until Refresh) -> Step 2 Connection -> Step 3 Usage',
-      '2-Tab Stock Requisitions (RN): Normal Stock (Low-Stock Top Sorted) vs. Assigned-Site & "ALL AREAS" Client FOC',
-      'Installed Qty + Wastage Qty Tracking with Live (Used + Wastage) Team In-Hand Validation',
-      'Usage Vouchers History -> "Full Report for This Site (Project)" (Team Subtotals + Grand Total)',
+      'Installed Qty + Wastage Qty + Item Remark / Pole No. Tracking with Live Team In-Hand Validation & Full Site Reports',
     ],
   },
   {
@@ -882,23 +885,24 @@ const FEATURE_SUMMARY_LIST_EN: FeatureSummaryGroup[] = [
 
 const FEATURE_SUMMARY_LIST_SI: FeatureSummaryGroup[] = [
   {
-    group: '3-Tier ආයතනික ව්‍යුහය, View-Only Teams, Site History සහ සියලුම රටවල් ලියාපදිංචිය',
+    group: '3-Tier ආයතනික ව්‍යුහය, කර්මාන්ත 11, Split-Pill බටන් සහ සියලුම රටවල් ලියාපදිංචිය',
     items: [
       'නව Tenant Registry: View-Only Auto-Generated Workspace Slug + ලෝකයේ සියලුම රටවල් (~197) Search & Select කිරීම',
+      'Master Registrations නව Split-Pill බටන් ("Add Items", "Add Site Branches", "Add System Users", "Add Field Working Teams", "New Client Register")',
+      'Item Form හා Catalog හි කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." මගින් අලුත් කාණ්ඩ එක් කිරීම',
       '3-Tier ගබඩා ව්‍යුහය: Central HQ -> Regional Site Branches -> Optional Sub-Site Branches -> Field Teams (Tiers දෙකේම Teams ක්‍රියාත්මක වේ)',
       'Teams ලියාපදිංචිය Head Office (Main Admin) සතු වීම — සාමාන්‍ය Users ලට View-Only වන අතර බඩු දුන් Teams Delete/Rename කළ නොහැක',
       'Team Register කිරීමේදී අනිවාර්ය Project Section තේරීම + අත ඇති බඩු 0 වූ පසු Section මාරු කිරීමේ ආරක්ෂාව',
       'තම Site එකේ Team Transfer කිරීම (Temporary -> පරණ බඩු "Stock to Return" වෙන් කිරීම -> Permanent) සහ Officer වගකීම Team History හි පෙන්වීම',
       'User/Supervisor Site Assignment History: වෙනත් Site එකකට Assign කළ විට Previous Sites, Start Dates සහ End Dates ඉතිහාසය සටහන් කිරීම',
-      'Branch අනුව Project Assign වීම සහ Client FOC ස්වයංක්‍රීය Auto-Detect + Daily Usage මත FOC ඉබේම අඩු වීම (Automatic Reduction)',
       'මූලික පැකේජයටම: Unlimited Users, Unlimited Teams & 1 Central HQ + Site Branches 20ක් ඇතුළත් (අමතර Site +$10/mo)',
-      'Super Admin පුද්ගලික වගකීම: ලියාපදිංචියේදී අනිවාර්ය Full Name + Login වීමේදී First-Name පරීක්ෂා කර "[නම] (as Super Admin)" ලෙස සටහන් කිරීම',
       'Item Summary පැහැදිලි 3-Tier Flow පිළිවෙළ: Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance',
     ],
   },
   {
-    group: 'ගබඩා කළමනාකරණය, පියවර 5 Free Stock Reconciliation සහ Item Lifecycle Summary',
+    group: 'ගබඩා, වෙනම "Issue to Sub-Sites" ටැබ්, පියවර 5 Free Stock Reconciliation සහ Item Summary',
     items: [
+      'Site Branch Stock ට යටින් වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක + Site Stock සිට Direct Redirect වීම (Transfer Note Print සමඟ)',
       'පියවර 5 Client FOC Reconciliation Flow: Central Receipt -> Site Issue -> Team Issue -> Usage & Wastage -> Project Completion Returnable Balance',
       'වර්ණ ගැන්වූ Main Project Cards + එක් එක් Sub-Project Flow (KT-RGL-0505, KT-ABK-0506) සහ අවසන් Full Usage & Balance Report',
       'Central Stock වෙතින් එක් එක් Issued Item එක වෙන වෙනමත්, Project එකේ සියලු Items එකටත් A4/PDF Report ලබාගැනීම',
@@ -912,22 +916,20 @@ const FEATURE_SUMMARY_LIST_SI: FeatureSummaryGroup[] = [
     ],
   },
   {
-    group: 'වැඩබිම් මෙහෙයුම්, අනිවාර්ය Team Sections, "ALL AREAS" Projects සහ Batch Returns',
+    group: 'වැඩබිම් Usage Remarks (Pole No.), කර්මාන්ත 11 Templates, "-- Select Request Branch --" සහ Returns',
     items: [
+      'Material Usage, Edit Voucher, Usage Vouchers, Full Site Reports, Excel/CSV හා Print වල සෑම Item එකටම "Remark / Pole No. / Serial" තීරුව',
+      'කර්මාන්ත 11 Uniform Section Templates + Project හදද්දී මුලින්ම "-- Select Section --" තේරීමේ නීතිය',
+      'Stock Requisitions (RN) හි Default "-- Select Request Branch --" ආරක්ෂාව (Normal Stock සහ Assigned/ALL AREAS FOC ටැබ් 2)',
       'Team ලියාපදිංචියේදී Project Section අනිවාර්ය කිරීම + වෙනම නම් ("Alex NC Team 1", "Alex Civil Team 1") සහ 0 Balance වූ පසු Section මාරු කිරීම',
       'Usage හි Strict Section Filter: Material Usage දමද්දී අදාළ Section එක යටතේ Register කළ Teams පමණක් පෙන්වීම',
       '"ALL AREAS (All Site Branches)" විකල්පය: Island-wide Projects/FOC ලියාපදිංචි කර ඕනෑම Site Branch එකකට Request හා Usage දැමීමට ඇති පහසුකම',
       'Telecom, Water, Electrical සහ Solar යන සියලුම New Connection Section 4 සඳහාම Main Project -> Under New Connections ව්‍යුහය',
-      'Section අනුව Filter වන Client FOC: අදාළ NC Section එකට FOC ලැබුණු Main Projects ඇත්නම් පමණක් FOC Dropdown පෙන්වීම',
-      'International Industry Section Templates (Telecom, Water, Electric, Solar) + "+ Add Field" Custom Field Builder',
       'Team Site Transfer ක්‍රියාවලිය: "Temporary Assigned to - [New Site]" -> Permanent "[Team Name] (Ref: [Previous Site])" සහ Sites History',
       'Site අනුව වෙන් වූ Team In-Hand Stock: කලින් Site එකේ භාර නොදුන් බඩු "Stock to Return - [Site Name]" යටතේ වෙනම පෙන්වීම',
-      'බඩු ලබාගෙන ඇති Team Name Lock කිරීම සහ අදාළ Site එකේ බඩු පමණක් වැඩවලට භාවිත කිරීමේ නීතිය',
       'Team Returns (RV) සහ Branch Returns (BRM) දෙකේම Items ගණනාවක් ("+ Add Item" / "+ Add All") එක සැරේ Return කිරීම',
-      'Connection Sections 1-2-3 Daily Progress: පියවර 1 Team & Area (Refresh කරන තුරු Lock වේ) -> පියවර 2 Connection -> පියවර 3 Usage',
-      'ටැබ් 2කින් යුත් ශාඛා බඩු ඉල්ලුම්පත් (Normal Stock සහ Assigned-Site / ALL AREAS Client FOC Request)',
-      'Material Usage / Daily Progress Entry හි Installed Qty සමඟ Wastage Qty (අපතේ යාම්) සටහන් කිරීම',
-      'Usage History හි "Full Report for This Site (Project)" (Team Subtotals + Full Grand Total + PDF/CSV)',
+      'Connection Sections 1-2-3 Daily Progress: පියවර 1 Team & Area (Refresh කරන තුරු Lock වේ) -> පියවර 2 Connection -> පියවර 3 Usage & Pole No.',
+      'Material Usage / Daily Progress Entry හි Installed Qty, Wastage Qty සහ Item Remark / Pole No. සටහන් කිරීම + Full Site Report',
     ],
   },
   {
@@ -1071,15 +1073,15 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
 
     const stages = [
       'Step 01: Create Workspace - Sign up with Company Name, All-Countries Search, Currency, and real Admin Name (Workspace Slug app/... is auto-generated & View-Only).',
-      'Step 02: Head Office Registers Master Data - Only Head Office (Main Admin) adds Items & Tools (with optional <200KB photo), Suppliers (with Payment Terms), and Clients.',
-      'Step 03: Set Up Branches, Sub-Sites & Assign Projects - Head Office creates Regional Branches & optional Sub-Sites (locked once stock/FOC is issued), and assigns each Project to its specific Branch (or "ALL AREAS").',
+      'Step 02: Head Office Registers Master Data - Only Head Office (Main Admin) adds Items across 11 Contracting Categories + "+ Add New Category..." (with optional <200KB photo), Suppliers (with Payment Terms), and Clients (New Client Register) using glossy split-pill tabs.',
+      'Step 03: Branches, Sub-Sites & 11-Trade Projects - Create Regional & Sub-Sites (locked after stock/FOC), load uniform Templates across 11 contracting trades, pick "-- Select Section --" first in Register Project, and bind to Branch or "ALL AREAS".',
       'Step 04: Head Office Registers Teams (With Section & Locks) - Main Admin registers Teams with mandatory Project Section (Staff Users see Teams View-Only and cannot create/edit/delete). Once stock is issued, Teams cannot be deleted or renamed, and Section unlocks only at 0 balance.',
       'Step 05: Assign Users & Managers to Branches + Site History - Head Office creates Staff/Manager accounts and assigns them to Regional or Sub-Site branches; every move logs Previous Sites, Start Dates & End Dates.',
       'Step 06: Send PO, Receive GRN & Client FOC Auto-Detect - Issue Supplier POs, confirm GRN deliveries into Main Stock, or log Client Free Stock (selecting a Project auto-detects and locks its assigned Branch).',
-      'Step 07: Request Stock for Branches & Sub-Sites (RN) - Regional Branches request Normal or Branch-matched FOC stock from HQ; Sub-Sites request directly from their Parent Regional Branch (Parent Avl:).',
-      'Step 08: Approve, Dispatch & Receive at Site - HQ approves Regional requests and Parent Regional approves Sub-Site requests (or uses "Issue Stock to Sub-Site"); receiving site confirms receipt into Site Branch Stock.',
+      'Step 07: Request Stock for Branches & Sub-Sites (RN) - Form safely defaults to "-- Select Request Branch --" before requesting Normal or Branch FOC stock (Regional -> HQ; Sub-Site -> Parent Regional "Parent Avl:").',
+      'Step 08: Dedicated "Issue to Sub-Sites" Tab & Receive - Use the dedicated "Issue to Sub-Sites" sidebar tab (or click "Issue Stock to Sub-Site" in Site Branch Stock to redirect straight there), approve requisitions, and receive into Site Branch Stock.',
       'Step 09: Issue to Teams (IN) & Team Site Transfer + History - Issue stock to Teams (IN). Staff can transfer ONLY their own site\'s teams: old-site stock stays isolated under "Stock to Return - [Previous Site]" until cleared to 0, logging Team History + Officer Name.',
-      'Step 10: Daily Usage (PU), Section Team Filter & Auto FOC Reduction - Choosing a Project Section filters Teams strictly to that section; Usage auto-detects Branch/Main-Project Client FOC and automatically deducts Used + Wastage from the FOC pool.',
+      'Step 10: Daily Usage (PU), Pole No./Remarks & Auto FOC Reduce - Choosing a Section filters Teams; log Qty Used + Wastage + optional "Item Remark / Pole No. / Serial" per material row (visible in Reports/Excel/Print) while Main Project FOC auto-deducts.',
       'Step 11: Multi-Item Returns (RV / BRM), Damaged Tab & RTV - Teams return unused/damaged items (RV); damaged goods isolate in the Damaged Returns tab for upstream BRM dispatch (Sub-Site -> Parent Regional -> Main HQ -> Vendor RTV).',
       'Step 12: 3-Tier Lifecycle Summary, Formats & Final A4/PDF Reports - Click any Main Stock item for clean Adaptive 3-Tier flow (Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance), set ISO/Company Formats & Hand/Digital Signatures, and print A4/PDF reports.',
     ];
@@ -1443,15 +1445,15 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
 
     const siStages = [
       'පියවර 01 (ආයතනය ලියාපදිංචි කරන්න): Company Name, ලෝකයේ ඕනෑම රටක්, මුදල් වර්ගය සහ පරිපාලකගේ නම දී ගිණුම සාදන්න (Workspace Slug ඉබේම සෑදෙන අතර View-Only වේ).',
-      'පියවර 02 (Head Office මගින් Master දත්ත දමන්න): බඩු/උපකරණ, Suppliers (Payment Terms සමඟ) සහ Clients ලියාපදිංචි කරන්නේ Head Office (Main Admin) පමණි.',
-      'පියවර 03 (ශාඛා, Sub-Sites හා Branch අනුව Projects සෑදීම): Regional ශාඛා හා Sub-Sites (බඩු දුන් පසු Delete/මාරු Lock වේ) සාදා, සෑම Project එකක්ම අදාළ Branch එකට Assign කරන්න ("ALL AREAS" ද හැක).',
+      'පියවර 02 (Head Office Master දත්ත සහ කර්මාන්ත 11): Split-Pill බටන් ("Add Items", "Add Site Branches", "New Client Register") මගින් කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." සමඟ Items, Suppliers සහ Clients දමන්න.',
+      'පියවර 03 (ශාඛා, කර්මාන්ත 11 Templates හා Select Section මුලින් තේරීම): Regional/Sub-Sites සාදා, කර්මාන්ත 11 Templates භාවිත කර, Project හදද්දී මුලින්ම "-- Select Section --" තෝරා Branch (හෝ "ALL AREAS") වෙත Assign කරන්න.',
       'පියවර 04 (Head Office මගින් Section සමඟ Teams සෑදීම): සාමාන්‍ය Users ලට Teams Register කළ නොහැක (View-Only). Team සෑදීමේදී Project Section අනිවාර්ය වන අතර බඩු Issue කළ Team Delete හෝ Rename කළ නොහැක.',
       'පියවර 05 (Users හා Managers ලා Branch වලට Assign + History): නිලධාරීන් ශාඛාවලට Assign කරන අතර, වෙනත් ශාඛාවකට මාරු කරද්දී Previous Sites, Start/End Dates ඉතිහාසය සටහන් වේ.',
       'පියවර 06 (PO දැමීම, GRN හා FOC Auto-Detect): Supplier වෙත PO දමා GRN මගින් ප්‍රධාන ගබඩාවට ගන්න. Client FOC දමද්දී Project එක තේරූ සැණින් අදාළ Branch එක Auto-Detect වී Lock වේ.',
-      'පියවර 07 (ශාඛා සහ Sub-Sites සඳහා Stock Request): Regional ශාඛා HQ වෙතින් ද, Sub-Sites තම Parent Regional ශාඛාවෙන් ද (Parent Avl:) Stock Requisition (RN) මගින් බඩු ඉල්ලුම් කරයි.',
-      'පියවර 08 (අනුමත කර ශාඛාවට ලබාගැනීම): HQ හෝ Regional ශාඛාව Approve කර එවූ පසු (හෝ "Issue Stock to Sub-Site" මගින්) ලැබෙන ශාඛාව Receive කර Site Stock වෙත ගනී.',
+      'පියවර 07 ("-- Select Request Branch --" සමඟ Stock Request): මුලින්ම නිවැරදි Branch එක තෝරා Normal හෝ FOC ඉල්ලන්න (Regional -> HQ; Sub-Site -> Parent Regional "Parent Avl:").',
+      'පියවර 08 (වෙනම "Issue to Sub-Sites" ටැබ් සහ ශාඛා Receive): Site Branch Stock යටතේ ඇති වෙනම "Issue to Sub-Sites" ටැබ් එකෙන් (හෝ Site Stock බටන් එකෙන් Direct Redirect වී) Sub-Sites වෙත බඩු යවා Receive කරන්න.',
       'පියවර 09 (Teams වලට බඩු දීම, Team Transfer සහ History): ශාඛාවෙන් Teams වෙත බඩු දේ (IN). නිලධාරීන්ට තම Site එකේ Team පමණක් Transfer කළ හැක: පරණ බඩු "Stock to Return" ලෙස වෙන්ව පෙන්වා 0 වූ පසු Permanent වන අතර Transfer කළ නිලධාරියාගේ නම Team History හි සටහන් වේ.',
-      'පියවර 10 (දෛනික Usage, Section Filter හා ස්වයංක්‍රීය FOC අඩුවීම): Usage හි Section තේරූ විට එම Section එකේ Teams පමණක් පෙන්වයි. Main Project FOC තොගය Auto-Detect වී භාවිත/අපතේ ප්‍රමාණ ඉබේම FOC වෙතින් අඩු වේ (Auto Reduction).',
+      'පියවර 10 (Usage, Item Remark / Pole No. හා FOC අඩුවීම): Section Teams Filter, Qty Used + Wastage සමඟ සෑම Item එකටම Remark / Pole No. දමන්න (Print, Excel, Full Report හි පෙන්වයි); Main Project FOC ඉබේම අඩු වේ.',
       'පියවර 11 (ආපසු භාරදීම - RV/BRM, Damaged Tab සහ RTV): Teams ඉතිරි/කැඩුණු බඩු ශාඛාවට දේ (RV). Damaged ඒවා වෙනම Damaged Returns ටැබ් එකෙන් Sub-Site -> Regional -> HQ -> Supplier (RTV) ලෙස යැවේ.',
       'පියවර 12 (3-Tier Item Summary, Formats සහ අවසන් වාර්තා): ප්‍රධාන ගබඩාවේ Item ක්ලික් කර 3-Tier Flow බැලීම, ISO/Company Formats හා අත්සන් (Hand-Sign/Digital) සැකසීම සහ A4/PDF වාර්තා මුද්‍රණය.',
     ];
@@ -1921,14 +1923,14 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       },
                       {
                         stage: 'පියවර 02',
-                        title: 'Head Office මගින් Master දත්ත දමන්න',
-                        desc: 'Items/Tools (200KB ට අඩු Photo සමඟ), Suppliers (Payment Terms සමඟ) සහ Clients ඇතුළත් කරන්නේ Head Office (Main Admin) පමණි.',
+                        title: 'Master දත්ත (කර්මාන්ත 11 + Split-Pill)',
+                        desc: 'Add Items, Add Site Branches, New Client Register බටන් මගින් කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." සමඟ Items, Suppliers සහ Clients දමන්න.',
                         icon: Boxes,
                       },
                       {
                         stage: 'පියවර 03',
-                        title: 'ශාඛා, Sub-Sites හා Branch Projects',
-                        desc: 'Regional ශාඛා හා Sub-Sites (බඩු දුන් පසු Delete/මාරු Lock වේ) සාදන්න. සෑම Project එකක්ම අදාළ Branch එකට Assign කෙරේ (හෝ ALL AREAS).',
+                        title: 'ශාඛා, 11 Templates හා Select Section',
+                        desc: 'Regional/Sub-Sites සාදා, කර්මාන්ත 11 Uniform Templates භාවිත කර, Project හදද්දී මුලින්ම "-- Select Section --" තෝරා Branch (හෝ ALL AREAS) දමන්න.',
                         icon: FolderKanban,
                       },
                       {
@@ -1951,14 +1953,14 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       },
                       {
                         stage: 'පියවර 07',
-                        title: 'ශාඛා හා Sub-Sites Stock Request (RN)',
-                        desc: 'Regional ශාඛා HQ වෙතින් Normal හෝ Branch FOC ඉල්ලයි. Sub-Sites ඉබේම තම Parent Regional ශාඛාවෙන් (Parent Avl:) බඩු ඉල්ලුම් කරයි.',
+                        title: 'Select Request Branch & Request (RN)',
+                        desc: 'මුලින්ම "-- Select Request Branch --" වෙතින් ශාඛාව තෝරා Normal හෝ FOC ඉල්ලන්න (Sub-Sites ඉබේම Parent Regional වෙත යොමු වේ).',
                         icon: Send,
                       },
                       {
                         stage: 'පියවර 08',
-                        title: 'අනුමත කර ශාඛාවට බඩු ලබාගන්න',
-                        desc: 'HQ හෝ Parent Regional අනුමත කර එවූ පසු (හෝ Issue Stock to Sub-Site), ලැබෙන ශාඛාව Receive කර Site Branch Stock වෙත ගනී.',
+                        title: '"Issue to Sub-Sites" ටැබ් හා Receive',
+                        desc: 'Site Branch Stock යටතේ වෙනම "Issue to Sub-Sites" ටැබ් එකෙන් (හෝ Direct Redirect වී) Sub-Sites වෙත බඩු යවා Site Stock වෙත Receive කරන්න.',
                         icon: CheckCircle2,
                       },
                       {
@@ -1969,8 +1971,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       },
                       {
                         stage: 'පියවර 10',
-                        title: 'Usage, Section Filter & FOC Auto-Reduce',
-                        desc: 'Section තේරූ විට එම Section Teams පමණක් පෙන්වයි. Main Project FOC තොගය Auto-Detect වී භාවිත හා අපතේ ප්‍රමාණ ඉබේම FOC වෙතින් අඩු වේ.',
+                        title: 'Usage, Pole No./Remark & Auto FOC',
+                        desc: 'Section Teams Filter, Used + Wastage සමඟ සෑම Item එකටම Remark / Pole No. දමන්න (Print, Excel, Full Report හි පෙන්වයි); Main FOC ඉබේම අඩු වේ.',
                         icon: HardHat,
                       },
                       {
@@ -1995,14 +1997,14 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       },
                       {
                         stage: 'Step 02',
-                        title: 'Head Office Registers Master Data',
-                        desc: 'Only Head Office (Main Admin) adds Items & Tools (with optional <200KB photo), Suppliers (with Payment Terms), and Clients.',
+                        title: 'Master Data (11 Categories + Split-Pill)',
+                        desc: 'Using Add Items, Add Site Branches & New Client Register split-pill tabs, HQ adds Items across 11 Contracting Categories + "+ Add New Category...", Suppliers & Clients.',
                         icon: Boxes,
                       },
                       {
                         stage: 'Step 03',
-                        title: 'Branches, Sub-Sites & Branch Projects',
-                        desc: 'Head Office sets up Regional Branches & optional Sub-Sites (locked after stock/FOC issue). Every Project is assigned to its Branch (or ALL AREAS).',
+                        title: 'Branches, 11 Trades & Select Section First',
+                        desc: 'Set up Regional & Sub-Sites (locked after stock/FOC), load any of 11 trade templates, pick "-- Select Section --" first in Register Project & assign Branch/ALL AREAS.',
                         icon: FolderKanban,
                       },
                       {
@@ -2025,14 +2027,14 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       },
                       {
                         stage: 'Step 07',
-                        title: 'Request Stock for Branches & Sub-Sites',
-                        desc: 'Regional Branches request Normal or Branch-matched FOC stock from HQ; Sub-Sites automatically request from their Parent Regional Branch (Parent Avl:).',
+                        title: 'Select Request Branch & Requisition',
+                        desc: 'Pick your branch from the safe "-- Select Request Branch --" default to request Normal or FOC stock (Sub-Sites auto-route to their Parent Regional Branch).',
                         icon: Send,
                       },
                       {
                         stage: 'Step 08',
-                        title: 'Approve, Dispatch & Receive at Site',
-                        desc: 'HQ approves Regional requests and Parent Regional approves Sub-Site requests (or uses Issue Stock to Sub-Site). Receiving Branch confirms into Site Stock.',
+                        title: '"Issue to Sub-Sites" Tab & Receive',
+                        desc: 'Use the dedicated "Issue to Sub-Sites" sidebar tab (or click "Issue Stock to Sub-Site" in Site Branch Stock to redirect straight there), dispatch & receive into Site Stock.',
                         icon: CheckCircle2,
                       },
                       {
@@ -2043,8 +2045,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       },
                       {
                         stage: 'Step 10',
-                        title: 'Daily Usage, Section Filter & FOC Reduce',
-                        desc: 'Selecting a Project Section filters Teams strictly to that section. Usage auto-detects Branch/Main-Project FOC and deducts Used + Wastage automatically.',
+                        title: 'Usage, Pole No./Remark & FOC Reduce',
+                        desc: 'Filter Teams by Section, enter Used + Wastage + optional "Item Remark / Pole No." per item (shown in Reports, Excel & Print) while Main FOC auto-deducts.',
                         icon: HardHat,
                       },
                       {
