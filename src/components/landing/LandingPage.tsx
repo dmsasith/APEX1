@@ -311,47 +311,54 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
     },
   ];
 
-  // Specialty & Finishing Contracting Trades (Grouped Right Below with Exact Fit Micro-Labels)
+  // Additional Construction, Installation & Finishing Work (Simple Clear Labels)
   const specialtyTradeIndustries = [
     {
       icon: Hammer,
       num: '05',
+      category: 'Interior & Woodwork',
       title: 'Pantry Cupboards & Interior Joinery',
       fitLabel: 'Boards, hardware, offcuts & site/unit installs',
     },
     {
       icon: LayoutGrid,
       num: '06',
+      category: 'Ceiling & Finishing',
       title: 'Ceiling Installation — Gypsum, PVC, T-Grid & Acoustic',
       fitLabel: 'Sheets, framing, wastage & returns',
     },
     {
       icon: Trees,
       num: '07',
+      category: 'Outdoor & Garden Works',
       title: 'Landscaping, Hardscaping & Irrigation',
       fitLabel: 'Materials, plants/blocks, site stock & wastage',
     },
     {
       icon: Ruler,
       num: '08',
+      category: 'Metal & Glass Works',
       title: 'Aluminum Fabrication & Glazing',
       fitLabel: 'Profiles, glass, consumables & scrap tracking',
     },
     {
       icon: Wind,
       num: '09',
+      category: 'AC & Ventilation',
       title: 'HVAC / Air Conditioning & Refrigeration',
       fitLabel: 'Units, copper/insulation & crew dispatch',
     },
     {
       icon: Camera,
       num: '10',
+      category: 'Security & Alarms',
       title: 'CCTV, Security & Fire Alarm Systems',
       fitLabel: 'Cables, devices & multi-site installation',
     },
     {
       icon: HardHat,
       num: '11',
+      category: 'Civil & Road Works',
       title: 'Civil, Road & Municipal Maintenance',
       fitLabel: 'Depot-to-site materials, tools & daily progress',
     },
@@ -1758,12 +1765,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 })}
               </div>
 
-              {/* Tier 2: Specialty & Finishing Contracting Trades (Compact Scannable Grid) */}
+              {/* Tier 2: More Supported Contracting & Finishing Work */}
               <div className="mt-8 sm:mt-10 pt-6 border-t border-slate-200/90">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4 px-1">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-black uppercase tracking-wider text-[#081024]">
-                      Specialty &amp; Finishing Contracting Trades
+                      More Supported Site &amp; Finishing Work
                     </span>
                     <span className="text-[11px] font-semibold text-slate-500">
                       · Instant workflow fit across materials, offcuts &amp; multi-site installs
@@ -1783,8 +1790,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <TradeIcon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[10px] font-mono font-black text-amber-700">
-                            {trade.num}. SPECIALTY TRADE
+                          <div className="text-[10.5px] font-extrabold text-amber-700">
+                            {trade.num} · {trade.category}
                           </div>
                           <h4 className="text-xs sm:text-[13px] font-extrabold text-[#081024] leading-snug mt-0.5">
                             {trade.title}
