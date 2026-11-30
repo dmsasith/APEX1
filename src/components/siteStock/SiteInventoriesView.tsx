@@ -2469,6 +2469,12 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
                           <span>{formatDateTime(pickBestTimestamp(pu.date, pu.createdAt, pu.usageDate))}</span>
                         </span>
+
+                        {pu.lastEditedBy && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+                            Edited by {pu.lastEditedBy}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2 self-end sm:self-auto">

@@ -811,6 +811,15 @@ export interface ProjectUsageItemRow {
   remark?: string;
 }
 
+export interface UsageEditLogEntry {
+  id: string;
+  editedAt: string;
+  editedBy: string;
+  editedByRole?: string;
+  editReason?: string;
+  changesSummary: string[];
+}
+
 export interface ProjectMaterialUsage {
   id: string;
   usageVoucherNumber: string; // UV-2026-XXXX
@@ -839,6 +848,9 @@ export interface ProjectMaterialUsage {
   createdAt?: string;
   workDetails: string;
   items: ProjectUsageItemRow[];
+  editHistory?: UsageEditLogEntry[];
+  lastEditedBy?: string;
+  lastEditedAt?: string;
   isDeleted?: boolean;
 }
 

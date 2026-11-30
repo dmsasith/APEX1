@@ -484,7 +484,11 @@ interface StockContextType {
   logProjectMaterialUsage: (
     data: Omit<ProjectMaterialUsage, 'id' | 'usageVoucherNumber' | 'loggedBy'>
   ) => ProjectMaterialUsage;
-  updateProjectUsage: (id: string, updates: Partial<ProjectMaterialUsage>) => void;
+  updateProjectUsage: (
+    id: string,
+    updates: Partial<ProjectMaterialUsage>,
+    editReason?: string
+  ) => void;
   deleteProjectUsage: (id: string) => void;
   clearProjectUsages: () => void;
 
@@ -9808,11 +9812,106 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
   };
 
-  const updateProjectUsage = (id: string, updates: Partial<ProjectMaterialUsage>) => {
+  const updateProjectUsage = (
+    id: string,
+    updates: Partial<ProjectMaterialUsage>,
+    editReason?: string
+  ) => {
+    const existingUsage = projectUsages.find((u) => u.id === id);
+    const changesSummary: string[] = [];
+    const nowIso = new Date().toISOString();
+
+    if (existingUsage) {
+      if (updates.teamId && updates.teamId !== existingUsage.teamId) {
+        const oldTeam = existingUsage.teamName || existingUsage.teamId;
+        const newTeam = updates.teamName || updates.teamId;
+        changesSummary.push(`Team: "${oldTeam}" → "${newTeam}"`);
+      }
+      const oldSup = (existingUsage.supervisorOrLeaderName || existingUsage.supervisorOrLeader || '').trim();
+      const newSup = (updates.supervisorOrLeaderName || updates.supervisorOrLeader || '').trim();
+      if (updates.supervisorOrLeader !== undefined && newSup !== oldSup) {
+        changesSummary.push(`Supervisor/Lead: "${oldSup || '—'}" → "${newSup || '—'}"`);
+      }
+      if (updates.usageDate !== undefined && updates.usageDate !== existingUsage.usageDate) {
+        changesSummary.push(`Date: ${existingUsage.usageDate || '—'} → ${updates.usageDate}`);
+      }
+      if (
+        updates.workDetails !== undefined &&
+        updates.workDetails.trim() !== (existingUsage.workDetails || '').trim()
+      ) {
+        changesSummary.push(
+          `Work Scope: "${existingUsage.workDetails || '—'}" → "${updates.workDetails.trim() || '—'}"`
+        );
+      }
+
+      if (updates.items) {
+        const oldItemsMap = new Map(existingUsage.items.map((r) => [r.itemId, r]));
+        const newItemsMap = new Map(updates.items.map((r) => [r.itemId, r]));
+
+        updates.items.forEach((nr) => {
+          const itm = items.find((i) => i.id === nr.itemId);
+          const label = itm ? `[${itm.itemCode}] ${itm.itemName}` : nr.itemId;
+          const unit = itm?.unit || 'units';
+          const prevRow = oldItemsMap.get(nr.itemId);
+          const newQ = Number(nr.quantity || 0);
+          const newW = Number(nr.wastageQuantity || 0);
+          const newRem = (nr.remark || '').trim();
+
+          if (!prevRow) {
+            changesSummary.push(
+              `Added ${label}: Used ${newQ} ${unit}${newW > 0 ? `, Wastage ${newW} ${unit}` : ''}${newRem ? ` (Remark: "${newRem}")` : ''}`
+            );
+          } else {
+            const oldQ = Number(prevRow.quantity || 0);
+            const oldW = Number(prevRow.wastageQuantity || 0);
+            const oldRem = (prevRow.remark || '').trim();
+            const itemDiffs: string[] = [];
+            if (oldQ !== newQ) itemDiffs.push(`Used ${oldQ} → ${newQ} ${unit}`);
+            if (oldW !== newW) itemDiffs.push(`Wastage ${oldW} → ${newW} ${unit}`);
+            if (oldRem !== newRem) itemDiffs.push(`Remark "${oldRem || '—'}" → "${newRem || '—'}"`);
+            if (itemDiffs.length > 0) {
+              changesSummary.push(`${label}: ${itemDiffs.join(', ')}`);
+            }
+          }
+        });
+
+        existingUsage.items.forEach((or) => {
+          if (!newItemsMap.has(or.itemId)) {
+            const itm = items.find((i) => i.id === or.itemId);
+            const label = itm ? `[${itm.itemCode}] ${itm.itemName}` : or.itemId;
+            const unit = itm?.unit || 'units';
+            changesSummary.push(
+              `Removed ${label} (was Used ${Number(or.quantity || 0)} ${unit}${Number(or.wastageQuantity || 0) > 0 ? `, Wastage ${Number(or.wastageQuantity || 0)} ${unit}` : ''})`
+            );
+          }
+        });
+      }
+    }
+
+    if (changesSummary.length === 0) {
+      changesSummary.push('Saved usage voucher record review');
+    }
+
+    const cleanReason = editReason?.trim();
+    const editLogEntry = {
+      id: `edit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      editedAt: nowIso,
+      editedBy: actorDisplayName,
+      editedByRole: currentUser?.role || 'Staff',
+      ...(cleanReason ? { editReason: cleanReason } : {}),
+      changesSummary,
+    };
+
     setProjectUsages((prev) => {
       const next = prev.map((pu) => {
         if (pu.id !== id) return pu;
-        const merged: ProjectMaterialUsage = { ...pu, ...updates };
+        const merged: ProjectMaterialUsage = {
+          ...pu,
+          ...updates,
+          editHistory: [editLogEntry, ...(pu.editHistory || [])],
+          lastEditedBy: actorDisplayName,
+          lastEditedAt: nowIso,
+        };
         if (updates.usageDate !== undefined || updates.date !== undefined) {
           const nextRawDate = updates.usageDate ?? updates.date;
           merged.date = resolveTimestampForDateInput(
@@ -9830,13 +9929,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       saveTenantData(currentTenantIdRef.current, 'projectUsages', next);
       return next;
     });
-    const pu = projectUsages.find((u) => u.id === id);
-    if (pu) {
+
+    if (existingUsage) {
+      const siteObj = sites.find((s) => s.id === (updates.siteId || existingUsage.siteId));
       addAuditLog(
         'PROJECT_UPDATED',
-        pu.usageVoucherNumber,
-        'Project Office',
-        `Updated project material usage voucher ${pu.usageVoucherNumber} for ${updates.projectName || pu.projectName}`
+        existingUsage.usageVoucherNumber,
+        siteObj?.name || 'Project Office',
+        `Edited usage voucher ${existingUsage.usageVoucherNumber} (${updates.projectName || existingUsage.projectName}) by ${actorDisplayName}${cleanReason ? ` [Reason: ${cleanReason}]` : ''} — ${changesSummary.join('; ')}`
       );
     }
   };
