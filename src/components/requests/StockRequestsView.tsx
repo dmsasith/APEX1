@@ -229,8 +229,10 @@ export const StockRequestsView: React.FC = () => {
   const allowedRequisitionSites = isCentralAdmin
     ? branchSites
     : branchSites.filter((s) => userHasSiteAccess(currentUser, s.id, activeSites));
-  const defaultSite =
-    allowedRequisitionSites[0]?.id || branchSites[0]?.id || activeSites[0]?.id || '';
+  const isSingleSiteLocked = !isCentralAdmin && allowedRequisitionSites.length <= 1;
+  const defaultSite = isSingleSiteLocked
+    ? allowedRequisitionSites[0]?.id || branchSites[0]?.id || activeSites[0]?.id || ''
+    : '';
 
   // Separate active items by classification
   const activeMaterialItems = activeItems.filter((i) => !isMachineryItem(i));
@@ -510,6 +512,11 @@ export const StockRequestsView: React.FC = () => {
     e.preventDefault();
     setFormError('');
 
+    if (!formSiteId) {
+      setFormError('Please select a Requesting Site Branch before submitting.');
+      return;
+    }
+
     if (formRequestCategory === 'foc' && !selectedFocProjectMeta) {
       setFormError('Please select the Assigned Project (Major / Main Project or Individual Project) for this Client Free Stock request.');
       return;
@@ -550,6 +557,8 @@ export const StockRequestsView: React.FC = () => {
     });
 
     setShowSubmitModal(false);
+    setFormSiteId(isSingleSiteLocked ? defaultSite : '');
+    setSelectedFocProjectId('');
     setPurpose('');
     setRows([{ itemId: items[0]?.id || '', requestedQty: 50 }]);
   };
@@ -862,7 +871,11 @@ export const StockRequestsView: React.FC = () => {
               tone="emerald"
               icon={Plus}
               onClick={() => {
-                const targetSite = formSiteId || defaultSite;
+                const targetSite = isSingleSiteLocked ? defaultSite : '';
+                setFormSiteId(targetSite);
+                setFormError('');
+                setSelectedFocProjectId('');
+                setPurpose('');
                 const sortedMat = sortItemsForRequestingSite(activeMaterialItems, targetSite);
                 if (sortedMat[0]) {
                   setRows([{ itemId: sortedMat[0].id, requestedQty: 50 }]);
@@ -1690,6 +1703,13 @@ export const StockRequestsView: React.FC = () => {
                       const nextSiteId = e.target.value;
                       setFormSiteId(nextSiteId);
                       setFormError('');
+                      if (!nextSiteId) {
+                        if (formRequestCategory === 'foc') {
+                          setSelectedFocProjectId('');
+                          setPurpose('');
+                        }
+                        return;
+                      }
                       if (formRequestCategory === 'normal' && rows.length === 1) {
                         const sortedMat = sortItemsForRequestingSite(activeMaterialItems, nextSiteId);
                         if (sortedMat[0]) {
@@ -1714,10 +1734,13 @@ export const StockRequestsView: React.FC = () => {
                         }
                       }
                     }}
-                    disabled={!isCentralAdmin && allowedRequisitionSites.length <= 1}
-                    className="w-full px-3.5 py-2.5 border-2 border-slate-300 rounded-xl text-xs sm:text-sm bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-bold text-slate-900 shadow-2xs disabled:bg-slate-100 cursor-pointer"
+                    disabled={isSingleSiteLocked}
+                    className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-xs sm:text-sm bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-bold shadow-2xs disabled:bg-slate-100 cursor-pointer ${
+                      !formSiteId ? 'border-amber-400 text-slate-500' : 'border-slate-300 text-slate-900'
+                    }`}
                     required
                   >
+                    <option value="">-- Select Request Branch --</option>
                     {(allowedRequisitionSites.length > 0 ? allowedRequisitionSites : branchSites).map((s) => (
                       <option key={s.id} value={s.id}>
                         {isSubSite(s) ? '📍 ' : '🏢 '}
@@ -1758,11 +1781,17 @@ export const StockRequestsView: React.FC = () => {
                           🎁 Client Free Stock (FOC) Allocation
                         </span>
                         <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
-                          🏢 Exclusive Branch Filter: {branchSites.find((s) => s.id === formSiteId)?.name || 'Selected Site Branch'} ({focRootProjectsWithMeta.length} Assigned Projects)
+                          🏢 Exclusive Branch Filter: {branchSites.find((s) => s.id === formSiteId)?.name || 'Select Request Branch'} ({focRootProjectsWithMeta.length} Assigned Projects)
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 mt-1">
-                        Only projects allocated to <strong>{branchSites.find((s) => s.id === formSiteId)?.name || 'this Site Branch'}</strong> are shown below so client free stock never mixes between branches. Materials are dispatched from <strong>Main Central Warehouse (HQ FOC Pool)</strong> to your branch.
+                        {formSiteId ? (
+                          <>
+                            Only projects allocated to <strong>{branchSites.find((s) => s.id === formSiteId)?.name}</strong> are shown below so client free stock never mixes between branches. Materials are dispatched from <strong>Main Central Warehouse (HQ FOC Pool)</strong> to your branch.
+                          </>
+                        ) : (
+                          <>Select a <strong>Requesting Site Branch</strong> above to filter Client Free-Issue (FOC) projects assigned to that branch.</>
+                        )}
                       </p>
                     </div>
 
@@ -1840,9 +1869,9 @@ export const StockRequestsView: React.FC = () => {
                             ⚠️ No {focScopeFilter === 'main' ? 'Major / Main ' : focScopeFilter === 'individual' ? 'Individual ' : ''}Projects are currently assigned to <span className="underline">{branchSites.find((s) => s.id === formSiteId)?.name || 'this Site Branch'}</span>.
                           </div>
                           <div className="text-[11px] text-amber-800">
-                            Projects belonging to other branches are hidden to prevent cross-branch stock mix-ups. Register or assign a project to <strong>{branchSites.find((s) => s.id === formSiteId)?.name}</strong> in <strong>7. Project Registry</strong>.
+                            Projects belonging to other branches are hidden to prevent cross-branch stock mix-ups. Register or assign a project to <strong>{branchSites.find((s) => s.id === formSiteId)?.name || 'this branch'}</strong> in <strong>7. Project Registry</strong>.
                           </div>
-                          {unassignedFocProjects.length > 0 && (
+                          {formSiteId && unassignedFocProjects.length > 0 && (
                             <div className="pt-2 border-t border-amber-200/80 space-y-1.5">
                               <div className="text-[11px] font-bold text-indigo-950">
                                 🔗 Quick-Assign an Unassigned Project to {branchSites.find((s) => s.id === formSiteId)?.name}:
