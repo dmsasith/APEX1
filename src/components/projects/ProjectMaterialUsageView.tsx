@@ -1787,6 +1787,15 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         return db.localeCompare(da);
       });
 
+    interface UnitTotalAgg {
+      unit: string;
+      installedQty: number;
+      wastageQty: number;
+      totalConsumedQty: number;
+      totalCost: number;
+      itemsCount: number;
+    }
+
     interface TeamItemAgg {
       itemId: string;
       itemCode: string;
@@ -1827,11 +1836,35 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       vouchersCount: number;
       voucherLines: TeamVoucherLine[];
       materialsSummary: TeamItemAgg[];
+      unitTotals: UnitTotalAgg[];
       teamTotalInstalled: number;
       teamTotalWastage: number;
       teamTotalConsumed: number;
       teamTotalCost: number;
     }
+
+    const buildUnitTotals = (rows: TeamItemAgg[]): UnitTotalAgg[] => {
+      const map = new Map<string, UnitTotalAgg>();
+      rows.forEach((r) => {
+        const displayUnit = (r.unit || 'Nos').trim() || 'Nos';
+        const key = displayUnit.toLowerCase();
+        const existing = map.get(key) || {
+          unit: displayUnit,
+          installedQty: 0,
+          wastageQty: 0,
+          totalConsumedQty: 0,
+          totalCost: 0,
+          itemsCount: 0,
+        };
+        existing.installedQty += r.installedQty;
+        existing.wastageQty += r.wastageQty;
+        existing.totalConsumedQty += r.totalConsumedQty;
+        existing.totalCost += r.totalCost;
+        existing.itemsCount += 1;
+        map.set(key, existing);
+      });
+      return Array.from(map.values());
+    };
 
     const teamsMap = new Map<
       string,
@@ -1852,7 +1885,10 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
     const allMaterialsMap = new Map<
       string,
-      TeamItemAgg & { teamsInvolved: Set<string> }
+      TeamItemAgg & {
+        teamsInvolved: Set<string>;
+        teamBreakdown: Map<string, { teamName: string; installedQty: number; wastageQty: number; totalConsumedQty: number }>;
+      }
     >();
 
     let grandTotalInstalled = 0;
@@ -1892,6 +1928,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
       pu.items.forEach((row) => {
         const itm = items.find((i) => i.id === row.itemId);
+        const canonicalItemKey = row.itemId || itm?.id || itm?.itemCode || 'unknown';
         const unitCost = Number(itm?.unitPrice || 0);
         const installedQty = Number(row.quantity || 0);
         const wastageQty = Number(row.wastageQuantity || 0);
@@ -1905,7 +1942,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           subProjectName: pu.projectName || targetProj.projectName,
           supervisor: lName,
           workDetails: pu.workDetails || '—',
-          itemId: row.itemId,
+          itemId: canonicalItemKey,
           itemCode: itm?.itemCode || 'ITEM',
           itemName: itm?.itemName || 'Material Item',
           unit: itm?.unit || 'Nos',
@@ -1917,8 +1954,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           remark: (row.remark || '').trim(),
         });
 
-        const curMat = teamEntry!.materialsMap.get(row.itemId) || {
-          itemId: row.itemId,
+        const curMat = teamEntry!.materialsMap.get(canonicalItemKey) || {
+          itemId: canonicalItemKey,
           itemCode: itm?.itemCode || 'ITEM',
           itemName: itm?.itemName || 'Material Item',
           category: itm?.category || 'General',
@@ -1933,15 +1970,15 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         curMat.wastageQty += wastageQty;
         curMat.totalConsumedQty += totalConsumedQty;
         curMat.totalCost += lineCost;
-        teamEntry!.materialsMap.set(row.itemId, curMat);
+        teamEntry!.materialsMap.set(canonicalItemKey, curMat);
 
         teamEntry!.teamTotalInstalled += installedQty;
         teamEntry!.teamTotalWastage += wastageQty;
         teamEntry!.teamTotalConsumed += totalConsumedQty;
         teamEntry!.teamTotalCost += lineCost;
 
-        const grandMat = allMaterialsMap.get(row.itemId) || {
-          itemId: row.itemId,
+        const grandMat = allMaterialsMap.get(canonicalItemKey) || {
+          itemId: canonicalItemKey,
           itemCode: itm?.itemCode || 'ITEM',
           itemName: itm?.itemName || 'Material Item',
           category: itm?.category || 'General',
@@ -1952,13 +1989,24 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           totalConsumedQty: 0,
           totalCost: 0,
           teamsInvolved: new Set<string>(),
+          teamBreakdown: new Map<string, { teamName: string; installedQty: number; wastageQty: number; totalConsumedQty: number }>(),
         };
         grandMat.installedQty += installedQty;
         grandMat.wastageQty += wastageQty;
         grandMat.totalConsumedQty += totalConsumedQty;
         grandMat.totalCost += lineCost;
         grandMat.teamsInvolved.add(tName);
-        allMaterialsMap.set(row.itemId, grandMat);
+        const tb = grandMat.teamBreakdown.get(tId) || {
+          teamName: tName,
+          installedQty: 0,
+          wastageQty: 0,
+          totalConsumedQty: 0,
+        };
+        tb.installedQty += installedQty;
+        tb.wastageQty += wastageQty;
+        tb.totalConsumedQty += totalConsumedQty;
+        grandMat.teamBreakdown.set(tId, tb);
+        allMaterialsMap.set(canonicalItemKey, grandMat);
 
         grandTotalInstalled += installedQty;
         grandTotalWastage += wastageQty;
@@ -1967,24 +2015,31 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       });
     });
 
-    const teamsBreakdown: TeamReportGroup[] = Array.from(teamsMap.values()).map((t) => ({
-      teamId: t.teamId,
-      teamName: t.teamName,
-      leaderName: t.leaderName,
-      siteName: t.siteName,
-      vouchersCount: t.voucherIds.size,
-      voucherLines: t.voucherLines,
-      materialsSummary: Array.from(t.materialsMap.values()),
-      teamTotalInstalled: t.teamTotalInstalled,
-      teamTotalWastage: t.teamTotalWastage,
-      teamTotalConsumed: t.teamTotalConsumed,
-      teamTotalCost: t.teamTotalCost,
-    }));
+    const teamsBreakdown: TeamReportGroup[] = Array.from(teamsMap.values()).map((t) => {
+      const materialsSummary = Array.from(t.materialsMap.values());
+      return {
+        teamId: t.teamId,
+        teamName: t.teamName,
+        leaderName: t.leaderName,
+        siteName: t.siteName,
+        vouchersCount: t.voucherIds.size,
+        voucherLines: t.voucherLines,
+        materialsSummary,
+        unitTotals: buildUnitTotals(materialsSummary),
+        teamTotalInstalled: t.teamTotalInstalled,
+        teamTotalWastage: t.teamTotalWastage,
+        teamTotalConsumed: t.teamTotalConsumed,
+        teamTotalCost: t.teamTotalCost,
+      };
+    });
 
     const consolidatedMaterials = Array.from(allMaterialsMap.values()).map((m) => ({
       ...m,
       teamsList: Array.from(m.teamsInvolved),
+      teamsQtyBreakdown: Array.from(m.teamBreakdown.values()),
     }));
+
+    const grandUnitTotals = buildUnitTotals(consolidatedMaterials);
 
     return {
       project: targetProj,
@@ -1994,6 +2049,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       vouchersCount: matchingUsages.length,
       teamsBreakdown,
       consolidatedMaterials,
+      grandUnitTotals,
       grandTotalInstalled,
       grandTotalWastage,
       grandTotalConsumed,
@@ -4932,7 +4988,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       {/* FULL REPORT FOR THIS SITE (PROJECT) MODAL */}
       {fullSiteReportProjectId && fullSiteReportData && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-7xl w-full max-h-[94vh] flex flex-col overflow-hidden">
             {/* Modal Top Bar */}
             <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-teal-800">
               <div>
@@ -5002,7 +5058,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         });
                       });
                       csvRows.push({
-                        'Report Section': `>>> TEAM SUBTOTAL: ${teamGrp.teamName} <<<`,
+                        'Report Section': `>>> TEAM TOTAL VALUE: ${teamGrp.teamName} <<<`,
                         'Project Code': fullSiteReportData.project.projectId,
                         'Project Name': fullSiteReportData.project.projectName,
                         'Site Branch': fullSiteReportData.branchName,
@@ -5010,13 +5066,13 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         'Team Leader / Supervisor': teamGrp.leaderName,
                         'Voucher #': `${teamGrp.vouchersCount} Voucher(s)`,
                         'Date': 'SUBTOTAL',
-                        'Scope / Sub-Project': 'ALL TEAM ITEMS',
-                        'Item Code': 'TEAM-TOTAL',
-                        'Item Description': `Subtotal for ${teamGrp.teamName}`,
-                        'Unit': 'All Units',
-                        'Installed Qty': teamGrp.teamTotalInstalled,
-                        'Wastage Qty': teamGrp.teamTotalWastage,
-                        'Total Consumed (Installed + Wastage)': teamGrp.teamTotalConsumed,
+                        'Scope / Sub-Project': `${teamGrp.materialsSummary.length} Item(s)`,
+                        'Item Code': 'TEAM-VALUE',
+                        'Item Description': `Total Material Value for ${teamGrp.teamName}`,
+                        'Unit': '—',
+                        'Installed Qty': '',
+                        'Wastage Qty': '',
+                        'Total Consumed (Installed + Wastage)': '',
                         'Item Remark / Pole No.': '',
                         'Unit Cost': '',
                         'Total Cost': teamGrp.teamTotalCost,
@@ -5029,8 +5085,14 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         'Project Code': fullSiteReportData.project.projectId,
                         'Project Name': fullSiteReportData.project.projectName,
                         'Site Branch': fullSiteReportData.branchName,
-                        'Team Name': mat.teamsList.join(', '),
-                        'Team Leader / Supervisor': 'All Teams',
+                        'Team Name': mat.teamsQtyBreakdown
+                          .map((tb) =>
+                            tb.wastageQty > 0
+                              ? `${tb.teamName} (Inst: ${tb.installedQty} + Wast: ${tb.wastageQty} = ${tb.totalConsumedQty} ${mat.unit})`
+                              : `${tb.teamName} (Inst: ${tb.installedQty} ${mat.unit})`
+                          )
+                          .join(' | '),
+                        'Team Leader / Supervisor': 'All Teams Combined',
                         'Voucher #': 'CONSOLIDATED',
                         'Date': '—',
                         'Scope / Sub-Project': 'Full Site / Project',
@@ -5047,21 +5109,21 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                     });
 
                     csvRows.push({
-                      'Report Section': '=== FULL SITE (PROJECT) GRAND TOTAL ===',
+                      'Report Section': '=== FULL SITE (PROJECT) GRAND TOTAL VALUE ===',
                       'Project Code': fullSiteReportData.project.projectId,
                       'Project Name': fullSiteReportData.project.projectName,
                       'Site Branch': fullSiteReportData.branchName,
                       'Team Name': `${fullSiteReportData.teamsBreakdown.length} Team(s)`,
-                      'Team Leader / Supervisor': 'GRAND TOTAL',
+                      'Team Leader / Supervisor': 'GRAND TOTAL VALUE',
                       'Voucher #': `${fullSiteReportData.vouchersCount} Voucher(s)`,
                       'Date': getCountryTodayIsoDate(),
-                      'Scope / Sub-Project': 'FULL PROJECT TOTAL',
-                      'Item Code': 'GRAND-TOTAL',
-                      'Item Description': 'Full Project Combined Total (All Teams)',
-                      'Unit': 'All Units',
-                      'Installed Qty': fullSiteReportData.grandTotalInstalled,
-                      'Wastage Qty': fullSiteReportData.grandTotalWastage,
-                      'Total Consumed (Installed + Wastage)': fullSiteReportData.grandTotalConsumed,
+                      'Scope / Sub-Project': `${fullSiteReportData.consolidatedMaterials.length} Distinct Item(s)`,
+                      'Item Code': 'GRAND-TOTAL-VALUE',
+                      'Item Description': 'Combined Material Value (All Teams)',
+                      'Unit': '—',
+                      'Installed Qty': '',
+                      'Wastage Qty': '',
+                      'Total Consumed (Installed + Wastage)': '',
                       'Item Remark / Pole No.': '',
                       'Unit Cost': '',
                       'Total Cost': fullSiteReportData.grandTotalCost,
@@ -5213,7 +5275,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                 </div>
               </div>
               {/* Top KPI Summary Row */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
                   <div className="text-[11px] font-bold uppercase text-slate-500">Teams Involved</div>
                   <div className="text-xl font-black text-slate-900 font-mono mt-0.5">
@@ -5230,28 +5292,12 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                   <div className="text-[11px] text-slate-500">Logged Usage Slips</div>
                 </div>
 
-                <div className="bg-white border border-teal-200 rounded-xl p-3.5 shadow-2xs">
-                  <div className="text-[11px] font-bold uppercase text-teal-700">Full Installed Qty</div>
-                  <div className="text-xl font-black text-teal-800 font-mono mt-0.5">
-                    {formatNumber(fullSiteReportData.grandTotalInstalled)}
-                  </div>
-                  <div className="text-[11px] text-teal-600">Net Used on Site</div>
-                </div>
-
-                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 shadow-2xs">
-                  <div className="text-[11px] font-bold uppercase text-amber-800">Full Wastage Qty</div>
-                  <div className="text-xl font-black text-amber-700 font-mono mt-0.5">
-                    {formatNumber(fullSiteReportData.grandTotalWastage)}
-                  </div>
-                  <div className="text-[11px] text-amber-700">Recorded Material Wastage</div>
-                </div>
-
-                <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3.5 shadow-2xs">
-                  <div className="text-[11px] font-bold uppercase text-indigo-800">Full Total Consumed</div>
+                <div className="bg-white border border-indigo-200 rounded-xl p-3.5 shadow-2xs">
+                  <div className="text-[11px] font-bold uppercase text-indigo-800">Distinct Materials</div>
                   <div className="text-xl font-black text-indigo-900 font-mono mt-0.5">
-                    {formatNumber(fullSiteReportData.grandTotalConsumed)}
+                    {fullSiteReportData.consolidatedMaterials.length}
                   </div>
-                  <div className="text-[11px] text-indigo-700">Installed + Wastage</div>
+                  <div className="text-[11px] text-indigo-700">Combined Item Lines Across All Teams</div>
                 </div>
 
                 <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 shadow-2xs">
@@ -5309,16 +5355,13 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                             </div>
                           </div>
 
-                          {/* Team Quick Subtotal Badges */}
+                          {/* Team Header Quick Info */}
                           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                             <span className="px-2.5 py-1 rounded-lg bg-teal-950 border border-teal-700 text-teal-200 font-bold">
-                              Team Installed: {formatNumber(teamGrp.teamTotalInstalled)}
-                            </span>
-                            <span className="px-2.5 py-1 rounded-lg bg-amber-950 border border-amber-700 text-amber-300 font-bold">
-                              Team Wastage: {formatNumber(teamGrp.teamTotalWastage)}
+                              {teamGrp.materialsSummary.length} Item(s)
                             </span>
                             <span className="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black">
-                              Team Total: {formatNumber(teamGrp.teamTotalConsumed)}
+                              Value: {config.currencySymbol || 'Rs.'} {formatNumber(teamGrp.teamTotalCost)}
                             </span>
                           </div>
                         </div>
@@ -5330,36 +5373,36 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               {teamGrp.teamName} — Material Summary &amp; Team Subtotal
                             </div>
                             <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                              <table className="w-full text-left text-[13px]">
-                                <thead className="bg-slate-100 text-slate-700 text-xs font-bold uppercase border-b border-slate-200">
+                              <table className="w-full text-left text-sm">
+                                <thead className="bg-slate-100 text-slate-700 text-xs font-extrabold uppercase border-b border-slate-200">
                                   <tr>
-                                    <th className="py-2 px-3">#</th>
-                                    <th className="py-2 px-3">Item Code</th>
-                                    <th className="py-2 px-3">Material Description</th>
-                                    <th className="py-2 px-3 text-center">Unit</th>
-                                    <th className="py-2 px-3 text-right text-teal-800">Team Installed Qty</th>
-                                    <th className="py-2 px-3 text-right text-amber-800">Team Wastage Qty</th>
-                                    <th className="py-2 px-3 text-right text-indigo-900">Team Total Consumed</th>
-                                    <th className="py-2 px-3 text-right">Total Value</th>
+                                    <th className="py-2.5 px-3 whitespace-nowrap">#</th>
+                                    <th className="py-2.5 px-3 whitespace-nowrap">Item Code</th>
+                                    <th className="py-2.5 px-3">Material Description</th>
+                                    <th className="py-2.5 px-3 text-center whitespace-nowrap">Unit</th>
+                                    <th className="py-2.5 px-3 text-right whitespace-nowrap text-teal-800">Team Installed Qty</th>
+                                    <th className="py-2.5 px-3 text-right whitespace-nowrap text-amber-800">Team Wastage Qty</th>
+                                    <th className="py-2.5 px-3 text-right whitespace-nowrap text-indigo-900">Team Total Consumed</th>
+                                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Total Value</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                   {teamGrp.materialsSummary.map((m, mIdx) => (
                                     <tr key={m.itemId} className="hover:bg-slate-50">
-                                      <td className="py-2 px-3 font-mono text-slate-400">{mIdx + 1}</td>
-                                      <td className="py-2 px-3 font-mono font-bold text-slate-900">{m.itemCode}</td>
-                                      <td className="py-2 px-3 font-semibold text-slate-800">{m.itemName}</td>
-                                      <td className="py-2 px-3 text-center font-mono text-slate-600">{m.unit}</td>
-                                      <td className="py-2 px-3 text-right font-mono font-bold text-teal-700">
+                                      <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">{mIdx + 1}</td>
+                                      <td className="py-2.5 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">{m.itemCode}</td>
+                                      <td className="py-2.5 px-3 font-bold text-slate-800">{m.itemName}</td>
+                                      <td className="py-2.5 px-3 text-center font-mono text-slate-600 whitespace-nowrap">{m.unit}</td>
+                                      <td className="py-2.5 px-3 text-right font-mono font-bold text-teal-700 text-[15px] tabular-nums whitespace-nowrap">
                                         {formatNumber(m.installedQty)}
                                       </td>
-                                      <td className="py-2 px-3 text-right font-mono font-bold text-amber-700">
+                                      <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-700 text-[15px] tabular-nums whitespace-nowrap">
                                         {formatNumber(m.wastageQty)}
                                       </td>
-                                      <td className="py-2 px-3 text-right font-mono font-black text-indigo-900 bg-indigo-50/40">
+                                      <td className="py-2.5 px-3 text-right font-mono font-black text-indigo-900 bg-indigo-50/40 text-[15px] tabular-nums whitespace-nowrap">
                                         {formatNumber(m.totalConsumedQty)}
                                       </td>
-                                      <td className="py-2 px-3 text-right font-mono font-semibold text-slate-700">
+                                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 text-[15px] tabular-nums whitespace-nowrap">
                                         {config.currencySymbol || 'Rs.'} {formatNumber(m.totalCost)}
                                       </td>
                                     </tr>
@@ -5367,19 +5410,10 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                 </tbody>
                                 <tfoot className="bg-slate-900 text-white font-bold border-t-2 border-slate-800">
                                   <tr>
-                                    <td colSpan={4} className="py-2.5 px-3 text-right uppercase tracking-wider text-xs text-teal-300">
-                                      Subtotal for {teamGrp.teamName}:
+                                    <td colSpan={7} className="py-3 px-3 text-right uppercase tracking-wider text-xs text-teal-300">
+                                      Total Material Value for {teamGrp.teamName} ({teamGrp.materialsSummary.length} Distinct Item{teamGrp.materialsSummary.length === 1 ? '' : 's'}):
                                     </td>
-                                    <td className="py-2.5 px-3 text-right font-mono text-teal-300">
-                                      {formatNumber(teamGrp.teamTotalInstalled)}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-right font-mono text-amber-300">
-                                      {formatNumber(teamGrp.teamTotalWastage)}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-300 text-sm">
-                                      {formatNumber(teamGrp.teamTotalConsumed)}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-right font-mono text-white">
+                                    <td className="py-3 px-3 text-right font-mono font-black text-emerald-300 text-[15px] whitespace-nowrap">
                                       {config.currencySymbol || 'Rs.'} {formatNumber(teamGrp.teamTotalCost)}
                                     </td>
                                   </tr>
@@ -5390,45 +5424,45 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
                           {/* Voucher-by-Voucher Detailed Log for this Team */}
                           <details className="group border border-slate-200 rounded-xl bg-slate-50/60">
-                            <summary className="px-3.5 py-2 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between">
+                            <summary className="px-3.5 py-2.5 text-[13px] font-bold text-slate-700 cursor-pointer flex items-center justify-between">
                               <span>
                                 View Voucher-by-Voucher Log for {teamGrp.teamName} ({teamGrp.voucherLines.length} item entries)
                               </span>
                               <span className="text-xs text-teal-700 group-open:rotate-180 transition-transform">▼</span>
                             </summary>
                             <div className="p-3 pt-0 overflow-x-auto">
-                              <table className="w-full text-left text-[13px] bg-white border border-slate-200 rounded-lg">
-                                <thead className="bg-slate-100 text-slate-600 text-xs font-bold uppercase border-b border-slate-200">
+                              <table className="w-full text-left text-sm bg-white border border-slate-200 rounded-lg">
+                                <thead className="bg-slate-100 text-slate-600 text-xs font-extrabold uppercase border-b border-slate-200">
                                   <tr>
-                                    <th className="py-1.5 px-2.5">Date</th>
-                                    <th className="py-1.5 px-2.5">Voucher #</th>
-                                    <th className="py-1.5 px-2.5">Scope / Sub-Project</th>
-                                    <th className="py-1.5 px-2.5">Item</th>
-                                    <th className="py-1.5 px-2.5">Remark / Pole No.</th>
-                                    <th className="py-1.5 px-2.5 text-right">Installed</th>
-                                    <th className="py-1.5 px-2.5 text-right">Wastage</th>
-                                    <th className="py-1.5 px-2.5 text-right">Total</th>
+                                    <th className="py-2 px-2.5 whitespace-nowrap">Date</th>
+                                    <th className="py-2 px-2.5 whitespace-nowrap">Voucher #</th>
+                                    <th className="py-2 px-2.5">Scope / Sub-Project</th>
+                                    <th className="py-2 px-2.5">Item</th>
+                                    <th className="py-2 px-2.5">Remark / Pole No.</th>
+                                    <th className="py-2 px-2.5 text-right whitespace-nowrap">Installed</th>
+                                    <th className="py-2 px-2.5 text-right whitespace-nowrap">Wastage</th>
+                                    <th className="py-2 px-2.5 text-right whitespace-nowrap">Total</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                   {teamGrp.voucherLines.map((vl, vIdx) => (
                                     <tr key={`${vl.voucherId}-${vl.itemId}-${vIdx}`}>
-                                      <td className="py-1.5 px-2.5 font-mono text-slate-600">{vl.date}</td>
-                                      <td className="py-1.5 px-2.5 font-mono font-bold text-teal-700">{vl.voucherNumber}</td>
-                                      <td className="py-1.5 px-2.5 text-slate-700">{vl.subProjectName}</td>
-                                      <td className="py-1.5 px-2.5 font-semibold text-slate-900">
+                                      <td className="py-2 px-2.5 font-mono text-slate-600 text-[13px] whitespace-nowrap">{vl.date}</td>
+                                      <td className="py-2 px-2.5 font-mono font-bold text-teal-700 text-[13px] whitespace-nowrap">{vl.voucherNumber}</td>
+                                      <td className="py-2 px-2.5 text-slate-700 text-[13px]">{vl.subProjectName}</td>
+                                      <td className="py-2 px-2.5 font-semibold text-slate-900 text-[13px]">
                                         [{vl.itemCode}] {vl.itemName} ({vl.unit})
                                       </td>
-                                      <td className="py-1.5 px-2.5 text-xs text-slate-700">
+                                      <td className="py-2 px-2.5 text-[13px] text-slate-700">
                                         {vl.remark || '—'}
                                       </td>
-                                      <td className="py-1.5 px-2.5 text-right font-mono font-bold text-teal-700">
+                                      <td className="py-2 px-2.5 text-right font-mono font-bold text-teal-700 tabular-nums whitespace-nowrap">
                                         {formatNumber(vl.installedQty)}
                                       </td>
-                                      <td className="py-1.5 px-2.5 text-right font-mono font-bold text-amber-700">
+                                      <td className="py-2 px-2.5 text-right font-mono font-bold text-amber-700 tabular-nums whitespace-nowrap">
                                         {formatNumber(vl.wastageQty)}
                                       </td>
-                                      <td className="py-1.5 px-2.5 text-right font-mono font-black text-slate-900">
+                                      <td className="py-2 px-2.5 text-right font-mono font-black text-slate-900 tabular-nums whitespace-nowrap">
                                         {formatNumber(vl.totalConsumedQty)}
                                       </td>
                                     </tr>
@@ -5458,54 +5492,73 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         </p>
                       </div>
                       <span className="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-mono font-black text-xs">
-                        Full Total Consumed: {formatNumber(fullSiteReportData.grandTotalConsumed)} Units
+                        {fullSiteReportData.consolidatedMaterials.length} Distinct Item(s) · {fullSiteReportData.teamsBreakdown.length} Team(s)
                       </span>
                     </div>
 
                     <div className="p-4 overflow-x-auto">
-                      <table className="w-full text-left text-[13px]">
+                      <table className="w-full text-left text-sm">
                         <thead className="bg-slate-100 text-slate-800 text-xs font-extrabold uppercase border-b-2 border-slate-300">
                           <tr>
-                            <th className="py-2.5 px-3">#</th>
-                            <th className="py-2.5 px-3">Item Code</th>
-                            <th className="py-2.5 px-3">Material Description</th>
-                            <th className="py-2.5 px-3">Teams Involved</th>
-                            <th className="py-2.5 px-3 text-center">Unit</th>
-                            <th className="py-2.5 px-3 text-right text-teal-800">Full Installed Qty</th>
-                            <th className="py-2.5 px-3 text-right text-amber-800">Full Wastage Qty</th>
-                            <th className="py-2.5 px-3 text-right text-indigo-950">Full Total Consumed</th>
-                            <th className="py-2.5 px-3 text-right">Full Total Value</th>
+                            <th className="py-3 px-3 whitespace-nowrap">#</th>
+                            <th className="py-3 px-3 whitespace-nowrap">Item Code</th>
+                            <th className="py-3 px-3">Material Description</th>
+                            <th className="py-3 px-3">Teams Used Breakdown (Installed / Wastage)</th>
+                            <th className="py-3 px-3 text-center whitespace-nowrap">Unit</th>
+                            <th className="py-3 px-3 text-right whitespace-nowrap text-teal-800">Full Installed Qty</th>
+                            <th className="py-3 px-3 text-right whitespace-nowrap text-amber-800">Full Wastage Qty</th>
+                            <th className="py-3 px-3 text-right whitespace-nowrap text-indigo-950">Full Total Consumed</th>
+                            <th className="py-3 px-3 text-right whitespace-nowrap">Full Total Value</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
                           {fullSiteReportData.consolidatedMaterials.map((mat, idx) => (
                             <tr key={mat.itemId} className="hover:bg-emerald-50/30">
-                              <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
-                              <td className="py-2.5 px-3 font-mono font-bold text-slate-900">{mat.itemCode}</td>
-                              <td className="py-2.5 px-3 font-bold text-slate-900">{mat.itemName}</td>
-                              <td className="py-2.5 px-3">
-                                <div className="flex flex-wrap gap-1">
-                                  {mat.teamsList.map((tn) => (
-                                    <span
-                                      key={tn}
-                                      className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700"
+                              <td className="py-3 px-3 font-mono text-slate-400 whitespace-nowrap">{idx + 1}</td>
+                              <td className="py-3 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">{mat.itemCode}</td>
+                              <td className="py-3 px-3 font-bold text-slate-900 text-sm">{mat.itemName}</td>
+                              <td className="py-3 px-3">
+                                <div className="space-y-1.5 min-w-[310px]">
+                                  {mat.teamsQtyBreakdown.map((tb) => (
+                                    <div
+                                      key={tb.teamName}
+                                      className="grid grid-cols-[minmax(120px,1fr)_auto] items-center gap-3 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200/90"
                                     >
-                                      {tn}
-                                    </span>
+                                      <span className="font-extrabold text-slate-900 text-[13px] truncate">
+                                        {tb.teamName}
+                                      </span>
+                                      <div className="font-mono text-[13px] tabular-nums whitespace-nowrap flex items-center justify-end gap-2">
+                                        <span className="font-bold text-teal-700">
+                                          Inst: {formatNumber(tb.installedQty)}
+                                        </span>
+                                        {tb.wastageQty > 0 && (
+                                          <>
+                                            <span className="text-slate-400">+</span>
+                                            <span className="font-bold text-amber-700">
+                                              Wast: {formatNumber(tb.wastageQty)}
+                                            </span>
+                                          </>
+                                        )}
+                                        <span className="text-slate-400">=</span>
+                                        <span className="font-black text-indigo-950 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded min-w-[68px] text-right">
+                                          {formatNumber(tb.totalConsumedQty)} {mat.unit}
+                                        </span>
+                                      </div>
+                                    </div>
                                   ))}
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 text-center font-mono text-slate-600">{mat.unit}</td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-teal-800">
+                              <td className="py-3 px-3 text-center font-mono font-semibold text-slate-600 whitespace-nowrap">{mat.unit}</td>
+                              <td className="py-3 px-3 text-right font-mono font-bold text-teal-800 text-[15px] tabular-nums whitespace-nowrap">
                                 {formatNumber(mat.installedQty)}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-700">
+                              <td className="py-3 px-3 text-right font-mono font-bold text-amber-700 text-[15px] tabular-nums whitespace-nowrap">
                                 {formatNumber(mat.wastageQty)}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-black text-indigo-950 bg-indigo-50/60 text-sm">
+                              <td className="py-3 px-3 text-right font-mono font-black text-indigo-950 bg-indigo-50/60 text-base tabular-nums whitespace-nowrap">
                                 {formatNumber(mat.totalConsumedQty)}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                              <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 text-[15px] tabular-nums whitespace-nowrap">
                                 {config.currencySymbol || 'Rs.'} {formatNumber(mat.totalCost)}
                               </td>
                             </tr>
@@ -5513,19 +5566,10 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         </tbody>
                         <tfoot className="bg-emerald-950 text-white font-black border-t-2 border-emerald-700 text-sm">
                           <tr>
-                            <td colSpan={5} className="py-3 px-3 text-right uppercase tracking-wider text-xs text-emerald-300">
-                              FULL SITE (PROJECT) GRAND TOTAL (ALL TEAMS):
+                            <td colSpan={8} className="py-3.5 px-3 text-right uppercase tracking-wider text-xs text-emerald-300">
+                              FULL SITE (PROJECT) GRAND TOTAL VALUE ({fullSiteReportData.consolidatedMaterials.length} DISTINCT ITEM{fullSiteReportData.consolidatedMaterials.length === 1 ? '' : 'S'} ACROSS {fullSiteReportData.teamsBreakdown.length} TEAM{fullSiteReportData.teamsBreakdown.length === 1 ? '' : 'S'}):
                             </td>
-                            <td className="py-3 px-3 text-right font-mono text-teal-300">
-                              {formatNumber(fullSiteReportData.grandTotalInstalled)}
-                            </td>
-                            <td className="py-3 px-3 text-right font-mono text-amber-300">
-                              {formatNumber(fullSiteReportData.grandTotalWastage)}
-                            </td>
-                            <td className="py-3 px-3 text-right font-mono text-emerald-300 text-base">
-                              {formatNumber(fullSiteReportData.grandTotalConsumed)}
-                            </td>
-                            <td className="py-3 px-3 text-right font-mono text-white">
+                            <td className="py-3.5 px-3 text-right font-mono text-emerald-300 text-base whitespace-nowrap">
                               {config.currencySymbol || 'Rs.'} {formatNumber(fullSiteReportData.grandTotalCost)}
                             </td>
                           </tr>
