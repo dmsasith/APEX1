@@ -91,69 +91,82 @@
     --theme-focus-ring: rgba(20, 184, 166, 0.16);
   }
 
-  html[data-theme="blue"] {
+  html[data-theme="midnight"] {
     --theme-canvas-bg:
-      radial-gradient(at 6% 8%, rgba(56, 189, 248, 0.24) 0px, transparent 44%),
-      radial-gradient(at 92% 12%, rgba(37, 99, 235, 0.16) 0px, transparent 45%),
-      radial-gradient(at 15% 88%, rgba(14, 165, 233, 0.16) 0px, transparent 46%),
-      linear-gradient(145deg, #e2eefa 0%, #ebf3fe 42%, #eff6ff 72%, #f4f8fc 100%);
-    --theme-hero-bg: linear-gradient(135deg, rgba(7, 19, 46, 0.97) 0%, rgba(23, 62, 138, 0.93) 52%, rgba(8, 22, 54, 0.97) 100%);
-    --theme-hero-border: rgba(56, 189, 248, 0.28);
-    --theme-table-hover: rgba(191, 219, 254, 0.72);
-    --theme-focus-border: #2563eb;
-    --theme-focus-ring: rgba(56, 189, 248, 0.18);
+      radial-gradient(at 6% 8%, rgba(56, 189, 248, 0.14) 0px, transparent 44%),
+      radial-gradient(at 92% 12%, rgba(30, 58, 95, 0.16) 0px, transparent 45%),
+      radial-gradient(at 15% 88%, rgba(71, 85, 105, 0.14) 0px, transparent 46%),
+      linear-gradient(145deg, #e7edf5 0%, #edf1f7 42%, #eef2f7 72%, #f4f6fa 100%);
+    --theme-hero-bg: linear-gradient(135deg, rgba(8, 16, 32, 0.97) 0%, rgba(22, 43, 69, 0.95) 52%, rgba(8, 16, 32, 0.98) 100%);
+    --theme-hero-border: rgba(56, 189, 248, 0.24);
+    --theme-table-hover: rgba(203, 213, 225, 0.64);
+    --theme-focus-border: #1e3a5f;
+    --theme-focus-ring: rgba(30, 58, 95, 0.18);
   }
 
   html[data-theme="indigo"] {
     --theme-canvas-bg:
-      radial-gradient(at 6% 8%, rgba(99, 102, 241, 0.20) 0px, transparent 44%),
-      radial-gradient(at 92% 12%, rgba(139, 92, 246, 0.18) 0px, transparent 44%),
-      radial-gradient(at 15% 88%, rgba(56, 189, 248, 0.14) 0px, transparent 46%),
-      linear-gradient(145deg, #e8ebfb 0%, #eef0fd 42%, #f1effe 72%, #f5f6fc 100%);
+      radial-gradient(at 6% 8%, rgba(99, 102, 241, 0.14) 0px, transparent 44%),
+      radial-gradient(at 92% 12%, rgba(79, 70, 229, 0.12) 0px, transparent 44%),
+      radial-gradient(at 15% 88%, rgba(49, 46, 129, 0.12) 0px, transparent 46%),
+      linear-gradient(145deg, #e9ecf7 0%, #eef0fa 42%, #f0effa 72%, #f5f6fb 100%);
     --theme-hero-bg: linear-gradient(135deg, rgba(12, 15, 43, 0.97) 0%, rgba(49, 46, 129, 0.93) 54%, rgba(15, 19, 51, 0.97) 100%);
-    --theme-hero-border: rgba(129, 140, 248, 0.30);
-    --theme-table-hover: rgba(199, 210, 254, 0.68);
-    --theme-focus-border: #4f46e5;
-    --theme-focus-ring: rgba(99, 102, 241, 0.18);
+    --theme-hero-border: rgba(129, 140, 248, 0.28);
+    --theme-table-hover: rgba(199, 210, 254, 0.62);
+    --theme-focus-border: #4338ca;
+    --theme-focus-ring: rgba(99, 102, 241, 0.16);
   }
 
-  html[data-theme="purple"] {
+  html[data-theme="forest"] {
     --theme-canvas-bg:
-      radial-gradient(at 6% 8%, rgba(168, 85, 247, 0.18) 0px, transparent 44%),
-      radial-gradient(at 92% 12%, rgba(217, 70, 239, 0.14) 0px, transparent 44%),
-      radial-gradient(at 15% 88%, rgba(129, 140, 248, 0.14) 0px, transparent 46%),
-      linear-gradient(145deg, #f1eafb 0%, #f4effd 42%, #f8f0fc 72%, #f8f6fc 100%);
-    --theme-hero-bg: linear-gradient(135deg, rgba(20, 9, 38, 0.97) 0%, rgba(78, 29, 125, 0.93) 54%, rgba(24, 11, 46, 0.97) 100%);
-    --theme-hero-border: rgba(192, 132, 252, 0.30);
-    --theme-table-hover: rgba(233, 213, 255, 0.66);
-    --theme-focus-border: #9333ea;
-    --theme-focus-ring: rgba(168, 85, 247, 0.18);
+      radial-gradient(at 6% 8%, rgba(16, 185, 129, 0.12) 0px, transparent 44%),
+      radial-gradient(at 92% 12%, rgba(20, 64, 54, 0.14) 0px, transparent 44%),
+      radial-gradient(at 15% 88%, rgba(15, 51, 43, 0.12) 0px, transparent 46%),
+      linear-gradient(145deg, #e7f0ed 0%, #edf4f1 42%, #eef5f2 72%, #f4f8f6 100%);
+    --theme-hero-bg: linear-gradient(135deg, rgba(6, 20, 17, 0.97) 0%, rgba(20, 64, 54, 0.95) 54%, rgba(6, 20, 17, 0.98) 100%);
+    --theme-hero-border: rgba(52, 211, 153, 0.24);
+    --theme-table-hover: rgba(167, 243, 208, 0.50);
+    --theme-focus-border: #0f332b;
+    --theme-focus-ring: rgba(16, 185, 129, 0.15);
   }
 
-  html[data-theme="amber"] {
+  html[data-theme="velvet"] {
     --theme-canvas-bg:
-      radial-gradient(at 6% 8%, rgba(245, 158, 11, 0.16) 0px, transparent 44%),
-      radial-gradient(at 92% 12%, rgba(251, 146, 60, 0.14) 0px, transparent 44%),
-      radial-gradient(at 15% 88%, rgba(148, 163, 184, 0.14) 0px, transparent 46%),
-      linear-gradient(145deg, #f6f2ea 0%, #faf6ee 42%, #f7f4ec 72%, #f8f8f7 100%);
-    --theme-hero-bg: linear-gradient(135deg, rgba(21, 16, 8, 0.97) 0%, rgba(92, 57, 13, 0.92) 54%, rgba(24, 18, 9, 0.97) 100%);
-    --theme-hero-border: rgba(251, 191, 36, 0.30);
-    --theme-table-hover: rgba(253, 230, 138, 0.56);
-    --theme-focus-border: #d97706;
-    --theme-focus-ring: rgba(245, 158, 11, 0.18);
+      radial-gradient(at 6% 8%, rgba(139, 92, 246, 0.12) 0px, transparent 44%),
+      radial-gradient(at 92% 12%, rgba(75, 35, 77, 0.14) 0px, transparent 44%),
+      radial-gradient(at 15% 88%, rgba(107, 33, 168, 0.10) 0px, transparent 46%),
+      linear-gradient(145deg, #efeaf3 0%, #f3eff6 42%, #f4eff5 72%, #f7f5f8 100%);
+    --theme-hero-bg: linear-gradient(135deg, rgba(20, 8, 25, 0.97) 0%, rgba(61, 27, 66, 0.95) 54%, rgba(20, 8, 25, 0.98) 100%);
+    --theme-hero-border: rgba(192, 132, 252, 0.24);
+    --theme-table-hover: rgba(233, 213, 255, 0.54);
+    --theme-focus-border: #4b234d;
+    --theme-focus-ring: rgba(147, 51, 234, 0.15);
+  }
+
+  html[data-theme="espresso"] {
+    --theme-canvas-bg:
+      radial-gradient(at 6% 8%, rgba(180, 83, 9, 0.10) 0px, transparent 44%),
+      radial-gradient(at 92% 12%, rgba(84, 53, 34, 0.14) 0px, transparent 44%),
+      radial-gradient(at 15% 88%, rgba(120, 113, 108, 0.12) 0px, transparent 46%),
+      linear-gradient(145deg, #f1ede8 0%, #f5f2ee 42%, #f4f1ec 72%, #f7f6f4 100%);
+    --theme-hero-bg: linear-gradient(135deg, rgba(20, 12, 7, 0.97) 0%, rgba(69, 43, 27, 0.95) 54%, rgba(20, 12, 7, 0.98) 100%);
+    --theme-hero-border: rgba(251, 191, 36, 0.24);
+    --theme-table-hover: rgba(231, 215, 193, 0.56);
+    --theme-focus-border: #543522;
+    --theme-focus-ring: rgba(217, 119, 6, 0.15);
   }
 
   html[data-theme="rose"] {
     --theme-canvas-bg:
-      radial-gradient(at 6% 8%, rgba(244, 63, 94, 0.16) 0px, transparent 44%),
-      radial-gradient(at 92% 12%, rgba(236, 72, 153, 0.14) 0px, transparent 44%),
+      radial-gradient(at 6% 8%, rgba(190, 18, 60, 0.12) 0px, transparent 44%),
+      radial-gradient(at 92% 12%, rgba(136, 19, 55, 0.12) 0px, transparent 44%),
       radial-gradient(at 15% 88%, rgba(148, 163, 184, 0.12) 0px, transparent 46%),
-      linear-gradient(145deg, #f9edf1 0%, #fcf1f4 42%, #faf2f6 72%, #f9f7f8 100%);
+      linear-gradient(145deg, #f5ebee 0%, #f8eff2 42%, #f6eff3 72%, #f8f6f7 100%);
     --theme-hero-bg: linear-gradient(135deg, rgba(26, 8, 16, 0.97) 0%, rgba(102, 22, 51, 0.92) 54%, rgba(29, 9, 18, 0.97) 100%);
-    --theme-hero-border: rgba(251, 113, 133, 0.28);
-    --theme-table-hover: rgba(254, 205, 211, 0.58);
-    --theme-focus-border: #e11d48;
-    --theme-focus-ring: rgba(244, 63, 94, 0.18);
+    --theme-hero-border: rgba(251, 113, 133, 0.24);
+    --theme-table-hover: rgba(254, 205, 211, 0.52);
+    --theme-focus-border: #881337;
+    --theme-focus-ring: rgba(190, 18, 60, 0.16);
   }
 
   html[data-theme="slate"] {

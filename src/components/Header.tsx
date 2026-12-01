@@ -69,13 +69,14 @@ const PRESET_ICONS = [
 
 const MONOGRAM_COLORS = [
   { id: 'sapphire', bgClass: 'bg-blue-800', borderClass: 'border-amber-400', label: 'Sapphire & Gold' },
-  { id: 'emerald', bgClass: 'bg-emerald-600', borderClass: 'border-emerald-400', label: 'Emerald' },
-  { id: 'teal', bgClass: 'bg-teal-600', borderClass: 'border-teal-400', label: 'Teal' },
-  { id: 'blue', bgClass: 'bg-blue-600', borderClass: 'border-blue-400', label: 'Cobalt' },
-  { id: 'indigo', bgClass: 'bg-indigo-600', borderClass: 'border-indigo-400', label: 'Indigo' },
-  { id: 'purple', bgClass: 'bg-purple-600', borderClass: 'border-purple-400', label: 'Amethyst' },
-  { id: 'amber', bgClass: 'bg-amber-600', borderClass: 'border-amber-400', label: 'Amber' },
-  { id: 'rose', bgClass: 'bg-rose-600', borderClass: 'border-rose-400', label: 'Crimson' },
+  { id: 'emerald', bgClass: 'bg-emerald-700', borderClass: 'border-emerald-400', label: 'Deep Emerald' },
+  { id: 'teal', bgClass: 'bg-teal-700', borderClass: 'border-teal-400', label: 'Abyssal Teal' },
+  { id: 'indigo', bgClass: 'bg-indigo-700', borderClass: 'border-indigo-400', label: 'Deep Indigo' },
+  { id: 'midnight', bgClass: 'bg-[#162b45]', borderClass: 'border-sky-400', label: 'Midnight Obsidian' },
+  { id: 'forest', bgClass: 'bg-[#144036]', borderClass: 'border-emerald-400', label: 'Deep Forest Moss' },
+  { id: 'velvet', bgClass: 'bg-[#3d1b42]', borderClass: 'border-purple-400', label: 'Deep Velvet Plum' },
+  { id: 'espresso', bgClass: 'bg-[#452b1b]', borderClass: 'border-amber-400', label: 'Dark Espresso Bronze' },
+  { id: 'rose', bgClass: 'bg-rose-800', borderClass: 'border-rose-400', label: 'Deep Burgundy' },
   { id: 'slate', bgClass: 'bg-slate-700', borderClass: 'border-slate-500', label: 'Titanium' },
 ];
 
@@ -729,7 +730,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                       </div>
                       <span className="text-[10px] font-semibold text-slate-400">Live Workspace</span>
                     </div>
-                    <div className="space-y-1 max-h-80 overflow-y-auto pr-0.5">
+                    <div className="space-y-1 max-h-96 overflow-y-auto pr-0.5">
                       {Object.values(APP_THEMES).map((t) => {
                         const isSelected = t.id === currentThemeId;
                         return (
