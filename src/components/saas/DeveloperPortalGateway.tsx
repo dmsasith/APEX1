@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crown,
   Award,
@@ -13,24 +13,158 @@ import {
   Lock,
   Layers,
   ChevronRight,
-  ShieldAlert,
   Warehouse,
+  Bell,
+  Sparkles,
+  Check,
+  X,
 } from 'lucide-react';
-import { useStock } from '../../context/StockContext';
-import { computePlatformPricingMetrics, isGenericSuperAdminName, stripSuperAdminSuffix } from '../../types';
+import { useStock, getDeletedTenantIds } from '../../context/StockContext';
+import {
+  Tenant,
+  computePlatformPricingMetrics,
+  isGenericSuperAdminName,
+  stripSuperAdminSuffix,
+} from '../../types';
+import {
+  fetchDeletedTenantsFromFirebase,
+  subscribeToFirebaseTenants,
+} from '../../firebase';
+import { formatDateTime } from '../../utils/exportUtils';
 
 interface DeveloperPortalGatewayProps {
   onSelectSaasOwner: () => void;
   onSelectStockManager: () => void;
 }
 
+const SEEN_TENANTS_STORAGE_KEY = 'apex_master_seen_tenant_ids_v1';
+
 export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
   onSelectSaasOwner,
   onSelectStockManager,
 }) => {
-  const { logout, switchToMasterStock, platformPricing, authUser, superAdminOperatorName, superAdminDisplayLabel } = useStock();
+  const {
+    tenants,
+    logout,
+    switchToMasterStock,
+    platformPricing,
+    authUser,
+    superAdminOperatorName,
+    superAdminDisplayLabel,
+  } = useStock();
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
   const [resetToast, setResetToast] = useState<string | null>(null);
+  const [liveFirebaseTenants, setLiveFirebaseTenants] = useState<Tenant[] | null>(null);
+  const [remoteDeletedIds, setRemoteDeletedIds] = useState<Set<string>>(() => getDeletedTenantIds());
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const notifPopoverRef = useRef<HTMLDivElement>(null);
+
+  const [seenTenantIds, setSeenTenantIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(SEEN_TENANTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
+    const initialSeen = tenants
+      .filter((t) => {
+        if (t.id === 'tenant-apex-main') return true;
+        const createdMs = t.createdAt ? new Date(t.createdAt).getTime() : 0;
+        return !createdMs || createdMs < cutoffMs;
+      })
+      .map((t) => t.id);
+    try {
+      localStorage.setItem(SEEN_TENANTS_STORAGE_KEY, JSON.stringify(initialSeen));
+    } catch {}
+    return initialSeen;
+  });
+
+  // Live Firebase subscription so new tenant signups appear immediately on the Gateway
+  useEffect(() => {
+    let active = true;
+    fetchDeletedTenantsFromFirebase()
+      .then((deletedMap) => {
+        if (!active || !deletedMap) return;
+        const nextSet = new Set(getDeletedTenantIds());
+        Object.keys(deletedMap).forEach((id) => {
+          if (deletedMap[id]) nextSet.add(id);
+        });
+        setRemoteDeletedIds(nextSet);
+      })
+      .catch(() => {});
+
+    const unsubscribe = subscribeToFirebaseTenants(
+      (remoteList) => {
+        if (!active) return;
+        setLiveFirebaseTenants(remoteList);
+      },
+      () => {}
+    );
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  // Close notification popover on outside click
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (notifPopoverRef.current && !notifPopoverRef.current.contains(e.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isNotifOpen]);
+
+  const resolvedTenants = useMemo(() => {
+    const map = new Map<string, Tenant>();
+    const localDeleted = getDeletedTenantIds();
+    const isDeleted = (id: string) =>
+      id !== 'tenant-apex-main' && (localDeleted.has(id) || remoteDeletedIds.has(id));
+
+    tenants.forEach((t) => {
+      if (t && t.id && !isDeleted(t.id)) map.set(t.id, t);
+    });
+    (liveFirebaseTenants || []).forEach((t) => {
+      if (t && t.id && !isDeleted(t.id)) map.set(t.id, t);
+    });
+    return Array.from(map.values());
+  }, [tenants, liveFirebaseTenants, remoteDeletedIds]);
+
+  const seenSet = useMemo(() => new Set(seenTenantIds), [seenTenantIds]);
+
+  const newRegisteredTenants = useMemo(() => {
+    return resolvedTenants
+      .filter((t) => t.id !== 'tenant-apex-main' && !seenSet.has(t.id))
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }, [resolvedTenants, seenSet]);
+
+  const recentClientTenants = useMemo(() => {
+    return resolvedTenants
+      .filter((t) => t.id !== 'tenant-apex-main')
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+      .slice(0, 5);
+  }, [resolvedTenants]);
+
+  const markAllTenantsSeen = () => {
+    const allIds = Array.from(new Set([...seenTenantIds, ...resolvedTenants.map((t) => t.id)]));
+    setSeenTenantIds(allIds);
+    try {
+      localStorage.setItem(SEEN_TENANTS_STORAGE_KEY, JSON.stringify(allIds));
+    } catch {}
+  };
+
+  const handleEnterSaasMasterPanel = () => {
+    markAllTenantsSeen();
+    setIsNotifOpen(false);
+    onSelectSaasOwner();
+  };
+
   const actingPersonName =
     stripSuperAdminSuffix(superAdminOperatorName) ||
     (!isGenericSuperAdminName(authUser?.fullName) ? stripSuperAdminSuffix(authUser?.fullName) : '') ||
@@ -57,7 +191,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
         <div className="absolute -bottom-32 left-1/4 w-[500px] h-[360px] rounded-full bg-gradient-to-tr from-teal-200/30 via-emerald-100/25 to-transparent blur-3xl" />
       </div>
 
-      <div className="max-w-4xl w-full mx-auto space-y-6 relative z-10">
+      <div className="max-w-5xl w-full mx-auto space-y-6 relative z-10">
         {/* Top Header & Developer Identity Badge */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 border border-white/95 text-emerald-800 text-xs font-extrabold tracking-wide shadow-[0_6px_18px_-6px_rgba(16,185,129,0.2),inset_0_1px_0_rgba(255,255,255,1)]">
@@ -144,11 +278,139 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
           </div>
 
           {/* Card 2: SaaS Multi-Tenant Platform Master Owner Control */}
-          <div className="relative bg-gradient-to-br from-white/90 via-white/80 to-sky-50/75 backdrop-blur-xl border border-white/95 hover:border-sky-300 rounded-[28px] p-6 sm:p-8 flex flex-col justify-between shadow-[0_24px_60px_-15px_rgba(14,165,233,0.14),0_10px_28px_-10px_rgba(15,23,42,0.07),inset_0_1px_1px_rgba(255,255,255,1)] transition-all group">
-            {/* Top pill badge */}
-            <div className="absolute -top-3.5 left-7 bg-white/95 border border-sky-200 text-sky-800 text-[10px] font-black uppercase tracking-wider px-3.5 py-1 rounded-full shadow-sm flex items-center gap-1.5">
-              <Crown className="w-3.5 h-3.5 text-sky-600" />
-              <span>Multi-Tenant Platform Control</span>
+          <div className="relative bg-gradient-to-br from-white/90 via-white/80 to-sky-50/75 backdrop-blur-xl border border-white/95 hover:border-sky-300 rounded-[28px] p-6 pt-9 sm:p-8 sm:pt-8 flex flex-col justify-between shadow-[0_24px_60px_-15px_rgba(14,165,233,0.14),0_10px_28px_-10px_rgba(15,23,42,0.07),inset_0_1px_1px_rgba(255,255,255,1)] transition-all group">
+            {/* Top pill bar: Left Platform Badge + Right Registered Tenants & Live Notification Badge */}
+            <div className="absolute -top-3.5 inset-x-5 sm:inset-x-6 flex flex-wrap items-center justify-between gap-2 z-20">
+              <div className="bg-white/95 border border-sky-200 text-sky-800 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-sm flex items-center gap-1.5">
+                <Crown className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                <span>Multi-Tenant Platform Control</span>
+              </div>
+
+              <div className="relative" ref={notifPopoverRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsNotifOpen((prev) => !prev)}
+                  className={`text-[10.5px] font-extrabold px-3 py-1 rounded-full shadow-sm flex items-center gap-1.5 border transition cursor-pointer ${
+                    newRegisteredTenants.length > 0
+                      ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white border-amber-300 ring-2 ring-amber-400/35'
+                      : 'bg-white/95 hover:bg-sky-50 text-slate-800 border-sky-200'
+                  }`}
+                  title="Registered Tenants count & new tenant registration notifications"
+                >
+                  {newRegisteredTenants.length > 0 ? (
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                    </span>
+                  ) : (
+                    <Bell className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                  )}
+                  <span className="tabular-nums whitespace-nowrap">
+                    Registered Tenants: <strong>{resolvedTenants.length}</strong>
+                  </span>
+                  {newRegisteredTenants.length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-white text-rose-600 font-black text-[9.5px] tabular-nums shadow-2xs whitespace-nowrap">
+                      +{newRegisteredTenants.length} NEW
+                    </span>
+                  )}
+                </button>
+
+                {isNotifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 text-left animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-4 py-3 bg-gradient-to-r from-[#091533] via-[#102554] to-[#091533] text-white flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-sky-300" />
+                          <span>Registered Tenants ({resolvedTenants.length})</span>
+                        </div>
+                        <div className="text-[10px] text-slate-300">
+                          {newRegisteredTenants.length > 0
+                            ? `${newRegisteredTenants.length} new company signup(s) awaiting review`
+                            : 'All recent registrations reviewed'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {newRegisteredTenants.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={markAllTenantsSeen}
+                            className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                            title="Mark all notifications as read"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>Mark Read</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsNotifOpen(false)}
+                          className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      {newRegisteredTenants.length > 0 ? (
+                        newRegisteredTenants.map((t) => (
+                          <div key={t.id} className="px-4 py-2.5 bg-amber-50/70 hover:bg-amber-50 transition">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-extrabold text-xs text-slate-900 truncate">
+                                {t.companyName}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-black uppercase flex items-center gap-1 shrink-0">
+                                <Sparkles className="w-2.5 h-2.5" />
+                                <span>New</span>
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                              {t.contactEmail} {t.country ? `· ${t.country}` : ''}
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                              Registered: {formatDateTime(t.createdAt)}
+                            </div>
+                          </div>
+                        ))
+                      ) : recentClientTenants.length > 0 ? (
+                        recentClientTenants.map((t) => (
+                          <div key={t.id} className="px-4 py-2.5 hover:bg-slate-50 transition">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-xs text-slate-900 truncate">
+                                {t.companyName}
+                              </span>
+                              <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                                {t.country || 'Client'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                              {t.contactEmail}
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                              Joined: {formatDateTime(t.createdAt)}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="px-4 py-6 text-center text-xs text-slate-400">
+                          No client tenants registered yet.
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-2.5 bg-slate-50 border-t border-slate-200">
+                      <button
+                        type="button"
+                        onClick={handleEnterSaasMasterPanel}
+                        className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <span>Open SaaS Master Control ({resolvedTenants.length})</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-sky-300" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="space-y-4">
@@ -191,7 +453,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
             <div className="mt-6 pt-4 border-t border-slate-200/70">
               <button
                 type="button"
-                onClick={onSelectSaasOwner}
+                onClick={handleEnterSaasMasterPanel}
                 className="w-full py-3.5 px-4 bg-white/90 hover:bg-white text-slate-900 font-extrabold rounded-2xl text-sm transition-all flex items-center justify-center gap-2 border border-slate-200/90 hover:border-sky-300 active:scale-98 cursor-pointer shadow-sm"
               >
                 <span>Open SaaS Master Control</span>
