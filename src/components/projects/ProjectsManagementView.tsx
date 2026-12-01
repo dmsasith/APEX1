@@ -1749,115 +1749,206 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       {activeTab === 'projects' && (
         <div className="space-y-4">
           {/* Project Hierarchy & Free Stock Pool Architecture Banner */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Card 1: Major / Main Projects */}
             <div
               onClick={() => {
                 setScopeFilter(scopeFilter === 'main' ? 'all' : 'main');
                 setParentFilterId('all');
               }}
-              className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
+              className={`group relative rounded-[22px] bg-white border transition-all duration-200 cursor-pointer flex items-stretch overflow-hidden ${
                 scopeFilter === 'main'
-                  ? 'bg-indigo-950 text-white border-indigo-800 shadow-md ring-2 ring-indigo-500/30'
-                  : 'bg-white hover:border-indigo-300 text-slate-900 border-slate-200 shadow-2xs'
+                  ? 'border-indigo-500 ring-2 ring-indigo-500/35 shadow-[0_16px_34px_-12px_rgba(79,70,229,0.28)]'
+                  : 'border-slate-200/90 hover:border-indigo-300 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.12)] hover:-translate-y-0.5'
               }`}
             >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-600 border border-indigo-300/50">
-                    🏢 Major / Main Projects
-                  </span>
-                </div>
-                <div className="text-xl font-black font-mono tabular-nums mt-1">
+              {/* Left Vivid Ribbon Tab + Chevron Pointer */}
+              <div className="relative w-[72px] shrink-0 bg-gradient-to-b from-indigo-600 via-violet-600 to-purple-700 text-white flex flex-col items-center justify-center px-2 py-3.5 select-none z-20">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-indigo-100/90">
+                  Main
+                </span>
+                <span className="text-2xl font-black font-mono tabular-nums leading-none mt-1">
                   {mainProjects.length}
+                </span>
+                {scopeFilter === 'main' && (
+                  <span className="mt-1.5 text-[8.5px] font-bold uppercase tracking-wider text-amber-200">
+                    Active
+                  </span>
+                )}
+                {/* Signature Chevron Notch Pointing Right */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rotate-45 rounded-[3px] bg-violet-600 shadow-[3px_3px_8px_rgba(15,23,42,0.22)]"
+                />
+              </div>
+
+              {/* Middle Layered Pastel Translucent Sheet */}
+              <div
+                className={`relative flex-1 min-w-0 -ml-2 my-1.5 rounded-r-[18px] pl-5 pr-3 py-3 flex flex-col justify-center border-y border-r transition-colors z-10 ${
+                  scopeFilter === 'main'
+                    ? 'bg-gradient-to-br from-indigo-100/95 via-violet-50/95 to-indigo-50/80 border-indigo-200'
+                    : 'bg-gradient-to-br from-indigo-100/75 via-violet-50/80 to-indigo-50/60 border-indigo-100/90'
+                }`}
+              >
+                <div className="text-[13px] font-extrabold text-indigo-950 tracking-tight leading-snug">
+                  Major / Main Projects
                 </div>
-                <p className={`text-[11px] leading-relaxed ${scopeFilter === 'main' ? 'text-indigo-200' : 'text-slate-500'}`}>
+                <div className="h-[2px] w-8 rounded-full bg-indigo-400/70 my-1.5" />
+                <p className="text-[11px] leading-relaxed text-slate-600 line-clamp-3">
                   Umbrella projects where Client Free Stock is received in bulk and shared across linked Sub-Projects.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenAddModal(undefined, 'main');
-                }}
-                className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-bold shrink-0 flex items-center gap-1 shadow-2xs cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>New Main</span>
-              </button>
+
+              {/* Right Crisp White Action & Icon Panel */}
+              <div className="w-[96px] shrink-0 bg-white px-2.5 py-3 flex flex-col items-center justify-between gap-2 z-10">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50/80 text-indigo-600 flex items-center justify-center border border-indigo-100 group-hover:scale-105 transition-transform">
+                  <Building2 className="w-4.5 h-4.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenAddModal(undefined, 'main');
+                  }}
+                  className="w-full px-2 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-[10.5px] font-bold flex items-center justify-center gap-1 shadow-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3 h-3 shrink-0" />
+                  <span>New Main</span>
+                </button>
+              </div>
             </div>
 
+            {/* Card 2: Sub-Projects (Under Main) */}
             <div
               onClick={() => {
                 setScopeFilter(scopeFilter === 'sub' ? 'all' : 'sub');
               }}
-              className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
+              className={`group relative rounded-[22px] bg-white border transition-all duration-200 cursor-pointer flex items-stretch overflow-hidden ${
                 scopeFilter === 'sub'
-                  ? 'bg-teal-950 text-white border-teal-800 shadow-md ring-2 ring-teal-500/30'
-                  : 'bg-white hover:border-teal-300 text-slate-900 border-slate-200 shadow-2xs'
+                  ? 'border-teal-500 ring-2 ring-teal-500/35 shadow-[0_16px_34px_-12px_rgba(13,148,136,0.28)]'
+                  : 'border-slate-200/90 hover:border-teal-300 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.12)] hover:-translate-y-0.5'
               }`}
             >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-teal-500/20 text-teal-700 border border-teal-300/50">
-                    ↳ Sub-Projects (Under Main)
-                  </span>
-                </div>
-                <div className="text-xl font-black font-mono tabular-nums mt-1">
+              {/* Left Vivid Ribbon Tab + Chevron Pointer */}
+              <div className="relative w-[72px] shrink-0 bg-gradient-to-b from-teal-500 via-cyan-600 to-teal-700 text-white flex flex-col items-center justify-center px-2 py-3.5 select-none z-20">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-teal-50/95">
+                  Sub
+                </span>
+                <span className="text-2xl font-black font-mono tabular-nums leading-none mt-1">
                   {subProjectsList.length}
+                </span>
+                {scopeFilter === 'sub' && (
+                  <span className="mt-1.5 text-[8.5px] font-bold uppercase tracking-wider text-amber-200">
+                    Active
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rotate-45 rounded-[3px] bg-cyan-600 shadow-[3px_3px_8px_rgba(15,23,42,0.22)]"
+                />
+              </div>
+
+              {/* Middle Layered Pastel Translucent Sheet */}
+              <div
+                className={`relative flex-1 min-w-0 -ml-2 my-1.5 rounded-r-[18px] pl-5 pr-3 py-3 flex flex-col justify-center border-y border-r transition-colors z-10 ${
+                  scopeFilter === 'sub'
+                    ? 'bg-gradient-to-br from-teal-100/95 via-cyan-50/95 to-teal-50/80 border-teal-200'
+                    : 'bg-gradient-to-br from-teal-100/75 via-cyan-50/80 to-teal-50/60 border-teal-100/90'
+                }`}
+              >
+                <div className="text-[13px] font-extrabold text-teal-950 tracking-tight leading-snug">
+                  Sub-Projects (Under Main)
                 </div>
-                <p className={`text-[11px] leading-relaxed ${scopeFilter === 'sub' ? 'text-teal-200' : 'text-slate-500'}`}>
+                <div className="h-[2px] w-8 rounded-full bg-teal-400/70 my-1.5" />
+                <p className="text-[11px] leading-relaxed text-slate-600 line-clamp-3">
                   Field work orders under a Main Project. Material usage auto-deducts from the Main Project&apos;s stock pool.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenAddModal(undefined, 'sub');
-                }}
-                className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[11px] font-bold shrink-0 flex items-center gap-1 shadow-2xs cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>New Sub</span>
-              </button>
+
+              {/* Right Crisp White Action & Icon Panel */}
+              <div className="w-[96px] shrink-0 bg-white px-2.5 py-3 flex flex-col items-center justify-between gap-2 z-10">
+                <div className="w-9 h-9 rounded-xl bg-teal-50/80 text-teal-600 flex items-center justify-center border border-teal-100 group-hover:scale-105 transition-transform">
+                  <GitBranch className="w-4.5 h-4.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenAddModal(undefined, 'sub');
+                  }}
+                  className="w-full px-2 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-[10.5px] font-bold flex items-center justify-center gap-1 shadow-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3 h-3 shrink-0" />
+                  <span>New Sub</span>
+                </button>
+              </div>
             </div>
 
+            {/* Card 3: Individual Projects */}
             <div
               onClick={() => {
                 setScopeFilter(scopeFilter === 'individual' ? 'all' : 'individual');
                 setParentFilterId('all');
               }}
-              className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
+              className={`group relative rounded-[22px] bg-white border transition-all duration-200 cursor-pointer flex items-stretch overflow-hidden ${
                 scopeFilter === 'individual'
-                  ? 'bg-slate-900 text-white border-slate-800 shadow-md ring-2 ring-emerald-500/30'
-                  : 'bg-white hover:border-emerald-300 text-slate-900 border-slate-200 shadow-2xs'
+                  ? 'border-amber-500 ring-2 ring-amber-500/35 shadow-[0_16px_34px_-12px_rgba(245,158,11,0.28)]'
+                  : 'border-slate-200/90 hover:border-amber-300 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.12)] hover:-translate-y-0.5'
               }`}
             >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-700 border border-emerald-300/50">
-                    📄 Individual Projects
-                  </span>
-                </div>
-                <div className="text-xl font-black font-mono tabular-nums mt-1">
+              {/* Left Vivid Ribbon Tab + Chevron Pointer */}
+              <div className="relative w-[72px] shrink-0 bg-gradient-to-b from-amber-500 via-orange-500 to-orange-600 text-white flex flex-col items-center justify-center px-2 py-3.5 select-none z-20">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-amber-50/95">
+                  Solo
+                </span>
+                <span className="text-2xl font-black font-mono tabular-nums leading-none mt-1">
                   {individualProjects.length}
+                </span>
+                {scopeFilter === 'individual' && (
+                  <span className="mt-1.5 text-[8.5px] font-bold uppercase tracking-wider text-yellow-100">
+                    Active
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rotate-45 rounded-[3px] bg-orange-500 shadow-[3px_3px_8px_rgba(15,23,42,0.22)]"
+                />
+              </div>
+
+              {/* Middle Layered Pastel Translucent Sheet */}
+              <div
+                className={`relative flex-1 min-w-0 -ml-2 my-1.5 rounded-r-[18px] pl-5 pr-3 py-3 flex flex-col justify-center border-y border-r transition-colors z-10 ${
+                  scopeFilter === 'individual'
+                    ? 'bg-gradient-to-br from-amber-100/95 via-orange-50/95 to-amber-50/80 border-amber-200'
+                    : 'bg-gradient-to-br from-amber-100/75 via-orange-50/80 to-amber-50/60 border-amber-100/90'
+                }`}
+              >
+                <div className="text-[13px] font-extrabold text-amber-950 tracking-tight leading-snug">
+                  Individual Projects
                 </div>
-                <p className={`text-[11px] leading-relaxed ${scopeFilter === 'individual' ? 'text-slate-300' : 'text-slate-500'}`}>
+                <div className="h-[2px] w-8 rounded-full bg-amber-400/75 my-1.5" />
+                <p className="text-[11px] leading-relaxed text-slate-600 line-clamp-3">
                   Standalone single projects with independent material receipts, team allocations, and reconciliation.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenAddModal(undefined, 'individual');
-                }}
-                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-bold shrink-0 flex items-center gap-1 shadow-2xs cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Individual</span>
-              </button>
+
+              {/* Right Crisp White Action & Icon Panel */}
+              <div className="w-[96px] shrink-0 bg-white px-2.5 py-3 flex flex-col items-center justify-between gap-2 z-10">
+                <div className="w-9 h-9 rounded-xl bg-amber-50/80 text-amber-600 flex items-center justify-center border border-amber-100 group-hover:scale-105 transition-transform">
+                  <FileText className="w-4.5 h-4.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenAddModal(undefined, 'individual');
+                  }}
+                  className="w-full px-2 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[10.5px] font-bold flex items-center justify-center gap-1 shadow-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3 h-3 shrink-0" />
+                  <span>Individual</span>
+                </button>
+              </div>
             </div>
           </div>
 
