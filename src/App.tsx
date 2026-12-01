@@ -174,7 +174,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     {
       id: 'command',
       title: 'Overview & Setup',
-      bandBg: 'bg-gradient-to-br from-[#3fa0db]/92 via-[#2e89c4]/94 to-[#2674ab]/94',
+      bandBg: theme.waterfallBands[0],
       items: [
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'registrations', label: 'Master Setup', icon: Database },
@@ -184,7 +184,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     {
       id: 'procurement',
       title: 'Procurement & Stock',
-      bandBg: 'bg-gradient-to-br from-[#3d73b8]/93 via-[#3160a1]/95 to-[#29518c]/95',
+      bandBg: theme.waterfallBands[1],
       items: [
         { id: 'main-stock', label: '1. Main Stock', icon: Boxes },
         { id: 'client-free-stock', label: 'Client Free Stock', icon: Gift },
@@ -195,7 +195,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     {
       id: 'operations',
       title: 'Site & Field Ops',
-      bandBg: 'bg-gradient-to-br from-[#5c4f9e]/94 via-[#4b3f8a]/95 to-[#3f3475]/96',
+      bandBg: theme.waterfallBands[2],
       items: [
         { id: 'requests', label: '2. Site Requests', icon: ArrowRightLeft },
         { id: 'site-stock', label: 'Branch Stock', icon: Building2 },
@@ -208,7 +208,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     {
       id: 'projects-returns',
       title: 'Projects & Returns',
-      bandBg: 'bg-gradient-to-br from-[#533c73]/95 via-[#432f5e]/96 to-[#35244d]/96',
+      bandBg: theme.waterfallBands[3],
       items: [
         { id: 'project-usage', label: '4. Daily Usage', icon: Layers },
         { id: 'returns', label: '5. Team Returns', icon: RotateCcw },
@@ -218,7 +218,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     {
       id: 'governance',
       title: 'System & Audit',
-      bandBg: 'bg-gradient-to-br from-[#372c52]/96 via-[#2a2140]/97 to-[#201833]/97',
+      bandBg: theme.waterfallBands[4],
       items: [
         { id: 'machinery', label: 'Machinery', icon: Truck },
         ...(isCentralAdmin ? [{ id: 'manage-users', label: 'Manage Users', icon: UserPlus }] : []),
@@ -373,15 +373,15 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       />
 
       {/* Mobile Horizontal Frosted Glass Sub-Navigation Strip */}
-      <div className={`lg:hidden ${theme.mobileStripBg} backdrop-blur-xl border-b border-white/12 overflow-x-auto no-print px-3 py-2 flex items-center gap-1.5 scrollbar-thin transition-colors duration-200`}>
+      <div className={`lg:hidden mx-4 sm:mx-5 mt-1 rounded-2xl ${theme.waterfallSubBarRow} backdrop-blur-md border border-white/35 shadow-sm overflow-x-auto no-print px-3 py-2 flex items-center gap-1.5 scrollbar-thin transition-colors duration-200`}>
         {allMobileModules.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setCurrentTab(tab.id)}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer ${
               currentTab === tab.id
-                ? theme.mobileChipActive
-                : 'text-slate-200 bg-white/[0.07] hover:bg-white/[0.14] border-white/12'
+                ? 'bg-white text-slate-900 border-white shadow-xs'
+                : 'text-white/95 bg-white/14 hover:bg-white/24 border-white/25'
             }`}
           >
             {tab.label}
@@ -439,7 +439,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
           onClick={() => setShowMobileGlassMenu((prev) => !prev)}
           className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
             showMobileGlassMenu
-              ? 'bg-gradient-to-br from-[#23cfc2] to-[#17a4be] text-white shadow-md scale-105'
+              ? `${theme.waterfallMenuTop} text-white shadow-md scale-105`
               : 'text-slate-700 hover:bg-white/70'
           }`}
         >
@@ -452,8 +452,8 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       {showMobileGlassMenu && (
         <div className="lg:hidden fixed inset-0 z-30 bg-slate-950/45 flex flex-col justify-end p-3 pb-24 no-print">
           <div className="glass-waterfall-shell rounded-[24px] overflow-hidden border border-white/30 max-h-[74vh] flex flex-col">
-            {/* Aqua Header Strip */}
-            <div className="glass-waterfall-header bg-gradient-to-br from-[#23cfc2]/94 via-[#1abcc7]/94 to-[#17a4be]/95 px-4 py-3 text-white flex items-center justify-between shrink-0">
+            {/* Theme-Matched Header Strip */}
+            <div className={`glass-waterfall-header ${theme.waterfallMenuTop} px-4 py-3 text-white flex items-center justify-between shrink-0`}>
               <div className="relative z-10">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/95">
                   ALL WORKSPACE MODULES ({allMobileModules.length})

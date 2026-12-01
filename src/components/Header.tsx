@@ -326,63 +326,61 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
 
   return (
     <>
-      <header className={`sticky top-0 z-30 ${currentTheme.headerBg} text-white border-b ${currentTheme.headerBorder} shadow-[0_14px_34px_-12px_rgba(2,6,18,0.62),inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors duration-150`}>
-        {/* Top Specular Crystal Rule matching Active Glass Tone */}
-        <div className={`h-[2px] w-full ${currentTheme.topRuleBg}`} />
-
-        {/* Main Top Glass Bar - Aligned to exact same 1680px grid as Workspace */}
-        <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-5 lg:px-5 py-2.5 min-h-[60px] flex items-center justify-between gap-3 xl:gap-4">
-          {/* Zone 1: Company & System Identity (Left-aligned with Sidebar) */}
-          <div className="flex items-center gap-3.5 min-w-0 flex-1">
-            {isCentralAdmin ? (
-              <button
-                type="button"
-                onClick={handleOpenLogoModal}
-                className={`group relative w-10 h-10 rounded-2xl border ${currentTheme.logoBadgeBg} flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer`}
-                title="Click to customize Company Logo & Identity (Main Admin Only)"
-              >
-                {renderCurrentLogo(config.logoType || (config.logoImage ? 'image' : 'icon'), config.logoImage, config.logoIcon, config.logoMonogram, config.logoColor)}
-                <div className="absolute inset-0 bg-[#071026]/60 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                  <Camera className={`w-4 h-4 ${currentTheme.accentText}`} />
+      <div className="sticky top-0 z-30 no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5">
+        <header className="glass-waterfall-shell max-w-[1680px] w-full mx-auto rounded-[22px] text-white border border-white/45 transition-all duration-150">
+          {/* Main Top Frosted Glass Row — Synchronized to Active Glass Tone Waterfall */}
+          <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2.5 min-h-[60px] flex items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
+            {/* Zone 1: Company & System Identity (Left-aligned with Sidebar) */}
+            <div className="relative z-10 flex items-center gap-3.5 min-w-0 flex-1">
+              {isCentralAdmin ? (
+                <button
+                  type="button"
+                  onClick={handleOpenLogoModal}
+                  className={`group relative w-10 h-10 rounded-2xl border ${currentTheme.logoBadgeBg} flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer`}
+                  title="Click to customize Company Logo & Identity (Main Admin Only)"
+                >
+                  {renderCurrentLogo(config.logoType || (config.logoImage ? 'image' : 'icon'), config.logoImage, config.logoIcon, config.logoMonogram, config.logoColor)}
+                  <div className="absolute inset-0 bg-[#071026]/55 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                    <Camera className={`w-4 h-4 ${currentTheme.accentText}`} />
+                  </div>
+                </button>
+              ) : (
+                <div className={`relative w-10 h-10 rounded-2xl border ${currentTheme.logoBadgeBg} flex items-center justify-center shrink-0`}>
+                  {renderCurrentLogo(config.logoType || (config.logoImage ? 'image' : 'icon'), config.logoImage, config.logoIcon, config.logoMonogram, config.logoColor)}
                 </div>
-              </button>
-            ) : (
-              <div className={`relative w-10 h-10 rounded-2xl border ${currentTheme.logoBadgeBg} flex items-center justify-center shrink-0`}>
-                {renderCurrentLogo(config.logoType || (config.logoImage ? 'image' : 'icon'), config.logoImage, config.logoIcon, config.logoMonogram, config.logoColor)}
-              </div>
-            )}
+              )}
 
-            {!isEditingNames ? (
-              <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-1.5">
-                  {isCentralAdmin ? (
-                    <>
-                      <span
-                        onClick={handleOpenLogoModal}
-                        className={`font-extrabold text-white tracking-tight text-base sm:text-[17px] leading-tight truncate cursor-pointer ${currentTheme.accentHoverText} transition-colors`}
-                        title="Click to customize"
-                      >
+              {!isEditingNames ? (
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    {isCentralAdmin ? (
+                      <>
+                        <span
+                          onClick={handleOpenLogoModal}
+                          className="font-extrabold text-white tracking-tight text-base sm:text-[17px] leading-tight truncate cursor-pointer hover:text-amber-100 transition-colors drop-shadow-[0_1px_2px_rgba(10,30,60,0.28)]"
+                          title="Click to customize"
+                        >
+                          {config.companyName}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleOpenLogoModal}
+                          className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                          aria-label="Edit"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <span className="font-extrabold text-white tracking-tight text-base sm:text-[17px] leading-tight truncate drop-shadow-[0_1px_2px_rgba(10,30,60,0.28)]">
                         {config.companyName}
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleOpenLogoModal}
-                        className={`p-1 rounded-lg text-slate-400 ${currentTheme.accentHoverText} hover:bg-white/10 transition-colors cursor-pointer shrink-0`}
-                        aria-label="Edit"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                    </>
-                  ) : (
-                    <span className="font-extrabold text-white tracking-tight text-base sm:text-[17px] leading-tight truncate">
-                      {config.companyName}
-                    </span>
-                  )}
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-cyan-50 truncate mt-0.5">
+                    <span className="text-amber-100 font-bold truncate drop-shadow-[0_1px_1px_rgba(10,30,60,0.28)]">{config.systemName}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-300 truncate mt-0.5">
-                  <span className={`${currentTheme.accentText} font-semibold truncate`}>{config.systemName}</span>
-                </div>
-              </div>
             ) : (
               <form onSubmit={handleSaveInlineNames} className={`flex items-center gap-2 ${currentTheme.headerPillBg} p-1.5 rounded-2xl border shadow-lg`}>
                 <div className="flex flex-col gap-1">
@@ -414,13 +412,13 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
             )}
           </div>
 
-          {/* Zone 2: Sapphire Glass Action Controls & Status (Right-aligned with Main Workspace) */}
-          <div className="hidden lg:flex flex-wrap items-center justify-end gap-1.5 xl:gap-2 text-xs min-w-0">
+          {/* Zone 2: Distinct Frosted Glass Action Pills (Right-aligned with Main Workspace) */}
+          <div className="relative z-10 hidden lg:flex flex-wrap items-center justify-end gap-1.5 xl:gap-2 text-xs min-w-0">
             {onReturnToGateway && authUser.username === 'admin' && (
               <button
                 type="button"
                 onClick={onReturnToGateway}
-                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap bg-gradient-to-r from-amber-400/22 to-yellow-400/15 hover:from-amber-400/32 hover:to-yellow-400/25 text-amber-200 border border-amber-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-colors duration-100 cursor-pointer"
+                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-950/45 hover:bg-amber-950/65 text-amber-100 border border-amber-300/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-colors duration-100 cursor-pointer"
                 title="Return to Developer Portal Gateway"
               >
                 <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -433,10 +431,10 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               const subSummary = getSubscriptionStatusSummary(currentTenant.subscription);
               const badgeStyles =
                 subSummary.isExpired || subSummary.isCanceled
-                  ? 'bg-rose-500/20 hover:bg-rose-500/30 border-rose-400/45 text-rose-200'
+                  ? 'bg-rose-950/55 hover:bg-rose-950/75 border-rose-300/60 text-rose-100'
                   : subSummary.isTrial || subSummary.daysLeft <= 3
-                  ? 'bg-amber-400/20 hover:bg-amber-400/30 border-amber-400/45 text-amber-200'
-                  : 'bg-emerald-500/18 hover:bg-emerald-500/28 border-emerald-400/40 text-emerald-200';
+                  ? 'bg-amber-950/50 hover:bg-amber-950/70 border-amber-300/60 text-amber-100'
+                  : 'bg-emerald-950/45 hover:bg-emerald-950/65 border-emerald-300/60 text-emerald-100';
 
               const iconColor =
                 subSummary.isExpired || subSummary.isCanceled
@@ -449,7 +447,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                 <button
                   type="button"
                   onClick={() => setShowSubscriptionModal(true)}
-                  className={`h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer shadow-2xs ${badgeStyles}`}
+                  className={`h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${badgeStyles}`}
                   title={
                     subSummary.isCanceled
                       ? `Subscription: ${subSummary.planLabel} (Suspended). Click to view details.`
@@ -471,7 +469,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                 <button
                   type="button"
                   onClick={() => setShowEmailVerifyModal(true)}
-                  className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-amber-200 transition cursor-pointer shadow-2xs"
+                  className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-950/50 hover:bg-amber-950/70 border border-amber-300/60 text-amber-100 transition cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
                   title="Verify Email"
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -479,7 +477,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                 </button>
               ) : (
                 <div
-                  className="h-9 flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"
+                  className="h-9 flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-teal-950/42 border border-teal-200/50 text-teal-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
                   title="Email Verified"
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
@@ -491,9 +489,9 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
             {pendingRequestsCount > 0 && (
               <button
                 onClick={onOpenPendingRequests}
-                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl whitespace-nowrap bg-gradient-to-r from-amber-500/28 to-orange-500/22 hover:from-amber-500/38 hover:to-orange-500/32 border border-amber-400/55 text-amber-100 font-bold transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
+                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl whitespace-nowrap bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 border border-amber-100/80 text-slate-950 font-extrabold transition-colors duration-100 cursor-pointer shadow-sm"
               >
-                <Bell className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <Bell className="w-3.5 h-3.5 text-slate-950 shrink-0" />
                 <span>{pendingRequestsCount} Pending</span>
               </button>
             )}
@@ -501,9 +499,9 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
             {recycleBinCount > 0 && (
               <button
                 onClick={onOpenRecycleBin}
-                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl whitespace-nowrap bg-gradient-to-r from-rose-500/25 to-pink-500/18 hover:from-rose-500/35 hover:to-pink-500/28 border border-rose-400/45 text-rose-100 font-bold transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl whitespace-nowrap bg-rose-600/85 hover:bg-rose-600 border border-rose-200/60 text-white font-bold transition-colors duration-100 cursor-pointer shadow-sm"
               >
-                <Trash2 className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <Trash2 className="w-3.5 h-3.5 text-rose-100 shrink-0" />
                 <span>{recycleBinCount} in Bin</span>
               </button>
             )}
@@ -513,7 +511,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               <>
                 <button
                   onClick={() => setShowBackupModal(true)}
-                  className="h-8 px-2.5 rounded-xl whitespace-nowrap bg-rose-500/22 hover:bg-rose-500/32 text-rose-100 border border-rose-400/45 text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors duration-100"
+                  className="h-8 px-2.5 rounded-xl whitespace-nowrap bg-rose-950/55 hover:bg-rose-950/75 text-rose-100 border border-rose-300/55 text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-colors duration-100"
                   title="Backup & Flush"
                 >
                   <ShieldAlert className="w-3.5 h-3.5 text-rose-300 shrink-0" />
@@ -521,10 +519,10 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                 </button>
                 <button
                   onClick={() => setShowConfigModal(true)}
-                  className="h-8 w-8 flex items-center justify-center rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-300/40 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-colors duration-100 shrink-0"
+                  className="h-8 w-8 flex items-center justify-center rounded-xl bg-white/18 hover:bg-white/30 text-white border border-white/40 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-colors duration-100 shrink-0"
                   title="System Settings (Main Admin Only)"
                 >
-                  <Sliders className="w-3.5 h-3.5 text-cyan-300" />
+                  <Sliders className="w-3.5 h-3.5 text-white" />
                 </button>
               </>
             )}
@@ -537,21 +535,21 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                   setShowTutorialVideosModal(true);
                   setIsTutorialMinimized(false);
                 }}
-                className="h-9 flex items-center gap-2 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap bg-gradient-to-r from-emerald-500/28 to-teal-500/28 hover:from-emerald-500/38 hover:to-teal-500/38 border border-emerald-400/55 text-emerald-100 transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
+                className="h-9 flex items-center gap-2 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap bg-emerald-600/85 hover:bg-emerald-500 border border-emerald-200/65 text-white transition-colors duration-100 cursor-pointer shadow-sm"
                 title={
                   showTutorialVideosModal && isTutorialMinimized
                     ? 'Restore Minimized Tutorial Video Window'
                     : 'Watch Step-by-Step System Tutorial Videos'
                 }
               >
-                <span className="w-5 h-5 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 shadow-xs">
-                  <Play className="w-2.5 h-2.5 fill-slate-950 ml-0.5" />
+                <span className="w-5 h-5 rounded-full bg-white text-emerald-700 flex items-center justify-center shrink-0 shadow-xs">
+                  <Play className="w-2.5 h-2.5 fill-emerald-700 ml-0.5" />
                 </span>
                 <span>
                   {showTutorialVideosModal && isTutorialMinimized ? 'Tutorial (Docked)' : 'Tutorial Videos'}
                 </span>
                 {tutorialVideosCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-200 border border-emerald-400/35 text-[10px] font-black leading-none tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-950/45 text-emerald-100 border border-emerald-200/40 text-[10px] font-black leading-none tabular-nums">
                     {tutorialVideosCount}
                   </span>
                 )}
@@ -563,7 +561,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                   setUserGuideModalLang('en');
                   setShowUserGuideModal(true);
                 }}
-                className="h-9 flex items-center gap-1.5 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/45 text-sky-100 transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                className="h-9 flex items-center gap-1.5 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-sky-950/45 hover:bg-sky-950/65 border border-sky-200/55 text-sky-50 transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
                 title="Open Complete System User Guide (English)"
               >
                 <BookOpen className="w-3.5 h-3.5 text-sky-300 shrink-0" />
@@ -576,7 +574,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                   setUserGuideModalLang('si');
                   setShowUserGuideModal(true);
                 }}
-                className="h-9 flex items-center gap-1.5 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/45 text-amber-100 transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                className="h-9 flex items-center gap-1.5 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-950/45 hover:bg-amber-950/65 border border-amber-300/55 text-amber-100 transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
                 title="සිංහල පරිශීලක අත්පොත විවෘත කරන්න (Sinhala User Guide)"
               >
                 <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -584,14 +582,14 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               </button>
             </div>
           </div>
-        </div>
+          </div>
 
-        {/* Row 2: Theme-Synchronized Glass Sub-Bar */}
-        <div className={`${currentTheme.headerSubBarBg} border-t border-white/10 transition-colors duration-200`}>
-          <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-5 lg:px-5 py-2 flex flex-wrap items-center justify-between gap-2 xl:gap-3 text-xs text-slate-300">
-            {/* Active User Controls (Left-aligned with Logo & Sidebar) */}
-            <div className="flex items-center gap-2 min-w-0 max-w-full flex-wrap">
-              <div className={`h-8 flex items-center gap-2 ${currentTheme.headerPillBg} border rounded-xl px-2.5 text-xs shadow-2xs max-w-full min-w-0`}>
+          {/* Row 2: Frosted Theme-Synchronized Sub-Bar matching Navigation Menu Stack */}
+          <div className={`glass-waterfall-band rounded-b-[22px] ${currentTheme.waterfallSubBarRow} border-t border-white/25 transition-colors duration-200`}>
+            <div className="relative z-10 px-4 sm:px-5 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-2 xl:gap-3 text-xs text-white/90">
+              {/* Active User Controls (Left-aligned with Logo & Sidebar) */}
+              <div className="flex items-center gap-2 min-w-0 max-w-full flex-wrap">
+                <div className="h-8 flex items-center gap-2 bg-slate-950/32 border border-white/30 rounded-xl px-2.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] max-w-full min-w-0">
                 <button
                   type="button"
                   onClick={() => setShowProfileModal(true)}
@@ -664,10 +662,10 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               <button
                 type="button"
                 onClick={logout}
-                className="group h-8 flex items-center gap-1.5 px-3 rounded-xl bg-white/[0.07] hover:bg-rose-500/20 text-slate-200 hover:text-rose-200 border border-white/14 hover:border-rose-400/40 font-bold text-xs shadow-2xs cursor-pointer transition whitespace-nowrap shrink-0"
+                className="group h-8 flex items-center gap-1.5 px-3 rounded-xl bg-white/14 hover:bg-rose-600/85 text-white border border-white/30 hover:border-rose-300/60 font-bold text-xs shadow-2xs cursor-pointer transition whitespace-nowrap shrink-0"
                 title="Log Out"
               >
-                <LogOut className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-300 shrink-0 transition-colors" />
+                <LogOut className="w-3.5 h-3.5 text-white/85 group-hover:text-white shrink-0 transition-colors" />
                 <span>Log Out</span>
               </button>
             </div>
@@ -687,16 +685,16 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               )}
 
               <div
-                className="h-8 flex items-center gap-1.5 xl:gap-2 bg-sky-500/16 border border-sky-300/35 rounded-xl px-2.5 xl:px-3 text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] min-w-0 max-w-full whitespace-nowrap"
+                className="h-8 flex items-center gap-1.5 xl:gap-2 bg-slate-950/32 border border-cyan-200/40 rounded-xl px-2.5 xl:px-3 text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] min-w-0 max-w-full whitespace-nowrap"
                 title={`Scope: ${activeSiteName} · Role: ${currentUser.role}`}
               >
-                <Layers className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <Layers className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
                 <span className="truncate max-w-[145px] 2xl:max-w-[220px]">
                   Scope: <strong className="text-white">{activeSiteName}</strong>
                 </span>
-                <span aria-hidden="true" className="text-white/25 shrink-0">·</span>
+                <span aria-hidden="true" className="text-white/35 shrink-0">·</span>
                 <span className="truncate max-w-[125px] 2xl:max-w-none">
-                  Role: <strong className={currentTheme.accentText}>{currentUser.role}</strong>
+                  Role: <strong className="text-amber-300">{currentUser.role}</strong>
                 </span>
               </div>
 
@@ -707,7 +705,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                   onClick={() => setShowToneMenu((prev) => !prev)}
                   aria-haspopup="listbox"
                   aria-expanded={showToneMenu}
-                  className="h-8 flex items-center gap-2 bg-purple-500/18 hover:bg-purple-500/28 border border-purple-300/35 rounded-xl px-2.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-100"
+                  className="h-8 flex items-center gap-2 bg-indigo-950/42 hover:bg-indigo-950/60 border border-purple-200/45 rounded-xl px-2.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-100"
                   title="Switch Glass Tone Theme"
                 >
                   <span
@@ -780,18 +778,19 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               </div>
 
               <div
-                className={`flex min-h-8 items-center gap-1.5 ${currentTheme.headerPillBg} border rounded-xl px-2.5 xl:px-3 py-1 text-[11px] font-bold text-slate-200 shadow-2xs max-w-full`}
+                className="flex min-h-8 items-center gap-1.5 bg-slate-950/32 border border-white/30 rounded-xl px-2.5 xl:px-3 py-1 text-[11px] font-bold text-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] max-w-full"
                 title="Apex Developer | System Developed By Sasith Dissanayake"
               >
-                <span className={`${currentTheme.accentText} shrink-0`}>◆</span>
+                <span className="text-amber-300 shrink-0">◆</span>
                 <span className="leading-tight break-words sm:whitespace-nowrap">
                   Apex Developer | System Developed By Sasith Dissanayake
                 </span>
               </div>
             </div>
           </div>
-        </div>
-      </header>
+          </div>
+        </header>
+      </div>
 
       {/* Modals rendered outside <header> so fixed positioning covers 100% of the screen */}
       {showLogoModal && isCentralAdmin && (

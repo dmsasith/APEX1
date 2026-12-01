@@ -35,6 +35,12 @@ export interface ThemeConfig {
   mobileDrawerIcon: string;
   primaryBtn: string;
   pageBg: string;
+  waterfallMenuTop: string;
+  waterfallHeaderRow: string;
+  waterfallSubBarRow: string;
+  waterfallHeroBg: string;
+  waterfallBands: [string, string, string, string, string];
+  waterfallFooterBg: string;
 }
 
 export const APP_THEMES: Record<string, ThemeConfig> = {
@@ -44,7 +50,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Royal Navy Glass · Amber Crystal',
     accentHex: '#fbbf24',
     secondaryHex: '#38bdf8',
-    swatchGradient: 'from-[#091533] via-[#173678] to-[#fbbf24]',
+    swatchGradient: 'from-[#23cfc2] via-[#2e89c4] to-[#533c73]',
     headerBg: 'bg-gradient-to-r from-[#060c1d]/95 via-[#091533]/92 to-[#060c1d]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#050b1a]/88',
     headerBorder: 'border-white/12',
@@ -82,6 +88,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-amber-400 hover:bg-amber-300 text-[#071026] border border-amber-200/80 shadow-[0_6px_20px_-4px_rgba(251,191,36,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#23cfc2]/92 via-[#1abcc7]/92 to-[#17a4be]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#1fbcc4]/94 via-[#2e89c4]/95 to-[#3160a1]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#286fb2]/94 via-[#3c569c]/95 to-[#4f4188]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#1fa7bc]/95 via-[#2c75ba]/95 to-[#4f4494]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#3fa0db]/92 via-[#2e89c4]/94 to-[#2674ab]/94',
+      'bg-gradient-to-br from-[#3d73b8]/93 via-[#3160a1]/95 to-[#29518c]/95',
+      'bg-gradient-to-br from-[#5c4f9e]/94 via-[#4b3f8a]/95 to-[#3f3475]/96',
+      'bg-gradient-to-br from-[#533c73]/95 via-[#432f5e]/96 to-[#35244d]/96',
+      'bg-gradient-to-br from-[#372c52]/96 via-[#2a2140]/97 to-[#201833]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#1b1c33]/96 via-[#121426]/98 to-[#0a0c1a]/98',
   },
   emerald: {
     id: 'emerald',
@@ -89,7 +107,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Deep Pine Glass · Crisp Mint Glow',
     accentHex: '#10b981',
     secondaryHex: '#2dd4bf',
-    swatchGradient: 'from-[#041d18] via-[#059669] to-[#6ee7b7]',
+    swatchGradient: 'from-[#2dd4bf] via-[#10b981] to-[#065f46]',
     headerBg: 'bg-gradient-to-r from-[#041512]/95 via-[#072620]/92 to-[#041512]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#030f0d]/90',
     headerBorder: 'border-emerald-200/12',
@@ -127,6 +145,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-emerald-600/90 hover:bg-emerald-500 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(16,185,129,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#2dd4bf]/92 via-[#14b8a6]/92 to-[#0d9488]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#14b8a6]/94 via-[#10b981]/95 to-[#059669]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#0d9488]/94 via-[#047857]/95 to-[#065f46]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#14b8a6]/94 via-[#059669]/95 to-[#065f46]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#22c55e]/92 via-[#16a34a]/94 to-[#15803d]/94',
+      'bg-gradient-to-br from-[#10b981]/93 via-[#059669]/95 to-[#047857]/95',
+      'bg-gradient-to-br from-[#0d9488]/94 via-[#0f766e]/95 to-[#115e59]/96',
+      'bg-gradient-to-br from-[#065f46]/95 via-[#064e3b]/96 to-[#053b2c]/96',
+      'bg-gradient-to-br from-[#134e4a]/96 via-[#0f3a37]/97 to-[#092926]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#072922]/96 via-[#051d18]/98 to-[#03120f]/98',
   },
   teal: {
     id: 'teal',
@@ -134,7 +164,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Abyssal Cyan Glass · Seafoam Mint',
     accentHex: '#14b8a6',
     secondaryHex: '#06b6d4',
-    swatchGradient: 'from-[#041b20] via-[#0d9488] to-[#5eead4]',
+    swatchGradient: 'from-[#22d3ee] via-[#0d9488] to-[#155e75]',
     headerBg: 'bg-gradient-to-r from-[#04161a]/95 via-[#072930]/92 to-[#04161a]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#031014]/90',
     headerBorder: 'border-cyan-200/12',
@@ -172,6 +202,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-teal-600/90 hover:bg-teal-500 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(20,184,166,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#22d3ee]/92 via-[#06b6d4]/92 to-[#0891b2]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#06b6d4]/94 via-[#0d9488]/95 to-[#0e7490]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#0891b2]/94 via-[#0f766e]/95 to-[#155e75]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#06b6d4]/94 via-[#0f766e]/95 to-[#164e63]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#2dd4bf]/92 via-[#14b8a6]/94 to-[#0d9488]/94',
+      'bg-gradient-to-br from-[#0891b2]/93 via-[#0e7490]/95 to-[#155e75]/95',
+      'bg-gradient-to-br from-[#0f766e]/94 via-[#115e59]/95 to-[#134e4a]/96',
+      'bg-gradient-to-br from-[#164e63]/95 via-[#134052]/96 to-[#0e3240]/96',
+      'bg-gradient-to-br from-[#0f3645]/96 via-[#0b2936]/97 to-[#071d26]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#071f29]/96 via-[#05161d]/98 to-[#030e13]/98',
   },
   blue: {
     id: 'blue',
@@ -179,7 +221,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Marine Cobalt Glass · Ice Sky Frost',
     accentHex: '#38bdf8',
     secondaryHex: '#2563eb',
-    swatchGradient: 'from-[#071636] via-[#2563eb] to-[#7dd3fc]',
+    swatchGradient: 'from-[#38bdf8] via-[#2563eb] to-[#1e3a8a]',
     headerBg: 'bg-gradient-to-r from-[#061129]/95 via-[#0b214d]/92 to-[#061129]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#040c1f]/90',
     headerBorder: 'border-sky-200/14',
@@ -217,6 +259,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-blue-600/90 hover:bg-blue-500 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(37,99,235,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#38bdf8]/92 via-[#0ea5e9]/92 to-[#0284c7]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#0ea5e9]/94 via-[#2563eb]/95 to-[#1d4ed8]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#0284c7]/94 via-[#1d4ed8]/95 to-[#1e3a8a]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#0ea5e9]/94 via-[#2563eb]/95 to-[#1e3a8a]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#38bdf8]/92 via-[#0284c7]/94 to-[#0369a1]/94',
+      'bg-gradient-to-br from-[#3b82f6]/93 via-[#2563eb]/95 to-[#1d4ed8]/95',
+      'bg-gradient-to-br from-[#1d4ed8]/94 via-[#1e40af]/95 to-[#1e3a8a]/96',
+      'bg-gradient-to-br from-[#1e3a8a]/95 via-[#172554]/96 to-[#131d45]/96',
+      'bg-gradient-to-br from-[#162147]/96 via-[#111938]/97 to-[#0b1128]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#0c132e]/96 via-[#080d21]/98 to-[#050816]/98',
   },
   indigo: {
     id: 'indigo',
@@ -224,7 +278,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Midnight Indigo · Electric Violet',
     accentHex: '#6366f1',
     secondaryHex: '#a5b4fc',
-    swatchGradient: 'from-[#0c0f2b] via-[#4f46e5] to-[#a5b4fc]',
+    swatchGradient: 'from-[#818cf8] via-[#4f46e5] to-[#312e81]',
     headerBg: 'bg-gradient-to-r from-[#0b0e26]/95 via-[#161b47]/92 to-[#0b0e26]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#07091c]/90',
     headerBorder: 'border-indigo-200/14',
@@ -262,6 +316,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-indigo-600/90 hover:bg-indigo-500 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(99,102,241,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#60a5fa]/92 via-[#6366f1]/92 to-[#4f46e5]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#6366f1]/94 via-[#4f46e5]/95 to-[#4338ca]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#4f46e5]/94 via-[#4338ca]/95 to-[#312e81]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#6366f1]/94 via-[#4338ca]/95 to-[#3b0764]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#60a5fa]/92 via-[#4f46e5]/94 to-[#4338ca]/94',
+      'bg-gradient-to-br from-[#6366f1]/93 via-[#4338ca]/95 to-[#3730a3]/95',
+      'bg-gradient-to-br from-[#7c3aed]/94 via-[#6d28d9]/95 to-[#5b21b6]/96',
+      'bg-gradient-to-br from-[#4c1d95]/95 via-[#3b0764]/96 to-[#2e054e]/96',
+      'bg-gradient-to-br from-[#2e1065]/96 via-[#230c4d]/97 to-[#180736]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#160b36]/96 via-[#0f0726]/98 to-[#09041a]/98',
   },
   purple: {
     id: 'purple',
@@ -269,7 +335,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Royal Aubergine Glass · Orchid Crystal',
     accentHex: '#a855f7',
     secondaryHex: '#e879f9',
-    swatchGradient: 'from-[#140926] via-[#7e22ce] to-[#d8b4fe]',
+    swatchGradient: 'from-[#e879f9] via-[#9333ea] to-[#581c87]',
     headerBg: 'bg-gradient-to-r from-[#130824]/95 via-[#220e40]/92 to-[#130824]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#0d051a]/90',
     headerBorder: 'border-purple-200/14',
@@ -307,6 +373,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-purple-600/90 hover:bg-purple-500 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(147,51,234,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#e879f9]/92 via-[#c026d3]/92 to-[#a21caf]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#c026d3]/94 via-[#9333ea]/95 to-[#7e22ce]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#9333ea]/94 via-[#7e22ce]/95 to-[#581c87]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#c026d3]/94 via-[#9333ea]/95 to-[#581c87]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#d946ef]/92 via-[#c026d3]/94 to-[#a21caf]/94',
+      'bg-gradient-to-br from-[#a855f7]/93 via-[#9333ea]/95 to-[#7e22ce]/95',
+      'bg-gradient-to-br from-[#7e22ce]/94 via-[#6b21a8]/95 to-[#581c87]/96',
+      'bg-gradient-to-br from-[#581c87]/95 via-[#4a1472]/96 to-[#3b0d5c]/96',
+      'bg-gradient-to-br from-[#3b0d5c]/96 via-[#2b0845]/97 to-[#1e0530]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#1e0830]/96 via-[#140521]/98 to-[#0d0317]/98',
   },
   amber: {
     id: 'amber',
@@ -314,7 +392,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Smoked Charcoal Glass · Burnished Gold',
     accentHex: '#f59e0b',
     secondaryHex: '#fb923c',
-    swatchGradient: 'from-[#161109] via-[#b45309] to-[#fcd34d]',
+    swatchGradient: 'from-[#fbbf24] via-[#d97706] to-[#78350f]',
     headerBg: 'bg-gradient-to-r from-[#140f08]/95 via-[#241a0c]/92 to-[#140f08]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#0e0a05]/90',
     headerBorder: 'border-amber-200/14',
@@ -352,6 +430,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-amber-600/90 hover:bg-amber-500 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(217,119,6,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#f59e0b]/94 via-[#d97706]/94 to-[#b45309]/95',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#d97706]/94 via-[#b45309]/95 to-[#92400e]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#92400e]/94 via-[#78350f]/95 to-[#451a03]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#d97706]/94 via-[#b45309]/95 to-[#78350f]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#f59e0b]/92 via-[#d97706]/94 to-[#b45309]/94',
+      'bg-gradient-to-br from-[#ea580c]/93 via-[#c2410c]/95 to-[#9a3412]/95',
+      'bg-gradient-to-br from-[#b45309]/94 via-[#92400e]/95 to-[#78350f]/96',
+      'bg-gradient-to-br from-[#78350f]/95 via-[#5c280a]/96 to-[#451a03]/96',
+      'bg-gradient-to-br from-[#45220c]/96 via-[#331807]/97 to-[#241004]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#241409]/96 via-[#170c05]/98 to-[#0f0803]/98',
   },
   rose: {
     id: 'rose',
@@ -359,7 +449,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Velvet Burgundy Glass · Ruby Rose',
     accentHex: '#e11d48',
     secondaryHex: '#fb7185',
-    swatchGradient: 'from-[#1a0810] via-[#be123c] to-[#fda4af]',
+    swatchGradient: 'from-[#fb7185] via-[#e11d48] to-[#881337]',
     headerBg: 'bg-gradient-to-r from-[#19070f]/95 via-[#2b0c19]/92 to-[#19070f]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#12040a]/90',
     headerBorder: 'border-rose-200/14',
@@ -397,6 +487,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-rose-600/90 hover:bg-rose-500 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(225,29,72,0.4)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#fb7185]/92 via-[#f43f5e]/92 to-[#e11d48]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#f43f5e]/94 via-[#e11d48]/95 to-[#be123c]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#be123c]/94 via-[#9f1239]/95 to-[#881337]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#f43f5e]/94 via-[#be123c]/95 to-[#881337]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#fb7185]/92 via-[#f43f5e]/94 to-[#e11d48]/94',
+      'bg-gradient-to-br from-[#e11d48]/93 via-[#be123c]/95 to-[#9f1239]/95',
+      'bg-gradient-to-br from-[#be185d]/94 via-[#9d174d]/95 to-[#831843]/96',
+      'bg-gradient-to-br from-[#881337]/95 via-[#6b0f2b]/96 to-[#500724]/96',
+      'bg-gradient-to-br from-[#4c0a21]/96 via-[#380718]/97 to-[#260410]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#290714]/96 via-[#1a040c]/98 to-[#120208]/98',
   },
   slate: {
     id: 'slate',
@@ -404,7 +506,7 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     tagline: 'Graphite Slate Glass · Platinum Chrome',
     accentHex: '#475569',
     secondaryHex: '#cbd5e1',
-    swatchGradient: 'from-[#0b101b] via-[#334155] to-[#e2e8f0]',
+    swatchGradient: 'from-[#94a3b8] via-[#475569] to-[#1e293b]',
     headerBg: 'bg-gradient-to-r from-[#0b101b]/95 via-[#182235]/92 to-[#0b101b]/95 backdrop-blur-xs',
     headerSubBarBg: 'bg-[#070b14]/90',
     headerBorder: 'border-slate-200/14',
@@ -442,6 +544,18 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
     primaryBtn:
       'bg-slate-800/90 hover:bg-slate-700 text-white border border-white/30 shadow-[0_6px_20px_-4px_rgba(15,23,42,0.35)]',
     pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#64748b]/92 via-[#475569]/92 to-[#334155]/94',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#64748b]/94 via-[#475569]/95 to-[#334155]/95',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#475569]/94 via-[#334155]/95 to-[#1e293b]/95',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#64748b]/94 via-[#334155]/95 to-[#1e293b]/96',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#64748b]/92 via-[#475569]/94 to-[#334155]/94',
+      'bg-gradient-to-br from-[#475569]/93 via-[#334155]/95 to-[#1e293b]/95',
+      'bg-gradient-to-br from-[#3f4d63]/94 via-[#2d384a]/95 to-[#1e293b]/96',
+      'bg-gradient-to-br from-[#334155]/95 via-[#1e293b]/96 to-[#0f172a]/96',
+      'bg-gradient-to-br from-[#1e293b]/96 via-[#151e2c]/97 to-[#0f172a]/97',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#141c2b]/96 via-[#0d131f]/98 to-[#070b14]/98',
   },
 };
 

@@ -151,23 +151,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-5">
-      {/* Top Executive Hero Banner — Lightweight Frosted Glass */}
-      <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-indigo-950 text-white rounded-2xl p-6 sm:p-7 border border-white/20 shadow-[0_18px_40px_-14px_rgba(10,22,54,0.38),inset_0_1px_0_rgba(255,255,255,0.28)] overflow-hidden">
-        <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/75 to-transparent pointer-events-none" />
-
+      {/* Top Executive Hero Banner — Harmonized Frosted Glass Synced to Active Glass Tone */}
+      <div className={`glass-waterfall-shell glass-waterfall-band relative ${theme.waterfallHeroBg} text-white rounded-[20px] p-6 sm:p-7 border border-white/45 overflow-hidden transition-colors duration-200`}>
         <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="min-w-0 space-y-1.5">
-            <div className={`flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide ${theme.accentText}`}>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide text-amber-100 drop-shadow-[0_1px_1px_rgba(10,30,60,0.28)]">
               <span>Enterprise Operations Overview</span>
-              <span className="opacity-50" aria-hidden="true">·</span>
-              <span className={`${theme.subAccentText} tabular-nums`}>
+              <span className="text-white/50" aria-hidden="true">·</span>
+              <span className="text-cyan-50 tabular-nums">
                 {activeTeams.length} Active Crew{activeTeams.length !== 1 ? 's' : ''} ({formatNumber(totalInHandUnitsHeldByTeams)} Units In-Hand)
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight drop-shadow-[0_1px_2px_rgba(10,30,60,0.28)]">
               Operations &amp; Inventory Hub
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-cyan-50/95 max-w-2xl leading-relaxed font-medium">
               Real-time control covering Central Main Stock, branch requisitions, daily field team issuance, and in-hand balances.
             </p>
           </div>

@@ -30,6 +30,7 @@ import {
   LucideIcon,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
+import { getThemeConfig } from '../utils/themeUtils';
 import { isSuperAdmin, isCentralOrAllSiteAdmin } from '../types';
 
 interface SidebarProps {
@@ -57,11 +58,12 @@ interface NavBandConfig {
 }
 
 export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelectTab }) => {
-  const { pendingRequestsCount, totalLowStockAlertsCount, recycleBinCount, currentUser, logout } = useStock();
+  const { pendingRequestsCount, totalLowStockAlertsCount, recycleBinCount, currentUser, logout, config } = useStock();
+  const theme = getThemeConfig(config.glassTone);
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
   const canAccessProcurement = isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
 
-  // 5 Color-Graded Frosted Glass Bands (Aqua Header -> Cerulean -> Cobalt -> Indigo -> Plum -> Midnight)
+  // 5 Color-Graded Frosted Glass Bands synced to active Glass Tone theme
   const navBands: NavBandConfig[] = useMemo(
     () => [
       {
@@ -69,7 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         title: 'Overview & Setup',
         subtitle: 'Dashboard, Master Setup & Projects',
         icon: Compass,
-        bandBg: 'bg-gradient-to-br from-[#3fa0db]/92 via-[#2e89c4]/94 to-[#2674ab]/94',
+        bandBg: theme.waterfallBands[0],
         badge: totalLowStockAlertsCount > 0 ? `${totalLowStockAlertsCount}` : undefined,
         badgeColor: 'bg-rose-500 text-white',
         items: [
@@ -97,7 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         title: 'Procurement & Stock',
         subtitle: 'Central Store, Client FOC, POs & Catalog',
         icon: Boxes,
-        bandBg: 'bg-gradient-to-br from-[#3d73b8]/93 via-[#3160a1]/95 to-[#29518c]/95',
+        bandBg: theme.waterfallBands[1],
         items: [
           {
             id: 'main-stock',
@@ -130,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         title: 'Site & Field Ops',
         subtitle: 'Requisitions, Sites, Sub-Sites & Teams',
         icon: Building2,
-        bandBg: 'bg-gradient-to-br from-[#5c4f9e]/94 via-[#4b3f8a]/95 to-[#3f3475]/96',
+        bandBg: theme.waterfallBands[2],
         badge: pendingRequestsCount > 0 ? `${pendingRequestsCount}` : undefined,
         badgeColor: 'bg-amber-400 text-slate-950',
         items: [
@@ -173,7 +175,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         title: 'Projects & Returns',
         subtitle: 'Daily Progress, Team & Branch Returns',
         icon: Layers,
-        bandBg: 'bg-gradient-to-br from-[#533c73]/95 via-[#432f5e]/96 to-[#35244d]/96',
+        bandBg: theme.waterfallBands[3],
         items: [
           {
             id: 'project-usage',
@@ -197,7 +199,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         title: 'System & Audit',
         subtitle: 'Machinery, Users, Audit, Formats & Bin',
         icon: ShieldCheck,
-        bandBg: 'bg-gradient-to-br from-[#372c52]/96 via-[#2a2140]/97 to-[#201833]/97',
+        bandBg: theme.waterfallBands[4],
         badge: recycleBinCount > 0 ? `${recycleBinCount}` : undefined,
         badgeColor: 'bg-white/20 text-white',
         items: [
@@ -235,7 +237,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         ],
       },
     ],
-    [canAccessProcurement, isCentralAdmin, pendingRequestsCount, recycleBinCount, totalLowStockAlertsCount]
+    [canAccessProcurement, isCentralAdmin, pendingRequestsCount, recycleBinCount, totalLowStockAlertsCount, theme]
   );
 
   const activeBandId = useMemo(() => {
@@ -300,8 +302,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
   return (
     <aside className="w-68 xl:w-72 shrink-0 flex flex-col">
       <div className="glass-waterfall-shell rounded-[24px] overflow-hidden border border-white/30 flex-1 flex flex-col">
-        {/* Top Luminous Aqua-Teal Frosted Header Band (Matches Reference MENU Header) */}
-        <div className="glass-waterfall-header bg-gradient-to-br from-[#23cfc2]/92 via-[#1abcc7]/92 to-[#17a4be]/94 px-5 pt-4 pb-3.5 text-white shrink-0">
+        {/* Top Luminous Frosted Header Band (Synced to Active Glass Tone) */}
+        <div className={`glass-waterfall-header ${theme.waterfallMenuTop} px-5 pt-4 pb-3.5 text-white shrink-0 transition-colors duration-200`}>
           <div className="relative z-10 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Menu className="w-5 h-5 stroke-[1.9] text-white/95 shrink-0" />
@@ -429,7 +431,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         </nav>
 
         {/* Bottom Deep Smoked Glass Footer Band (Profile & Sign Out) */}
-        <div className="glass-waterfall-band bg-gradient-to-br from-[#1b1c33]/96 via-[#121426]/98 to-[#0a0c1a]/98 px-4 py-3.5 text-white shrink-0">
+        <div className={`glass-waterfall-band ${theme.waterfallFooterBg} px-4 py-3.5 text-white shrink-0 transition-colors duration-200`}>
           <div className="relative z-10 flex items-center justify-between gap-2 mb-2.5">
             <div className="min-w-0">
               <div className="text-[12.5px] font-semibold text-white truncate">
