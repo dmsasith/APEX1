@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Loader2,
   RefreshCw,
+  ZoomIn,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -18,7 +19,9 @@ import {
   computePlatformPricingMetrics,
   getSubscriptionStatusSummary,
   getTenantBranchQuotaSummary,
+  resolveGlobalBankConfig,
 } from '../../types';
+import { BankQrLightboxModal } from '../subscription/BankQrLightboxModal';
 import { formatDateTime } from '../../utils/exportUtils';
 import {
   fetchPaymentsLkGatewayStatus,
@@ -44,21 +47,13 @@ export const TrialExpiredOverlay: React.FC = () => {
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
   const branchQuota = getTenantBranchQuotaSummary(currentTenant, activeSites, platformPricing);
 
-  const masterBankConfig = (() => {
-    try {
-      const raw = localStorage.getItem('apex_master_bank_config_v1');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  })();
-
-  const activeBankName = config?.bankName || masterBankConfig?.bankName || 'Commercial Bank PLC / Sampath Bank';
-  const activeBankAccountName = config?.bankAccountName || masterBankConfig?.bankAccountName || 'Apex Developer (Pvt) Ltd';
-  const activeBankAccountNumber = config?.bankAccountNumber || masterBankConfig?.bankAccountNumber || '1000 4829 5012';
-  const activeBankBranchSwift = config?.bankBranchSwift || masterBankConfig?.bankBranchSwift || 'Mulleriyawa Branch / CCBLLKLX';
-  const activeBankQrImage = config?.bankQrImage || masterBankConfig?.bankQrImage || '';
-  const baseStoredRate = config?.usdToLkrRate || masterBankConfig?.usdToLkrRate || 300;
+  const globalBankConfig = resolveGlobalBankConfig(platformPricing, config);
+  const activeBankName = globalBankConfig.bankName;
+  const activeBankAccountName = globalBankConfig.bankAccountName;
+  const activeBankAccountNumber = globalBankConfig.bankAccountNumber;
+  const activeBankBranchSwift = globalBankConfig.bankBranchSwift;
+  const activeBankQrImage = globalBankConfig.bankQrImage;
+  const baseStoredRate = globalBankConfig.usdToLkrRate;
   const initialFx = readCachedFxSnapshot(baseStoredRate);
 
   const [selectedCurrency, setSelectedCurrency] = useState<SubscriptionPaymentCurrency>(() =>
@@ -77,6 +72,7 @@ export const TrialExpiredOverlay: React.FC = () => {
   const [bankNotes, setBankNotes] = useState('');
   const [showSlipSuccess, setShowSlipSuccess] = useState(false);
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
+  const [isQrZoomOpen, setIsQrZoomOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual'>(
     currentTenant?.subscription?.billingCycle || 'annual'
   );
@@ -578,13 +574,22 @@ export const TrialExpiredOverlay: React.FC = () => {
                 </div>
 
                 {activeBankQrImage && (
-                  <div className="shrink-0 bg-white p-1.5 rounded-lg border border-slate-300 self-center shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setIsQrZoomOpen(true)}
+                    className="shrink-0 bg-white p-2 rounded-xl border-2 border-slate-300 hover:border-emerald-600 self-center shadow-xs hover:shadow-md transition cursor-pointer group flex flex-col items-center gap-1"
+                    title="Click to enlarge QR code for easier phone camera scanning"
+                  >
                     <img
                       src={activeBankQrImage}
                       alt="Bank Payment QR"
-                      className="w-20 h-20 object-contain"
+                      className="w-24 h-24 sm:w-28 sm:h-28 object-contain"
                     />
-                  </div>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition">
+                      <ZoomIn className="w-3 h-3" />
+                      <span>Tap to Enlarge</span>
+                    </span>
+                  </button>
                 )}
               </div>
 
@@ -633,6 +638,18 @@ export const TrialExpiredOverlay: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <BankQrLightboxModal
+        isOpen={isQrZoomOpen}
+        onClose={() => setIsQrZoomOpen(false)}
+        qrImageSrc={activeBankQrImage}
+        bankName={activeBankName}
+        accountName={activeBankAccountName}
+        accountNumber={activeBankAccountNumber}
+        branchSwift={activeBankBranchSwift}
+        amountLabel={`${selectedCurrencyFormatted}${selectedCurrency !== 'USD' ? ` / $${selectedUsdFormatted} USD` : ''}${selectedCurrency !== 'LKR' ? ` / Rs. ${selectedLkrAmount.toLocaleString()} LKR` : ''}`}
+        onCopyAccountNumber={() => handleCopyText(activeBankAccountNumber, 'Account No')}
+      />
     </div>
   );
 };

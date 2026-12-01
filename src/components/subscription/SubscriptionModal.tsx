@@ -20,6 +20,7 @@ import {
   ExternalLink,
   AlertCircle,
   Loader2,
+  ZoomIn,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -28,7 +29,9 @@ import {
   computeProratedExtraSiteAddon,
   getSubscriptionStatusSummary,
   getTenantBranchQuotaSummary,
+  resolveGlobalBankConfig,
 } from '../../types';
+import { BankQrLightboxModal } from './BankQrLightboxModal';
 import { TermsConditionsModal } from '../landing/TermsConditionsModal';
 import { LegalDocId } from '../landing/legalPoliciesData';
 import { formatDateTime, formatDate } from '../../utils/exportUtils';
@@ -70,23 +73,15 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
   const branchQuota = getTenantBranchQuotaSummary(currentTenant, activeSites, platformPricing);
 
-  // Retrieve global master owner bank config (synced across all tenants)
-  const masterBankConfig = (() => {
-    try {
-      const raw = localStorage.getItem('apex_master_bank_config_v1');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  })();
+  // Retrieve global master owner bank config (synced across all tenants via Firebase RTDB)
+  const globalBankConfig = resolveGlobalBankConfig(platformPricing, config);
+  const activeBankName = globalBankConfig.bankName;
+  const activeBankAccountName = globalBankConfig.bankAccountName;
+  const activeBankAccountNumber = globalBankConfig.bankAccountNumber;
+  const activeBankBranchSwift = globalBankConfig.bankBranchSwift;
+  const activeBankQrImage = globalBankConfig.bankQrImage;
 
-  const activeBankName = config?.bankName || masterBankConfig?.bankName || 'Commercial Bank PLC / Sampath Bank';
-  const activeBankAccountName = config?.bankAccountName || masterBankConfig?.bankAccountName || 'Apex Developer (Pvt) Ltd';
-  const activeBankAccountNumber = config?.bankAccountNumber || masterBankConfig?.bankAccountNumber || '1000 4829 5012';
-  const activeBankBranchSwift = config?.bankBranchSwift || masterBankConfig?.bankBranchSwift || 'Mulleriyawa Branch / CCBLLKLX';
-  const activeBankQrImage = config?.bankQrImage || masterBankConfig?.bankQrImage || '';
-
-  const fallbackLkr = config?.usdToLkrRate || masterBankConfig?.usdToLkrRate || 300;
+  const fallbackLkr = globalBankConfig.usdToLkrRate;
   const initialFx = readCachedFxSnapshot(fallbackLkr);
 
   const [selectedCurrency, setSelectedCurrency] = useState<SubscriptionPaymentCurrency>(() =>
@@ -97,6 +92,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const [isRefreshingFx, setIsRefreshingFx] = useState<boolean>(false);
 
   const [legalDocModal, setLegalDocModal] = useState<LegalDocId | null>(null);
+  const [isQrZoomOpen, setIsQrZoomOpen] = useState(false);
   const [gatewayStatus, setGatewayStatus] = useState<PaymentsLkGatewayStatus | null>(null);
   const [gatewayBusy, setGatewayBusy] = useState(false);
   const [gatewayError, setGatewayError] = useState<string | null>(null);
@@ -948,14 +944,25 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   </div>
 
                   {/* Clean Rendered Bank QR Box */}
-                  <div className="p-2 bg-white border-2 border-slate-900 rounded-2xl shadow-sm relative group my-1 flex items-center justify-center">
-                    {activeBankQrImage ? (
+                  {activeBankQrImage ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsQrZoomOpen(true)}
+                      className="p-2.5 bg-white border-2 border-slate-900 hover:border-emerald-600 rounded-2xl shadow-sm relative group my-1 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition hover:shadow-md"
+                      title="Click to enlarge QR code for phone camera scanning"
+                    >
                       <img
                         src={activeBankQrImage}
                         alt="Bank Payment QR Code"
                         className="w-36 h-36 object-contain rounded-xl"
                       />
-                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition">
+                        <ZoomIn className="w-3 h-3" />
+                        <span>Click to Enlarge QR</span>
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="p-2 bg-white border-2 border-slate-900 rounded-2xl shadow-sm relative group my-1 flex items-center justify-center">
                       <svg
                         className="w-36 h-36 mx-auto text-slate-900"
                         viewBox="0 0 100 100"
@@ -965,11 +972,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                         <path d="M0 0h30v30H0zM10 10h10v10H10zM70 0h30v30H70zM80 10h10v10H80zM0 70h30v30H0zM10 80h10v10H10z" />
                         <path d="M35 5h10v10H35zM50 0h10v20H50zM10 35h15v10H10zM30 30h10v15H30zM45 25h10v10H45zM60 20h10v10H60zM75 35h20v10H75zM35 50h15v15H35zM55 45h15v10H55zM10 50h15v10H10zM75 50h20v15H75zM0 60h10v10H0zM40 70h15v15H40zM60 65h15v10H60zM80 70h15v15H80zM35 85h10v15H35zM50 85h25v10H50z" />
                       </svg>
-                    )}
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 rounded-xl opacity-0 group-hover:opacity-100 transition text-white text-[11px] font-bold p-2 text-center">
-                      Scan with LANKAPAY / Bank App
+                      <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 rounded-xl opacity-0 group-hover:opacity-100 transition text-white text-[11px] font-bold p-2 text-center">
+                        Scan with LANKAPAY / Bank App
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <div className="mt-2 text-xs font-bold text-slate-900">
                     LANKAPAY / Universal Bank Wire
@@ -1233,6 +1240,17 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         onClose={() => setLegalDocModal(null)}
         initialDoc={legalDocModal || 'refund'}
         agreeLabel="Close"
+      />
+      <BankQrLightboxModal
+        isOpen={isQrZoomOpen}
+        onClose={() => setIsQrZoomOpen(false)}
+        qrImageSrc={activeBankQrImage}
+        bankName={activeBankName}
+        accountName={activeBankAccountName}
+        accountNumber={activeBankAccountNumber}
+        branchSwift={activeBankBranchSwift}
+        amountLabel={`${payableFormattedTotal}${selectedCurrency !== 'USD' ? ` ($${payableUsdTotal.toFixed(2)} USD)` : ''}`}
+        onCopyAccountNumber={() => handleCopyText(activeBankAccountNumber, 'Account Number')}
       />
     </>
   );

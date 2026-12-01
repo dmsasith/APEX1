@@ -1541,6 +1541,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         try {
           localStorage.setItem('apex_platform_pricing_config_v1', JSON.stringify(normalized));
           sessionStorage.setItem('apex_platform_pricing_fetched_at_v1', String(Date.now()));
+          if (
+            normalized.bankUpdatedAt ||
+            normalized.bankName ||
+            normalized.bankAccountNumber ||
+            normalized.bankQrImage
+          ) {
+            localStorage.setItem(
+              'apex_master_bank_config_v1',
+              JSON.stringify({
+                bankName: normalized.bankName || '',
+                bankAccountName: normalized.bankAccountName || '',
+                bankAccountNumber: normalized.bankAccountNumber || '',
+                bankBranchSwift: normalized.bankBranchSwift || '',
+                bankQrImage: normalized.bankQrImage || '',
+                usdToLkrRate: normalized.usdToLkrRate || 300,
+                bankUpdatedAt: normalized.bankUpdatedAt || normalized.updatedAt || '',
+              })
+            );
+          }
         } catch {}
       }
     };
@@ -1549,6 +1568,38 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       .then((remotePricing) => {
         if (remotePricing) {
           applyRemotePricing(remotePricing);
+
+          // One-time cloud backfill if legacy bank details exist locally/on master config before cloud bank sync was added
+          const remoteHasBank = Boolean(
+            remotePricing.bankUpdatedAt ||
+              remotePricing.bankName ||
+              remotePricing.bankAccountNumber ||
+              remotePricing.bankQrImage
+          );
+          if (!remoteHasBank) {
+            try {
+              const rawMaster = localStorage.getItem('apex_master_bank_config_v1');
+              const parsedMaster = rawMaster ? JSON.parse(rawMaster) : null;
+              if (
+                parsedMaster &&
+                (parsedMaster.bankName || parsedMaster.bankAccountNumber || parsedMaster.bankQrImage)
+              ) {
+                const backfilled: PlatformPricingConfig = {
+                  ...DEFAULT_PLATFORM_PRICING,
+                  ...remotePricing,
+                  bankName: parsedMaster.bankName || '',
+                  bankAccountName: parsedMaster.bankAccountName || '',
+                  bankAccountNumber: parsedMaster.bankAccountNumber || '',
+                  bankBranchSwift: parsedMaster.bankBranchSwift || '',
+                  bankQrImage: parsedMaster.bankQrImage || '',
+                  usdToLkrRate: Number(parsedMaster.usdToLkrRate) || 300,
+                  bankUpdatedAt: new Date().toISOString(),
+                };
+                setPlatformPricing(backfilled);
+                writePlatformPricingToFirebase(backfilled).catch(() => {});
+              }
+            } catch {}
+          }
         }
       })
       .catch(() => {});

@@ -1358,6 +1358,14 @@ export interface PlatformPricingConfig {
   trialPlanName?: string; // '7-Day Free Trial'
   landingVideos?: LandingVideoTab[];
   tutorialVideos?: TutorialVideoItem[];
+  // Global SaaS Bank Transfer & LankaQR Settings (synced via Firebase RTDB across all tenants)
+  bankName?: string;
+  bankAccountName?: string;
+  bankAccountNumber?: string;
+  bankBranchSwift?: string;
+  bankQrImage?: string;
+  usdToLkrRate?: number;
+  bankUpdatedAt?: string;
   updatedAt?: string;
 }
 
@@ -1375,6 +1383,85 @@ export const DEFAULT_PLATFORM_PRICING: PlatformPricingConfig = {
   landingVideos: DEFAULT_LANDING_VIDEOS,
   tutorialVideos: [],
 };
+
+export function resolveGlobalBankConfig(
+  platformPricing?: Partial<PlatformPricingConfig> | null,
+  tenantConfig?: {
+    bankName?: string;
+    bankAccountName?: string;
+    bankAccountNumber?: string;
+    bankBranchSwift?: string;
+    bankQrImage?: string;
+    usdToLkrRate?: number;
+  } | null
+) {
+  let masterLocal: Record<string, any> | null = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem('apex_master_bank_config_v1');
+      masterLocal = raw ? JSON.parse(raw) : null;
+    }
+  } catch {
+    masterLocal = null;
+  }
+
+  const hasCloudBank = Boolean(
+    platformPricing?.bankUpdatedAt ||
+      platformPricing?.bankName ||
+      platformPricing?.bankAccountNumber ||
+      platformPricing?.bankQrImage
+  );
+
+  const bankName =
+    (hasCloudBank ? platformPricing?.bankName : undefined) ||
+    masterLocal?.bankName ||
+    tenantConfig?.bankName ||
+    'Commercial Bank PLC / Sampath Bank';
+
+  const bankAccountName =
+    (hasCloudBank ? platformPricing?.bankAccountName : undefined) ||
+    masterLocal?.bankAccountName ||
+    tenantConfig?.bankAccountName ||
+    'Apex Developer (Pvt) Ltd';
+
+  const bankAccountNumber =
+    (hasCloudBank ? platformPricing?.bankAccountNumber : undefined) ||
+    masterLocal?.bankAccountNumber ||
+    tenantConfig?.bankAccountNumber ||
+    '1000 4829 5012';
+
+  const bankBranchSwift =
+    (hasCloudBank ? platformPricing?.bankBranchSwift : undefined) ||
+    masterLocal?.bankBranchSwift ||
+    tenantConfig?.bankBranchSwift ||
+    'Mulleriyawa Branch / CCBLLKLX';
+
+  const bankQrImage = hasCloudBank
+    ? platformPricing?.bankQrImage || ''
+    : masterLocal?.bankQrImage || tenantConfig?.bankQrImage || '';
+
+  const usdToLkrRate =
+    (hasCloudBank && typeof platformPricing?.usdToLkrRate === 'number' && platformPricing.usdToLkrRate > 0
+      ? platformPricing.usdToLkrRate
+      : undefined) ||
+    (typeof masterLocal?.usdToLkrRate === 'number' && masterLocal.usdToLkrRate > 0
+      ? masterLocal.usdToLkrRate
+      : undefined) ||
+    (typeof tenantConfig?.usdToLkrRate === 'number' && tenantConfig.usdToLkrRate > 0
+      ? tenantConfig.usdToLkrRate
+      : undefined) ||
+    300;
+
+  return {
+    bankName,
+    bankAccountName,
+    bankAccountNumber,
+    bankBranchSwift,
+    bankQrImage,
+    usdToLkrRate,
+    hasCloudBank,
+  };
+}
 
 export function computePlatformPricingMetrics(raw?: Partial<PlatformPricingConfig> | null) {
   const monthlyPrice =

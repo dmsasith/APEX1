@@ -48,6 +48,7 @@ import {
   TutorialVideoItem,
   normalizeTutorialVideos,
   resolveTutorialVideoSource,
+  resolveGlobalBankConfig,
 } from '../../types';
 import {
   SUPPORTED_SUBSCRIPTION_CURRENCIES,
@@ -154,37 +155,45 @@ export const SaasMasterAdminView: React.FC = () => {
         : pricingMetrics.extraSiteMonthlyPrice,
   });
 
-  const masterBankConfig = (() => {
-    try {
-      const raw = localStorage.getItem('apex_master_bank_config_v1');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  })();
+  const resolvedBankConfig = resolveGlobalBankConfig(platformPricing, config);
 
-  const [bankName, setBankName] = useState(
-    config.bankName || masterBankConfig?.bankName || 'Commercial Bank PLC / Sampath Bank'
-  );
-  const [bankAccountName, setBankAccountName] = useState(
-    config.bankAccountName || masterBankConfig?.bankAccountName || 'Apex Developer (Pvt) Ltd'
-  );
-  const [bankAccountNumber, setBankAccountNumber] = useState(
-    config.bankAccountNumber || masterBankConfig?.bankAccountNumber || '1000 4829 5012'
-  );
-  const [bankBranchSwift, setBankBranchSwift] = useState(
-    config.bankBranchSwift || masterBankConfig?.bankBranchSwift || 'Mulleriyawa Branch / CCBLLKLX'
-  );
-  const [bankQrImage, setBankQrImage] = useState(
-    config.bankQrImage || masterBankConfig?.bankQrImage || ''
-  );
-  const [usdToLkrRate, setUsdToLkrRate] = useState<number | ''>(
-    config.usdToLkrRate || masterBankConfig?.usdToLkrRate || 300
-  );
+  const [bankName, setBankName] = useState(resolvedBankConfig.bankName);
+  const [bankAccountName, setBankAccountName] = useState(resolvedBankConfig.bankAccountName);
+  const [bankAccountNumber, setBankAccountNumber] = useState(resolvedBankConfig.bankAccountNumber);
+  const [bankBranchSwift, setBankBranchSwift] = useState(resolvedBankConfig.bankBranchSwift);
+  const [bankQrImage, setBankQrImage] = useState(resolvedBankConfig.bankQrImage);
+  const [usdToLkrRate, setUsdToLkrRate] = useState<number | ''>(resolvedBankConfig.usdToLkrRate);
   const [liveFxRates, setLiveFxRates] = useState<FxRatesMap>(
-    () => readCachedFxSnapshot(config.usdToLkrRate || masterBankConfig?.usdToLkrRate || 300).rates
+    () => readCachedFxSnapshot(resolvedBankConfig.usdToLkrRate || 300).rates
   );
   const [isFetchingRate, setIsFetchingRate] = useState(false);
+
+  // Sync Bank & QR state from Firebase global config whenever the modal is closed
+  React.useEffect(() => {
+    if (showBankSetupModal) return;
+    const latest = resolveGlobalBankConfig(platformPricing, config);
+    setBankName(latest.bankName);
+    setBankAccountName(latest.bankAccountName);
+    setBankAccountNumber(latest.bankAccountNumber);
+    setBankBranchSwift(latest.bankBranchSwift);
+    setBankQrImage(latest.bankQrImage);
+    setUsdToLkrRate(latest.usdToLkrRate);
+  }, [
+    showBankSetupModal,
+    platformPricing.bankUpdatedAt,
+    platformPricing.bankName,
+    platformPricing.bankAccountName,
+    platformPricing.bankAccountNumber,
+    platformPricing.bankBranchSwift,
+    platformPricing.bankQrImage,
+    platformPricing.usdToLkrRate,
+    config.bankName,
+    config.bankAccountName,
+    config.bankAccountNumber,
+    config.bankBranchSwift,
+    config.bankQrImage,
+    config.usdToLkrRate,
+  ]);
 
   const showNotification = (msg: string) => {
     setToastMsg(msg);
@@ -431,6 +440,7 @@ export const SaasMasterAdminView: React.FC = () => {
 
   const handleSaveBankSettings = (e: React.FormEvent) => {
     e.preventDefault();
+    const bankUpdatedAt = new Date().toISOString();
     const bankData = {
       bankName: bankName.trim(),
       bankAccountName: bankAccountName.trim(),
@@ -440,29 +450,87 @@ export const SaasMasterAdminView: React.FC = () => {
       usdToLkrRate: Number(usdToLkrRate) || 332.64,
     };
 
-    // Save to global key accessible by all tenant workspaces
+    // 1. Save globally to Firebase RTDB via platformPricing so ALL tenants & devices stay in sync permanently
+    updatePlatformPricing(
+      {
+        ...bankData,
+        bankUpdatedAt,
+      },
+      false
+    );
+
+    // 2. Save to global localStorage cache & Master tenant config
     try {
-      localStorage.setItem('apex_master_bank_config_v1', JSON.stringify(bankData));
+      localStorage.setItem(
+        'apex_master_bank_config_v1',
+        JSON.stringify({ ...bankData, bankUpdatedAt })
+      );
     } catch (err) {
-      console.warn('Failed to save master bank config globally:', err);
+      console.warn('Failed to save master bank config locally:', err);
     }
 
     updateConfig(bankData);
     setShowBankSetupModal(false);
-    showNotification('SaaS Payment QR & Bank Transfer Details updated and synced across all tenant workspaces!');
+    showNotification('SaaS Payment QR & Bank Transfer Details saved to Cloud and synced across all tenants!');
   };
 
   const handleQrFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      alert('Selected image exceeds 2MB limit.');
+    if (file.size > 5 * 1024 * 1024) {
+      showNotification('Selected QR image exceeds 5MB limit. Please choose a smaller image.');
       return;
     }
     const reader = new FileReader();
     reader.onload = (event) => {
       const base64 = event.target?.result as string;
-      if (base64) setBankQrImage(base64);
+      if (!base64) return;
+
+      // Optimize large QR images onto a high-contrast white canvas so they stay crisp & lightweight for Cloud + localStorage
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 900;
+          let targetW = img.naturalWidth || 600;
+          let targetH = img.naturalHeight || 600;
+          if (targetW > maxDim || targetH > maxDim) {
+            const scale = Math.min(maxDim / targetW, maxDim / targetH);
+            targetW = Math.round(targetW * scale);
+            targetH = Math.round(targetH * scale);
+          }
+
+          if (base64.length <= 240000 && img.naturalWidth <= maxDim && img.naturalHeight <= maxDim) {
+            setBankQrImage(base64);
+            return;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            setBankQrImage(base64);
+            return;
+          }
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          let out = canvas.toDataURL('image/png');
+          if (out.length > 350000) {
+            out = canvas.toDataURL('image/webp', 0.92);
+          }
+          if (out.length > 350000) {
+            out = canvas.toDataURL('image/jpeg', 0.9);
+          }
+          setBankQrImage(out);
+        } catch {
+          setBankQrImage(base64);
+        }
+      };
+      img.onerror = () => setBankQrImage(base64);
+      img.src = base64;
     };
     reader.readAsDataURL(file);
   };
