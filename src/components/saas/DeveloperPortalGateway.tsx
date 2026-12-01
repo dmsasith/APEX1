@@ -278,149 +278,316 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
           </div>
 
           {/* Card 2: SaaS Multi-Tenant Platform Master Owner Control */}
-          <div className="relative bg-gradient-to-br from-white/90 via-white/80 to-sky-50/75 backdrop-blur-xl border border-white/95 hover:border-sky-300 rounded-[28px] p-6 pt-9 sm:p-8 sm:pt-8 flex flex-col justify-between shadow-[0_24px_60px_-15px_rgba(14,165,233,0.14),0_10px_28px_-10px_rgba(15,23,42,0.07),inset_0_1px_1px_rgba(255,255,255,1)] transition-all group">
-            {/* Top pill bar: Left Platform Badge + Right Registered Tenants & Live Notification Badge */}
-            <div className="absolute -top-3.5 inset-x-5 sm:inset-x-6 flex flex-wrap items-center justify-between gap-2 z-20">
-              <div className="bg-white/95 border border-sky-200 text-sky-800 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-sm flex items-center gap-1.5">
-                <Crown className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                <span>Multi-Tenant Platform Control</span>
-              </div>
-
-              <div className="relative" ref={notifPopoverRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsNotifOpen((prev) => !prev)}
-                  className={`text-[10.5px] font-extrabold px-3 py-1 rounded-full shadow-sm flex items-center gap-1.5 border transition cursor-pointer ${
-                    newRegisteredTenants.length > 0
-                      ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white border-amber-300 ring-2 ring-amber-400/35'
-                      : 'bg-white/95 hover:bg-sky-50 text-slate-800 border-sky-200'
-                  }`}
-                  title="Registered Tenants count & new tenant registration notifications"
-                >
-                  {newRegisteredTenants.length > 0 ? (
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-                    </span>
-                  ) : (
-                    <Bell className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                  )}
-                  <span className="tabular-nums whitespace-nowrap">
-                    Registered Tenants: <strong>{resolvedTenants.length}</strong>
-                  </span>
-                  {newRegisteredTenants.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-white text-rose-600 font-black text-[9.5px] tabular-nums shadow-2xs whitespace-nowrap">
-                      +{newRegisteredTenants.length} NEW
-                    </span>
-                  )}
-                </button>
-
-                {isNotifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 text-left animate-in fade-in zoom-in-95 duration-150">
-                    <div className="px-4 py-3 bg-gradient-to-r from-[#091533] via-[#102554] to-[#091533] text-white flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-black flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-sky-300" />
-                          <span>Registered Tenants ({resolvedTenants.length})</span>
-                        </div>
-                        <div className="text-[10px] text-slate-300">
-                          {newRegisteredTenants.length > 0
-                            ? `${newRegisteredTenants.length} new company signup(s) awaiting review`
-                            : 'All recent registrations reviewed'}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {newRegisteredTenants.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={markAllTenantsSeen}
-                            className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                            title="Mark all notifications as read"
-                          >
-                            <Check className="w-3 h-3" />
-                            <span>Mark Read</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setIsNotifOpen(false)}
-                          className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                      {newRegisteredTenants.length > 0 ? (
-                        newRegisteredTenants.map((t) => (
-                          <div key={t.id} className="px-4 py-2.5 bg-amber-50/70 hover:bg-amber-50 transition">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-extrabold text-xs text-slate-900 truncate">
-                                {t.companyName}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-black uppercase flex items-center gap-1 shrink-0">
-                                <Sparkles className="w-2.5 h-2.5" />
-                                <span>New</span>
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-slate-600 truncate mt-0.5">
-                              {t.contactEmail} {t.country ? `· ${t.country}` : ''}
-                            </div>
-                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                              Registered: {formatDateTime(t.createdAt)}
-                            </div>
-                          </div>
-                        ))
-                      ) : recentClientTenants.length > 0 ? (
-                        recentClientTenants.map((t) => (
-                          <div key={t.id} className="px-4 py-2.5 hover:bg-slate-50 transition">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-xs text-slate-900 truncate">
-                                {t.companyName}
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                                {t.country || 'Client'}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                              {t.contactEmail}
-                            </div>
-                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                              Joined: {formatDateTime(t.createdAt)}
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="px-4 py-6 text-center text-xs text-slate-400">
-                          No client tenants registered yet.
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-2.5 bg-slate-50 border-t border-slate-200">
-                      <button
-                        type="button"
-                        onClick={handleEnterSaasMasterPanel}
-                        className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
-                      >
-                        <span>Open SaaS Master Control ({resolvedTenants.length})</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-sky-300" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+          <div className="relative bg-gradient-to-br from-white/90 via-white/80 to-sky-50/75 backdrop-blur-xl border border-white/95 hover:border-sky-300 rounded-[28px] p-6 sm:p-7 flex flex-col justify-between shadow-[0_24px_60px_-15px_rgba(14,165,233,0.14),0_10px_28px_-10px_rgba(15,23,42,0.07),inset_0_1px_1px_rgba(255,255,255,1)] transition-all group">
+            {/* Top-left platform badge */}
+            <div className="absolute -top-3.5 left-7 bg-white/95 border border-sky-200 text-sky-800 text-[10px] font-black uppercase tracking-wider px-3.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 z-20">
+              <Crown className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              <span>Multi-Tenant Platform Control</span>
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-bold shadow-[0_10px_22px_-6px_rgba(14,165,233,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] group-hover:scale-105 transition-transform">
-                  <Crown className="w-7 h-7" />
+              {/* Header row: Crown + Super Admin Badge on Left, Larger 3D-Bell Frosted Glass Notification Widget on Right */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pt-1">
+                <div className="flex sm:flex-col items-center sm:items-start gap-2.5 shrink-0">
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-bold shadow-[0_10px_22px_-6px_rgba(14,165,233,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] group-hover:scale-105 transition-transform">
+                    <Crown className="w-7 h-7" />
+                  </div>
+                  <span className="text-[11px] font-extrabold text-sky-800 bg-sky-100/80 px-3 py-1 rounded-full border border-sky-200/90 whitespace-nowrap">
+                    {superAdminDisplayLabel}
+                  </span>
                 </div>
-                <span className="text-[11px] font-extrabold text-sky-800 bg-sky-100/80 px-3 py-1 rounded-full border border-sky-200/90">
-                  {superAdminDisplayLabel}
-                </span>
+
+                {/* Featured 3D-Bell Dark Frosted Glass Notification Widget */}
+                <div className="relative sm:-mt-12 sm:-mr-1 w-full sm:w-[258px] shrink-0 z-30" ref={notifPopoverRef}>
+                  {/* Pop-out 3D Golden Bell + Red Alert Sphere */}
+                  <button
+                    type="button"
+                    onClick={() => setIsNotifOpen((prev) => !prev)}
+                    className="w-full text-left relative cursor-pointer group/bell focus:outline-none"
+                    title="Click to inspect Registered Tenants & new registration alerts"
+                  >
+                    <div
+                      className={`absolute -top-5 -left-3 sm:-left-4 z-20 pointer-events-none transition-transform duration-300 group-hover/bell:scale-105 group-hover/bell:-rotate-6 ${
+                        newRegisteredTenants.length > 0 ? 'animate-bounce' : ''
+                      }`}
+                      style={{ animationDuration: '2.6s' }}
+                    >
+                      <svg
+                        viewBox="0 0 110 110"
+                        className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] drop-shadow-[0_12px_18px_rgba(15,23,42,0.45)]"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <radialGradient id="bellGoldGrad" cx="35%" cy="28%" r="72%">
+                            <stop offset="0%" stopColor="#FEF08A" />
+                            <stop offset="40%" stopColor="#FACC15" />
+                            <stop offset="82%" stopColor="#F59E0B" />
+                            <stop offset="100%" stopColor="#D97706" />
+                          </radialGradient>
+                          <linearGradient id="bellRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor="#FDE047" />
+                            <stop offset="55%" stopColor="#F59E0B" />
+                            <stop offset="100%" stopColor="#B45309" />
+                          </linearGradient>
+                          <radialGradient id="bellClapperGrad" cx="35%" cy="30%" r="70%">
+                            <stop offset="0%" stopColor="#FDBA74" />
+                            <stop offset="55%" stopColor="#EA580C" />
+                            <stop offset="100%" stopColor="#9A3412" />
+                          </radialGradient>
+                          <radialGradient id="bellRedBadgeGrad" cx="32%" cy="28%" r="72%">
+                            <stop offset="0%" stopColor="#FCA5A5" />
+                            <stop offset="35%" stopColor="#EF4444" />
+                            <stop offset="85%" stopColor="#DC2626" />
+                            <stop offset="100%" stopColor="#991B1B" />
+                          </radialGradient>
+                        </defs>
+
+                        {/* Top handle ring */}
+                        <circle
+                          cx="46"
+                          cy="17"
+                          r="7.5"
+                          fill="none"
+                          stroke="url(#bellRimGrad)"
+                          strokeWidth="5"
+                        />
+
+                        {/* Clapper sphere underneath */}
+                        <ellipse cx="46" cy="84" rx="11" ry="9.5" fill="url(#bellClapperGrad)" />
+
+                        {/* 3D Bell Dome */}
+                        <path
+                          d="M46 20 C28 20 19 33 18 52 C17.2 63 13 69 9.5 74 C7.5 77 9.5 81 14 81 L78 81 C82.5 81 84.5 77 82.5 74 C79 69 74.8 63 74 52 C73 33 64 20 46 20 Z"
+                          fill="url(#bellGoldGrad)"
+                        />
+
+                        {/* Bottom glossy lip highlight */}
+                        <rect x="10" y="73.5" width="72" height="7.5" rx="3.75" fill="url(#bellRimGrad)" />
+
+                        {/* Glossy specular highlight on upper-left dome */}
+                        <path
+                          d="M27 49 C27 36 33 27 41 25"
+                          fill="none"
+                          stroke="#FEF9C3"
+                          strokeWidth="4.5"
+                          strokeLinecap="round"
+                          opacity="0.85"
+                        />
+                        <circle cx="26" cy="57" r="2.3" fill="#FEF9C3" opacity="0.85" />
+
+                        {/* 3D Red Exclamation Badge */}
+                        <g transform="translate(65, 22)">
+                          <circle cx="15" cy="15" r="15" fill="url(#bellRedBadgeGrad)" />
+                          <circle
+                            cx="15"
+                            cy="15"
+                            r="13.5"
+                            fill="none"
+                            stroke="#FFFFFF"
+                            strokeOpacity="0.35"
+                            strokeWidth="1.2"
+                          />
+                          <ellipse cx="10.5" cy="8.5" rx="4.5" ry="2.2" transform="rotate(-30 10.5 8.5)" fill="#FFFFFF" opacity="0.5" />
+                          {newRegisteredTenants.length > 0 ? (
+                            <text
+                              x="15"
+                              y="20.5"
+                              textAnchor="middle"
+                              fill="#FFFFFF"
+                              fontSize="17"
+                              fontWeight="900"
+                              fontFamily="system-ui, -apple-system, sans-serif"
+                            >
+                              !
+                            </text>
+                          ) : (
+                            <path
+                              d="M9.5 15.5 L13.5 19.5 L21 11.5"
+                              fill="none"
+                              stroke="#FFFFFF"
+                              strokeWidth="3"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          )}
+                        </g>
+                      </svg>
+                    </div>
+
+                    {/* Dark Frosted Glass Container */}
+                    <div
+                      className={`relative rounded-[22px] bg-gradient-to-br from-[#0F172A]/95 via-[#18223A]/95 to-[#090E1A]/95 backdrop-blur-xl border px-3.5 pt-3 pb-3.5 shadow-[0_18px_38px_-10px_rgba(15,23,42,0.5),inset_0_1px_1px_rgba(255,255,255,0.22)] transition-all overflow-hidden ${
+                        newRegisteredTenants.length > 0
+                          ? 'border-amber-300/70 ring-2 ring-amber-400/35'
+                          : 'border-slate-700/80 group-hover/bell:border-sky-400/70'
+                      }`}
+                    >
+                      {/* Subtle Iridescent Glow */}
+                      <div className="pointer-events-none absolute -bottom-8 -right-8 w-28 h-28 rounded-full bg-violet-500/25 blur-2xl" />
+                      <div className="pointer-events-none absolute -top-6 right-8 w-20 h-20 rounded-full bg-lime-400/15 blur-xl" />
+
+                      {/* Top-right Neon Lime Header (clearing the overhanging bell on the left) */}
+                      <div className="pl-12 sm:pl-14 text-right">
+                        <div className="flex items-center justify-end gap-1.5 text-[9.5px] font-black uppercase tracking-wider text-[#E2FF32]">
+                          <span>{newRegisteredTenants.length > 0 ? 'Alert' : 'Live'}</span>
+                          <span className="h-[1.5px] w-7 bg-[#E2FF32]/80 rounded-full" />
+                        </div>
+                        <div className="text-[15px] sm:text-base font-black leading-[1.05] tracking-tight text-[#E2FF32] uppercase mt-0.5 drop-shadow-[0_2px_10px_rgba(226,255,50,0.25)]">
+                          {newRegisteredTenants.length > 0 ? (
+                            <>
+                              +{newRegisteredTenants.length} NEW
+                              <br />
+                              TENANT{newRegisteredTenants.length > 1 ? 'S' : ''}!
+                            </>
+                          ) : (
+                            <>
+                              TENANT
+                              <br />
+                              STATUS
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Inner Frosted Sub-panel with Purple Pill Capsules */}
+                      <div className="mt-2.5 rounded-2xl bg-white/[0.08] border border-white/15 p-2 space-y-1.5">
+                        <div className="text-[10px] font-extrabold text-[#E2FF32] text-center tracking-wide">
+                          Tenant Registry Summary
+                        </div>
+
+                        {/* Pill 1: Total Registered Tenants */}
+                        <div className="w-full rounded-full bg-gradient-to-r from-[#5B21B6] via-[#6D28D9] to-[#4F46E5] px-2.5 py-1.5 text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 shadow-sm border border-violet-400/35 tabular-nums">
+                          <Building2 className="w-3.5 h-3.5 text-violet-100 shrink-0" />
+                          <span className="whitespace-nowrap">
+                            Registered | <strong className="text-[#FEF08A]">{resolvedTenants.length}</strong> Tenants
+                          </span>
+                        </div>
+
+                        {/* Pill 2: New Signups / Tap to View */}
+                        <div
+                          className={`w-full rounded-full px-2.5 py-1.5 text-white text-[10.5px] font-extrabold flex items-center justify-center gap-1.5 shadow-sm border tabular-nums ${
+                            newRegisteredTenants.length > 0
+                              ? 'bg-gradient-to-r from-rose-600 via-pink-600 to-violet-600 border-rose-300/50'
+                              : 'bg-gradient-to-r from-[#4338CA] to-[#6D28D9] border-indigo-400/30'
+                          }`}
+                        >
+                          {newRegisteredTenants.length > 0 ? (
+                            <>
+                              <span className="relative flex h-2 w-2 shrink-0">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FEF08A] opacity-85" />
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FEF08A]" />
+                              </span>
+                              <span className="truncate">
+                                +{newRegisteredTenants.length} New Signup · Tap to View
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Bell className="w-3 h-3 text-indigo-100 shrink-0" />
+                              <span className="truncate">All Caught Up · Tap History</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+
+                  {isNotifOpen && (
+                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 text-left animate-in fade-in zoom-in-95 duration-150">
+                      <div className="px-4 py-3 bg-gradient-to-r from-[#091533] via-[#102554] to-[#091533] text-white flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-black flex items-center gap-1.5">
+                            <Building2 className="w-3.5 h-3.5 text-sky-300" />
+                            <span>Registered Tenants ({resolvedTenants.length})</span>
+                          </div>
+                          <div className="text-[10px] text-slate-300">
+                            {newRegisteredTenants.length > 0
+                              ? `${newRegisteredTenants.length} new company signup(s) awaiting review`
+                              : 'All recent registrations reviewed'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {newRegisteredTenants.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={markAllTenantsSeen}
+                              className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                              title="Mark all notifications as read"
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>Mark Read</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setIsNotifOpen(false)}
+                            className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                        {newRegisteredTenants.length > 0 ? (
+                          newRegisteredTenants.map((t) => (
+                            <div key={t.id} className="px-4 py-2.5 bg-amber-50/70 hover:bg-amber-50 transition">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-extrabold text-xs text-slate-900 truncate">
+                                  {t.companyName}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-black uppercase flex items-center gap-1 shrink-0">
+                                  <Sparkles className="w-2.5 h-2.5" />
+                                  <span>New</span>
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                                {t.contactEmail} {t.country ? `· ${t.country}` : ''}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                Registered: {formatDateTime(t.createdAt)}
+                              </div>
+                            </div>
+                          ))
+                        ) : recentClientTenants.length > 0 ? (
+                          recentClientTenants.map((t) => (
+                            <div key={t.id} className="px-4 py-2.5 hover:bg-slate-50 transition">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-xs text-slate-900 truncate">
+                                  {t.companyName}
+                                </span>
+                                <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                                  {t.country || 'Client'}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                {t.contactEmail}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                Joined: {formatDateTime(t.createdAt)}
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="px-4 py-6 text-center text-xs text-slate-400">
+                            No client tenants registered yet.
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="p-2.5 bg-slate-50 border-t border-slate-200">
+                        <button
+                          type="button"
+                          onClick={handleEnterSaasMasterPanel}
+                          className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
+                        >
+                          <span>Open SaaS Master Control ({resolvedTenants.length})</span>
+                          <ChevronRight className="w-3.5 h-3.5 text-sky-300" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
