@@ -1014,7 +1014,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
     activeLandingTab === 'privacy' || activeLandingTab === 'refund' || activeLandingTab === 'terms';
 
   return (
-    <div className="min-h-screen construction-blueprint-canvas text-white flex flex-col font-sans selection:bg-amber-400 selection:text-[#071026] overflow-x-hidden relative">
+    <div className="min-h-screen construction-blueprint-canvas landing-clean-headings text-white flex flex-col font-sans selection:bg-amber-400 selection:text-[#071026] overflow-x-hidden relative">
       {/* Crisp Luminous Sapphire & Soft Gold Glass Refraction Glows (Zero Dusty Haze) */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 no-print">
         <div className="absolute -top-32 -left-24 w-[560px] h-[560px] rounded-full bg-gradient-to-br from-sky-400/16 via-blue-500/8 to-transparent blur-[130px]" />
@@ -1222,7 +1222,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 </div>
 
                 {/* High-Impact Display Headline */}
-                <h1 className="relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance">
+                <h1 className="landing-hero-h1 relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance">
                   Complete Inventory Control Across All Your{' '}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
                     Warehouses, Project Sites & Field Teams
@@ -1462,7 +1462,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <div className="w-16 h-16 rounded-2xl bg-white/[0.08] border border-amber-300/30 text-amber-300 flex items-center justify-center mb-3 shadow-lg">
                             <Video className="w-8 h-8" />
                           </div>
-                          <h3 className="text-base sm:text-lg font-extrabold text-white">
+                          <h3 className="text-base sm:text-lg font-semibold text-white">
                             {activeVideoTab?.tabName} Video Coming Soon
                           </h3>
                           <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-md leading-relaxed">
@@ -1590,7 +1590,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <AlertTriangle className="w-4 h-4 text-amber-400" />
                   <span>Sound Familiar? · Operational Challenges We Solve</span>
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight text-balance">
+                <h2 className="text-2xl sm:text-4xl font-bold text-white text-balance">
                   Why Contractors Switch From Paper &amp; Excel to{' '}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
                     ApexStox
@@ -1619,7 +1619,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <div className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300 mb-0.5">
                             Daily Contractor Headache
                           </div>
-                          <h3 className="text-sm sm:text-base font-black text-white leading-snug">
+                          <h3 className="text-sm sm:text-base font-semibold text-white leading-snug">
                             {item.painTitle}
                           </h3>
                           <p className="text-xs text-slate-300 mt-1 leading-relaxed">
@@ -1659,7 +1659,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <Building2 className="w-4 h-4 text-amber-600" />
                   <span>Built for 11 Utility, Infrastructure &amp; Finishing Contracting Trades</span>
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-black text-[#081024] tracking-tight text-balance">
+                <h2 className="text-2xl sm:text-4xl font-bold text-[#081024] text-balance">
                   See How ApexStox Fits Your Exact Field Workflow
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-2.5 font-semibold">
@@ -1719,7 +1719,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                         </div>
 
                         <h3
-                          className={`text-[15px] font-black tracking-tight leading-snug ${
+                          className={`text-[15px] font-bold leading-snug ${
                             isSelected ? 'text-white' : 'text-[#081024]'
                           }`}
                         >
@@ -1800,7 +1800,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <div className="text-[10.5px] font-extrabold text-amber-700">
                             {trade.num} · {trade.category}
                           </div>
-                          <h4 className="text-xs sm:text-[13px] font-extrabold text-[#081024] leading-snug mt-0.5">
+                          <h4 className="text-xs sm:text-[13px] font-semibold text-[#081024] leading-snug mt-0.5">
                             {trade.title}
                           </h4>
                           <p className="text-[11px] font-semibold text-slate-600 mt-1 leading-snug">
@@ -1825,7 +1825,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <div className="text-xs font-extrabold text-amber-300 tracking-wide mb-2">
                   End-to-End Site & Warehouse Capabilities
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight text-balance">
+                <h2 className="text-2xl sm:text-4xl font-bold text-white text-balance">
                   How Apex Stock Controls Your Daily Site Operations
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300 mt-2 font-medium">
@@ -1868,7 +1868,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                         </span>
                         <span className="text-xs font-mono text-slate-400 tabular-nums">0{idx + 1}/04</span>
                       </div>
-                      <h4 className="font-extrabold text-sm text-white mt-2">{item.title}</h4>
+                      <h4 className="font-semibold text-sm text-white mt-2">{item.title}</h4>
                       <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{item.desc}</p>
                     </div>
                   </div>
@@ -1881,7 +1881,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] flex items-center justify-center mb-4 shadow-md shadow-amber-500/20">
                     <Gift className="w-5 h-5" />
                   </div>
-                  <h3 className="font-extrabold text-base text-white">
+                  <h3 className="font-semibold text-base text-white leading-snug">
                     5-Stage Client FOC Reconciliation & &ldquo;ALL AREAS&rdquo; Support
                   </h3>
                   <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
@@ -1893,7 +1893,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-sky-400/35 text-sky-300 flex items-center justify-center mb-4">
                     <FolderKanban className="w-5 h-5" />
                   </div>
-                  <h3 className="font-extrabold text-base text-white">
+                  <h3 className="font-semibold text-base text-white leading-snug">
                     Main Project &rarr; New Connections &amp; Section FOC
                   </h3>
                   <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
@@ -1905,7 +1905,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] flex items-center justify-center mb-4 shadow-md shadow-amber-500/20">
                     <Truck className="w-5 h-5" />
                   </div>
-                  <h3 className="font-extrabold text-base text-white">
+                  <h3 className="font-semibold text-base text-white leading-snug">
                     Materials + Heavy Machinery Fleet Control
                   </h3>
                   <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
@@ -1917,7 +1917,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-amber-400/35 text-amber-300 flex items-center justify-center mb-4">
                     <Send className="w-5 h-5" />
                   </div>
-                  <h3 className="font-extrabold text-base text-white">
+                  <h3 className="font-semibold text-base text-white leading-snug">
                     3-Tier Sub-Site Dispatch, Requisitions &amp; Upstream Returns
                   </h3>
                   <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
@@ -1929,7 +1929,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] flex items-center justify-center mb-4 shadow-md shadow-amber-500/20">
                     <Users2 className="w-5 h-5" />
                   </div>
-                  <h3 className="font-extrabold text-base text-white">
+                  <h3 className="font-semibold text-base text-white leading-snug">
                     Field Team In-Hand Custody & Return Notes
                   </h3>
                   <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
@@ -1941,7 +1941,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-sky-400/35 text-sky-300 flex items-center justify-center mb-4">
                     <FileSpreadsheet className="w-5 h-5" />
                   </div>
-                  <h3 className="font-extrabold text-base text-white">
+                  <h3 className="font-semibold text-base text-white leading-snug">
                     Excel Bulk Import, JSON Backup & Printable PDFs
                   </h3>
                   <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
@@ -1957,7 +1957,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     <BookOpen className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-sm sm:text-base font-black text-[#071026]">
+                    <h4 className="text-sm sm:text-base font-bold text-[#071026]">
                       Want to see step-by-step how every module works in practice?
                     </h4>
                     <p className="text-xs text-[#071026]/85 font-semibold mt-0.5">
@@ -1991,7 +1991,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                       <Database className="w-4 h-4" />
                       <span>Enterprise Multi-Tenancy & Data Security</span>
                     </div>
-                    <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight text-balance">
+                    <h2 className="text-2xl sm:text-4xl font-bold text-white leading-tight text-balance">
                       100% Isolated Cloud Workspace for Every Registered Company
                     </h2>
                     <p className="text-slate-300 text-xs sm:text-sm mt-3.5 leading-relaxed">
@@ -2004,7 +2004,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <CheckCheck className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs sm:text-sm font-bold text-white">Zero Cross-Tenant Data Leakage</h4>
+                          <h4 className="text-xs sm:text-sm font-semibold text-white">Zero Cross-Tenant Data Leakage</h4>
                           <p className="text-[11px] sm:text-xs text-slate-300">
                             Strict tenantId isolation guarantees Company A can never see or modify Company B records.
                           </p>
@@ -2016,7 +2016,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <CheckCheck className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs sm:text-sm font-bold text-white">3-Tier Regional &amp; Sub-Site Branch Locks</h4>
+                          <h4 className="text-xs sm:text-sm font-semibold text-white">3-Tier Regional &amp; Sub-Site Branch Locks</h4>
                           <p className="text-[11px] sm:text-xs text-slate-300">
                             Supervisors stay locked to their assigned Regional or Sub-Site branch, while Parent Regional Admins can dispatch to and approve requests from their own nested Sub-Sites.
                           </p>
@@ -2028,7 +2028,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <CheckCheck className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs sm:text-sm font-bold text-white">First-Name Super Admin Accountability &amp; 1-Click Backups</h4>
+                          <h4 className="text-xs sm:text-sm font-semibold text-white">First-Name Super Admin Accountability &amp; 1-Click Backups</h4>
                           <p className="text-[11px] sm:text-xs text-slate-300">
                             Enforces mandatory Super Admin Full Name + First-Name login checks (&ldquo;as Super Admin&rdquo; audit stamps), Admin-password deletion gates, and instant JSON offline backups.
                           </p>
@@ -2096,7 +2096,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <div className="text-xs font-extrabold text-amber-700 tracking-wide mb-2">
                   Clear & Transparent Enterprise Pricing
                 </div>
-                <h2 className="text-2xl sm:text-5xl font-black text-[#081024] tracking-tight text-balance">
+                <h2 className="text-2xl sm:text-5xl font-bold text-[#081024] text-balance">
                   Choose the Plan That Fits Your Operations
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-2.5 sm:mt-3 max-w-xl mx-auto font-semibold">
@@ -2154,7 +2154,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <div className="landing-glass-card-light hover:bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-8 flex flex-col relative transition-all duration-200">
                   <div className="mb-5 sm:mb-6">
                     <div className="text-xs font-bold text-slate-500">Risk-Free Evaluation</div>
-                    <h3 className="text-xl sm:text-2xl font-black text-[#081024] mt-1.5 sm:mt-2">
+                    <h3 className="text-xl sm:text-2xl font-bold text-[#081024] mt-1.5 sm:mt-2">
                       {pricingMetrics.trialDays}-Day Free Trial
                     </h3>
                     <p className="text-xs text-slate-600 mt-2 leading-relaxed font-medium">
@@ -2215,7 +2215,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <div className="landing-glass-card-light hover:bg-white border-2 border-[#081024]/20 rounded-2xl sm:rounded-3xl p-5 sm:p-8 flex flex-col relative transition-all duration-200 shadow-[0_20px_48px_-14px_rgba(8,16,36,0.16)]">
                   <div className="mb-5 sm:mb-6">
                     <div className="text-xs font-extrabold text-sky-700">Standard Monthly Plan</div>
-                    <h3 className="text-xl sm:text-2xl font-black text-[#081024] mt-1.5 sm:mt-2">Pro Monthly</h3>
+                    <h3 className="text-xl sm:text-2xl font-bold text-[#081024] mt-1.5 sm:mt-2">Pro Monthly</h3>
                     <p className="text-xs text-slate-600 mt-2 leading-relaxed font-medium">
                       Ideal for growing contractors requiring monthly flexibility and continuous multi-site control.
                     </p>
@@ -2285,7 +2285,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           Save {pricingMetrics.annualSavingsPercent}%
                         </span>
                       </div>
-                      <h3 className="text-2xl sm:text-3xl font-black text-white mt-1.5 sm:mt-2 tracking-tight">
+                      <h3 className="text-2xl sm:text-3xl font-bold text-white mt-1.5 sm:mt-2">
                         Pro Annual
                       </h3>
                       <p className="text-xs text-slate-300 mt-2 leading-relaxed">
@@ -2358,7 +2358,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     <div className="text-[11px] font-black uppercase tracking-wider text-amber-300">
                       How ApexStox Works in 3 Simple Steps
                     </div>
-                    <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight mt-0.5">
+                    <h3 className="text-lg sm:text-2xl font-bold text-white mt-0.5">
                       From Central Store Setup to ISO 9001:2015 Site Reconciliation
                     </h3>
                   </div>
@@ -2381,7 +2381,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                         </span>
                         <Building2 className="w-4 h-4 text-sky-300 shrink-0" />
                       </div>
-                      <h4 className="text-sm sm:text-base font-black text-white leading-snug">
+                      <h4 className="text-sm sm:text-base font-semibold text-white leading-snug">
                         Central Store + 2-Tier or 3-Tier Sites
                       </h4>
                       <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
@@ -2397,15 +2397,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between relative">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="inline-flex items-center gap-2 text-xs font-black text-amber-300">
-                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-black flex items-center justify-center shadow-sm">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-amber-300">
+                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-bold flex items-center justify-center shadow-sm">
                             02
                           </span>
                           <span>Issue &amp; Daily Usage</span>
                         </span>
                         <ClipboardCheck className="w-4 h-4 text-emerald-300 shrink-0" />
                       </div>
-                      <h4 className="text-sm sm:text-base font-black text-white leading-snug">
+                      <h4 className="text-sm sm:text-base font-semibold text-white leading-snug">
                         Issue Stock &amp; Log Daily Progress
                       </h4>
                       <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
@@ -2421,8 +2421,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="inline-flex items-center gap-2 text-xs font-black text-amber-300">
-                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-black flex items-center justify-center shadow-sm">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-amber-300">
+                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-bold flex items-center justify-center shadow-sm">
                             03
                           </span>
                           <span>Returns &amp; ISO Reports</span>
@@ -2432,7 +2432,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           <Printer className="w-4 h-4" />
                         </div>
                       </div>
-                      <h4 className="text-sm sm:text-base font-black text-white leading-snug">
+                      <h4 className="text-sm sm:text-base font-semibold text-white leading-snug">
                         Upstream Returns &amp; ISO 9001:2015 PDFs
                       </h4>
                       <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
@@ -2456,7 +2456,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     <Crown className="w-4 h-4 text-amber-400 fill-amber-400" />
                     <span>Spreadsheets / Manual Tracking &amp; Global Apps vs. ApexStox ({comparisonRows.length} Capabilities)</span>
                   </div>
-                  <h3 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-[1.12] text-balance">
+                  <h3 className="text-3xl sm:text-5xl font-bold text-white leading-[1.12] text-balance">
                     Why Pay{' '}
                     <span className="text-rose-400 line-through decoration-rose-400/80 decoration-[3px] font-mono tabular-nums">
                       $150–$400+/mo
@@ -2599,7 +2599,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 {/* Interactive Category Filter Buttons for the Feature Matrix */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 mb-5 pb-4 border-b border-white/15">
                   <div className="text-left">
-                    <h4 className="text-base sm:text-lg font-black text-white">
+                    <h4 className="text-base sm:text-lg font-bold text-white">
                       Spreadsheets / Manual Tracking vs. ApexStox &amp; Global Apps ({comparisonRows.length} Capabilities)
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-200 mt-0.5">
@@ -2746,7 +2746,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                                   </>
                                 )}
                               </div>
-                              <div className="font-extrabold text-white text-sm sm:text-[15px] leading-snug">
+                              <div className="landing-heading-font font-semibold text-white text-sm sm:text-[15px] leading-snug">
                                 {row.feature}
                               </div>
                               <div className="text-xs sm:text-[13px] text-slate-200/90 mt-1.5 leading-relaxed">
@@ -2811,7 +2811,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     <div className="text-xs sm:text-sm font-extrabold text-amber-300 mb-1.5">
                       Thoughtful Field-Engineered Details You Won&apos;t Find Anywhere Else
                     </div>
-                    <h4 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                    <h4 className="text-xl sm:text-2xl font-bold text-white">
                       12 Small-Yet-Special Features Built for Real Daily Site Challenges
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-200 mt-1.5">
@@ -2825,15 +2825,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                         key={mf.title}
                         className="rounded-xl bg-white/[0.05] border border-white/14 p-4 text-left hover:border-amber-400/50 hover:bg-white/[0.08] transition"
                       >
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span className="text-xs font-mono font-black text-amber-400 tabular-nums">
+                        <div className="flex items-start gap-2.5 mb-1.5">
+                          <span className="text-xs font-mono font-semibold text-amber-400 tabular-nums shrink-0 mt-0.5">
                             {String(i + 1).padStart(2, '0')}.
                           </span>
-                          <h5 className="text-sm font-extrabold text-white leading-snug">
+                          <h5 className="text-sm font-semibold text-white leading-snug">
                             {mf.title}
                           </h5>
                         </div>
-                        <p className="text-xs sm:text-[13px] text-slate-200/90 leading-relaxed">
+                        <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
                           {mf.desc}
                         </p>
                       </div>
@@ -2844,7 +2844,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 {/* Bottom Decision Banner inside Comparison */}
                 <div className="mt-8 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300 text-[#071026] p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
                   <div className="text-center md:text-left">
-                    <div className="text-base sm:text-xl font-black text-[#071026]">
+                    <div className="landing-heading-font text-base sm:text-xl font-bold text-[#071026]">
                       Get Every Single Feature Above for $0 Today ({pricingMetrics.trialDays}-Day Unrestricted Free Trial)
                     </div>
                     <div className="text-xs sm:text-sm font-bold text-[#071026]/90 mt-1">
@@ -2905,7 +2905,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <div className="text-xs font-extrabold text-amber-300 tracking-wide mb-2">
                   Frequently Asked Questions
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+                <h2 className="text-2xl sm:text-4xl font-bold text-white">
                   Everything You Need to Know
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300 mt-2 font-medium">
@@ -2921,7 +2921,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   >
                     <button
                       onClick={() => setActiveFaq(activeFaq === idx ? null : idx)}
-                      className="w-full px-4 sm:px-6 py-3.5 sm:py-4 text-left font-extrabold text-xs sm:text-sm text-white flex justify-between items-center gap-3 sm:gap-4 cursor-pointer hover:text-amber-300 transition"
+                      className="landing-heading-font w-full px-4 sm:px-6 py-3.5 sm:py-4 text-left font-semibold text-xs sm:text-sm text-white flex justify-between items-center gap-3 sm:gap-4 cursor-pointer hover:text-amber-300 transition"
                     >
                       <span className="leading-snug">{faq.q}</span>
                       <div className="w-7 h-7 rounded-xl bg-white/[0.08] border border-white/15 flex items-center justify-center shrink-0">
@@ -2943,7 +2943,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
 
               {/* Quick Help Box */}
               <div className="mt-8 sm:mt-10 text-center p-4 sm:p-6 landing-glass-card rounded-2xl">
-                <h4 className="text-sm font-extrabold text-white mb-1">
+                <h4 className="text-sm font-semibold text-white mb-1">
                   Still have questions or want to read the complete User Guide?
                 </h4>
                 <p className="text-xs text-slate-300 mb-4 font-medium">

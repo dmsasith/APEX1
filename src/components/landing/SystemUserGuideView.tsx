@@ -1818,7 +1818,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
           <div className="print-only border-b-2 border-slate-900 pb-4 mb-6">
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-2xl font-black text-slate-950">
+                <h1 className="text-2xl font-bold text-slate-950">
                   {guideLang === 'si'
                     ? 'APEX STOCK — නිල සිංහල පරිශීලක උපදෙස් සහ විශේෂාංග අත්පොත'
                     : 'APEX STOCK — OFFICIAL SYSTEM USER GUIDE & FEATURE HANDBOOK'}
@@ -1850,7 +1850,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       : 'Complete System Documentation & Client Handbook'}
                   </span>
                 </div>
-                <h1 className="text-2xl sm:text-4xl font-black text-[#081024] tracking-tight leading-tight text-balance">
+                <h1 className="text-2xl sm:text-4xl font-bold text-[#081024] leading-tight text-balance">
                   {guideLang === 'si'
                     ? 'Apex Stock ක්‍රියාත්මක වන ආකාරය: පියවරෙන් පියවර සරල සිංහල උපදෙස් මාලාව'
                     : 'How Apex Stock Works: Step-by-Step User Guide, Document Format Studio & Features'}
@@ -2076,7 +2076,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                           </span>
                           <StageIcon className="w-4 h-4 text-[#081024] shrink-0" />
                         </div>
-                        <h3 className="text-xs sm:text-sm font-black text-[#081024]">{item.title}</h3>
+                        <h3 className="text-xs sm:text-sm font-semibold text-[#081024]">{item.title}</h3>
                         <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed font-medium">
                           {item.desc}
                         </p>
@@ -2184,7 +2184,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                             <span aria-hidden="true" className="text-slate-300">·</span>
                             <span className="text-slate-500">{chapter.categoryLabel}</span>
                           </div>
-                          <h2 className="text-lg sm:text-2xl font-black text-[#081024] mt-1 tracking-tight">
+                          <h2 className="text-lg sm:text-2xl font-bold text-[#081024] mt-1">
                             {chapter.title}
                           </h2>
                           <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium max-w-3xl">
@@ -2201,7 +2201,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                           key={st.stepTitle}
                           className="rounded-2xl bg-white/90 border border-slate-200/80 p-4 shadow-2xs"
                         >
-                          <h3 className="text-xs sm:text-sm font-extrabold text-[#081024]">
+                          <h3 className="text-xs sm:text-sm font-semibold text-[#081024]">
                             {st.stepTitle}
                           </h3>
                           <p className="text-xs text-slate-600 mt-1.5 leading-relaxed font-medium">
@@ -2244,7 +2244,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                       : 'Standard Document Format Reference Guide (PDF / Image Upload)'}
                   </span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black text-[#081024] tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-bold text-[#081024]">
                   {guideLang === 'si'
                     ? 'Company Format Upload කිරීම සහ "This Format Affects To" ක්‍රියාත්මක වන ආකාරය'
                     : 'How Company Document Format Upload & "This Format Affects To" Works'}
@@ -2285,7 +2285,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                         {guideLang === 'si' ? 'PDF / Image Upload කාණ්ඩය' : 'PDF / Image Upload Slot'}
                       </span>
                     </div>
-                    <h3 className="text-sm font-black text-[#081024]">{slot.title}</h3>
+                    <h3 className="text-sm font-semibold text-[#081024]">{slot.title}</h3>
                     <p className="text-[11px] text-slate-600 mt-1 font-medium">
                       {slot.structure}
                     </p>
@@ -2363,7 +2363,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                     : 'Complete Module & Feature Checklist'}
                 </span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-black text-[#081024] tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-bold text-[#081024]">
                 {guideLang === 'si'
                   ? 'සෑම ආයතන ගිණුමකටම ඇතුළත් සියලුම පහසුකම්'
                   : 'Everything Included in Every Workspace'}
@@ -2377,7 +2377,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
               <div className="mt-5 space-y-5">
                 {activeFeatureList.map((sec) => (
                   <div key={sec.group} className="pt-4 first:pt-0 border-t first:border-t-0 border-slate-200/80">
-                    <h3 className="text-xs font-black text-[#081024] mb-2.5">{sec.group}</h3>
+                    <h3 className="text-xs font-semibold text-[#081024] mb-2.5">{sec.group}</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {sec.items.map((item) => (
                         <div key={item} className="flex items-start gap-2 text-xs text-slate-700 font-medium">
@@ -2400,7 +2400,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                     {guideLang === 'si' ? 'නිලධාරී බලතල සහ ආරක්ෂාව' : 'Staff Access Control Guide'}
                   </span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black text-[#081024] tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-bold text-[#081024]">
                   {guideLang === 'si' ? 'නිලධාරී ගිණුම් ක්‍රියාත්මක වන ආකාරය' : 'How Staff Roles Work'}
                 </h2>
                 <p className="text-xs text-slate-600 mt-1 font-medium">

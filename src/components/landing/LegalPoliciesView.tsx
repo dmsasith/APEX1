@@ -117,7 +117,7 @@ export const LegalPoliciesView: React.FC<LegalPoliciesViewProps> = ({
             <div className="text-xs font-extrabold text-amber-300 tracking-wide mb-1">
               Document Contents
             </div>
-            <h2 className="text-base font-black text-white tracking-tight mb-4">
+            <h2 className="text-base font-semibold text-white mb-4">
               {currentDoc.title}
             </h2>
 
@@ -183,7 +183,7 @@ export const LegalPoliciesView: React.FC<LegalPoliciesViewProps> = ({
               <span>Version {currentDoc.version}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black text-[#081024] tracking-tight leading-tight text-balance">
+            <h1 className="text-2xl sm:text-4xl font-bold text-[#081024] leading-tight text-balance">
               {currentDoc.title}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 mt-2.5 leading-relaxed max-w-2xl">
@@ -210,7 +210,7 @@ export const LegalPoliciesView: React.FC<LegalPoliciesViewProps> = ({
                 id={section.id}
                 className="scroll-mt-24 pt-6 first:pt-0 border-t border-slate-200/80 first:border-t-0"
               >
-                <h2 className="text-base sm:text-lg font-extrabold text-[#081024] tracking-tight mb-3 flex items-baseline gap-2.5">
+                <h2 className="text-base sm:text-lg font-semibold text-[#081024] mb-3 flex items-baseline gap-2.5">
                   <span className="font-mono text-sm font-bold text-amber-600 tabular-nums">
                     {section.number}.
                   </span>
