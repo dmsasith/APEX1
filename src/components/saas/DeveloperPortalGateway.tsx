@@ -286,19 +286,19 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
             </div>
 
             <div className="space-y-4">
-              {/* Header row: Crown + Super Admin Badge on Left, Larger 3D-Bell Frosted Glass Notification Widget on Right */}
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pt-1">
-                <div className="flex sm:flex-col items-center sm:items-start gap-2.5 shrink-0">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-bold shadow-[0_10px_22px_-6px_rgba(14,165,233,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] group-hover:scale-105 transition-transform">
-                    <Crown className="w-7 h-7" />
+              {/* Header row: Crown + Super Admin Badge on Left, Compact 3D-Bell Frosted Glass Notification Widget on Right */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pt-2">
+                <div className="flex sm:flex-col items-center sm:items-start gap-2.5 shrink-0 pt-1">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-bold shadow-[0_10px_22px_-6px_rgba(14,165,233,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] group-hover:scale-105 transition-transform">
+                    <Crown className="w-6 h-6" />
                   </div>
-                  <span className="text-[11px] font-extrabold text-sky-800 bg-sky-100/80 px-3 py-1 rounded-full border border-sky-200/90 whitespace-nowrap">
+                  <span className="text-[10.5px] font-extrabold text-sky-800 bg-sky-100/80 px-2.5 py-1 rounded-full border border-sky-200/90 whitespace-nowrap">
                     {superAdminDisplayLabel}
                   </span>
                 </div>
 
-                {/* Featured 3D-Bell Dark Frosted Glass Notification Widget */}
-                <div className="relative sm:-mt-12 sm:-mr-1 w-full sm:w-[258px] shrink-0 z-30" ref={notifPopoverRef}>
+                {/* Compact Featured 3D-Bell Dark Frosted Glass Notification Widget */}
+                <div className="relative mt-2 sm:mt-0 w-full sm:w-[214px] shrink-0 z-10" ref={notifPopoverRef}>
                   {/* Pop-out 3D Golden Bell + Red Alert Sphere */}
                   <button
                     type="button"
@@ -307,14 +307,14 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
                     title="Click to inspect Registered Tenants & new registration alerts"
                   >
                     <div
-                      className={`absolute -top-5 -left-3 sm:-left-4 z-20 pointer-events-none transition-transform duration-300 group-hover/bell:scale-105 group-hover/bell:-rotate-6 ${
+                      className={`absolute -top-3.5 -left-2.5 sm:-left-3 z-20 pointer-events-none transition-transform duration-300 group-hover/bell:scale-105 group-hover/bell:-rotate-6 ${
                         newRegisteredTenants.length > 0 ? 'animate-bounce' : ''
                       }`}
                       style={{ animationDuration: '2.6s' }}
                     >
                       <svg
                         viewBox="0 0 110 110"
-                        className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] drop-shadow-[0_12px_18px_rgba(15,23,42,0.45)]"
+                        className="w-[54px] h-[54px] sm:w-[58px] sm:h-[58px] drop-shadow-[0_10px_14px_rgba(15,23,42,0.4)]"
                         aria-hidden="true"
                       >
                         <defs>
@@ -416,23 +416,23 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
 
                     {/* Dark Frosted Glass Container */}
                     <div
-                      className={`relative rounded-[22px] bg-gradient-to-br from-[#0F172A]/95 via-[#18223A]/95 to-[#090E1A]/95 backdrop-blur-xl border px-3.5 pt-3 pb-3.5 shadow-[0_18px_38px_-10px_rgba(15,23,42,0.5),inset_0_1px_1px_rgba(255,255,255,0.22)] transition-all overflow-hidden ${
+                      className={`relative rounded-[18px] bg-gradient-to-br from-[#0F172A]/95 via-[#18223A]/95 to-[#090E1A]/95 backdrop-blur-xl border px-2.5 pt-2.5 pb-2.5 shadow-[0_14px_30px_-8px_rgba(15,23,42,0.45),inset_0_1px_1px_rgba(255,255,255,0.22)] transition-all overflow-hidden ${
                         newRegisteredTenants.length > 0
                           ? 'border-amber-300/70 ring-2 ring-amber-400/35'
                           : 'border-slate-700/80 group-hover/bell:border-sky-400/70'
                       }`}
                     >
                       {/* Subtle Iridescent Glow */}
-                      <div className="pointer-events-none absolute -bottom-8 -right-8 w-28 h-28 rounded-full bg-violet-500/25 blur-2xl" />
-                      <div className="pointer-events-none absolute -top-6 right-8 w-20 h-20 rounded-full bg-lime-400/15 blur-xl" />
+                      <div className="pointer-events-none absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-violet-500/25 blur-2xl" />
+                      <div className="pointer-events-none absolute -top-6 right-6 w-16 h-16 rounded-full bg-lime-400/15 blur-xl" />
 
                       {/* Top-right Neon Lime Header (clearing the overhanging bell on the left) */}
-                      <div className="pl-12 sm:pl-14 text-right">
-                        <div className="flex items-center justify-end gap-1.5 text-[9.5px] font-black uppercase tracking-wider text-[#E2FF32]">
+                      <div className="pl-10 text-right">
+                        <div className="flex items-center justify-end gap-1.5 text-[8.5px] font-black uppercase tracking-wider text-[#E2FF32]">
                           <span>{newRegisteredTenants.length > 0 ? 'Alert' : 'Live'}</span>
-                          <span className="h-[1.5px] w-7 bg-[#E2FF32]/80 rounded-full" />
+                          <span className="h-[1.5px] w-5 bg-[#E2FF32]/80 rounded-full" />
                         </div>
-                        <div className="text-[15px] sm:text-base font-black leading-[1.05] tracking-tight text-[#E2FF32] uppercase mt-0.5 drop-shadow-[0_2px_10px_rgba(226,255,50,0.25)]">
+                        <div className="text-[13px] font-black leading-[1.05] tracking-tight text-[#E2FF32] uppercase mt-0.5 drop-shadow-[0_2px_10px_rgba(226,255,50,0.25)]">
                           {newRegisteredTenants.length > 0 ? (
                             <>
                               +{newRegisteredTenants.length} NEW
@@ -450,14 +450,14 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
                       </div>
 
                       {/* Inner Frosted Sub-panel with Purple Pill Capsules */}
-                      <div className="mt-2.5 rounded-2xl bg-white/[0.08] border border-white/15 p-2 space-y-1.5">
-                        <div className="text-[10px] font-extrabold text-[#E2FF32] text-center tracking-wide">
+                      <div className="mt-2 rounded-xl bg-white/[0.08] border border-white/15 p-1.5 space-y-1">
+                        <div className="text-[9px] font-extrabold text-[#E2FF32] text-center tracking-wide">
                           Tenant Registry Summary
                         </div>
 
                         {/* Pill 1: Total Registered Tenants */}
-                        <div className="w-full rounded-full bg-gradient-to-r from-[#5B21B6] via-[#6D28D9] to-[#4F46E5] px-2.5 py-1.5 text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 shadow-sm border border-violet-400/35 tabular-nums">
-                          <Building2 className="w-3.5 h-3.5 text-violet-100 shrink-0" />
+                        <div className="w-full rounded-full bg-gradient-to-r from-[#5B21B6] via-[#6D28D9] to-[#4F46E5] px-2 py-1 text-white text-[10px] font-extrabold flex items-center justify-center gap-1 shadow-sm border border-violet-400/35 tabular-nums">
+                          <Building2 className="w-3 h-3 text-violet-100 shrink-0" />
                           <span className="whitespace-nowrap">
                             Registered | <strong className="text-[#FEF08A]">{resolvedTenants.length}</strong> Tenants
                           </span>
@@ -465,7 +465,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
 
                         {/* Pill 2: New Signups / Tap to View */}
                         <div
-                          className={`w-full rounded-full px-2.5 py-1.5 text-white text-[10.5px] font-extrabold flex items-center justify-center gap-1.5 shadow-sm border tabular-nums ${
+                          className={`w-full rounded-full px-2 py-1 text-white text-[9.5px] font-extrabold flex items-center justify-center gap-1 shadow-sm border tabular-nums ${
                             newRegisteredTenants.length > 0
                               ? 'bg-gradient-to-r from-rose-600 via-pink-600 to-violet-600 border-rose-300/50'
                               : 'bg-gradient-to-r from-[#4338CA] to-[#6D28D9] border-indigo-400/30'
@@ -473,18 +473,18 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
                         >
                           {newRegisteredTenants.length > 0 ? (
                             <>
-                              <span className="relative flex h-2 w-2 shrink-0">
+                              <span className="relative flex h-1.5 w-1.5 shrink-0">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FEF08A] opacity-85" />
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FEF08A]" />
+                                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#FEF08A]" />
                               </span>
                               <span className="truncate">
-                                +{newRegisteredTenants.length} New Signup · Tap to View
+                                +{newRegisteredTenants.length} New Signup · View
                               </span>
                             </>
                           ) : (
                             <>
-                              <Bell className="w-3 h-3 text-indigo-100 shrink-0" />
-                              <span className="truncate">All Caught Up · Tap History</span>
+                              <Bell className="w-2.5 h-2.5 text-indigo-100 shrink-0" />
+                              <span className="truncate">All Caught Up · History</span>
                             </>
                           )}
                         </div>
