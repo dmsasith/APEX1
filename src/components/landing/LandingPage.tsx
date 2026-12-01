@@ -59,6 +59,13 @@ import {
 import { CurrencyRateSelector } from '../subscription/CurrencyRateSelector';
 import { SplitActionButton } from '../common/SplitActionButton';
 import {
+  ExcelManualBrandMark,
+  SortlyBrandMark,
+  ZohoInventoryBrandMark,
+  InFlowCin7BrandMark,
+  LegacyErpBrandMark,
+} from './CompetitorBrandMarks';
+import {
   type FxRatesMap,
   convertUsdToCurrency,
   fetchLiveMultiCurrencyRates,
@@ -2449,15 +2456,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     <Crown className="w-4 h-4 text-amber-400 fill-amber-400" />
                     <span>Spreadsheets / Manual Tracking &amp; Global Apps vs. ApexStox ({comparisonRows.length} Capabilities)</span>
                   </div>
-                  <h3 className="text-2xl sm:text-4xl lg:text-[42px] font-black text-white tracking-tight leading-tight text-balance">
-                    Spreadsheets &amp; Generic Retail Apps Can&apos;t Stop Field Stock Loss—<span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">ApexStox Does</span>
+                  <h3 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-[1.12] text-balance">
+                    Why Pay{' '}
+                    <span className="text-rose-400 line-through decoration-rose-400/80 decoration-[3px] font-mono tabular-nums">
+                      $150–$400+/mo
+                    </span>{' '}
+                    When{' '}
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
+                      ApexStox Is Only{' '}
+                      <span className="font-mono tabular-nums">${pricingMetrics.monthlyPriceFormatted}/mo</span>
+                    </span>
+                    ?
                   </h3>
-                  <p className="text-sm sm:text-base text-slate-200 mt-3.5 leading-relaxed max-w-3xl mx-auto font-medium">
-                    Whether you are struggling with <strong className="text-white">Excel sheets, WhatsApp &amp; paper slips</strong> or paying <span className="text-rose-300 font-bold">$150–$400+/mo</span> for retail apps like <strong className="text-white">Sortly, Zoho, inFlow, or Cin7</strong>, none give you 2-tier/3-tier site flexibility, Installed vs. Wastage/Offcut tracking, Client FOC reconciliation, upstream returns, or ISO 9001:2015 A4/PDF vouchers across all 11 contracting trades.{' '}
-                    <strong className="text-amber-300">
-                      ApexStox includes {pricingMetrics.includedSiteBranches} Sites + HQ (+${pricingMetrics.extraSiteMonthlyPriceClean}/mo extra site) and Unlimited Users/Teams for ${pricingMetrics.monthlyPriceFormatted}/mo (${pricingMetrics.annualPriceClean}/year).
-                    </strong>
+                  <p className="text-sm sm:text-base text-slate-200 mt-4 leading-relaxed max-w-3xl mx-auto font-medium">
+                    Spreadsheets, WhatsApp &amp; paper slips leak field stock—and retail apps like{' '}
+                    <strong className="text-white">Sortly, Zoho, inFlow, or Cin7</strong> lock out 2-tier/3-tier sites, Installed vs. Wastage tracking, Client FOC pools, upstream returns &amp; ISO 9001:2015 A4/PDF vouchers across all 11 contracting trades.
                   </p>
+                  <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl bg-amber-400/15 border border-amber-400/40 px-4 sm:px-6 py-2.5 text-xs sm:text-base font-extrabold text-amber-300 shadow-sm">
+                    <span>
+                      ApexStox VIP: <span className="text-white font-mono tabular-nums">${pricingMetrics.monthlyPriceFormatted}/mo</span>{' '}
+                      <span className="text-amber-200 font-mono tabular-nums">(${pricingMetrics.annualPriceClean}/yr)</span>
+                    </span>
+                    <span className="text-amber-400/60" aria-hidden="true">·</span>
+                    <span>
+                      {pricingMetrics.includedSiteBranches} Sites + HQ{' '}
+                      <span className="text-amber-200 font-semibold">(+${pricingMetrics.extraSiteMonthlyPriceClean}/mo extra site)</span>
+                    </span>
+                    <span className="text-amber-400/60" aria-hidden="true">·</span>
+                    <span className="text-emerald-300">Unlimited Users &amp; Field Teams</span>
+                  </div>
                 </div>
 
                 {/* Visual Annual Cost Comparison Cards */}
@@ -2487,8 +2514,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="rounded-2xl bg-rose-500/[0.08] border border-rose-400/30 p-4 flex flex-col justify-between">
                     <div>
                       <div className="text-[11px] font-bold text-rose-300">Manual Baseline</div>
-                      <div className="text-base font-extrabold text-white mt-0.5">Excel / Paper &amp; Chat</div>
-                      <div className="text-xl font-black font-mono tabular-nums text-rose-300 mt-2">
+                      <ExcelManualBrandMark />
+                      <div className="text-xl font-black font-mono tabular-nums text-rose-300 mt-2.5 leading-tight">
                         High Hidden Loss
                       </div>
                       <div className="text-[11.5px] text-slate-200 font-medium mt-0.5">(Lost stock &amp; rework hours)</div>
@@ -2504,8 +2531,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="rounded-2xl bg-white/[0.05] border border-white/14 p-4 flex flex-col justify-between">
                     <div>
                       <div className="text-[11px] font-bold text-slate-300">Visual Asset Tracker</div>
-                      <div className="text-base font-extrabold text-white mt-0.5">Sortly (Ultra / Ent.)</div>
-                      <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2">
+                      <SortlyBrandMark />
+                      <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2.5">
                         ~$1,788+<span className="text-xs font-semibold text-slate-300">/yr</span>
                       </div>
                       <div className="text-[11.5px] text-slate-200 font-mono tabular-nums mt-0.5">($149 – $299+ / month)</div>
@@ -2521,8 +2548,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="rounded-2xl bg-white/[0.05] border border-white/14 p-4 flex flex-col justify-between">
                     <div>
                       <div className="text-[11px] font-bold text-slate-300">Retail / E-Commerce App</div>
-                      <div className="text-base font-extrabold text-white mt-0.5">Zoho Inventory</div>
-                      <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2">
+                      <ZohoInventoryBrandMark />
+                      <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2.5">
                         ~$1,548+<span className="text-xs font-semibold text-slate-300">/yr</span>
                       </div>
                       <div className="text-[11.5px] text-slate-200 font-mono tabular-nums mt-0.5">($129 – $249+ / month)</div>
@@ -2538,7 +2565,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="rounded-2xl bg-white/[0.05] border border-white/14 p-4 flex flex-col justify-between">
                     <div>
                       <div className="text-[11px] font-bold text-slate-300">Wholesale Warehouse</div>
-                      <div className="text-base font-extrabold text-white mt-0.5">inFlow / Cin7 Core</div>
+                      <InFlowCin7BrandMark />
                       <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2">
                         ~$2,388+<span className="text-xs font-semibold text-slate-300">/yr</span>
                       </div>
@@ -2555,7 +2582,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div className="rounded-2xl bg-white/[0.05] border border-white/14 p-4 flex flex-col justify-between">
                     <div>
                       <div className="text-[11px] font-bold text-slate-300">Heavy Legacy ERP</div>
-                      <div className="text-base font-extrabold text-white mt-0.5">Procore / SAP / NetSuite</div>
+                      <LegacyErpBrandMark />
                       <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2">
                         $10,000+<span className="text-xs font-semibold text-slate-300">/yr</span>
                       </div>
@@ -2623,17 +2650,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                             <span>ApexStox (${pricingMetrics.monthlyPriceFormatted}/mo)</span>
                           </div>
                         </th>
-                        <th className="py-4 px-4 w-[15%] bg-rose-500/12 text-rose-200 border-r border-white/10">
-                          Spreadsheets / Manual Slips
+                        <th className="py-3.5 px-4 w-[15%] bg-rose-500/12 text-rose-200 border-r border-white/10">
+                          <div className="flex flex-col items-start gap-1">
+                            <ExcelManualBrandMark compact />
+                            <span className="text-[10.5px] font-bold text-rose-200/90">Spreadsheets / Slips</span>
+                          </div>
                         </th>
-                        <th className="py-4 px-4 w-[13%] text-slate-100">
-                          Sortly ($149+/mo)
+                        <th className="py-3.5 px-4 w-[13%] text-slate-100">
+                          <div className="flex flex-col items-start gap-1">
+                            <SortlyBrandMark compact />
+                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($149+/mo)</span>
+                          </div>
                         </th>
-                        <th className="py-4 px-4 w-[13%] text-slate-100">
-                          Zoho Inventory ($99+/mo)
+                        <th className="py-3.5 px-4 w-[13%] text-slate-100">
+                          <div className="flex flex-col items-start gap-1">
+                            <ZohoInventoryBrandMark compact />
+                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($99+/mo)</span>
+                          </div>
                         </th>
-                        <th className="py-4 px-4 w-[13%] text-slate-100">
-                          inFlow / Cin7 ($199+/mo)
+                        <th className="py-3.5 px-4 w-[13%] text-slate-100">
+                          <div className="flex flex-col items-start gap-1">
+                            <InFlowCin7BrandMark compact />
+                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($199+/mo)</span>
+                          </div>
                         </th>
                       </tr>
                     </thead>
@@ -2762,6 +2801,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     </tbody>
                   </table>
                 </div>
+                <p className="mt-3 text-[11px] text-slate-400 text-center leading-relaxed">
+                  All third-party product names, brand styles, and comparative references belong to their respective owners and are shown solely for factual feature and pricing comparison based on publicly available tier details.
+                </p>
 
                 {/* 12 Small-Yet-Special Micro-Features Spotlight Grid */}
                 <div className="mt-8 sm:mt-10 pt-7 border-t border-white/15">
