@@ -502,10 +502,7 @@ export const MainStockView: React.FC = () => {
       )}
 
       {/* Header bar */}
-      <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white rounded-2xl p-6 sm:p-7 border border-slate-800 shadow-sm overflow-hidden">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-8 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
-
+      <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white rounded-2xl p-6 sm:p-7 border border-emerald-400/20 shadow-[0_16px_36px_-14px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.14)] overflow-hidden">
         <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="space-y-1.5 min-w-0 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
@@ -1172,47 +1169,47 @@ export const MainStockView: React.FC = () => {
         <div className="space-y-6">
           {/* KPI Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Good Stock Batches Restocked</span>
-                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+            <div className="glass-waterfall-band bg-gradient-to-br from-emerald-50/95 via-white/95 to-teal-50/90 p-4 rounded-2xl border border-emerald-200/90 border-t-[3px] border-t-emerald-500 shadow-[0_10px_24px_-12px_rgba(16,185,129,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+              <div className="flex items-center justify-between text-emerald-800 mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider">Good Stock Batches Restocked</span>
+                <div className="p-2 bg-emerald-600 text-white rounded-xl shadow-xs">
                   <RotateCcw className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-slate-900 font-mono">
+              <div className="text-2xl font-black text-emerald-950 font-mono">
                 {goodReturns.length}
               </div>
-              <div className="text-[11px] text-emerald-700 font-medium mt-1">
+              <div className="text-[11px] text-emerald-700 font-semibold mt-1">
                 Directly added to Central Stock balance
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Total Units Returned from Sites</span>
-                <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+            <div className="glass-waterfall-band bg-gradient-to-br from-sky-50/95 via-white/95 to-blue-50/90 p-4 rounded-2xl border border-sky-200/90 border-t-[3px] border-t-sky-500 shadow-[0_10px_24px_-12px_rgba(14,165,233,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+              <div className="flex items-center justify-between text-sky-800 mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider">Total Units Returned from Sites</span>
+                <div className="p-2 bg-sky-600 text-white rounded-xl shadow-xs">
                   <Boxes className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-slate-900 font-mono">
+              <div className="text-2xl font-black text-sky-950 font-mono">
                 {formatNumber(goodReturns.reduce((sum, br) => sum + Number(br.quantity), 0))}
               </div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-[11px] text-sky-700 font-semibold mt-1">
                 Verified in good/usable condition
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Active Branch Locations</span>
-                <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
+            <div className="glass-waterfall-band bg-gradient-to-br from-purple-50/95 via-white/95 to-indigo-50/90 p-4 rounded-2xl border border-purple-200/90 border-t-[3px] border-t-purple-500 shadow-[0_10px_24px_-12px_rgba(147,51,234,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+              <div className="flex items-center justify-between text-purple-800 mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider">Active Branch Locations</span>
+                <div className="p-2 bg-purple-600 text-white rounded-xl shadow-xs">
                   <Building2 className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-slate-900 font-mono">
+              <div className="text-2xl font-black text-purple-950 font-mono">
                 {new Set(goodReturns.map((br) => br.siteId)).size}
               </div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-[11px] text-purple-700 font-semibold mt-1">
                 Participating branch sites
               </div>
             </div>
@@ -1348,47 +1345,47 @@ export const MainStockView: React.FC = () => {
 
           {/* KPI Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Damaged Units in Yard</span>
-                <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
+            <div className="glass-waterfall-band bg-gradient-to-br from-amber-50/95 via-white/95 to-orange-50/90 p-4 rounded-2xl border border-amber-200/90 border-t-[3px] border-t-amber-500 shadow-[0_10px_24px_-12px_rgba(245,158,11,0.24),inset_0_1px_0_rgba(255,255,255,0.95)]">
+              <div className="flex items-center justify-between text-amber-800 mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider">Damaged Units in Yard</span>
+                <div className="p-2 bg-amber-500 text-white rounded-xl shadow-xs">
                   <AlertTriangle className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-amber-700 font-mono">
+              <div className="text-2xl font-black text-amber-900 font-mono">
                 {formatNumber(totalDamagedUnitsInYard)}
               </div>
-              <div className="text-[11px] text-amber-800 font-medium mt-1">
+              <div className="text-[11px] text-amber-800 font-semibold mt-1">
                 Quarantined · Excluded from Central Balance
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Damaged Inbound Notes</span>
-                <div className="p-2 bg-rose-50 text-rose-600 rounded-lg">
+            <div className="glass-waterfall-band bg-gradient-to-br from-rose-50/95 via-white/95 to-pink-50/90 p-4 rounded-2xl border border-rose-200/90 border-t-[3px] border-t-rose-500 shadow-[0_10px_24px_-12px_rgba(244,63,94,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+              <div className="flex items-center justify-between text-rose-800 mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider">Damaged Inbound Notes</span>
+                <div className="p-2 bg-rose-600 text-white rounded-xl shadow-xs">
                   <ShieldAlert className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-slate-900 font-mono">
+              <div className="text-2xl font-black text-rose-950 font-mono">
                 {damagedReturns.length}
               </div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-[11px] text-rose-700 font-semibold mt-1">
                 Logged from site returns
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Repaired & Restored to Main</span>
-                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+            <div className="glass-waterfall-band bg-gradient-to-br from-emerald-50/95 via-white/95 to-teal-50/90 p-4 rounded-2xl border border-emerald-200/90 border-t-[3px] border-t-emerald-500 shadow-[0_10px_24px_-12px_rgba(16,185,129,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+              <div className="flex items-center justify-between text-emerald-800 mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider">Repaired & Restored to Main</span>
+                <div className="p-2 bg-emerald-600 text-white rounded-xl shadow-xs">
                   <Wrench className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-emerald-600 font-mono">
+              <div className="text-2xl font-black text-emerald-900 font-mono">
                 {formatNumber(totalRestoredUnits)}
               </div>
-              <div className="text-[11px] text-emerald-700 font-medium mt-1">
+              <div className="text-[11px] text-emerald-700 font-semibold mt-1">
                 Refurbished back to usable inventory
               </div>
             </div>

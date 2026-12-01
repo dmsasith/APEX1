@@ -151,16 +151,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-5">
-      {/* Top Executive Hero Banner */}
-      <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-indigo-950 text-white rounded-2xl p-6 sm:p-7 border border-slate-800 shadow-sm overflow-hidden">
-        <div
-          className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full blur-3xl pointer-events-none opacity-20"
-          style={{ backgroundColor: theme.accentHex }}
-        />
-        <div
-          className="absolute bottom-0 left-1/3 -mb-8 w-64 h-64 rounded-full blur-3xl pointer-events-none opacity-15"
-          style={{ backgroundColor: theme.secondaryHex }}
-        />
+      {/* Top Executive Hero Banner — Lightweight Frosted Glass */}
+      <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-indigo-950 text-white rounded-2xl p-6 sm:p-7 border border-white/20 shadow-[0_18px_40px_-14px_rgba(10,22,54,0.38),inset_0_1px_0_rgba(255,255,255,0.28)] overflow-hidden">
+        <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/75 to-transparent pointer-events-none" />
 
         <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="min-w-0 space-y-1.5">
@@ -214,25 +207,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* 4 Vibrant Executive KPI Cards — Strictly Aligned Grid */}
+      {/* 4 Vibrant Distinct-Color Frosted Glass KPI Cards (60fps Zero-Blur-Orb) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Card 1: Master Item Catalog (Emerald & Teal Gradient) */}
+        {/* Card 1: Master Item Catalog (Emerald & Teal Frosted Glass) */}
         <button
           type="button"
           onClick={() => onNavigate('items')}
-          className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-2xl border border-emerald-500/40 hover:from-emerald-500 hover:via-emerald-600 hover:to-teal-700 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-md shadow-emerald-950/10 cursor-pointer group"
+          className="glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-emerald-500/94 via-emerald-600/95 to-teal-700/96 text-white rounded-2xl border border-emerald-300/45 hover:from-emerald-500 hover:to-teal-700 p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 shadow-[0_14px_30px_-10px_rgba(5,150,105,0.35)] cursor-pointer group"
         >
-          <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 blur-2xl pointer-events-none" />
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
-              <p className="text-xs font-semibold text-emerald-100/90 tracking-wide">
+              <p className="text-xs font-semibold text-emerald-100/95 tracking-wide">
                 Catalog Registry
               </p>
               <h3 className="text-base font-extrabold text-white mt-0.5">
                 Master Item Catalog
               </h3>
             </div>
-            <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/25 text-white flex items-center justify-center shrink-0 group-hover:bg-white group-hover:text-emerald-700 transition-colors duration-200">
+            <div className="w-11 h-11 rounded-xl bg-white/18 border border-white/30 text-white flex items-center justify-center shrink-0 group-hover:bg-white group-hover:text-emerald-700 transition-colors duration-150">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
           </div>
@@ -243,7 +235,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between gap-2 w-full text-xs">
+          <div className="relative z-10 pt-3 border-t border-white/20 flex items-center justify-between gap-2 w-full text-xs">
             <span className="text-emerald-100 font-medium truncate">
               Registered Catalog Items
             </span>
@@ -254,13 +246,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </button>
 
-        {/* Card 2: Central Stock Units (Indigo & Royal Blue Gradient) */}
+        {/* Card 2: Central Stock Units (Royal Cobalt & Indigo Frosted Glass) */}
         <button
           type="button"
           onClick={() => onNavigate('main-stock')}
-          className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-700 to-blue-900 text-white rounded-2xl border border-indigo-400/40 hover:from-indigo-500 hover:via-indigo-600 hover:to-blue-800 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-md shadow-indigo-950/10 cursor-pointer group"
+          className="glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-indigo-500/94 via-blue-700/95 to-indigo-900/96 text-white rounded-2xl border border-indigo-300/45 hover:from-indigo-500 hover:to-indigo-800 p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 shadow-[0_14px_30px_-10px_rgba(67,56,202,0.35)] cursor-pointer group"
         >
-          <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 blur-2xl pointer-events-none" />
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
               <p className="text-xs font-semibold text-indigo-100/90 tracking-wide">
@@ -325,23 +316,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </button>
 
-        {/* Card 3: Active Branches (Sky & Cyan-Blue Gradient) */}
+        {/* Card 3: Active Branches (Aqua & Cerulean Sky Frosted Glass) */}
         <button
           type="button"
           onClick={() => onNavigate('site-stock')}
-          className="relative overflow-hidden bg-gradient-to-br from-sky-600 via-blue-600 to-cyan-800 text-white rounded-2xl border border-sky-400/40 hover:from-sky-500 hover:via-blue-500 hover:to-cyan-700 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-md shadow-sky-950/10 cursor-pointer group"
+          className="glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-sky-500/94 via-cyan-600/95 to-blue-800/96 text-white rounded-2xl border border-sky-300/45 hover:from-sky-500 hover:to-blue-700 p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 shadow-[0_14px_30px_-10px_rgba(2,132,199,0.35)] cursor-pointer group"
         >
-          <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 blur-2xl pointer-events-none" />
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
-              <p className="text-xs font-semibold text-sky-100/90 tracking-wide">
+              <p className="text-xs font-semibold text-sky-100/95 tracking-wide">
                 Regional Network
               </p>
               <h3 className="text-base font-extrabold text-white mt-0.5">
                 Active Branches
               </h3>
             </div>
-            <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/25 text-white flex items-center justify-center shrink-0 group-hover:bg-white group-hover:text-sky-700 transition-colors duration-200">
+            <div className="w-11 h-11 rounded-xl bg-white/18 border border-white/30 text-white flex items-center justify-center shrink-0 group-hover:bg-white group-hover:text-sky-700 transition-colors duration-150">
               <Building2 className="w-5 h-5" />
             </div>
           </div>
@@ -357,7 +347,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             )}
           </div>
 
-          <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between gap-2 w-full text-xs">
+          <div className="relative z-10 pt-3 border-t border-white/20 flex items-center justify-between gap-2 w-full text-xs">
             <span className="text-sky-100 font-medium truncate">
               Branch Sites &amp; Yards
             </span>
@@ -368,7 +358,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </button>
 
-        {/* Card 4: Low Stock Alerts (Neutral Gray when 0, Warm Amber-Orange Warning Gradient when > 0) */}
+        {/* Card 4: Low Stock Alerts (Rose/Amber Alert Glass when > 0, Deep Violet-Slate Glass when 0) */}
         <button
           type="button"
           onClick={() => {
@@ -377,17 +367,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               tableElem.scrollIntoView({ behavior: 'smooth' });
             }
           }}
-          className={`relative overflow-hidden text-white rounded-2xl border p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-md cursor-pointer group ${
+          className={`glass-waterfall-band relative overflow-hidden text-white rounded-2xl border p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 cursor-pointer group ${
             totalLowStockAlertsCount > 0
-              ? 'bg-gradient-to-br from-amber-600 via-orange-700 to-stone-800 hover:from-amber-500 hover:via-orange-600 hover:to-stone-700 border-amber-400/40 shadow-amber-950/10'
-              : 'bg-gradient-to-br from-slate-500 via-slate-600 to-slate-800 hover:from-slate-500 hover:via-slate-600 hover:to-slate-700 border-slate-400/40 shadow-slate-950/10'
+              ? 'bg-gradient-to-br from-rose-500/94 via-orange-600/95 to-amber-700/96 hover:from-rose-500 hover:to-amber-600 border-amber-300/45 shadow-[0_14px_30px_-10px_rgba(225,29,72,0.35)]'
+              : 'bg-gradient-to-br from-purple-600/92 via-violet-700/94 to-slate-800/96 hover:from-purple-600 hover:to-slate-700 border-purple-300/40 shadow-[0_14px_30px_-10px_rgba(88,28,135,0.30)]'
           }`}
         >
-          <div
-            className={`absolute -right-6 -top-6 w-28 h-28 rounded-full blur-2xl pointer-events-none ${
-              totalLowStockAlertsCount > 0 ? 'bg-amber-300/10' : 'bg-white/10'
-            }`}
-          />
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
               <p
@@ -439,12 +424,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
       {/* Main Grid: Low Stock Threshold Monitor + Recent System Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left Column: Low Stock Threshold Monitor */}
+        {/* Left Column: Low Stock Threshold Monitor (Amber/Rose Glass Accent) */}
         <div
           id="low-stock-alert-section"
-          className="lg:col-span-7 bg-white rounded-2xl border border-amber-200/80 flex flex-col scroll-mt-20 overflow-hidden"
+          className="lg:col-span-7 bg-white/88 rounded-2xl border border-amber-200/90 border-t-[3px] border-t-amber-500 shadow-[0_14px_34px_-14px_rgba(217,119,6,0.16)] flex flex-col scroll-mt-20 overflow-hidden"
         >
-          <div className="px-5 py-4 border-b border-amber-200/70 bg-gradient-to-r from-amber-50/90 via-orange-50/50 to-stone-50 flex items-center justify-between gap-4">
+          <div className="px-5 py-4 border-b border-amber-200/70 bg-gradient-to-r from-amber-50/95 via-orange-50/65 to-white flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-700 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-4 h-4" />
@@ -563,9 +548,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           />
         </div>
 
-        {/* Right Column: Recent System Transactions */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-indigo-200/80 flex flex-col overflow-hidden">
-          <div className="px-5 py-4 border-b border-indigo-200/70 bg-gradient-to-r from-indigo-50 via-blue-50/70 to-emerald-50/50 flex items-center justify-between gap-3">
+        {/* Right Column: Recent System Transactions (Indigo/Cyan Glass Accent) */}
+        <div className="lg:col-span-5 bg-white/88 rounded-2xl border border-indigo-200/90 border-t-[3px] border-t-indigo-500 shadow-[0_14px_34px_-14px_rgba(79,70,229,0.16)] flex flex-col overflow-hidden">
+          <div className="px-5 py-4 border-b border-indigo-200/70 bg-gradient-to-r from-indigo-50/95 via-sky-50/75 to-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/40 text-indigo-700 flex items-center justify-center shrink-0">
                 <Clock className="w-4 h-4" />

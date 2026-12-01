@@ -1176,10 +1176,7 @@ export const ClientFreeIssueView: React.FC = () => {
       )}
 
       {/* Executive Header Banner */}
-      <div className="relative bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 sm:p-7 border border-slate-800 shadow-sm overflow-hidden">
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/4 -mb-10 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-
+      <div className="relative bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 sm:p-7 border border-indigo-400/20 shadow-[0_16px_36px_-14px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.14)] overflow-hidden">
         <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="space-y-2 min-w-0 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
@@ -1222,69 +1219,79 @@ export const ClientFreeIssueView: React.FC = () => {
           </div>
         </div>
 
-        {/* Executive KPI Cards */}
-        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mt-6 pt-6 border-t border-slate-800/80">
-          <div className="bg-slate-950/60 backdrop-blur-md p-3.5 sm:p-4 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
+        {/* Executive KPI Cards (Distinct Color-Graded Frosted Glass Bands) */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mt-6 pt-6 border-t border-white/15">
+          <div className="glass-waterfall-band bg-gradient-to-br from-indigo-600/90 via-indigo-700/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-indigo-300/35 shadow-sm">
+            <div className="flex items-center justify-between text-indigo-100 text-xs font-bold mb-1.5">
               <span>Client Dispatches</span>
-              <FileCheck className="w-4 h-4 text-indigo-400" />
+              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
+                <FileCheck className="w-3.5 h-3.5" />
+              </span>
             </div>
             <div className="text-xl sm:text-2xl font-black text-white font-mono">
               {kpis.totalVouchers}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
+            <div className="text-[11px] text-indigo-100/90 mt-0.5 font-medium">
               Across {kpis.assignedProjectsCount} assigned projects
             </div>
           </div>
 
-          <div className="bg-slate-950/60 backdrop-blur-md p-3.5 sm:p-4 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
+          <div className="glass-waterfall-band bg-gradient-to-br from-emerald-600/90 via-teal-700/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-emerald-300/35 shadow-sm">
+            <div className="flex items-center justify-between text-emerald-50 text-xs font-bold mb-1.5">
               <span>Total Received (FOC)</span>
-              <Boxes className="w-4 h-4 text-emerald-400" />
+              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
+                <Boxes className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">
+            <div className="text-xl sm:text-2xl font-black text-emerald-200 font-mono">
               {formatNumber(kpis.totalUnitsReceived)}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
+            <div className="text-[11px] text-emerald-100/90 mt-0.5 font-medium">
               Free-of-cost (Rs. 0.00 liability)
             </div>
           </div>
 
-          <div className="bg-slate-950/60 backdrop-blur-md p-3.5 sm:p-4 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
+          <div className="glass-waterfall-band bg-gradient-to-br from-sky-600/90 via-blue-700/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-sky-300/35 shadow-sm">
+            <div className="flex items-center justify-between text-sky-50 text-xs font-bold mb-1.5">
               <span>Dispatched to Sites</span>
-              <TrendingDown className="w-4 h-4 text-sky-400" />
+              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
+                <TrendingDown className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-sky-300 font-mono">
+            <div className="text-xl sm:text-2xl font-black text-sky-200 font-mono">
               {formatNumber(kpis.totalUnitsDispatchedToSites)}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
+            <div className="text-[11px] text-sky-100/90 mt-0.5 font-medium">
               Approved & sent to site branches
             </div>
           </div>
 
-          <div className="bg-slate-950/60 backdrop-blur-md p-3.5 sm:p-4 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
+          <div className="glass-waterfall-band bg-gradient-to-br from-amber-500/90 via-orange-600/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-amber-200/40 shadow-sm">
+            <div className="flex items-center justify-between text-amber-50 text-xs font-bold mb-1.5">
               <span>Installed on Projects</span>
-              <TrendingDown className="w-4 h-4 text-amber-400" />
+              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
+                <TrendingDown className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-amber-300 font-mono">
+            <div className="text-xl sm:text-2xl font-black text-amber-100 font-mono">
               {formatNumber(kpis.totalUnitsInstalled)}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
+            <div className="text-[11px] text-amber-50/90 mt-0.5 font-medium">
               Logged field installation
             </div>
           </div>
 
-          <div className="bg-slate-950/60 backdrop-blur-md p-3.5 sm:p-4 rounded-xl border border-slate-800">
-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
+          <div className="glass-waterfall-band bg-gradient-to-br from-cyan-600/90 via-teal-600/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-cyan-300/35 shadow-sm col-span-2 lg:col-span-1">
+            <div className="flex items-center justify-between text-cyan-50 text-xs font-bold mb-1.5">
               <span>Central Pool Balance</span>
-              <Clock className="w-4 h-4 text-cyan-400" />
+              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
+                <Clock className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-cyan-400 font-mono">
+            <div className="text-xl sm:text-2xl font-black text-cyan-100 font-mono">
               {formatNumber(kpis.netRemaining)}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
+            <div className="text-[11px] text-cyan-50/90 mt-0.5 font-medium">
               Available in Main Warehouse Pool
             </div>
           </div>

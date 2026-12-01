@@ -373,33 +373,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
   return (
     <>
       <div className="min-h-screen liquid-glass-canvas flex flex-col justify-between text-slate-900 p-4 sm:p-6 lg:p-8 relative overflow-hidden">
-        {/* Ambient Decorative Light Orbs (Pure CSS, Zero Lag) */}
-        <div className="pointer-events-none absolute -top-28 -left-28 w-96 h-96 rounded-full bg-sky-300/30 blur-3xl" />
-        <div className="pointer-events-none absolute top-1/4 -right-28 w-96 h-96 rounded-full bg-emerald-300/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/3 w-96 h-96 rounded-full bg-indigo-300/20 blur-3xl" />
+        {/* Lightweight Zero-Lag Ambient Gradient Mesh */}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(14,165,233,0.14),transparent_48%),radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.14),transparent_46%),radial-gradient(ellipse_at_bottom_center,rgba(99,102,241,0.10),transparent_50%)]" />
 
         {/* Top Liquid Glass Navigation Bar */}
-        <div className="relative z-10 max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-2.5 px-4 rounded-2xl bg-white/75 backdrop-blur-md border border-white/95 shadow-[0_8px_28px_-8px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,1)] text-xs">
-          <div className="flex items-center gap-3">
+        <div className="relative z-10 max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-2.5 px-4 rounded-2xl bg-white/82 backdrop-blur-md border border-white/95 shadow-[0_10px_28px_-10px_rgba(15,23,42,0.09),inset_0_1.5px_0_rgba(255,255,255,1)] text-xs">
+          <div className="flex items-center gap-2.5">
             {onBackToLanding && (
               <button
                 type="button"
                 onClick={onBackToLanding}
-                className="flex items-center gap-1.5 text-slate-700 hover:text-slate-950 font-bold py-1.5 px-3.5 rounded-xl bg-white/90 hover:bg-white border border-slate-200/80 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                className="flex items-center gap-1.5 text-sky-900 hover:text-sky-950 font-bold py-1.5 px-3.5 rounded-xl bg-sky-50/95 hover:bg-sky-100 border border-sky-200/90 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 cursor-pointer"
               >
-                <ChevronLeft className="w-3.5 h-3.5 text-emerald-600" />
+                <ChevronLeft className="w-3.5 h-3.5 text-sky-600" />
                 <span>Back to Home & Plans</span>
               </button>
             )}
-            <div className="hidden sm:flex items-center gap-2 text-slate-600 font-semibold px-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <div className="hidden sm:flex items-center gap-1.5 text-emerald-800 font-bold px-2.5 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200/80 shadow-2xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
               <span>Cloud Sync Protected</span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-            <div className="hidden md:flex items-center gap-1.5 bg-white/90 border border-slate-200/80 rounded-xl px-3 py-1.5 shadow-2xs max-w-full min-w-0">
-              <span className="text-emerald-600 font-bold shrink-0">◆</span>
+            <div className="hidden md:flex items-center gap-1.5 bg-indigo-50/85 border border-indigo-200/80 rounded-xl px-3 py-1.5 shadow-2xs max-w-full min-w-0">
+              <span className="text-amber-500 font-bold shrink-0">◆</span>
               <span className="font-bold text-slate-800 text-[11px] tracking-tight leading-tight break-words">
                 Apex Developer | System Developed By Sasith Dissanayake
               </span>
@@ -409,17 +407,50 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
 
         {/* Center Main Liquid Glass Login Card */}
         <div className="relative z-10 max-w-md w-full mx-auto my-8">
-          <div className="bg-gradient-to-br from-white/88 via-white/78 to-emerald-50/65 backdrop-blur-xl border border-white/95 rounded-[32px] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12),0_8px_24px_-6px_rgba(16,185,129,0.08),inset_0_2px_0_0_rgba(255,255,255,1)] overflow-hidden">
+          <div className="bg-white/85 backdrop-blur-md border border-white/95 rounded-[30px] shadow-[0_24px_56px_-16px_rgba(15,23,42,0.14),0_8px_22px_-6px_rgba(16,185,129,0.08),inset_0_2px_0_0_rgba(255,255,255,1)] overflow-hidden">
+            {/* Color-Coded Mode Accent Strip */}
+            <div
+              className={`h-1.5 w-full bg-gradient-to-r ${
+                superAdminIdentityStep
+                  ? 'from-amber-500 via-orange-500 to-indigo-500'
+                  : collisionCompanies.length > 0
+                  ? 'from-sky-500 via-indigo-500 to-purple-500'
+                  : 'from-emerald-500 via-teal-500 to-sky-500'
+              }`}
+            />
+
             {/* Hero Header Inside Login Card */}
-            <div className="px-7 pt-8 pb-6 text-center border-b border-slate-200/60 bg-gradient-to-b from-white/70 to-transparent">
+            <div className="glass-waterfall-band px-7 pt-7 pb-6 text-center border-b border-slate-200/70 bg-gradient-to-b from-white/85 via-slate-50/45 to-transparent">
               {/* Liquid Glass Logo Capsule */}
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white to-emerald-50 border border-white shadow-[0_12px_28px_-6px_rgba(16,185,129,0.25),inset_0_1.5px_0_rgba(255,255,255,1)] mx-auto flex items-center justify-center mb-4">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/70 border border-white shadow-[0_12px_28px_-6px_rgba(16,185,129,0.22),inset_0_1.5px_0_rgba(255,255,255,1)] mx-auto flex items-center justify-center mb-4">
                 {renderLogo()}
               </div>
 
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 text-[11px] font-bold mb-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Client Workspace Portal</span>
+              <div
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold mb-2 border shadow-2xs ${
+                  superAdminIdentityStep
+                    ? 'bg-amber-50/95 border-amber-300/80 text-amber-900'
+                    : collisionCompanies.length > 0
+                    ? 'bg-sky-50/95 border-sky-300/80 text-sky-900'
+                    : 'bg-emerald-50/95 border-emerald-300/80 text-emerald-800'
+                }`}
+              >
+                <ShieldCheck
+                  className={`w-3.5 h-3.5 ${
+                    superAdminIdentityStep
+                      ? 'text-amber-600'
+                      : collisionCompanies.length > 0
+                      ? 'text-sky-600'
+                      : 'text-emerald-600'
+                  }`}
+                />
+                <span>
+                  {superAdminIdentityStep
+                    ? 'Super Admin Identity Verification'
+                    : collisionCompanies.length > 0
+                    ? 'Select Company Workspace'
+                    : 'Client Workspace Portal'}
+                </span>
               </div>
 
               <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-800 bg-clip-text text-transparent leading-tight">
@@ -432,14 +463,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
 
             <div className="p-7">
               {resetNoticeMsg && (
-                <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-start gap-2.5 shadow-2xs">
+                <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50/95 border border-emerald-200 border-l-4 border-l-emerald-500 text-emerald-900 text-xs font-semibold flex items-start gap-2.5 shadow-2xs">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>{resetNoticeMsg}</span>
                 </div>
               )}
 
               {errorMessage && (
-                <div className="mb-5 p-3.5 rounded-2xl bg-rose-50/90 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2.5 shadow-2xs">
+                <div className="mb-5 p-3.5 rounded-2xl bg-rose-50/95 border border-rose-200 border-l-4 border-l-rose-500 text-rose-900 text-xs font-semibold flex items-center gap-2.5 shadow-2xs">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                   <span>{errorMessage}</span>
                 </div>
@@ -447,9 +478,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
 
               {/* Interactive Workspace Chooser on Collision */}
               {collisionCompanies.length > 0 && (
-                <div className="mb-5 p-4 bg-white/90 border border-emerald-200 rounded-2xl space-y-2.5 shadow-sm">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-                    <Building2 className="w-4 h-4 text-emerald-600" />
+                <div className="glass-waterfall-band mb-5 p-4 bg-gradient-to-br from-sky-50/95 via-white/95 to-indigo-50/90 border border-sky-200/90 border-l-4 border-l-sky-500 rounded-2xl space-y-2.5 shadow-sm">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-sky-950">
+                    <Building2 className="w-4 h-4 text-sky-600" />
                     <span>Choose Your Company Workspace:</span>
                   </div>
                   <div className="space-y-2">
@@ -477,17 +508,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                             setIsSubmitting(false);
                           }
                         }}
-                        className="w-full p-2.5 rounded-xl bg-slate-50/90 hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-300 flex items-center justify-between text-left transition-all cursor-pointer group"
+                        className="w-full p-2.5 rounded-xl bg-white/95 hover:bg-sky-50 border border-sky-200/80 hover:border-sky-400 flex items-center justify-between text-left transition-all cursor-pointer group shadow-2xs"
                       >
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shadow-2xs">
+                          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shadow-2xs">
                             {comp.name.charAt(0)}
                           </div>
-                          <span className="text-xs font-bold text-slate-900 group-hover:text-emerald-800 transition">
+                          <span className="text-xs font-bold text-slate-900 group-hover:text-sky-900 transition">
                             {comp.name}
                           </span>
                         </div>
-                        <span className="text-[10px] font-mono text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md border border-emerald-200 font-semibold">
+                        <span className="text-[10px] font-mono text-sky-900 bg-sky-100/90 px-2 py-0.5 rounded-md border border-sky-200 font-semibold">
                           {comp.slug}
                         </span>
                       </button>
@@ -498,9 +529,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
 
               {/* Active Company Workspace Badge */}
               {Boolean(workspaceCode) && (
-                <div className="mb-5 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50/90 to-teal-50/80 border border-emerald-200/90 flex items-center justify-between shadow-2xs">
+                <div className="glass-waterfall-band mb-5 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50/95 via-teal-50/90 to-sky-50/85 border border-emerald-200/90 border-l-4 border-l-emerald-500 flex items-center justify-between shadow-2xs">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-2xs">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-600 border border-emerald-500 flex items-center justify-center text-white shadow-xs">
                       <Building2 className="w-4 h-4" />
                     </div>
                     <div>
@@ -519,7 +550,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono font-bold bg-white text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-200 shadow-2xs">
+                  <span className="text-[10px] font-mono font-bold bg-white/95 text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-200 shadow-2xs">
                     {workspaceCode}
                   </span>
                 </div>
@@ -527,7 +558,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
 
               {superAdminIdentityStep ? (
                 <form onSubmit={handleConfirmSuperAdminIdentity} className="space-y-4 animate-in fade-in duration-150">
-                  <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300/90 space-y-1.5 shadow-2xs">
+                  <div className="glass-waterfall-band p-4 rounded-2xl bg-gradient-to-br from-amber-50/95 via-white/95 to-orange-50/90 border border-amber-300/90 border-l-4 border-l-amber-500 space-y-1.5 shadow-2xs">
                     <div className="flex items-center gap-2 text-xs font-extrabold text-amber-950">
                       <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
                       <span>
@@ -631,8 +662,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                       Username or Work Email
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <UserIcon className="w-4 h-4 text-emerald-600" />
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <UserIcon className="w-4 h-4 text-sky-600" />
                       </div>
                       <input
                         type="text"
@@ -640,7 +671,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="e.g. admin or yourname@company.com"
-                        className="w-full pl-10 pr-3.5 py-2.5 bg-white/90 border border-slate-200/90 rounded-2xl text-sm text-slate-900 placeholder-slate-400 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,1)] focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 transition-all"
+                        className="w-full pl-10 pr-3.5 py-2.5 bg-white/95 border border-slate-200/90 rounded-2xl text-sm text-slate-900 placeholder-slate-400 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,1)] focus:outline-none focus:bg-white focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 transition-all"
                       />
                     </div>
                   </div>
@@ -651,7 +682,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                       Password
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                         <Lock className="w-4 h-4 text-emerald-600" />
                       </div>
                       <input
@@ -660,7 +691,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter your password"
-                        className="w-full pl-10 pr-10 py-2.5 bg-white/90 border border-slate-200/90 rounded-2xl text-sm text-slate-900 placeholder-slate-400 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,1)] focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 transition-all"
+                        className="w-full pl-10 pr-10 py-2.5 bg-white/95 border border-slate-200/90 rounded-2xl text-sm text-slate-900 placeholder-slate-400 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,1)] focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 transition-all"
                       />
                       <button
                         type="button"
@@ -676,7 +707,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                       <button
                         type="button"
                         onClick={openForgotPasswordModal}
-                        className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 hover:underline transition cursor-pointer"
+                        className="text-[11px] font-bold text-sky-700 hover:text-sky-900 hover:underline transition cursor-pointer"
                       >
                         Forgot Password?
                       </button>
@@ -693,22 +724,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
                         <button
                           type="button"
                           onClick={() => setWorkspaceCode('')}
-                          className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                          className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 underline cursor-pointer"
                         >
                           Clear Code
                         </button>
                       )}
                     </div>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <Building2 className="w-4 h-4 text-slate-500" />
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <Building2 className="w-4 h-4 text-indigo-500" />
                       </div>
                       <input
                         type="text"
                         value={workspaceCode}
                         onChange={(e) => setWorkspaceCode(e.target.value)}
                         placeholder="e.g. apex-telecom (or leave blank)"
-                        className="w-full pl-10 pr-3.5 py-2.5 bg-white/90 border border-slate-200/90 rounded-2xl text-xs text-slate-900 placeholder-slate-400 font-mono shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,1)] focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 transition-all"
+                        className="w-full pl-10 pr-3.5 py-2.5 bg-white/95 border border-slate-200/90 rounded-2xl text-xs text-slate-900 placeholder-slate-400 font-mono shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,1)] focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 transition-all"
                       />
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
@@ -776,21 +807,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
             </div>
 
             {/* New Company Workspace Link */}
-            <div className="px-7 py-4 bg-white/75 border-t border-white/90 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-              <span className="text-slate-600 font-medium">Need a private company workspace?</span>
+            <div className="px-7 py-4 bg-gradient-to-r from-amber-50/85 via-white/90 to-emerald-50/85 border-t border-amber-200/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+              <span className="text-slate-700 font-semibold">Need a private company workspace?</span>
               <button
                 type="button"
                 onClick={() => setShowSignupModal(true)}
-                className="text-emerald-700 hover:text-emerald-900 font-extrabold flex items-center gap-1.5 transition cursor-pointer"
+                className="text-emerald-700 hover:text-emerald-950 font-extrabold flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 border border-emerald-200/80 shadow-2xs transition cursor-pointer"
               >
-                <Crown className="w-3.5 h-3.5 text-emerald-600" />
+                <Crown className="w-3.5 h-3.5 text-amber-500" />
                 <span>Start 7-Day Free Trial</span>
               </button>
             </div>
 
             {/* Footer Security Note */}
-            <div className="px-7 py-3 bg-slate-50/80 border-t border-slate-200/60 flex items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
-              <Shield className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <div className="px-7 py-3 bg-gradient-to-r from-slate-50/90 via-sky-50/55 to-slate-50/90 border-t border-slate-200/60 flex items-center justify-center gap-2 text-[11px] font-semibold text-slate-600">
+              <Shield className="w-3.5 h-3.5 text-sky-600 shrink-0" />
               <span>Multi-User Session Protected with Real-Time Cloud Sync</span>
             </div>
           </div>
@@ -842,12 +873,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
 
       {/* Tenant Forgot Password & In-App Reset Modal */}
       {forgotOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white/95 backdrop-blur-2xl border border-white rounded-[28px] max-w-md w-full shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] overflow-hidden my-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white/95 backdrop-blur-md border border-white rounded-[28px] max-w-md w-full shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] overflow-hidden my-auto">
+            {/* Color Accent Top Strip */}
+            <div
+              className={`h-1.5 w-full bg-gradient-to-r ${
+                forgotStep === 'confirm-reset'
+                  ? 'from-purple-500 via-indigo-500 to-sky-500'
+                  : forgotStep === 'sent'
+                  ? 'from-emerald-500 via-teal-500 to-cyan-500'
+                  : 'from-sky-500 via-indigo-500 to-emerald-500'
+              }`}
+            />
             {/* Modal Header */}
-            <div className="px-6 py-5 border-b border-slate-200/70 bg-gradient-to-r from-emerald-50/80 via-white to-teal-50/70 flex items-center justify-between">
+            <div
+              className={`px-6 py-5 border-b border-slate-200/70 flex items-center justify-between bg-gradient-to-r ${
+                forgotStep === 'confirm-reset'
+                  ? 'from-purple-50/85 via-white to-indigo-50/75'
+                  : forgotStep === 'sent'
+                  ? 'from-emerald-50/85 via-white to-teal-50/75'
+                  : 'from-sky-50/85 via-white to-indigo-50/75'
+              }`}
+            >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                <div
+                  className={`w-10 h-10 rounded-2xl text-white flex items-center justify-center shadow-sm ${
+                    forgotStep === 'confirm-reset'
+                      ? 'bg-purple-600'
+                      : forgotStep === 'sent'
+                      ? 'bg-emerald-600'
+                      : 'bg-sky-600'
+                  }`}
+                >
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>

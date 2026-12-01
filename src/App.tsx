@@ -170,41 +170,79 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     return () => window.removeEventListener('app-navigate', handleNav);
   }, []);
 
-  const allMobileModules = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'registrations', label: 'Master Setup', icon: Database },
-    { id: 'projects', label: 'Project & New Section Registry', icon: FolderKanban },
-    { id: 'main-stock', label: '1. Main Stock', icon: Boxes },
-    { id: 'client-free-stock', label: 'Client Free Stock', icon: Gift },
-    ...(canAccessProcurement ? [{ id: 'procurement', label: 'Supplier PO', icon: ShoppingCart }] : []),
-    { id: 'items', label: 'Items & Catalog', icon: FileSpreadsheet },
-    { id: 'requests', label: '2. Site Requests', icon: ArrowRightLeft },
-    { id: 'site-stock', label: 'Branch Stock', icon: Building2 },
-    { id: 'issue-sub-sites', label: 'Issue to Sub-Sites', icon: GitBranch },
-    { id: 'branch-directory', label: 'Branch Staff & Teams', icon: IdCard },
-    { id: 'dispatch', label: '3. Issue to Teams', icon: Send },
-    { id: 'team-stock', label: 'Team In-Hand', icon: Users2 },
-    { id: 'project-usage', label: '4. Material Usage / Daily Progress Entry', icon: Layers },
-    { id: 'returns', label: '5. Team Returns', icon: RotateCcw },
-    { id: 'branch-returns', label: '6. Branch Return', icon: ArrowUpLeft },
-    { id: 'machinery', label: 'Machinery & Tools', icon: Truck },
-    ...(isCentralAdmin ? [{ id: 'manage-users', label: 'Manage Users', icon: UserPlus }] : []),
-    { id: 'audit', label: 'Audit Trail', icon: FileText },
-    { id: 'templates', label: 'Templates', icon: Award },
-    { id: 'recycle-bin', label: 'Recycle Bin', icon: Trash2 },
+  const allMobileGroups = [
+    {
+      id: 'command',
+      title: 'Overview & Setup',
+      bandBg: 'bg-gradient-to-br from-[#3fa0db]/92 via-[#2e89c4]/94 to-[#2674ab]/94',
+      items: [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'registrations', label: 'Master Setup', icon: Database },
+        { id: 'projects', label: 'Projects & Sections', icon: FolderKanban },
+      ],
+    },
+    {
+      id: 'procurement',
+      title: 'Procurement & Stock',
+      bandBg: 'bg-gradient-to-br from-[#3d73b8]/93 via-[#3160a1]/95 to-[#29518c]/95',
+      items: [
+        { id: 'main-stock', label: '1. Main Stock', icon: Boxes },
+        { id: 'client-free-stock', label: 'Client Free Stock', icon: Gift },
+        ...(canAccessProcurement ? [{ id: 'procurement', label: 'Supplier PO', icon: ShoppingCart }] : []),
+        { id: 'items', label: 'Items & Catalog', icon: FileSpreadsheet },
+      ],
+    },
+    {
+      id: 'operations',
+      title: 'Site & Field Ops',
+      bandBg: 'bg-gradient-to-br from-[#5c4f9e]/94 via-[#4b3f8a]/95 to-[#3f3475]/96',
+      items: [
+        { id: 'requests', label: '2. Site Requests', icon: ArrowRightLeft },
+        { id: 'site-stock', label: 'Branch Stock', icon: Building2 },
+        { id: 'issue-sub-sites', label: 'Issue to Sub-Sites', icon: GitBranch },
+        { id: 'branch-directory', label: 'Branch Staff', icon: IdCard },
+        { id: 'dispatch', label: '3. Issue Teams', icon: Send },
+        { id: 'team-stock', label: 'Team In-Hand', icon: Users2 },
+      ],
+    },
+    {
+      id: 'projects-returns',
+      title: 'Projects & Returns',
+      bandBg: 'bg-gradient-to-br from-[#533c73]/95 via-[#432f5e]/96 to-[#35244d]/96',
+      items: [
+        { id: 'project-usage', label: '4. Daily Usage', icon: Layers },
+        { id: 'returns', label: '5. Team Returns', icon: RotateCcw },
+        { id: 'branch-returns', label: '6. Branch Return', icon: ArrowUpLeft },
+      ],
+    },
+    {
+      id: 'governance',
+      title: 'System & Audit',
+      bandBg: 'bg-gradient-to-br from-[#372c52]/96 via-[#2a2140]/97 to-[#201833]/97',
+      items: [
+        { id: 'machinery', label: 'Machinery', icon: Truck },
+        ...(isCentralAdmin ? [{ id: 'manage-users', label: 'Manage Users', icon: UserPlus }] : []),
+        { id: 'audit', label: 'Audit Trail', icon: FileText },
+        { id: 'templates', label: 'Templates', icon: Award },
+        { id: 'recycle-bin', label: 'Recycle Bin', icon: Trash2 },
+      ],
+    },
   ];
 
+  const allMobileModules = allMobileGroups.flatMap((g) => g.items);
+
   const primaryBottomDockItems = [
-    { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-    { id: 'main-stock', label: 'Main Stock', icon: Boxes },
+    { id: 'dashboard', label: 'Home', icon: LayoutDashboard, activeClass: 'bg-gradient-to-br from-[#3fa0db] to-[#2674ab] text-white shadow-sm' },
+    { id: 'main-stock', label: 'Main Stock', icon: Boxes, activeClass: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm' },
     {
       id: 'requests',
       label: 'Requests',
       icon: ArrowRightLeft,
       badge: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
+      activeClass: 'bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-sm',
     },
-    { id: 'site-stock', label: 'Site Stock', icon: Building2 },
-    { id: 'project-usage', label: 'Usage', icon: Layers },
+    { id: 'site-stock', label: 'Site Stock', icon: Building2, activeClass: 'bg-gradient-to-br from-[#5c4f9e] to-[#3f3475] text-white shadow-sm' },
+    { id: 'project-usage', label: 'Usage', icon: Layers, activeClass: 'bg-gradient-to-br from-[#533c73] to-[#35244d] text-white shadow-sm' },
   ];
 
   const handleSelectTab = useCallback((tab: string) => {
@@ -379,16 +417,16 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
                 setCurrentTab(item.id);
                 setShowMobileGlassMenu(false);
               }}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
                 isActive
-                  ? theme.mobileDockActive
+                  ? `${item.activeClass} scale-105`
                   : 'text-slate-700 hover:bg-white/70'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span className="text-[10px] font-bold mt-0.5 whitespace-nowrap">{item.label}</span>
               {item.badge && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs">
                   {item.badge}
                 </span>
               )}
@@ -399,9 +437,9 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         <button
           type="button"
           onClick={() => setShowMobileGlassMenu((prev) => !prev)}
-          className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
+          className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
             showMobileGlassMenu
-              ? 'bg-slate-900 text-white shadow-md scale-105'
+              ? 'bg-gradient-to-br from-[#23cfc2] to-[#17a4be] text-white shadow-md scale-105'
               : 'text-slate-700 hover:bg-white/70'
           }`}
         >
@@ -410,46 +448,63 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         </button>
       </nav>
 
-      {/* Mobile Liquid Glass Full Module Launcher Drawer */}
+      {/* Mobile Glass Waterfall Full Module Launcher Drawer (Matches Desktop Color-Coded Menu) */}
       {showMobileGlassMenu && (
-        <div className="lg:hidden fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-md flex flex-col justify-end p-3 pb-24 no-print">
-          <div className="liquid-glass-panel rounded-[28px] p-4 max-h-[72vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/80">
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">All Workspace Modules</h3>
-                <p className="text-[11px] text-slate-600">Select any module to open</p>
+        <div className="lg:hidden fixed inset-0 z-30 bg-slate-950/45 flex flex-col justify-end p-3 pb-24 no-print">
+          <div className="glass-waterfall-shell rounded-[24px] overflow-hidden border border-white/30 max-h-[74vh] flex flex-col">
+            {/* Aqua Header Strip */}
+            <div className="glass-waterfall-header bg-gradient-to-br from-[#23cfc2]/94 via-[#1abcc7]/94 to-[#17a4be]/95 px-4 py-3 text-white flex items-center justify-between shrink-0">
+              <div className="relative z-10">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/95">
+                  ALL WORKSPACE MODULES ({allMobileModules.length})
+                </div>
+                <p className="text-[11px] text-white/80 mt-0.5">Color-coded by operational area</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowMobileGlassMenu(false)}
-                className="p-1.5 rounded-xl bg-white/80 text-slate-700 border border-white/95"
+                className="relative z-10 p-1.5 rounded-xl bg-white/18 hover:bg-white/28 text-white border border-white/30 cursor-pointer"
+                aria-label="Close mobile menu"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {allMobileModules.map((mod) => {
-                const Icon = mod.icon;
-                const active = currentTab === mod.id;
-                return (
-                  <button
-                    key={mod.id}
-                    type="button"
-                    onClick={() => {
-                      setCurrentTab(mod.id);
-                      setShowMobileGlassMenu(false);
-                    }}
-                    className={`p-3 rounded-2xl text-left flex items-center gap-2.5 border transition-all cursor-pointer ${
-                      active
-                        ? theme.mobileChipActive
-                        : 'bg-white/75 hover:bg-white text-slate-800 border-white/95 shadow-2xs'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-current' : theme.mobileDrawerIcon}`} />
-                    <span className="text-xs font-bold truncate">{mod.label}</span>
-                  </button>
-                );
-              })}
+
+            <div className="overflow-y-auto flex-1">
+              {allMobileGroups.map((group) => (
+                <div
+                  key={group.id}
+                  className={`glass-waterfall-band ${group.bandBg} px-3.5 py-3 text-white`}
+                >
+                  <div className="relative z-10 text-[10px] font-bold uppercase tracking-wider text-white/80 mb-2 px-0.5">
+                    {group.title}
+                  </div>
+                  <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    {group.items.map((mod) => {
+                      const Icon = mod.icon;
+                      const active = currentTab === mod.id;
+                      return (
+                        <button
+                          key={mod.id}
+                          type="button"
+                          onClick={() => {
+                            setCurrentTab(mod.id);
+                            setShowMobileGlassMenu(false);
+                          }}
+                          className={`px-2.5 py-2 rounded-xl text-left flex items-center gap-2 border transition-colors duration-100 cursor-pointer ${
+                            active
+                              ? 'bg-white/25 border-white/55 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                              : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/90 font-medium'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0 stroke-[1.75]" />
+                          <span className="text-[11.5px] truncate">{mod.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
