@@ -326,7 +326,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
 
   return (
     <>
-      <div className="sticky top-0 z-30 no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5">
+      <div className={`sticky top-0 ${showToneMenu ? 'z-50' : 'z-30'} no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5`}>
         <header className="glass-waterfall-shell max-w-[1680px] w-full mx-auto rounded-[22px] text-white border border-white/45 transition-all duration-150">
           {/* Main Top Frosted Glass Row — Synchronized to Active Glass Tone Waterfall */}
           <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2.5 min-h-[60px] flex items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
@@ -699,7 +699,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               </div>
 
               {/* Interactive Glass Tone Color Palette Picker */}
-              <div className="relative" ref={toneMenuRef}>
+              <div className="relative z-40" ref={toneMenuRef}>
                 <button
                   type="button"
                   onClick={() => setShowToneMenu((prev) => !prev)}
@@ -720,7 +720,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                   <div
                     role="listbox"
                     aria-label="Glass Tone Themes"
-                    className="absolute right-0 mt-2 w-72 rounded-2xl bg-[#070f23]/96 backdrop-blur-md border border-white/20 shadow-[0_22px_50px_-12px_rgba(2,6,18,0.85)] p-2 z-[70]"
+                    className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#070f23]/[0.97] border border-white/25 shadow-[0_24px_54px_-12px_rgba(2,6,18,0.88)] p-2 z-[90]"
                   >
                     <div className="px-2.5 py-1.5 mb-1 border-b border-white/10 flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-200">
