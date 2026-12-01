@@ -630,6 +630,18 @@ interface StockContextType {
     totalUnitsReceived: number;
     summaryText: string;
   };
+  getItemFlowLockStatus: (itemId: string) => {
+    isLocked: boolean;
+    poHits: number;
+    mainStockHits: number;
+    focHits: number;
+    transferHits: number;
+    teamIssueHits: number;
+    usageHits: number;
+    returnsCount: number;
+    reasons: string[];
+    summaryText: string;
+  };
   getSiteDamagedStock: (siteId: string, itemId: string) => {
     teamDamagedReturned: number;
     subSiteDamagedReturned: number;
@@ -5798,6 +5810,78 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return { updatedCount };
   };
 
+  const getItemFlowLockStatus = useCallback(
+    (itemId: string) => {
+      const poHits = purchaseOrders.filter(
+        (po) => !po.isDeleted && (po.items || []).some((li) => li.itemId === itemId)
+      ).length;
+      const mainStockHits = mainStockEntries.filter((e) => e.itemId === itemId).length;
+      const focHits = clientFreeIssues.filter(
+        (v) => !v.isDeleted && (v.items || []).some((li) => li.itemId === itemId)
+      ).length;
+      const transferHits = stockRequests.filter((req) =>
+        (req.items || []).some((li) => li.itemId === itemId)
+      ).length;
+      const teamIssueHits = teamIssues.filter((iss) =>
+        (iss.items || []).some((li) => li.itemId === itemId)
+      ).length;
+      const usageHits = projectUsages.filter(
+        (pu) => !pu.isDeleted && (pu.items || []).some((li) => li.itemId === itemId)
+      ).length;
+      const teamReturnHits = teamReturns.filter(
+        (ret) =>
+          ret.itemId === itemId ||
+          (ret.batchItems || []).some((bi) => bi.itemId === itemId)
+      ).length;
+      const branchReturnHits = branchReturns.filter(
+        (ret) => !ret.isDeleted && ret.itemId === itemId
+      ).length;
+      const supplierReturnHits = supplierReturns.filter(
+        (rtv) => !rtv.isDeleted && (rtv.items || []).some((li) => li.itemId === itemId)
+      ).length;
+      const damagedRestorationHits = damagedRestorations.filter(
+        (dr) => !dr.isDeleted && dr.itemId === itemId
+      ).length;
+
+      const reasons: string[] = [];
+      if (poHits > 0) reasons.push(`${poHits} Purchase Order(s)`);
+      if (mainStockHits > 0) reasons.push(`${mainStockHits} Main Stock Entry(s)`);
+      if (focHits > 0) reasons.push(`${focHits} Client FOC Voucher(s)`);
+      if (transferHits > 0) reasons.push(`${transferHits} Site Transfer/Request(s)`);
+      if (teamIssueHits > 0) reasons.push(`${teamIssueHits} Team Issue(s)`);
+      if (usageHits > 0) reasons.push(`${usageHits} Material Usage Voucher(s)`);
+      if (teamReturnHits > 0) reasons.push(`${teamReturnHits} Team Return(s)`);
+      if (branchReturnHits > 0) reasons.push(`${branchReturnHits} Branch Return(s)`);
+      if (supplierReturnHits > 0) reasons.push(`${supplierReturnHits} Supplier Return(s)`);
+      if (damagedRestorationHits > 0) reasons.push(`${damagedRestorationHits} Damaged Restoration(s)`);
+
+      return {
+        isLocked: reasons.length > 0,
+        poHits,
+        mainStockHits,
+        focHits,
+        transferHits,
+        teamIssueHits,
+        usageHits,
+        returnsCount: teamReturnHits + branchReturnHits + supplierReturnHits,
+        reasons,
+        summaryText: reasons.join(', '),
+      };
+    },
+    [
+      purchaseOrders,
+      mainStockEntries,
+      clientFreeIssues,
+      stockRequests,
+      teamIssues,
+      projectUsages,
+      teamReturns,
+      branchReturns,
+      supplierReturns,
+      damagedRestorations,
+    ]
+  );
+
   const bulkImportItems = (
     rows: ExcelItemRow[],
     mode: 'sync' | 'append' | 'replace'
@@ -5817,13 +5901,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       let currentItems = [...prevItems];
 
       if (mode === 'replace') {
-        // Soft delete all active items first
-        currentItems = currentItems.map((i) => ({
-          ...i,
-          isDeleted: true,
-          deletedAt: now,
-          deletedBy: actorDisplayName,
-        }));
+        // Soft delete unlocked active items only (protect items with PO, stock, or issue flow)
+        currentItems = currentItems.map((i) => {
+          if (i.isDeleted || getItemFlowLockStatus(i.id).isLocked) return i;
+          return {
+            ...i,
+            isDeleted: true,
+            deletedAt: now,
+            deletedBy: actorDisplayName,
+          };
+        });
       }
 
       rows.forEach((row, idx) => {
@@ -5844,15 +5931,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           if (mode === 'append') {
             skipped++;
           } else {
-            // Overwrite / Sync
+            // Overwrite / Sync (lock Item Name if flow has already started)
             const prev = currentItems[existingIndex];
+            const isFlowLocked = getItemFlowLockStatus(prev.id).isLocked;
+            if (isFlowLocked && name !== prev.itemName.trim()) {
+              errors.push(
+                `Row ${idx + 1}: Kept existing Item Name "${prev.itemName}" for ${code} because stock/transaction flow has started.`
+              );
+            }
+            const preservedName = isFlowLocked ? prev.itemName : name;
             currentItems[existingIndex] = {
               ...prev,
               barcode:
                 row.barcode?.trim().toUpperCase() ||
                 prev.barcode ||
                 generateUniqueBarcode(code, config.barcodePrefix || 'APX-', currentItems),
-              itemName: name,
+              itemName: preservedName,
               category: row.category?.trim() || prev.category,
               unit: row.unit?.trim() || prev.unit,
               unitPrice: row.unitPrice !== undefined ? row.unitPrice : prev.unitPrice,
@@ -5860,7 +5954,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 row.lowStockThreshold !== undefined
                   ? row.lowStockThreshold
                   : prev.lowStockThreshold,
-              description: row.description?.trim() || prev.description || name,
+              description: row.description?.trim() || prev.description || preservedName,
               isDeleted: false,
               deletedAt: undefined,
               deletedBy: undefined,
@@ -6049,9 +6143,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Master Updates (CRUD - Edit)
   const updateItem = (id: string, updates: Partial<Item>) => {
+    const itm = items.find((i) => i.id === id);
+    const flowLock = getItemFlowLockStatus(id);
+    if (
+      flowLock.isLocked &&
+      itm &&
+      updates.itemName !== undefined &&
+      updates.itemName.trim() !== itm.itemName.trim()
+    ) {
+      throw new Error(
+        `ITEM_NAME_LOCKED: Cannot change Item Name for "${itm.itemCode} - ${itm.itemName}" because stock/transaction flow has already started (${flowLock.summaryText}).`
+      );
+    }
+
+    const safeUpdates: Partial<Item> =
+      flowLock.isLocked && itm ? { ...updates, itemName: itm.itemName } : updates;
+
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     setItems((prev) => {
-      const updated = prev.map((i) => (i.id === id ? { ...i, ...updates } : i));
+      const updated = prev.map((i) => (i.id === id ? { ...i, ...safeUpdates } : i));
       saveTenantData(activeTenantId, 'items', updated);
       const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
       if (isMaster) {
@@ -6059,13 +6169,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return updated;
     });
-    const itm = items.find((i) => i.id === id);
     addAuditLog(
       'MASTER_ITEM_UPDATED',
-      updates.itemCode || itm?.itemCode || id,
+      safeUpdates.itemCode || itm?.itemCode || id,
       'Main Central Warehouse',
-      `Updated item details for ${updates.itemCode || itm?.itemCode}: ${updates.itemName || itm?.itemName}`,
-      updates.itemCode || itm?.itemCode
+      `Updated item details for ${safeUpdates.itemCode || itm?.itemCode}: ${safeUpdates.itemName || itm?.itemName}`,
+      safeUpdates.itemCode || itm?.itemCode
     );
   };
 
@@ -7701,6 +7810,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Soft Delete Mechanism (is_deleted = true, deleted_at, deleted_by)
   const softDeleteItem = (id: string) => {
+    const itm = items.find((i) => i.id === id);
+    const flowLock = getItemFlowLockStatus(id);
+    if (flowLock.isLocked) {
+      throw new Error(
+        `ITEM_FLOW_LOCKED: Cannot delete item "${itm?.itemCode || id}${itm?.itemName ? ` - ${itm.itemName}` : ''}" because stock/transaction flow has already started (${flowLock.summaryText}).`
+      );
+    }
     const timestamp = new Date().toISOString();
     const deletedBy = actorDisplayName;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
@@ -7713,7 +7829,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return updated;
     });
-    const itm = items.find((i) => i.id === id);
     addAuditLog(
       'MASTER_ITEM_SOFT_DELETED',
       itm?.itemCode || id,
@@ -7935,6 +8050,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Bulk Soft Delete
   const bulkSoftDeleteItems = (ids: string[]) => {
+    for (const id of ids) {
+      const flowLock = getItemFlowLockStatus(id);
+      if (flowLock.isLocked) {
+        const itm = items.find((i) => i.id === id);
+        throw new Error(
+          `ITEM_FLOW_LOCKED: Cannot delete item "${itm?.itemCode || id}${itm?.itemName ? ` - ${itm.itemName}` : ''}" because stock/transaction flow has already started (${flowLock.summaryText}).`
+        );
+      }
+    }
     ids.forEach((id) => softDeleteItem(id));
   };
   const bulkSoftDeleteSites = (ids: string[]) => {
@@ -8199,9 +8323,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Permanent Delete Mechanism
   const permanentlyDeleteItem = (id: string) => {
+    const itm = items.find((i) => i.id === id);
+    const flowLock = getItemFlowLockStatus(id);
+    if (flowLock.isLocked) {
+      throw new Error(
+        `ITEM_FLOW_LOCKED: Cannot permanently delete item "${itm?.itemCode || id}" while transactions exist (${flowLock.summaryText}).`
+      );
+    }
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     markTenantRecordsDeleted(activeTenantId, [id]);
-    const itm = items.find((i) => i.id === id);
     setItems((prev) => {
       const updated = prev.filter((i) => i.id !== id);
       saveTenantData(activeTenantId, 'items', updated);
@@ -8505,12 +8635,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const clearAllItems = () => {
     const timestamp = new Date().toISOString();
     const deletedBy = actorDisplayName;
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
     setItems((prev) => {
-      const updated = prev.map((i) => ({ ...i, isDeleted: true, deletedAt: timestamp, deletedBy }));
-      saveTenantData(currentTenantIdRef.current, 'items', updated);
+      const updated = prev.map((i) => {
+        if (i.isDeleted || getItemFlowLockStatus(i.id).isLocked) return i;
+        return { ...i, isDeleted: true, deletedAt: timestamp, deletedBy };
+      });
+      saveTenantData(activeTenantId, 'items', updated);
+      const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+      if (isMaster) {
+        writeItemsToFirebase(updated).catch(console.warn);
+      }
       return updated;
     });
-    addAuditLog('MASTER_ITEM_SOFT_DELETED', 'CLEAR-ITEMS', 'Main Central Warehouse', 'Moved all active items to Recycle Bin.');
+    addAuditLog(
+      'MASTER_ITEM_SOFT_DELETED',
+      'CLEAR-ITEMS',
+      'Main Central Warehouse',
+      'Moved unlocked active items (excluding items with active PO, stock, or issue flows) to Recycle Bin.'
+    );
   };
 
   const clearAllSites = () => {
@@ -11569,6 +11712,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         getMainWarehouseStock,
         getSiteItemStock,
         getSiteStockLockStatus,
+        getItemFlowLockStatus,
         getSiteDamagedStock,
         getTeamInHandStock,
         allTeamsInHandStock,

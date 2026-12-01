@@ -147,6 +147,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     clearAllTeams,
     getMainWarehouseStock,
     getSiteStockLockStatus,
+    getItemFlowLockStatus,
     getTeamInHandStock,
     getTeamSiteInHandStock,
     transferTeamToSite,
@@ -181,6 +182,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   }, [initialTab]);
 
   const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [toastTone, setToastTone] = useState<'success' | 'warning'>('success');
 
   // Reusable in-app confirmation modal state
   const [confirmState, setConfirmState] = useState<{
@@ -229,9 +231,10 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     tab: 'details' | 'transfer';
   } | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, tone: 'success' | 'warning' = 'success') => {
+    setToastTone(tone);
     setSuccessToast(msg);
-    setTimeout(() => setSuccessToast(null), 3500);
+    setTimeout(() => setSuccessToast(null), tone === 'warning' ? 5200 : 3500);
   };
 
   // --- ITEM FORM STATE ---
@@ -840,13 +843,40 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const handleSaveItemEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
-    updateItem(editingItem.id, {
-      ...editingItem,
-      unitPrice: Math.max(0, Number(editingItem.unitPrice || 0)),
-      lowStockThreshold: Math.max(1, Number(editingItem.lowStockThreshold || 1)),
-    });
-    showToast(`Item ${editingItem.itemCode} updated successfully.`);
-    setEditingItem(null);
+    const originalItem = activeItems.find((i) => i.id === editingItem.id);
+    const flowLock = getItemFlowLockStatus(editingItem.id);
+    if (
+      flowLock.isLocked &&
+      originalItem &&
+      editingItem.itemName.trim() !== originalItem.itemName.trim()
+    ) {
+      showToast(
+        `Cannot change Item Name for "${originalItem.itemCode} - ${originalItem.itemName}" because stock/transaction flow has already started (${flowLock.summaryText}).`,
+        'warning'
+      );
+      return;
+    }
+
+    try {
+      updateItem(editingItem.id, {
+        ...editingItem,
+        itemName:
+          flowLock.isLocked && originalItem
+            ? originalItem.itemName
+            : editingItem.itemName.trim(),
+        unitPrice: Math.max(0, Number(editingItem.unitPrice || 0)),
+        lowStockThreshold: Math.max(1, Number(editingItem.lowStockThreshold || 1)),
+      });
+      showToast(`Item ${editingItem.itemCode} updated successfully.`);
+      setEditingItem(null);
+    } catch (err: any) {
+      showToast(
+        String(err?.message || 'Could not update item.')
+          .replace('ITEM_NAME_LOCKED:', '')
+          .trim(),
+        'warning'
+      );
+    }
   };
 
   const handleSaveSiteEdit = (e: React.FormEvent) => {
@@ -1009,15 +1039,41 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
   // --- BULK DELETE HANDLERS ---
   const handleBulkDeleteItems = () => {
+    const lockedSelected = selectedItemIds
+      .map((id) => activeItems.find((i) => i.id === id))
+      .filter((i): i is Item => Boolean(i && getItemFlowLockStatus(i.id).isLocked));
+
+    if (lockedSelected.length > 0) {
+      const sampleNames = lockedSelected
+        .slice(0, 3)
+        .map((i) => `"${i.itemCode} - ${i.itemName}"`)
+        .join(', ');
+      const extraCount = lockedSelected.length > 3 ? ` +${lockedSelected.length - 3} more` : '';
+      showToast(
+        `Cannot delete ${lockedSelected.length} selected item(s) (${sampleNames}${extraCount}) because PO, Stock Receipt, or Issue flow has already started.`,
+        'warning'
+      );
+      return;
+    }
+
     setConfirmState({
       isOpen: true,
       title: `Move ${selectedItemIds.length} Item(s) to Recycle Bin?`,
       message: `Are you sure you want to move ${selectedItemIds.length} selected items to the Recycle Bin? They can be restored anytime.`,
       confirmLabel: `Move (${selectedItemIds.length}) to Recycle Bin`,
       onConfirm: () => {
-        bulkSoftDeleteItems(selectedItemIds);
-        showToast(`Moved ${selectedItemIds.length} items to Recycle Bin.`);
-        setSelectedItemIds([]);
+        try {
+          bulkSoftDeleteItems(selectedItemIds);
+          showToast(`Moved ${selectedItemIds.length} items to Recycle Bin.`);
+          setSelectedItemIds([]);
+        } catch (err: any) {
+          showToast(
+            String(err?.message || 'Could not delete selected items.')
+              .replace('ITEM_FLOW_LOCKED:', '')
+              .trim(),
+            'warning'
+          );
+        }
       },
     });
   };
@@ -1114,14 +1170,32 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
   // Single Item/Site/User/Team Delete Handlers
   const handleDeleteItem = (i: Item) => {
+    const flowLock = getItemFlowLockStatus(i.id);
+    if (flowLock.isLocked) {
+      showToast(
+        `Cannot delete "${i.itemCode} - ${i.itemName}" — inventory flow has already started (${flowLock.summaryText}). Items with Purchase Orders, Stock Receipts, or Issues cannot be deleted.`,
+        'warning'
+      );
+      return;
+    }
+
     setConfirmState({
       isOpen: true,
       title: `Move Item "${i.itemCode}" to Recycle Bin?`,
       message: `Are you sure you want to move item "${i.itemCode} - ${i.itemName}" to the Recycle Bin? You can restore it anytime with all stock intact.`,
       confirmLabel: 'Move to Recycle Bin',
       onConfirm: () => {
-        softDeleteItem(i.id);
-        showToast(`Item ${i.itemCode} moved to Recycle Bin.`);
+        try {
+          softDeleteItem(i.id);
+          showToast(`Item ${i.itemCode} moved to Recycle Bin.`);
+        } catch (err: any) {
+          showToast(
+            String(err?.message || 'Could not delete item.')
+              .replace('ITEM_FLOW_LOCKED:', '')
+              .trim(),
+            'warning'
+          );
+        }
       },
     });
   };
@@ -1214,15 +1288,35 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
   // Section Clear Handlers
   const handleClearAllItems = () => {
+    const lockedItems = activeItems.filter((i) => getItemFlowLockStatus(i.id).isLocked);
+    const deletableItems = activeItems.filter((i) => !getItemFlowLockStatus(i.id).isLocked);
+
+    if (deletableItems.length === 0) {
+      showToast(
+        `Cannot clear items: all ${activeItems.length} active catalog item(s) already have Purchase Orders, Stock Receipts, or Issues in the system flow.`,
+        'warning'
+      );
+      return;
+    }
+
+    const lockNotice =
+      lockedItems.length > 0
+        ? ` Note: ${lockedItems.length} flow-locked item(s) with POs, stock, or issues will remain safely preserved.`
+        : '';
+
     setConfirmState({
       isOpen: true,
-      title: 'Clear All Active Items?',
-      message: `Are you sure you want to move all ${activeItems.length} active items to the Recycle Bin? They will be preserved in the Recycle Bin and can be restored.`,
-      confirmLabel: 'Clear All Items',
+      title: `Clear ${deletableItems.length} Unlocked Item(s)?`,
+      message: `Are you sure you want to move ${deletableItems.length} unused item(s) to the Recycle Bin?${lockNotice}`,
+      confirmLabel: `Clear ${deletableItems.length} Item(s)`,
       onConfirm: () => {
         clearAllItems();
         setSelectedItemIds([]);
-        showToast('All active items moved to Recycle Bin.');
+        showToast(
+          lockedItems.length > 0
+            ? `Moved ${deletableItems.length} unused item(s) to Recycle Bin (${lockedItems.length} flow-locked items preserved).`
+            : 'All active items moved to Recycle Bin.'
+        );
       },
     });
   };
@@ -1503,27 +1597,59 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       {/* Toast Notification (Top Banner + Floating Viewport Toast) */}
       {successToast && (
         <>
-          <div className="bg-slate-900 border border-slate-700 text-white px-4 py-3 rounded-xl text-xs font-medium flex items-center justify-between gap-3 shadow-xl animate-in fade-in slide-in-from-top-2">
+          <div
+            className={`px-4 py-3 rounded-xl text-xs font-medium flex items-center justify-between gap-3 shadow-xl animate-in fade-in slide-in-from-top-2 border ${
+              toastTone === 'warning'
+                ? 'bg-rose-950 border-rose-500/60 text-white'
+                : 'bg-slate-900 border-slate-700 text-white'
+            }`}
+          >
             <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+              <div
+                className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border ${
+                  toastTone === 'warning'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                    : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                }`}
+              >
+                {toastTone === 'warning' ? (
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
               </div>
               <span>{successToast}</span>
             </div>
-            <button onClick={() => setSuccessToast(null)} className="text-slate-400 hover:text-white p-1">
+            <button onClick={() => setSuccessToast(null)} className="text-slate-300 hover:text-white p-1 cursor-pointer">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="fixed bottom-6 right-6 z-[90] max-w-md bg-slate-900/95 backdrop-blur-md border border-slate-700 text-white px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between gap-3 shadow-2xl animate-in fade-in slide-in-from-bottom-4">
+          <div
+            className={`fixed bottom-6 right-6 z-[90] max-w-md backdrop-blur-md px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between gap-3 shadow-2xl animate-in fade-in slide-in-from-bottom-4 border ${
+              toastTone === 'warning'
+                ? 'bg-rose-950/95 border-rose-500/70 text-white ring-2 ring-rose-500/30'
+                : 'bg-slate-900/95 border-slate-700 text-white'
+            }`}
+          >
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-4 h-4" />
+              <div
+                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border ${
+                  toastTone === 'warning'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                    : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                }`}
+              >
+                {toastTone === 'warning' ? (
+                  <AlertTriangle className="w-4 h-4" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
               </div>
               <span className="leading-snug">{successToast}</span>
             </div>
             <button
               onClick={() => setSuccessToast(null)}
-              className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 cursor-pointer shrink-0"
+              className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -2226,6 +2352,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     masterItemsPagination.paginatedItems.map((i) => {
                       const mainStock = getMainWarehouseStock(i.id);
                       const isChecked = selectedItemIds.includes(i.id);
+                      const itemFlowLock = getItemFlowLockStatus(i.id);
 
                       return (
                         <tr key={i.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors ${isChecked ? 'bg-slate-50/80 dark:bg-slate-800/60' : ''}`}>
@@ -2304,8 +2431,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                                   </button>
                                   <button
                                     onClick={() => handleDeleteItem(i)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                    title="Move to Recycle Bin (Soft Delete)"
+                                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                      itemFlowLock.isLocked
+                                        ? 'text-amber-500/80 hover:text-rose-600 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                                        : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                                    }`}
+                                    title={
+                                      itemFlowLock.isLocked
+                                        ? `Locked (${itemFlowLock.summaryText}) — Cannot delete once inventory flow has started`
+                                        : 'Move to Recycle Bin (Soft Delete)'
+                                    }
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -4809,14 +4944,48 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Item Name</label>
-                <input
-                  type="text"
-                  value={editingItem.itemName}
-                  onChange={(e) => setEditingItem({ ...editingItem, itemName: e.target.value })}
-                  className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
-                  required
-                />
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Item Name
+                  </label>
+                  {getItemFlowLockStatus(editingItem.id).isLocked && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                      <Lock className="w-3 h-3 shrink-0" />
+                      <span>Locked (Flow Started)</span>
+                    </span>
+                  )}
+                </div>
+                {(() => {
+                  const flowLock = getItemFlowLockStatus(editingItem.id);
+                  return (
+                    <>
+                      <input
+                        type="text"
+                        value={editingItem.itemName}
+                        disabled={flowLock.isLocked}
+                        readOnly={flowLock.isLocked}
+                        onChange={(e) => {
+                          if (flowLock.isLocked) return;
+                          setEditingItem({ ...editingItem, itemName: e.target.value });
+                        }}
+                        className={`w-full px-3.5 py-2.5 border rounded-xl text-xs transition-all ${
+                          flowLock.isLocked
+                            ? 'border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 text-slate-600 dark:text-slate-300 cursor-not-allowed font-semibold'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none'
+                        }`}
+                        required
+                      />
+                      {flowLock.isLocked && (
+                        <p className="mt-1.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium leading-snug flex items-start gap-1.5 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                          <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            Item Name cannot be changed because inventory flow has already started ({flowLock.summaryText}).
+                          </span>
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

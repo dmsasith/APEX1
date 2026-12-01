@@ -63,6 +63,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     clearAllItems,
     bulkImportItems,
     getMainWarehouseStock,
+    getItemFlowLockStatus,
     config,
     currentUser,
   } = useStock();
@@ -330,39 +331,104 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     e.preventDefault();
     if (!editingItem) return;
 
-    updateItem(editingItem.id, {
-      ...editingItem,
-      unitPrice: Math.max(0, Number(editingItem.unitPrice || 0)),
-      lowStockThreshold: Math.max(1, Number(editingItem.lowStockThreshold || 1)),
-    });
-    showToast(`Item "${editingItem.itemCode}" updated successfully.`);
-    setEditingItem(null);
+    const originalItem = items.find((i) => i.id === editingItem.id);
+    const flowLock = getItemFlowLockStatus(editingItem.id);
+    if (
+      flowLock.isLocked &&
+      originalItem &&
+      editingItem.itemName.trim() !== originalItem.itemName.trim()
+    ) {
+      showToast(
+        `Cannot change Item Name for "${originalItem.itemCode} - ${originalItem.itemName}" because stock/transaction flow has already started (${flowLock.summaryText}).`,
+        'error'
+      );
+      return;
+    }
+
+    try {
+      updateItem(editingItem.id, {
+        ...editingItem,
+        itemName:
+          flowLock.isLocked && originalItem
+            ? originalItem.itemName
+            : editingItem.itemName.trim(),
+        unitPrice: Math.max(0, Number(editingItem.unitPrice || 0)),
+        lowStockThreshold: Math.max(1, Number(editingItem.lowStockThreshold || 1)),
+      });
+      showToast(`Item "${editingItem.itemCode}" updated successfully.`);
+      setEditingItem(null);
+    } catch (err: any) {
+      showToast(
+        String(err?.message || 'Could not update item.')
+          .replace('ITEM_NAME_LOCKED:', '')
+          .trim(),
+        'error'
+      );
+    }
   };
 
   // Delete single item
   const handleDeleteItem = (item: Item) => {
+    const flowLock = getItemFlowLockStatus(item.id);
+    if (flowLock.isLocked) {
+      showToast(
+        `Cannot delete "${item.itemCode} - ${item.itemName}" — inventory flow has already started (${flowLock.summaryText}). Items with Purchase Orders, Stock Receipts, or Issues cannot be deleted.`,
+        'error'
+      );
+      return;
+    }
+
     setConfirmState({
       isOpen: true,
       title: `Move Item "${item.itemCode}" to Recycle Bin?`,
       message: `Are you sure you want to move item "${item.itemCode} - ${item.itemName}" to the Recycle Bin? All historical logs remain protected.`,
       confirmLabel: 'Move to Recycle Bin',
       onConfirm: () => {
-        softDeleteItem(item.id);
-        showToast(`Item "${item.itemCode}" moved to Recycle Bin.`);
+        try {
+          softDeleteItem(item.id);
+          showToast(`Item "${item.itemCode}" moved to Recycle Bin.`);
+        } catch (err: any) {
+          showToast(
+            String(err?.message || 'Could not delete item.')
+              .replace('ITEM_FLOW_LOCKED:', '')
+              .trim(),
+            'error'
+          );
+        }
       },
     });
   };
 
   // Clear all items
   const handleClearAll = () => {
+    const lockedItems = activeItems.filter((i) => getItemFlowLockStatus(i.id).isLocked);
+    const deletableItems = activeItems.filter((i) => !getItemFlowLockStatus(i.id).isLocked);
+
+    if (deletableItems.length === 0) {
+      showToast(
+        `Cannot clear items: all ${activeItems.length} active catalog item(s) already have Purchase Orders, Stock Receipts, or Issues in the system flow.`,
+        'error'
+      );
+      return;
+    }
+
+    const lockNotice =
+      lockedItems.length > 0
+        ? ` Note: ${lockedItems.length} flow-locked item(s) with POs, stock, or issues will remain safely preserved.`
+        : '';
+
     setConfirmState({
       isOpen: true,
-      title: 'Move All Items to Recycle Bin?',
-      message: `Are you sure you want to move all ${activeItems.length} active master items to the Recycle Bin? You can re-import or restore them at any time.`,
-      confirmLabel: 'Clear All Items',
+      title: `Move ${deletableItems.length} Unlocked Item(s) to Recycle Bin?`,
+      message: `Are you sure you want to move ${deletableItems.length} unused master item(s) to the Recycle Bin?${lockNotice}`,
+      confirmLabel: `Clear ${deletableItems.length} Item(s)`,
       onConfirm: () => {
         clearAllItems();
-        showToast('All active master items moved to Recycle Bin.');
+        showToast(
+          lockedItems.length > 0
+            ? `Moved ${deletableItems.length} unused item(s) to Recycle Bin (${lockedItems.length} flow-locked items preserved).`
+            : 'All active master items moved to Recycle Bin.'
+        );
       },
     });
   };
@@ -830,8 +896,16 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                               </button>
                               <button
                                 onClick={() => handleDeleteItem(item)}
-                                className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                title="Move to Recycle Bin"
+                                className={`p-1 rounded transition-colors cursor-pointer ${
+                                  getItemFlowLockStatus(item.id).isLocked
+                                    ? 'text-amber-500/80 hover:text-rose-600 hover:bg-amber-50'
+                                    : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                }`}
+                                title={
+                                  getItemFlowLockStatus(item.id).isLocked
+                                    ? `Locked (${getItemFlowLockStatus(item.id).summaryText}) — Cannot delete once flow has started`
+                                    : 'Move to Recycle Bin'
+                                }
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1533,14 +1607,48 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Description of Assembly Unit / Item Name</label>
-                  <input
-                    type="text"
-                    value={editingItem.itemName}
-                    onChange={(e) => setEditingItem({ ...editingItem, itemName: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                    required
-                  />
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Description of Assembly Unit / Item Name
+                    </label>
+                    {getItemFlowLockStatus(editingItem.id).isLocked && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700">
+                        <Lock className="w-3 h-3 shrink-0" />
+                        <span>Locked (Flow Started)</span>
+                      </span>
+                    )}
+                  </div>
+                  {(() => {
+                    const flowLock = getItemFlowLockStatus(editingItem.id);
+                    return (
+                      <>
+                        <input
+                          type="text"
+                          value={editingItem.itemName}
+                          disabled={flowLock.isLocked}
+                          readOnly={flowLock.isLocked}
+                          onChange={(e) => {
+                            if (flowLock.isLocked) return;
+                            setEditingItem({ ...editingItem, itemName: e.target.value });
+                          }}
+                          className={`w-full px-3 py-2 border rounded-lg text-xs transition-all ${
+                            flowLock.isLocked
+                              ? 'border-amber-300 bg-amber-50/70 text-slate-600 cursor-not-allowed font-semibold'
+                              : 'border-slate-300 focus:ring-2 focus:ring-slate-900 focus:outline-none'
+                          }`}
+                          required
+                        />
+                        {flowLock.isLocked && (
+                          <p className="mt-1.5 text-[11px] text-amber-800 font-medium leading-snug flex items-start gap-1.5 bg-amber-50/80 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                            <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                            <span>
+                              Item Name cannot be changed because inventory flow has already started ({flowLock.summaryText}).
+                            </span>
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
 
                 {/* Category Selection with Presets */}
