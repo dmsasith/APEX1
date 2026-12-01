@@ -2191,10 +2191,10 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           </div>
 
             <div className="overflow-x-auto flex-1">
-              <table className="w-full min-w-[820px] text-[13.5px] text-left table-fixed">
+              <table className="w-full text-[13px] text-left table-auto">
                 <thead className="bg-slate-100/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 font-bold uppercase text-xs tracking-wider border-b border-slate-200 dark:border-slate-800 sticky top-0 backdrop-blur-xs">
                   <tr>
-                    <th className="py-3 px-3 w-[5%]">
+                    <th className="py-3 pl-3 pr-2 w-9">
                       <input
                         type="checkbox"
                         checked={activeItems.length > 0 && selectedItemIds.length === activeItems.length}
@@ -2205,12 +2205,12 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                         className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
                       />
                     </th>
-                    <th className="py-3 px-3 w-[20%]">Item Code</th>
-                    <th className="py-3 px-4 w-[30%]">Item Name</th>
-                    <th className="py-3 px-3 w-[19%]">Category</th>
-                    <th className="py-3 px-3 text-center w-[7%]">Unit</th>
-                    <th className="py-3 px-3 text-right w-[10%]">Main Stock</th>
-                    <th className="py-3 px-3 text-right w-[9%]">Actions</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Item Code</th>
+                    <th className="py-3 px-3 min-w-[175px]">Item Name</th>
+                    <th className="py-3 px-2.5 min-w-[125px]">Category</th>
+                    <th className="py-3 px-2 text-center whitespace-nowrap">Unit</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Main Stock</th>
+                    <th className="py-3 pl-2 pr-3 text-right whitespace-nowrap w-[1%]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -2229,7 +2229,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
                       return (
                         <tr key={i.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors ${isChecked ? 'bg-slate-50/80 dark:bg-slate-800/60' : ''}`}>
-                          <td className="py-3 px-3">
+                          <td className="py-3 pl-3 pr-2 align-middle">
                             <input
                               type="checkbox"
                               checked={isChecked}
@@ -2241,16 +2241,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                               className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
                             />
                           </td>
-                          <td className="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                            <div>{i.itemCode}</div>
+                          <td className="py-3 px-2.5 font-mono font-bold text-slate-900 dark:text-white align-middle">
+                            <div className="text-xs leading-snug break-all">{i.itemCode}</div>
                             {i.barcode && (
-                              <div className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
+                              <div className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 flex items-center gap-1 mt-0.5 break-all">
                                 <ScanLine className="w-2.5 h-2.5 shrink-0" />
                                 <span>{i.barcode}</span>
                               </div>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-slate-800 dark:text-slate-200 font-semibold whitespace-normal break-words" title={i.itemName}>
+                          <td className="py-3 px-3 text-slate-800 dark:text-slate-200 font-semibold whitespace-normal break-words align-middle" title={i.itemName}>
                             <div className="flex items-start gap-2.5">
                               {i.imageUrl && (
                                 <img
@@ -2278,13 +2278,13 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-slate-600 dark:text-slate-400 font-medium whitespace-normal break-words">{i.category}</td>
-                          <td className="py-3 px-3 text-center text-slate-600 dark:text-slate-400">{i.unit}</td>
-                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-emerald-400">
+                          <td className="py-3 px-2.5 text-xs text-slate-600 dark:text-slate-400 font-medium whitespace-normal break-words align-middle">{i.category}</td>
+                          <td className="py-3 px-2 text-center text-slate-600 dark:text-slate-400 whitespace-nowrap align-middle">{i.unit}</td>
+                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-emerald-400 whitespace-nowrap align-middle">
                             {formatNumber(mainStock.availableBalance)}
                           </td>
-                          <td className="py-3 px-3 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1">
+                          <td className="py-3 pl-2 pr-3 text-right whitespace-nowrap align-middle">
+                            <div className="inline-flex items-center justify-end gap-1">
                               <button
                                 type="button"
                                 onClick={() => setLabelPrintItems([i])}
