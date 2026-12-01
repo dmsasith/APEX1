@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   LayoutDashboard,
   FileSpreadsheet,
@@ -23,9 +23,13 @@ import {
   IdCard,
   Gift,
   GitBranch,
+  Menu,
+  ChevronDown,
+  ChevronsUpDown,
+  ShieldCheck,
+  LucideIcon,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
-import { getThemeConfig } from '../utils/themeUtils';
 import { isSuperAdmin, isCentralOrAllSiteAdmin } from '../types';
 
 interface SidebarProps {
@@ -33,256 +37,418 @@ interface SidebarProps {
   onSelectTab: (tab: string) => void;
 }
 
+interface NavItemConfig {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: string;
+  badgeColor?: string;
+}
+
+interface NavBandConfig {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: LucideIcon;
+  bandBg: string;
+  badge?: string;
+  badgeColor?: string;
+  items: NavItemConfig[];
+}
+
 export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelectTab }) => {
-  const { config, pendingRequestsCount, totalLowStockAlertsCount, recycleBinCount, currentUser, logout } = useStock();
-  const theme = getThemeConfig(config?.glassTone);
+  const { pendingRequestsCount, totalLowStockAlertsCount, recycleBinCount, currentUser, logout } = useStock();
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
   const canAccessProcurement = isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
 
-  // Grouped Navigation Items in Logical Operations Workflow Flow
-  const navSections: Array<{ title?: string; items: any[] }> = [
-    {
-      items: [
-        {
-          id: 'dashboard',
-          label: 'Dashboard Overview',
-          icon: LayoutDashboard,
-          badge: totalLowStockAlertsCount > 0 ? `${totalLowStockAlertsCount}` : undefined,
-          badgeColor: 'bg-red-500 text-white',
-        },
-        {
-          id: 'registrations',
-          label: 'Master Registrations',
-          icon: Database,
-        },
-        {
-          id: 'projects',
-          label: 'Project & New Section Registry',
-          icon: FolderKanban,
-        },
-      ],
-    },
-    {
-      title: 'Procurement & Main Stock',
-      items: [
-        {
-          id: 'main-stock',
-          label: 'Main Central Stock',
-          icon: Boxes,
-        },
-        {
-          id: 'client-free-stock',
-          label: 'Client Free Stock (FOC)',
-          icon: Gift,
-        },
-        ...(canAccessProcurement
-          ? [
-              {
-                id: 'procurement',
-                label: 'Supplier Orders (PO)',
-                icon: ShoppingCart,
-              },
-            ]
-          : []),
-        {
-          id: 'items',
-          label: 'Item Catalog',
-          icon: FileSpreadsheet,
-        },
-      ],
-    },
-    {
-      title: 'Site Operations',
-      items: [
-        {
-          id: 'requests',
-          label: 'Stock Requisitions',
-          icon: ArrowRightLeft,
-          badge: pendingRequestsCount > 0 ? `${pendingRequestsCount}` : undefined,
-          badgeColor: 'bg-amber-500 text-white',
-        },
-        {
-          id: 'site-stock',
-          label: 'Site Branch Stock',
-          icon: Building2,
-        },
-        {
-          id: 'issue-sub-sites',
-          label: 'Issue to Sub-Sites',
-          icon: GitBranch,
-        },
-        {
-          id: 'dispatch',
-          label: 'Issue to Teams',
-          icon: Send,
-        },
-        {
-          id: 'branch-directory',
-          label: 'Branch Staff & Teams',
-          icon: IdCard,
-        },
-        {
-          id: 'team-stock',
-          label: 'Team In-Hand Stock',
-          icon: Users2,
-        },
-      ],
-    },
-    {
-      title: 'Projects & Returns',
-      items: [
-        {
-          id: 'project-usage',
-          label: 'Material Usage / Daily Progress Entry',
-          icon: Layers,
-        },
-        {
-          id: 'returns',
-          label: 'Team Returns',
-          icon: RotateCcw,
-        },
-        {
-          id: 'branch-returns',
-          label: 'Branch Returns',
-          icon: ArrowUpLeft,
-        },
-      ],
-    },
-    {
-      title: 'System Management',
-      items: [
-        {
-          id: 'machinery',
-          label: 'Plant & Equipment',
-          icon: Truck,
-        },
-        ...(isCentralAdmin
-          ? [
-              {
-                id: 'manage-users',
-                label: 'User Management',
-                icon: UserPlus,
-              },
-            ]
-          : []),
-        {
-          id: 'audit',
-          label: 'Audit Trail',
-          icon: FileText,
-        },
-        {
-          id: 'templates',
-          label: 'Document Templates',
-          icon: Award,
-        },
-        {
-          id: 'recycle-bin',
-          label: 'Recycle Bin',
-          icon: Trash2,
-          badge: recycleBinCount > 0 ? `${recycleBinCount}` : undefined,
-          badgeColor: 'bg-slate-500 text-white',
-        },
-      ],
-    },
-  ];
+  // 5 Color-Graded Frosted Glass Bands (Aqua Header -> Cerulean -> Cobalt -> Indigo -> Plum -> Midnight)
+  const navBands: NavBandConfig[] = useMemo(
+    () => [
+      {
+        id: 'command',
+        title: 'Overview & Setup',
+        subtitle: 'Dashboard, Master Setup & Projects',
+        icon: Compass,
+        bandBg: 'bg-gradient-to-br from-[#3fa0db]/92 via-[#2e89c4]/94 to-[#2674ab]/94',
+        badge: totalLowStockAlertsCount > 0 ? `${totalLowStockAlertsCount}` : undefined,
+        badgeColor: 'bg-rose-500 text-white',
+        items: [
+          {
+            id: 'dashboard',
+            label: 'Dashboard Overview',
+            icon: LayoutDashboard,
+            badge: totalLowStockAlertsCount > 0 ? `${totalLowStockAlertsCount}` : undefined,
+            badgeColor: 'bg-rose-500 text-white',
+          },
+          {
+            id: 'registrations',
+            label: 'Master Registrations',
+            icon: Database,
+          },
+          {
+            id: 'projects',
+            label: 'Project & New Section Registry',
+            icon: FolderKanban,
+          },
+        ],
+      },
+      {
+        id: 'procurement',
+        title: 'Procurement & Stock',
+        subtitle: 'Central Store, Client FOC, POs & Catalog',
+        icon: Boxes,
+        bandBg: 'bg-gradient-to-br from-[#3d73b8]/93 via-[#3160a1]/95 to-[#29518c]/95',
+        items: [
+          {
+            id: 'main-stock',
+            label: 'Main Central Stock',
+            icon: Boxes,
+          },
+          {
+            id: 'client-free-stock',
+            label: 'Client Free Stock (FOC)',
+            icon: Gift,
+          },
+          ...(canAccessProcurement
+            ? [
+                {
+                  id: 'procurement',
+                  label: 'Supplier Orders (PO)',
+                  icon: ShoppingCart,
+                },
+              ]
+            : []),
+          {
+            id: 'items',
+            label: 'Item Catalog',
+            icon: FileSpreadsheet,
+          },
+        ],
+      },
+      {
+        id: 'operations',
+        title: 'Site & Field Ops',
+        subtitle: 'Requisitions, Sites, Sub-Sites & Teams',
+        icon: Building2,
+        bandBg: 'bg-gradient-to-br from-[#5c4f9e]/94 via-[#4b3f8a]/95 to-[#3f3475]/96',
+        badge: pendingRequestsCount > 0 ? `${pendingRequestsCount}` : undefined,
+        badgeColor: 'bg-amber-400 text-slate-950',
+        items: [
+          {
+            id: 'requests',
+            label: 'Stock Requisitions',
+            icon: ArrowRightLeft,
+            badge: pendingRequestsCount > 0 ? `${pendingRequestsCount}` : undefined,
+            badgeColor: 'bg-amber-400 text-slate-950',
+          },
+          {
+            id: 'site-stock',
+            label: 'Site Branch Stock',
+            icon: Building2,
+          },
+          {
+            id: 'issue-sub-sites',
+            label: 'Issue to Sub-Sites',
+            icon: GitBranch,
+          },
+          {
+            id: 'dispatch',
+            label: 'Issue to Teams',
+            icon: Send,
+          },
+          {
+            id: 'branch-directory',
+            label: 'Branch Staff & Teams',
+            icon: IdCard,
+          },
+          {
+            id: 'team-stock',
+            label: 'Team In-Hand Stock',
+            icon: Users2,
+          },
+        ],
+      },
+      {
+        id: 'projects-returns',
+        title: 'Projects & Returns',
+        subtitle: 'Daily Progress, Team & Branch Returns',
+        icon: Layers,
+        bandBg: 'bg-gradient-to-br from-[#533c73]/95 via-[#432f5e]/96 to-[#35244d]/96',
+        items: [
+          {
+            id: 'project-usage',
+            label: 'Material Usage / Daily Progress Entry',
+            icon: Layers,
+          },
+          {
+            id: 'returns',
+            label: 'Team Returns',
+            icon: RotateCcw,
+          },
+          {
+            id: 'branch-returns',
+            label: 'Branch Returns',
+            icon: ArrowUpLeft,
+          },
+        ],
+      },
+      {
+        id: 'governance',
+        title: 'System & Audit',
+        subtitle: 'Machinery, Users, Audit, Formats & Bin',
+        icon: ShieldCheck,
+        bandBg: 'bg-gradient-to-br from-[#372c52]/96 via-[#2a2140]/97 to-[#201833]/97',
+        badge: recycleBinCount > 0 ? `${recycleBinCount}` : undefined,
+        badgeColor: 'bg-white/20 text-white',
+        items: [
+          {
+            id: 'machinery',
+            label: 'Plant & Equipment',
+            icon: Truck,
+          },
+          ...(isCentralAdmin
+            ? [
+                {
+                  id: 'manage-users',
+                  label: 'User Management',
+                  icon: UserPlus,
+                },
+              ]
+            : []),
+          {
+            id: 'audit',
+            label: 'Audit Trail',
+            icon: FileText,
+          },
+          {
+            id: 'templates',
+            label: 'Document Templates',
+            icon: Award,
+          },
+          {
+            id: 'recycle-bin',
+            label: 'Recycle Bin',
+            icon: Trash2,
+            badge: recycleBinCount > 0 ? `${recycleBinCount}` : undefined,
+            badgeColor: 'bg-white/20 text-white',
+          },
+        ],
+      },
+    ],
+    [canAccessProcurement, isCentralAdmin, pendingRequestsCount, recycleBinCount, totalLowStockAlertsCount]
+  );
+
+  const activeBandId = useMemo(() => {
+    const found = navBands.find((band) => band.items.some((item) => item.id === currentTab));
+    return found?.id || 'command';
+  }, [navBands, currentTab]);
+
+  const totalModulesCount = useMemo(
+    () => navBands.reduce((acc, band) => acc + band.items.length, 0),
+    [navBands]
+  );
+
+  const activeModuleLabel = useMemo(() => {
+    for (const band of navBands) {
+      const match = band.items.find((item) => item.id === currentTab);
+      if (match) return match.label;
+    }
+    return 'Dashboard Overview';
+  }, [navBands, currentTab]);
+
+  const [expandedBands, setExpandedBands] = useState<Record<string, boolean>>(() => ({
+    [activeBandId]: true,
+  }));
+
+  // Ensure whichever band contains the active route stays automatically visible
+  useEffect(() => {
+    setExpandedBands((prev) => {
+      if (prev[activeBandId]) return prev;
+      return { ...prev, [activeBandId]: true };
+    });
+  }, [activeBandId]);
+
+  const allExpanded = useMemo(
+    () => navBands.every((band) => Boolean(expandedBands[band.id])),
+    [navBands, expandedBands]
+  );
+
+  const handleToggleBand = useCallback((bandId: string) => {
+    setExpandedBands((prev) => {
+      const nextState = !prev[bandId];
+      // Crisp accordion focus when expanding another band unless user expanded all
+      const currentlyOpenCount = Object.values(prev).filter(Boolean).length;
+      if (nextState && currentlyOpenCount <= 1) {
+        return { [bandId]: true };
+      }
+      return { ...prev, [bandId]: nextState };
+    });
+  }, []);
+
+  const handleToggleAll = useCallback(() => {
+    if (allExpanded) {
+      setExpandedBands({ [activeBandId]: true });
+    } else {
+      const next: Record<string, boolean> = {};
+      navBands.forEach((b) => {
+        next[b.id] = true;
+      });
+      setExpandedBands(next);
+    }
+  }, [allExpanded, activeBandId, navBands]);
 
   return (
     <aside className="w-68 xl:w-72 shrink-0 flex flex-col">
-      <div className={`relative overflow-hidden rounded-[28px] ${theme.navContainerBg} border border-white/15 shadow-[0_22px_50px_-14px_rgba(3,7,18,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] flex-1 flex flex-col justify-between transition-colors duration-200`}>
-        {/* Top Specular Crystal Rule matching Active Glass Tone */}
-        <div className={`h-[2px] w-full ${theme.topRuleBg} shrink-0`} />
-
-        {/* Subtle Ambient Glows (No heavy GPU blur-3xl filter) */}
-        <div className={`pointer-events-none absolute -top-20 -left-16 w-48 h-48 rounded-full ${theme.navGlowPrimary} opacity-40`} />
-        <div className={`pointer-events-none absolute bottom-12 -right-16 w-44 h-44 rounded-full ${theme.navGlowSecondary} opacity-35`} />
-
-        <div className="relative z-10 p-4 flex-1 flex flex-col justify-between overflow-y-auto">
-          <div>
-            <div className={`text-[11px] font-extrabold uppercase tracking-widest ${theme.navTitleBox} border rounded-2xl px-3.5 py-2.5 mb-4 flex items-center justify-between shadow-[0_8px_20px_-8px_rgba(2,6,18,0.6),inset_0_1px_0_rgba(255,255,255,0.16)]`}>
-              <span>Workspace Navigation</span>
-              <Compass className={`w-3.5 h-3.5 ${theme.accentText}`} />
+      <div className="glass-waterfall-shell rounded-[24px] overflow-hidden border border-white/30 flex-1 flex flex-col">
+        {/* Top Luminous Aqua-Teal Frosted Header Band (Matches Reference MENU Header) */}
+        <div className="glass-waterfall-header bg-gradient-to-br from-[#23cfc2]/92 via-[#1abcc7]/92 to-[#17a4be]/94 px-5 pt-4 pb-3.5 text-white shrink-0">
+          <div className="relative z-10 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Menu className="w-5 h-5 stroke-[1.9] text-white/95 shrink-0" />
+              <span className="text-[13px] font-semibold uppercase tracking-[0.18em] text-white">
+                MENU
+              </span>
             </div>
-
-            <nav className="space-y-3.5">
-              {navSections.map((section, sIdx) => {
-                if (!section.items || section.items.length === 0) return null;
-                return (
-                  <div
-                    key={sIdx}
-                    className="bg-white/[0.04] border border-white/[0.09] rounded-2xl p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                  >
-                    {section.title && (
-                      <div className={`text-[10px] font-extrabold uppercase tracking-wider ${theme.navSectionLabel} px-2.5 py-1 mb-1 flex items-center justify-between`}>
-                        <span>{section.title}</span>
-                      </div>
-                    )}
-                    <div className="space-y-1">
-                      {section.items.map((item) => {
-                        const Icon = item.icon;
-                        const isActive = currentTab === item.id;
-
-                        return (
-                          <button
-                            key={item.id}
-                            onClick={() => onSelectTab(item.id)}
-                            className={`group w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between cursor-pointer transition-colors duration-100 ${
-                              isActive
-                                ? theme.navActiveBg
-                                : 'font-semibold text-slate-200 hover:bg-white/[0.08] hover:text-white border border-transparent hover:border-white/12'
-                            }`}
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div
-                                className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors duration-100 ${
-                                  isActive ? theme.navActiveIconWell : theme.navIconInactive
-                                }`}
-                              >
-                                <Icon className="w-4 h-4 shrink-0" />
-                              </div>
-                              <span className="leading-snug">{item.label}</span>
-                            </div>
-
-                            {item.badge && (
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums shadow-xs ${
-                                  isActive ? theme.navActiveBadge : item.badgeColor
-                                }`}
-                              >
-                                {item.badge}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </nav>
+            <button
+              type="button"
+              onClick={handleToggleAll}
+              title={allExpanded ? 'Compact Accordion Mode' : 'Expand All Navigation Groups'}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/18 hover:bg-white/28 border border-white/30 text-[10px] font-semibold text-white transition-colors duration-100 cursor-pointer"
+            >
+              <ChevronsUpDown className="w-3 h-3 shrink-0" />
+              <span>{allExpanded ? 'Compact' : 'All'}</span>
+            </button>
           </div>
 
-          {/* User Profile Card & Sign Out Button */}
-          <div className="mt-5 pt-4 border-t border-white/12">
-            <div className={`${theme.headerPillBg} border rounded-2xl p-3 mb-2.5 shadow-[0_8px_20px_-10px_rgba(2,6,18,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]`}>
-              <div className="text-[13px] font-extrabold text-white truncate">
+          <div className="relative z-10 mt-3.5 flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-white/95 tabular-nums">
+              {totalModulesCount} Modules
+            </span>
+            <span className="text-[11px] font-medium text-white/85 truncate max-w-[150px]">
+              {activeModuleLabel}
+            </span>
+          </div>
+        </div>
+
+        {/* Stacked Color-Graded Frosted Glass Waterfall Navigation Bands */}
+        <nav aria-label="Workspace Navigation" className="flex-1 flex flex-col">
+          {navBands.map((band) => {
+            const BandIcon = band.icon;
+            const isExpanded = Boolean(expandedBands[band.id]);
+            const hasActiveChild = band.id === activeBandId;
+
+            return (
+              <div
+                key={band.id}
+                className={`glass-waterfall-band ${band.bandBg} text-white flex flex-col`}
+              >
+                {/* Band Header Row — Thin Outline Icon + Clean Title + 1-Line Subtitle */}
+                <button
+                  type="button"
+                  onClick={() => handleToggleBand(band.id)}
+                  aria-expanded={isExpanded}
+                  className="relative z-10 w-full px-5 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-white/[0.06] transition-colors duration-100 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <BandIcon className="w-[22px] h-[22px] stroke-[1.6] text-white/95 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14.5px] font-semibold text-white leading-tight tracking-[-0.01em] truncate">
+                          {band.title}
+                        </span>
+                        {hasActiveChild && !isExpanded && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)] shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-[11px] font-normal text-white/75 leading-snug mt-0.5 truncate">
+                        {band.subtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {band.badge && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shadow-xs ${band.badgeColor}`}
+                      >
+                        {band.badge}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`w-4 h-4 text-white/75 transition-transform duration-150 ${
+                        isExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                {/* Expanded Frosted Sub-Items */}
+                {isExpanded && (
+                  <div className="relative z-10 px-3 pb-3 pt-0.5 space-y-1">
+                    {band.items.map((item) => {
+                      const ItemIcon = item.icon;
+                      const isActive = currentTab === item.id;
+
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => onSelectTab(item.id)}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-[12.5px] flex items-center justify-between gap-2 transition-colors duration-100 cursor-pointer ${
+                            isActive
+                              ? 'bg-white/22 text-white font-semibold border border-white/40 shadow-[0_6px_14px_-6px_rgba(2,6,23,0.35),inset_0_1px_0_rgba(255,255,255,0.45)]'
+                              : 'text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/18 font-medium'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <ItemIcon
+                              className={`w-4 h-4 shrink-0 ${
+                                isActive ? 'stroke-[2] text-white' : 'stroke-[1.65] text-white/80'
+                              }`}
+                            />
+                            <span className="leading-snug truncate">{item.label}</span>
+                          </div>
+
+                          {item.badge && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
+                                isActive ? 'bg-white text-slate-900' : item.badgeColor
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* Bottom Deep Smoked Glass Footer Band (Profile & Sign Out) */}
+        <div className="glass-waterfall-band bg-gradient-to-br from-[#1b1c33]/96 via-[#121426]/98 to-[#0a0c1a]/98 px-4 py-3.5 text-white shrink-0">
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-2.5">
+            <div className="min-w-0">
+              <div className="text-[12.5px] font-semibold text-white truncate">
                 {currentUser?.fullName}
               </div>
-              <div className={`text-[11px] font-semibold ${theme.accentText} truncate mt-0.5`}>
+              <div className="text-[10.5px] font-normal text-white/65 truncate">
                 {currentUser?.role}
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-              }}
-              className="w-full py-2.5 px-3.5 rounded-2xl bg-white/[0.07] hover:bg-rose-500/20 text-slate-100 hover:text-rose-200 border border-white/15 hover:border-rose-400/40 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_6px_16px_-6px_rgba(2,6,18,0.5),inset_0_1px_0_rgba(255,255,255,0.12)]"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out of Workspace</span>
-            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={logout}
+            className="relative z-10 w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-rose-500/25 border border-white/20 hover:border-rose-400/45 text-xs font-semibold text-white/95 flex items-center justify-center gap-2 transition-colors duration-100 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 stroke-[1.75]" />
+            <span>Sign Out</span>
+          </button>
         </div>
       </div>
     </aside>
