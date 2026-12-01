@@ -1299,25 +1299,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   </div>
                 </div>
 
-                {/* 4 Core Operational Pillars (Clean Unboxed Strip) */}
-                <div className="relative z-10 mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-white/12 flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-6 gap-y-2 max-w-4xl mx-auto text-[11px] sm:text-xs font-bold text-slate-200">
-                  <span className="flex items-center gap-1.5">
-                    <Warehouse className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
-                    <span>Central & Branch Warehouses</span>
+                {/* 4 Core Operational Pillars (Balanced Single Row on Desktop, 2x2 on Tablet) */}
+                <div className="relative z-10 mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-white/12 max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center lg:justify-center gap-y-2.5 gap-x-4 xl:gap-x-6 text-[11px] sm:text-xs font-bold text-slate-200">
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <Warehouse className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+                    <span>Central &amp; Branch Warehouses</span>
                   </span>
-                  <span aria-hidden="true" className="hidden sm:inline text-white/30">·</span>
-                  <span className="flex items-center gap-1.5">
-                    <Gift className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300" />
+                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <Gift className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
                     <span>Client-Supplied Free Materials</span>
                   </span>
-                  <span aria-hidden="true" className="hidden sm:inline text-white/30">·</span>
-                  <span className="flex items-center gap-1.5">
-                    <Users2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
+                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <Users2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
                     <span>Field Crew In-Hand Tracking</span>
                   </span>
-                  <span aria-hidden="true" className="hidden sm:inline text-white/30">·</span>
-                  <span className="flex items-center gap-1.5">
-                    <FolderKanban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300" />
+                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <FolderKanban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
                     <span>Project Usage Reconciliation</span>
                   </span>
                 </div>
