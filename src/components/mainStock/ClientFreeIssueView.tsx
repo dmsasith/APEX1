@@ -1299,10 +1299,15 @@ export const ClientFreeIssueView: React.FC = () => {
         </div>
       </div>
 
-      {/* Navigation Tabs & Search Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Theme-Synced Ribbon Tab Buttons */}
+      {/* Navigation Tabs & Search Toolbar (Clearly Separated Tabs vs Search/Filters) */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        {/* Top Row: Section Tabs */}
+        <div className="px-4 sm:px-5 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
+            FOC Sections
+          </span>
+          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+
           <div className="flex flex-wrap items-center gap-2.5">
             <RibbonButton
               tone="theme"
@@ -1332,21 +1337,23 @@ export const ClientFreeIssueView: React.FC = () => {
               Client Register
             </RibbonButton>
           </div>
+        </div>
 
-          {/* Quick Filters */}
+        {/* Bottom Row: Search & Project/Client Filters */}
+        <div className="px-4 sm:px-5 py-3 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Search */}
+          <div className="relative flex-1 lg:max-w-sm min-w-[220px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search client, dispatch, project, item..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9.5 w-full pl-9 pr-3 text-xs font-medium bg-slate-50 hover:bg-white border border-slate-300/90 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Search */}
-            <div className="relative min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="text"
-                placeholder="Search client, dispatch, project, item..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              />
-            </div>
-
             {/* Project Filter */}
             {activeTab !== 'client-register' && (
               <select
@@ -1367,7 +1374,7 @@ export const ClientFreeIssueView: React.FC = () => {
                     }));
                   }
                 }}
-                className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="h-9.5 px-3 text-xs bg-slate-50 hover:bg-white border border-slate-300/90 rounded-xl font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
               >
                 <option value="all">All Projects</option>
                 {activeProjects.map((p) => (
@@ -1382,7 +1389,7 @@ export const ClientFreeIssueView: React.FC = () => {
             <select
               value={selectedClientFilter}
               onChange={(e) => setSelectedClientFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="h-9.5 px-3 text-xs bg-slate-50 hover:bg-white border border-slate-300/90 rounded-xl font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
             >
               <option value="all">All Registered Clients ({allClientFilterNames.length})</option>
               {allClientFilterNames.map((cName) => (

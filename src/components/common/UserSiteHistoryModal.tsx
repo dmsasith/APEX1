@@ -12,10 +12,12 @@ import {
 } from 'lucide-react';
 import {
   Site,
+  Team,
   User,
   UserSiteAssignmentHistoryRecord,
   formatSiteHierarchyLabel,
   getUserAssignedSiteIds,
+  getUserSupervisedSites,
   isUserAllSites,
 } from '../../types';
 import { formatDate, formatDateTimeParts } from '../../utils/exportUtils';
@@ -172,6 +174,7 @@ interface UserSiteHistoryModalProps {
   site?: Site | null;
   sites: Site[];
   users: User[];
+  teams?: Team[];
 }
 
 export const UserSiteHistoryModal: React.FC<UserSiteHistoryModalProps> = ({
@@ -182,6 +185,7 @@ export const UserSiteHistoryModal: React.FC<UserSiteHistoryModalProps> = ({
   site,
   sites,
   users,
+  teams = [],
 }) => {
   if (!isOpen) return null;
 
@@ -190,6 +194,9 @@ export const UserSiteHistoryModal: React.FC<UserSiteHistoryModalProps> = ({
     const activeRecords = history.filter((r) => r.status === 'Active');
     const previousRecords = history.filter((r) => r.status !== 'Active');
     const assignedIds = getUserAssignedSiteIds(user, sites);
+    const supervisedSites = getUserSupervisedSites(user, sites);
+    const overseenSiteIds = new Set([...assignedIds, ...supervisedSites.map((s) => s.id)]);
+    const overseenTeams = teams.filter((t) => overseenSiteIds.has(t.assignedSiteId));
     const currentSitesLabel = isUserAllSites(user)
       ? 'All Sites / Central HQ'
       : assignedIds
@@ -238,22 +245,37 @@ export const UserSiteHistoryModal: React.FC<UserSiteHistoryModalProps> = ({
               <div className="font-bold text-slate-900 dark:text-white mt-0.5 break-words">
                 {currentSitesLabel}
               </div>
+              {supervisedSites.length > 0 && (
+                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">
+                  Supervisor of: {supervisedSites.map((s) => s.name).join(', ')}
+                </div>
+              )}
             </div>
             <div>
               <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Previous Site Stints
+                Previous Stints &amp; Oversight
               </div>
               <div className="font-mono tabular-nums font-bold text-slate-900 dark:text-white mt-0.5">
                 {previousRecords.length} previous · {activeRecords.length} active
               </div>
+              {teams.length > 0 && (
+                <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                  {overseenTeams.length} field team{overseenTeams.length === 1 ? '' : 's'} at assigned site(s)
+                </div>
+              )}
             </div>
             <div>
               <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Account Role &amp; Registered
+                Account Role &amp; Contact
               </div>
               <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
                 {user.role} · <span className="font-mono tabular-nums text-slate-500">{formatDate(user.createdAt)}</span>
               </div>
+              {user.email && (
+                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                  {user.email}
+                </div>
+              )}
             </div>
           </div>
 

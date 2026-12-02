@@ -1054,120 +1054,131 @@ export const StockRequestsView: React.FC = () => {
 
       {activeViewTab === 'requests' && (
         <div className="space-y-6">
-          {/* Workflow Tabs: Dedicated Pending Approval Routing + Branch Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <RibbonButton
-            size="sm"
-            tone="theme"
-            icon={Layers}
-            active={statusFilter === 'all'}
-            badge={visibleRequests.length}
-            onClick={() => setStatusFilter('all')}
-          >
-            All Requisitions
-          </RibbonButton>
+          {/* Workflow Tabs: Clearly Separated Status Queue + Type & Branch Filters */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        {/* Row 1: Requisition Status Queue */}
+        <div className="px-4 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
+            Status Queue
+          </span>
+          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
 
-          <RibbonButton
-            size="sm"
-            tone="amber"
-            icon={Clock}
-            active={statusFilter === 'pending'}
-            badge={visibleRequests.filter((r) => r.status === 'Pending Approval').length}
-            onClick={() => setStatusFilter('pending')}
-          >
-            Pending Approval Queue
-          </RibbonButton>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <RibbonButton
+              size="sm"
+              tone="theme"
+              icon={Layers}
+              active={statusFilter === 'all'}
+              badge={visibleRequests.length}
+              onClick={() => setStatusFilter('all')}
+            >
+              All Requisitions
+            </RibbonButton>
 
-          <RibbonButton
-            size="sm"
-            tone="sky"
-            icon={ArrowRightLeft}
-            active={statusFilter === 'in-transit'}
-            badge={visibleRequests.filter((r) => r.status === 'Approved / In-Transit').length}
-            onClick={() => setStatusFilter('in-transit')}
-          >
-            Dispatched / In-Transit
-          </RibbonButton>
+            <RibbonButton
+              size="sm"
+              tone="amber"
+              icon={Clock}
+              active={statusFilter === 'pending'}
+              badge={visibleRequests.filter((r) => r.status === 'Pending Approval').length}
+              onClick={() => setStatusFilter('pending')}
+            >
+              Pending Approval Queue
+            </RibbonButton>
 
-          <RibbonButton
-            size="sm"
-            tone="emerald"
-            icon={CheckCircle}
-            active={statusFilter === 'accepted'}
-            badge={visibleRequests.filter((r) => r.status === 'Accepted').length}
-            onClick={() => setStatusFilter('accepted')}
-          >
-            Completed &amp; Accepted
-          </RibbonButton>
+            <RibbonButton
+              size="sm"
+              tone="sky"
+              icon={ArrowRightLeft}
+              active={statusFilter === 'in-transit'}
+              badge={visibleRequests.filter((r) => r.status === 'Approved / In-Transit').length}
+              onClick={() => setStatusFilter('in-transit')}
+            >
+              Dispatched / In-Transit
+            </RibbonButton>
 
-          <RibbonButton
-            size="sm"
-            tone="rose"
-            icon={AlertTriangle}
-            active={statusFilter === 'rejected'}
-            badge={visibleRequests.filter((r) => r.status === 'Rejected').length}
-            onClick={() => setStatusFilter('rejected')}
-          >
-            Rejected Requests
-          </RibbonButton>
+            <RibbonButton
+              size="sm"
+              tone="emerald"
+              icon={CheckCircle}
+              active={statusFilter === 'accepted'}
+              badge={visibleRequests.filter((r) => r.status === 'Accepted').length}
+              onClick={() => setStatusFilter('accepted')}
+            >
+              Completed &amp; Accepted
+            </RibbonButton>
+
+            <RibbonButton
+              size="sm"
+              tone="rose"
+              icon={AlertTriangle}
+              active={statusFilter === 'rejected'}
+              badge={visibleRequests.filter((r) => r.status === 'Rejected').length}
+              onClick={() => setStatusFilter('rejected')}
+            >
+              Rejected Requests
+            </RibbonButton>
+          </div>
         </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Request Category Filter (Normal vs Client FOC) */}
-            <div className="flex flex-wrap items-center gap-2 py-0.5">
-              <RibbonButton
-                size="sm"
-                tone="theme"
-                icon={Layers}
-                active={requestTypeFilter === 'all'}
-                onClick={() => setRequestTypeFilter('all')}
-              >
-                All Types
-              </RibbonButton>
-              <RibbonButton
-                size="sm"
-                tone="emerald"
-                icon={Package}
-                active={requestTypeFilter === 'normal'}
-                onClick={() => setRequestTypeFilter('normal')}
-              >
-                Normal Stock
-              </RibbonButton>
-              <RibbonButton
-                size="sm"
-                tone="indigo"
-                icon={Gift}
-                active={requestTypeFilter === 'foc'}
-                onClick={() => setRequestTypeFilter('foc')}
-              >
-                Client FOC Stock
-              </RibbonButton>
-            </div>
-
-            {/* Central Admin Branch Filter */}
-            {isCentralAdmin && (
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-700 shadow-2xs">
-                <Building className="w-3.5 h-3.5 text-slate-500" />
-                <span className="font-semibold text-slate-600">Branch:</span>
-                <select
-                  value={selectedBranchFilter}
-                  onChange={(e) => setSelectedBranchFilter(e.target.value)}
-                  className="bg-transparent text-slate-900 font-bold focus:outline-none cursor-pointer"
-                >
-                  <option value="all">All Branches ({stockRequests.length} total)</option>
-                  {branchSites.map((b) => {
-                    const count = stockRequests.filter((r) => r.siteId === b.id || r.sourceSiteId === b.id).length;
-                    return (
-                      <option key={b.id} value={b.id}>
-                        {formatSiteHierarchyLabel(b, activeSites)} ({count})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            )}
+        {/* Row 2: Request Category Filter (Left) + Branch Filter (Right) */}
+        <div className="px-4 py-3 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-slate-50/90 border border-slate-200/90 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2.5">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 pr-2.5 border-r border-slate-300/80 shrink-0">
+              Request Type
+            </span>
+            <RibbonButton
+              size="sm"
+              tone="theme"
+              icon={Layers}
+              active={requestTypeFilter === 'all'}
+              onClick={() => setRequestTypeFilter('all')}
+            >
+              All Types
+            </RibbonButton>
+            <RibbonButton
+              size="sm"
+              tone="emerald"
+              icon={Package}
+              active={requestTypeFilter === 'normal'}
+              onClick={() => setRequestTypeFilter('normal')}
+            >
+              Normal Stock
+            </RibbonButton>
+            <RibbonButton
+              size="sm"
+              tone="indigo"
+              icon={Gift}
+              active={requestTypeFilter === 'foc'}
+              onClick={() => setRequestTypeFilter('foc')}
+            >
+              Client FOC Stock
+            </RibbonButton>
           </div>
+
+          {/* Central Admin Branch Filter */}
+          {isCentralAdmin && (
+            <div className="h-9.5 flex items-center gap-2 bg-slate-50 hover:bg-white border border-slate-300/90 rounded-xl px-3 text-xs text-slate-700 shadow-2xs transition-colors">
+              <Building className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span className="font-semibold text-slate-600">Branch:</span>
+              <select
+                value={selectedBranchFilter}
+                onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                className="bg-transparent text-slate-900 font-bold focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Branches ({stockRequests.length} total)</option>
+                {branchSites.map((b) => {
+                  const count = stockRequests.filter((r) => r.siteId === b.id || r.sourceSiteId === b.id).length;
+                  return (
+                    <option key={b.id} value={b.id}>
+                      {formatSiteHierarchyLabel(b, activeSites)} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Active Notifications Banner if any request is Approved / Dispatched */}

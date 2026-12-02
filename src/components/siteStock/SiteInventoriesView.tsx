@@ -1529,61 +1529,67 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             </div>
           )}
 
-          {/* Filter and Search Bar */}
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Scope Filter Sub-Buttons */}
-              <RibbonButton
-                size="sm"
-                tone="theme"
-                icon={Layers}
-                active={stockScopeFilter === 'allocated'}
-                badge={siteAllocatedCount}
-                onClick={() => setStockScopeFilter('allocated')}
-              >
-                Site Allocated
-              </RibbonButton>
-              <RibbonButton
-                size="sm"
-                tone="indigo"
-                icon={Gift}
-                active={stockScopeFilter === 'central-foc'}
-                badge={siteCentralFocItemsCount}
-                onClick={() => setStockScopeFilter('central-foc')}
-              >
-                Central FOC Only
-              </RibbonButton>
-              <RibbonButton
-                size="sm"
-                tone="rose"
-                icon={AlertTriangle}
-                active={stockScopeFilter === 'low-stock'}
-                badge={siteLowStockCount}
-                onClick={() => setStockScopeFilter('low-stock')}
-              >
-                Low Stock
-              </RibbonButton>
-              <RibbonButton
-                size="sm"
-                tone="slate"
-                icon={Package}
-                active={stockScopeFilter === 'all'}
-                badge={activeItems.length}
-                onClick={() => setStockScopeFilter('all')}
-              >
-                Full Master Catalog
-              </RibbonButton>
+          {/* Filter and Search Card (Clearly Separated Scope Bar + Search Row) */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <div className="px-4 py-3 bg-slate-100/75 border-b border-slate-200/80 flex flex-wrap items-center gap-2.5">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
+                Stock Scope
+              </span>
+              <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <RibbonButton
+                  size="sm"
+                  tone="theme"
+                  icon={Layers}
+                  active={stockScopeFilter === 'allocated'}
+                  badge={siteAllocatedCount}
+                  onClick={() => setStockScopeFilter('allocated')}
+                >
+                  Site Allocated
+                </RibbonButton>
+                <RibbonButton
+                  size="sm"
+                  tone="indigo"
+                  icon={Gift}
+                  active={stockScopeFilter === 'central-foc'}
+                  badge={siteCentralFocItemsCount}
+                  onClick={() => setStockScopeFilter('central-foc')}
+                >
+                  Central FOC Only
+                </RibbonButton>
+                <RibbonButton
+                  size="sm"
+                  tone="rose"
+                  icon={AlertTriangle}
+                  active={stockScopeFilter === 'low-stock'}
+                  badge={siteLowStockCount}
+                  onClick={() => setStockScopeFilter('low-stock')}
+                >
+                  Low Stock
+                </RibbonButton>
+                <RibbonButton
+                  size="sm"
+                  tone="slate"
+                  icon={Package}
+                  active={stockScopeFilter === 'all'}
+                  badge={activeItems.length}
+                  onClick={() => setStockScopeFilter('all')}
+                >
+                  Full Master Catalog
+                </RibbonButton>
+              </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <div className="relative w-full sm:w-80 md:w-96 min-w-[220px]">
+            <div className="px-4 py-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative flex-1 sm:max-w-md min-w-[220px]">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Search code or description..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-8 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs focus:outline-none"
+                  className="h-9.5 w-full pl-9 pr-8 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300/90 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs focus:outline-none"
                 />
                 {searchQuery && (
                   <button
@@ -1597,11 +1603,12 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Category:</span>
                 <select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 bg-white focus:outline-none"
+                  className="h-9.5 border border-slate-300/90 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white focus:outline-none cursor-pointer"
                 >
                   <option value="all">All Categories</option>
                   {categories.map((c) => (

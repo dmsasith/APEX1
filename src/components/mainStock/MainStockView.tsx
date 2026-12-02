@@ -571,11 +571,15 @@ export const MainStockView: React.FC = () => {
         </div>
       )}
 
-      {/* Unified Enterprise Command & Filter Bar */}
+      {/* Unified Enterprise Command & Filter Card (3 Clearly Separated Zones) */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-        {/* Tier 1: Tactile Mode Buttons + Search Input */}
-        <div className="px-3.5 sm:px-5 py-3 flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 bg-slate-50/80 border-b border-slate-200/90">
-          {/* Separated Mode Buttons */}
+        {/* Zone 1: Main Section View Tabs (Full-Width Unobstructed Row) */}
+        <div className="px-4 sm:px-5 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
+            Main Views
+          </span>
+          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+
           <div className="flex flex-wrap items-center gap-2.5">
             <RibbonButton
               tone="theme"
@@ -617,35 +621,15 @@ export const MainStockView: React.FC = () => {
               Inbound Receipts History
             </RibbonButton>
           </div>
-
-          {/* Global Search Input */}
-          <div className="relative w-full 2xl:w-80 shrink-0">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search Code, Name, Category, Slip #..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 w-full pl-9 pr-8 bg-white border border-slate-200 focus:border-[#071128] focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded hover:bg-slate-100 text-xs font-bold cursor-pointer"
-                title="Clear Search"
-              >
-                ✕
-              </button>
-            )}
-          </div>
         </div>
 
-        {/* Tier 2: Separated Tactile Filter Buttons */}
-        {activeTab === 'inventory' && (
-          <div className="px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs bg-gradient-to-r from-slate-50/80 via-white to-slate-50/80">
-            {/* Classification Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5">
+        {/* Zone 2: Item Classification / Context Controls (Left) + Category & Global Search (Right) */}
+        <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {activeTab === 'inventory' && (
+            <div className="bg-slate-50/90 border border-slate-200/90 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2.5">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 pr-2.5 border-r border-slate-300/80 shrink-0">
+                Item Type
+              </span>
               <RibbonButton
                 size="sm"
                 tone="theme"
@@ -677,8 +661,123 @@ export const MainStockView: React.FC = () => {
                 Machinery &amp; Equipment
               </RibbonButton>
             </div>
+          )}
 
-            {/* Stock Level Buttons & Category Select (Aligned Horizontally) */}
+          {activeTab === 'returned-sites' && (
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <select
+                value={returnedSiteFilter}
+                onChange={(e) => setReturnedSiteFilter(e.target.value)}
+                className="h-9.5 border border-slate-300 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white shadow-2xs focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Branch Sites</option>
+                {sites
+                  .filter((s) => !s.isMainWarehouse && !s.isDeleted)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="button"
+                onClick={exportGoodReturnsCsv}
+                className="h-9.5 flex items-center gap-1.5 px-3.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+              >
+                <Download className="w-3.5 h-3.5 text-slate-600" />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'damaged-returned' && (
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-9.5 border border-slate-300 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white shadow-2xs focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Categories</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={exportDamagedStockCsv}
+                className="h-9.5 flex items-center gap-1.5 px-3.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+              >
+                <Download className="w-3.5 h-3.5 text-slate-600" />
+                <span>Export Report</span>
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'history' && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <Receipt className="w-4 h-4 text-blue-600 shrink-0" />
+              <span className="font-bold text-slate-800">Complete Timestamped Inbound Inventory Receipts</span>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span>
+                Showing <strong className="font-mono text-slate-900 tabular-nums">{filteredHistory.length}</strong> of{' '}
+                <strong className="font-mono text-slate-900 tabular-nums">{mainStockEntries.length}</strong> logs
+              </span>
+            </div>
+          )}
+
+          {/* Right Utility Group: Category Dropdown (Inventory) + Global Search Box */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 xl:ml-auto shrink-0">
+            {activeTab === 'inventory' && (
+              <div className="h-9.5 flex items-center gap-1.5 bg-slate-50 hover:bg-white border border-slate-300/90 hover:border-indigo-400 rounded-xl px-3 shadow-2xs transition-colors">
+                <Filter className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer pr-1"
+                >
+                  <option value="all">All Categories</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="relative w-full sm:w-72 xl:w-80 shrink-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search Code, Name, Category, Slip #..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9.5 w-full pl-9 pr-8 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300/90 focus:border-[#071128] focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded hover:bg-slate-100 text-xs font-bold cursor-pointer"
+                  title="Clear Search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Zone 3: Stock Level Status Filters (Dedicated Bottom Strip) */}
+        {activeTab === 'inventory' && (
+          <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
+              Stock Level
+            </span>
+            <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+
             <div className="flex flex-wrap items-center gap-2.5">
               <RibbonButton
                 size="sm"
@@ -731,97 +830,21 @@ export const MainStockView: React.FC = () => {
               >
                 Out of Stock
               </RibbonButton>
-
-              <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
-
-              <div className="h-9 flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300/90 hover:border-indigo-400 rounded-xl px-3 shadow-2xs transition-colors">
-                <Filter className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer pr-1"
-                >
-                  <option value="all">All Categories</option>
-                  {categories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
             </div>
-          </div>
-        )}
-
-        {activeTab === 'returned-sites' && (
-          <div className="px-3.5 py-3 sm:px-5 flex items-center justify-end gap-2 text-xs bg-white">
-            <select
-              value={returnedSiteFilter}
-              onChange={(e) => setReturnedSiteFilter(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-800 bg-white shadow-2xs focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Branch Sites</option>
-              {sites
-                .filter((s) => !s.isMainWarehouse && !s.isDeleted)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-            </select>
-            <button
-              type="button"
-              onClick={exportGoodReturnsCsv}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
-            >
-              <Download className="w-3.5 h-3.5 text-slate-600" />
-              <span>Export CSV</span>
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'damaged-returned' && (
-          <div className="px-3.5 py-3 sm:px-5 flex items-center justify-end gap-2 text-xs bg-white">
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-800 bg-white shadow-2xs focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={exportDamagedStockCsv}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
-            >
-              <Download className="w-3.5 h-3.5 text-slate-600" />
-              <span>Export Report</span>
-            </button>
           </div>
         )}
 
         {activeTab === 'history' && (
-          <div className="px-3.5 py-2.5 sm:px-5 flex flex-wrap items-center justify-between gap-2 text-xs bg-white">
-            <div className="flex items-center gap-2 text-slate-600">
-              <Receipt className="w-4 h-4 text-blue-600 shrink-0" />
-              <span className="font-bold text-slate-800">Complete Timestamped Inbound Inventory Receipts</span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <span>
-                Showing <strong className="font-mono text-slate-900 tabular-nums">{filteredHistory.length}</strong> of{' '}
-                <strong className="font-mono text-slate-900 tabular-nums">{mainStockEntries.length}</strong>
-              </span>
-            </div>
+          <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <span className="text-[11px] font-bold text-slate-600">
+              Audit Export &amp; Management Actions
+            </span>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={exportHistoryCsv}
-                className="h-8 flex items-center gap-1.5 px-3 bg-slate-50/70 hover:bg-white border border-slate-200 hover:border-slate-300 rounded-lg text-xs font-bold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors cursor-pointer"
+                className="h-8.5 flex items-center gap-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-300/90 hover:border-slate-400 rounded-xl text-xs font-bold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-slate-600" />
                 <span>Export CSV</span>
@@ -830,7 +853,7 @@ export const MainStockView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleClearInboundHistory}
-                  className="h-8 flex items-center gap-1.5 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 hover:border-rose-300 text-rose-700 rounded-lg text-xs font-bold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors cursor-pointer"
+                  className="h-8.5 flex items-center gap-1.5 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 hover:border-rose-300 text-rose-700 rounded-xl text-xs font-bold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors cursor-pointer"
                   title="Delete all logged purchase and manual receipt records"
                 >
                   <Trash2 className="w-3.5 h-3.5 text-rose-600" />

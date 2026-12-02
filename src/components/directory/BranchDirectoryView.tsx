@@ -26,11 +26,7 @@ import {
   Home,
   Download,
   PenTool,
-  GitBranch,
-  CornerDownRight,
   ArrowDown,
-  ChevronDown,
-  ChevronUp,
   Lock,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
@@ -53,6 +49,8 @@ import {
 import { TeamTransferAndDetailsModal } from '../common/TeamTransferAndDetailsModal';
 import { UserSiteHistoryModal } from '../common/UserSiteHistoryModal';
 import { SiteSelector } from '../common/SiteSelector';
+import { CompanyStructureFlow } from './CompanyStructureFlow';
+import { SiteDetailsModal } from './SiteDetailsModal';
 import {
   canUserTransferTeamAtCurrentSite,
   extractBaseTeamName,
@@ -96,6 +94,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
   } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showHierarchyFlow, setShowHierarchyFlow] = useState<boolean>(true);
+  const [inspectedSiteId, setInspectedSiteId] = useState<string | null>(null);
   const [historyModalState, setHistoryModalState] = useState<
     | { mode: 'user'; userId: string }
     | { mode: 'site'; siteId: string }
@@ -479,306 +478,25 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
       </div>
 
       {/* Interactive Organization & Field Teams Flow Diagram (Screen View) */}
-      {orderedActiveSites.length > 0 && (() => {
-        const hqNode = orderedActiveSites.find((s) => s.isMainWarehouse);
-        const regionalBranches = orderedActiveSites.filter((s) => !s.isMainWarehouse && !isSubSite(s));
-        const totalSubBranches = orderedActiveSites.filter((s) => isSubSite(s)).length;
-
-        const getSiteTeamsList = (siteId: string) => activeTeams.filter((t) => t.assignedSiteId === siteId);
-        const getSiteSupName = (site: Site) => {
-          const users = activeUsers.filter((u) => isUserAssignedToSite(u, site, activeSites));
-          const rawSup = (site.supervisorName || '').trim();
-          const matched = activeUsers.find(
-            (u) =>
-              (site.supervisorUserId && u.id === site.supervisorUserId) ||
-              (rawSup &&
-                rawSup.toLowerCase() !== 'arthur vance' &&
-                rawSup.toLowerCase() !== 'unassigned' &&
-                u.fullName.trim().toLowerCase() === rawSup.toLowerCase())
-          );
-          return (
-            matched?.fullName ||
-            users[0]?.fullName ||
-            (rawSup && rawSup.toLowerCase() !== 'arthur vance' && rawSup.toLowerCase() !== 'unassigned'
-              ? rawSup
-              : 'Unassigned')
-          );
-        };
-
-        return (
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden no-print">
-            <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <GitBranch className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight">
-                    Branch, Sub-Site &amp; Field Teams Hierarchy Flow
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Central HQ → Regional Site Branches → Linked Sub-Sites → Field Teams · Click any branch to focus or any team for site history
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono tabular-nums font-bold text-slate-500 hidden sm:inline">
-                  {regionalBranches.length} Regional · {totalSubBranches} Sub-Site{totalSubBranches === 1 ? '' : 's'} · {activeTeams.length} Teams
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowHierarchyFlow((prev) => !prev)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer transition-colors"
-                >
-                  {showHierarchyFlow ? (
-                    <>
-                      <ChevronUp className="w-3.5 h-3.5" />
-                      <span>Hide Flow</span>
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                      <span>Show Flow</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {showHierarchyFlow && (
-              <div className="p-4 space-y-4">
-                {/* Tier 1: Central HQ */}
-                {hqNode && (() => {
-                  const hqTeams = getSiteTeamsList(hqNode.id);
-                  const isSelected = selectedSiteId === hqNode.id;
-                  return (
-                    <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                      <div
-                        className={`rounded-xl border p-3 transition-all lg:min-w-[280px] ${
-                          isSelected
-                            ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
-                            : 'bg-emerald-50/50 border-emerald-200 hover:border-emerald-400'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedSiteId(isSelected ? 'all' : hqNode.id)}
-                            className="text-left cursor-pointer min-w-0"
-                          >
-                            <div className="text-[10px] font-bold text-emerald-700">
-                              Tier 1 · Central HQ Yard
-                            </div>
-                            <div className="text-xs font-extrabold text-slate-900 truncate">
-                              {hqNode.name}
-                            </div>
-                            <div className="text-[11px] text-slate-600 truncate">
-                              In-Charge: {getSiteSupName(hqNode)}
-                            </div>
-                          </button>
-                          <span className="text-[10px] font-mono tabular-nums font-bold text-emerald-800 shrink-0">
-                            {hqTeams.length} team{hqTeams.length === 1 ? '' : 's'}
-                          </span>
-                        </div>
-                        {hqTeams.length > 0 && (
-                          <div className="mt-2 pt-2 border-t border-emerald-200/70 flex flex-wrap gap-1.5">
-                            {hqTeams.map((tm) => (
-                              <button
-                                key={tm.id}
-                                type="button"
-                                onClick={() => setTeamModalState({ teamId: tm.id, tab: 'details' })}
-                                className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 hover:border-emerald-500 text-[10px] font-bold text-slate-800 cursor-pointer transition-colors"
-                              >
-                                {extractBaseTeamName(tm.teamName, tm.baseTeamName)}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      {regionalBranches.length > 0 && (
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 shrink-0">
-                          <ArrowRight className="w-4 h-4 text-emerald-600 hidden lg:block" />
-                          <ArrowDown className="w-4 h-4 text-emerald-600 lg:hidden" />
-                          <span>Supplies Stock &amp; Oversees {regionalBranches.length} Regional Branch{regionalBranches.length === 1 ? '' : 'es'}</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Tier 2 & 3: Regional Site Branches -> Linked Sub-Sites -> Assigned Teams */}
-                {regionalBranches.length > 0 && (
-                  <div className="relative pl-4 sm:pl-6">
-                    <div
-                      className="absolute left-1.5 sm:left-2.5 top-0 bottom-4 w-px bg-emerald-300"
-                      aria-hidden="true"
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                      {regionalBranches.map((reg) => {
-                        const regTeams = getSiteTeamsList(reg.id);
-                        const subs = getChildSubSites(reg.id, activeSites);
-                        const isRegSelected = selectedSiteId === reg.id;
-
-                        return (
-                          <div
-                            key={reg.id}
-                            className={`rounded-xl border p-3.5 space-y-3 transition-all ${
-                              isRegSelected
-                                ? 'bg-blue-50/40 border-blue-500 ring-2 ring-blue-500/20'
-                                : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
-                            }`}
-                          >
-                            {/* Regional Node Header */}
-                            <div className="flex items-start justify-between gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedSiteId(isRegSelected ? 'all' : reg.id)}
-                                className="text-left min-w-0 cursor-pointer group"
-                              >
-                                <div className="text-[10px] font-bold text-blue-700">
-                                  Tier 2 · Regional Branch
-                                </div>
-                                <div className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-emerald-700 transition-colors truncate">
-                                  {reg.name}
-                                </div>
-                                <div className="text-[11px] text-slate-500 truncate">
-                                  Sup: {getSiteSupName(reg)}
-                                </div>
-                              </button>
-                              <div className="text-right text-[10px] font-mono tabular-nums font-bold text-slate-600 shrink-0">
-                                <div>{regTeams.length} team{regTeams.length === 1 ? '' : 's'}</div>
-                                {subs.length > 0 && (
-                                  <div className="text-sky-700">{subs.length} sub{subs.length === 1 ? '' : 's'}</div>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Direct Field Teams at Regional Branch */}
-                            <div className="pt-2 border-t border-slate-200/80">
-                              <div className="text-[10px] font-bold text-slate-500 mb-1.5">
-                                Regional Field Teams ({regTeams.length})
-                              </div>
-                              {regTeams.length === 0 ? (
-                                <div className="text-[11px] text-slate-400 italic">No direct teams</div>
-                              ) : (
-                                <div className="flex flex-wrap gap-1.5">
-                                  {regTeams.map((tm) => {
-                                    const secObj = projectTypes.find((pt) => pt.id === tm.projectTypeId);
-                                    return (
-                                      <button
-                                        key={tm.id}
-                                        type="button"
-                                        onClick={() => setTeamModalState({ teamId: tm.id, tab: 'details' })}
-                                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-colors ${
-                                          tm.assignmentStatus === 'Temporary'
-                                            ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
-                                            : 'bg-white border-slate-200 text-slate-800 hover:border-emerald-400'
-                                        }`}
-                                      >
-                                        <span>{extractBaseTeamName(tm.teamName, tm.baseTeamName)}</span>
-                                        {secObj?.code && (
-                                          <span className="text-[9px] font-mono text-teal-700">
-                                            · {secObj.code}
-                                          </span>
-                                        )}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Tier 3: Child Sub-Site Nodes Linked via Arrow */}
-                            {subs.length > 0 && (
-                              <div className="relative pl-4 pt-1 space-y-2">
-                                <div
-                                  className="absolute left-1.5 top-0 bottom-3 w-px bg-sky-300"
-                                  aria-hidden="true"
-                                />
-                                {subs.map((sub) => {
-                                  const subTeams = getSiteTeamsList(sub.id);
-                                  const isSubSelected = selectedSiteId === sub.id;
-                                  return (
-                                    <div key={sub.id} className="relative">
-                                      <CornerDownRight
-                                        className="w-3.5 h-3.5 text-sky-600 absolute -left-4 top-2.5"
-                                        aria-hidden="true"
-                                      />
-                                      <div
-                                        className={`rounded-lg border p-2.5 space-y-1.5 transition-all ${
-                                          isSubSelected
-                                            ? 'bg-sky-100/80 border-sky-500 ring-2 ring-sky-500/20'
-                                            : 'bg-sky-50/75 border-sky-200/90 hover:border-sky-400'
-                                        }`}
-                                      >
-                                        <div className="flex items-start justify-between gap-2">
-                                          <button
-                                            type="button"
-                                            onClick={() => setSelectedSiteId(isSubSelected ? 'all' : sub.id)}
-                                            className="text-left min-w-0 cursor-pointer"
-                                          >
-                                            <div className="text-[9px] font-bold text-sky-700">
-                                              Tier 3 · Sub-Site under {reg.name}
-                                            </div>
-                                            <div className="text-xs font-extrabold text-slate-900 truncate">
-                                              {sub.name}
-                                            </div>
-                                            <div className="text-[10px] text-slate-600 truncate">
-                                              Sup: {getSiteSupName(sub)}
-                                            </div>
-                                          </button>
-                                          <span className="text-[10px] font-mono tabular-nums font-bold text-sky-800 shrink-0">
-                                            {subTeams.length} team{subTeams.length === 1 ? '' : 's'}
-                                          </span>
-                                        </div>
-
-                                        {subTeams.length > 0 ? (
-                                          <div className="flex flex-wrap gap-1 pt-1 border-t border-sky-200/70">
-                                            {subTeams.map((tm) => {
-                                              const secObj = projectTypes.find((pt) => pt.id === tm.projectTypeId);
-                                              return (
-                                                <button
-                                                  key={tm.id}
-                                                  type="button"
-                                                  onClick={() => setTeamModalState({ teamId: tm.id, tab: 'details' })}
-                                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer transition-colors ${
-                                                    tm.assignmentStatus === 'Temporary'
-                                                      ? 'bg-amber-50 border-amber-300 text-amber-900'
-                                                      : 'bg-white border-sky-200 text-slate-800 hover:border-sky-500'
-                                                  }`}
-                                                >
-                                                  <span>{extractBaseTeamName(tm.teamName, tm.baseTeamName)}</span>
-                                                  {secObj?.code && (
-                                                    <span className="text-[9px] font-mono text-teal-700">
-                                                      · {secObj.code}
-                                                    </span>
-                                                  )}
-                                                </button>
-                                              );
-                                            })}
-                                          </div>
-                                        ) : (
-                                          <div className="text-[10px] text-slate-400 italic">No teams assigned yet</div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      <CompanyStructureFlow
+        sites={orderedActiveSites}
+        teams={activeTeams}
+        users={activeUsers}
+        projectTypes={projectTypes}
+        selectedSiteId={selectedSiteId}
+        themeId={config?.glassTone}
+        showFlow={showHierarchyFlow}
+        onToggleShowFlow={() => setShowHierarchyFlow((prev) => !prev)}
+        onInspectSite={(site) => setInspectedSiteId(site.id)}
+        onInspectSupervisor={(site, matchedUser) => {
+          if (matchedUser) {
+            setHistoryModalState({ mode: 'user', userId: matchedUser.id });
+          } else {
+            setHistoryModalState({ mode: 'site', siteId: site.id });
+          }
+        }}
+        onInspectTeam={(teamId) => setTeamModalState({ teamId, tab: 'details' })}
+      />
 
       {/* Printable Report Header (Shown only during Print) */}
       <div className="hidden print:block mb-6 border-b-2 border-slate-800 pb-4">
@@ -843,6 +561,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
           return (
             <div
               key={site.id}
+              id={`branch-roster-${site.id}`}
               className={`rounded-2xl border shadow-sm overflow-hidden break-inside-avoid ${
                 isNestedSub
                   ? 'bg-white border-sky-300/90'
@@ -914,7 +633,29 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
                     <div className="text-[10px] uppercase font-bold text-slate-500">Branch Supervisor</div>
                     <div className="font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
                       <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{displaySupervisorName}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rawSup = (site.supervisorName || '').trim();
+                          const matchedSup = activeUsers.find(
+                            (u) =>
+                              (site.supervisorUserId && u.id === site.supervisorUserId) ||
+                              (rawSup &&
+                                rawSup.toLowerCase() !== 'arthur vance' &&
+                                rawSup.toLowerCase() !== 'unassigned' &&
+                                u.fullName.trim().toLowerCase() === rawSup.toLowerCase())
+                          ) || siteUsers[0];
+                          if (matchedSup) {
+                            setHistoryModalState({ mode: 'user', userId: matchedSup.id });
+                          } else {
+                            setHistoryModalState({ mode: 'site', siteId: site.id });
+                          }
+                        }}
+                        className="hover:text-emerald-700 hover:underline text-left cursor-pointer"
+                        title="Click to view Supervisor profile & site assignment history"
+                      >
+                        {displaySupervisorName}
+                      </button>
                       <button
                         type="button"
                         onClick={() => setHistoryModalState({ mode: 'site', siteId: site.id })}
@@ -1548,6 +1289,47 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
         );
       })()}
 
+      {/* Branch / Sub-Site / HQ Quick Details Modal */}
+      {inspectedSiteId && (() => {
+        const inspectedSite = activeSites.find((s) => s.id === inspectedSiteId) || null;
+        return (
+          <SiteDetailsModal
+            isOpen={Boolean(inspectedSite)}
+            site={inspectedSite}
+            sites={activeSites}
+            teams={activeTeams}
+            users={activeUsers}
+            projectTypes={projectTypes}
+            onClose={() => setInspectedSiteId(null)}
+            onSelectSiteInModal={(nextSite) => setInspectedSiteId(nextSite.id)}
+            onInspectSupervisor={(targetSite, matchedUser) => {
+              if (matchedUser) {
+                setHistoryModalState({ mode: 'user', userId: matchedUser.id });
+              } else {
+                setHistoryModalState({ mode: 'site', siteId: targetSite.id });
+              }
+            }}
+            onInspectUserHistory={(userId) =>
+              setHistoryModalState({ mode: 'user', userId })
+            }
+            onInspectSiteHistory={(siteId) =>
+              setHistoryModalState({ mode: 'site', siteId })
+            }
+            onInspectTeam={(teamId) => setTeamModalState({ teamId, tab: 'details' })}
+            onFocusSiteInDirectory={(siteId) => {
+              setInspectedSiteId(null);
+              setSelectedSiteId(siteId);
+              setTimeout(() => {
+                const el = document.getElementById(`branch-roster-${siteId}`);
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }, 80);
+            }}
+          />
+        );
+      })()}
+
       {/* User / Supervisor / Branch Site Assignment History Modal */}
       {historyModalState && (() => {
         const targetUser =
@@ -1567,6 +1349,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
             site={targetSite}
             sites={activeSites}
             users={activeUsers}
+            teams={activeTeams}
           />
         );
       })()}

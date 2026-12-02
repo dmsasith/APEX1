@@ -1014,44 +1014,51 @@ Email: ${tenantEmail}`;
         </div>
       </div>
 
-      {/* Unified Segmented Navigation & Search/Filter Toolbar */}
-      <div className="bg-white/95 backdrop-blur-xl rounded-2xl p-3 sm:p-3.5 border border-slate-200/90 shadow-2xs flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
-        {/* Theme-Synced Ribbon Tabs */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <RibbonButton
-            tone="theme"
-            icon={FileText}
-            active={activeTab === 'orders'}
-            badge={activePurchaseOrders.length}
-            onClick={() => setActiveTab('orders')}
-          >
-            Purchase Orders
-          </RibbonButton>
+      {/* Unified Segmented Navigation & Search/Filter Card (2 Clearly Separated Rows) */}
+      <div className="bg-white/95 backdrop-blur-xl rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        {/* Top Row: Procurement Section Tabs */}
+        <div className="px-4 sm:px-5 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
+            Procurement
+          </span>
+          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
 
-          <RibbonButton
-            tone="sky"
-            icon={Building2}
-            active={activeTab === 'suppliers'}
-            badge={activeSuppliers.length}
-            onClick={() => setActiveTab('suppliers')}
-          >
-            Suppliers Directory
-          </RibbonButton>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <RibbonButton
+              tone="theme"
+              icon={FileText}
+              active={activeTab === 'orders'}
+              badge={activePurchaseOrders.length}
+              onClick={() => setActiveTab('orders')}
+            >
+              Purchase Orders
+            </RibbonButton>
 
-          <RibbonButton
-            tone="amber"
-            icon={RotateCcw}
-            active={activeTab === 'returns'}
-            badge={activeSupplierReturns.length}
-            onClick={() => setActiveTab('returns')}
-          >
-            Return to Supplier (RTV &amp; Debit Notes)
-          </RibbonButton>
+            <RibbonButton
+              tone="sky"
+              icon={Building2}
+              active={activeTab === 'suppliers'}
+              badge={activeSuppliers.length}
+              onClick={() => setActiveTab('suppliers')}
+            >
+              Suppliers Directory
+            </RibbonButton>
+
+            <RibbonButton
+              tone="amber"
+              icon={RotateCcw}
+              active={activeTab === 'returns'}
+              badge={activeSupplierReturns.length}
+              onClick={() => setActiveTab('returns')}
+            >
+              Return to Supplier (RTV &amp; Debit Notes)
+            </RibbonButton>
+          </div>
         </div>
 
-        {/* Search Input & Contextual Status Filter */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative flex-1 sm:w-72 md:w-80">
+        {/* Bottom Row: Search Input & Contextual Filters */}
+        <div className="px-4 sm:px-5 py-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 sm:max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -1064,7 +1071,7 @@ Email: ${tenantEmail}`;
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-8 py-2 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-200/90 focus:border-emerald-600 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 transition-all"
+              className="h-9.5 w-full pl-9 pr-8 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-300/90 focus:border-emerald-600 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 transition-all"
             />
             {searchQuery && (
               <button
@@ -1078,55 +1085,57 @@ Email: ${tenantEmail}`;
             )}
           </div>
 
-          {activeTab === 'orders' && (
-            <>
-              <label
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer select-none transition-colors shrink-0 ${
-                  offDigitalSignature
-                    ? 'bg-rose-50 border-rose-300 text-rose-800'
-                    : 'bg-slate-50 hover:bg-white border-slate-200/90 text-slate-700'
-                }`}
-                title="Hide digital signatures when printing POs and leave blank hand-sign space"
-              >
-                <input
-                  type="checkbox"
-                  checked={offDigitalSignature}
-                  onChange={(e) => setOffDigitalSignature(e.target.checked)}
-                  className="rounded border-slate-400 text-rose-600 focus:ring-rose-500"
-                />
-                <PenTool className="w-3.5 h-3.5 shrink-0" />
-                <span>Off Digital Signature</span>
-              </label>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {activeTab === 'orders' && (
+              <>
+                <label
+                  className={`h-9.5 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-bold cursor-pointer select-none transition-colors shrink-0 ${
+                    offDigitalSignature
+                      ? 'bg-rose-50 border-rose-300 text-rose-800'
+                      : 'bg-slate-50 hover:bg-white border-slate-300/90 text-slate-700'
+                  }`}
+                  title="Hide digital signatures when printing POs and leave blank hand-sign space"
+                >
+                  <input
+                    type="checkbox"
+                    checked={offDigitalSignature}
+                    onChange={(e) => setOffDigitalSignature(e.target.checked)}
+                    className="rounded border-slate-400 text-rose-600 focus:ring-rose-500"
+                  />
+                  <PenTool className="w-3.5 h-3.5 shrink-0" />
+                  <span>Off Digital Signature</span>
+                </label>
 
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="h-9.5 px-3.5 bg-slate-50/80 hover:bg-white border border-slate-300/90 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-600 transition-colors cursor-pointer shrink-0"
+                >
+                  <option value="all">All Order Statuses</option>
+                  <option value="Draft">Draft</option>
+                  <option value="Order Sent">Order Sent / Pending</option>
+                  <option value="Partially Received">Partially Received</option>
+                  <option value="Received into Main Stock">Received into Main Stock</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </>
+            )}
+
+            {activeTab === 'returns' && (
               <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3.5 py-2 bg-slate-50/80 hover:bg-white border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 transition-colors cursor-pointer shrink-0"
+                value={returnStatusFilter}
+                onChange={(e) => setReturnStatusFilter(e.target.value)}
+                className="h-9.5 px-3.5 bg-slate-50/80 hover:bg-white border border-slate-300/90 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-600 transition-colors cursor-pointer shrink-0"
               >
-                <option value="all">All Order Statuses</option>
+                <option value="all">All Return Statuses</option>
                 <option value="Draft">Draft</option>
-                <option value="Order Sent">Order Sent / Pending</option>
-                <option value="Partially Received">Partially Received</option>
-                <option value="Received into Main Stock">Received into Main Stock</option>
+                <option value="Dispatched to Supplier">Dispatched to Supplier</option>
+                <option value="Debit Note Settled">Debit Note Settled</option>
+                <option value="Replacement Stock Received">Replacement Received</option>
                 <option value="Cancelled">Cancelled</option>
               </select>
-            </>
-          )}
-
-          {activeTab === 'returns' && (
-            <select
-              value={returnStatusFilter}
-              onChange={(e) => setReturnStatusFilter(e.target.value)}
-              className="px-3.5 py-2 bg-slate-50/80 hover:bg-white border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 transition-colors cursor-pointer shrink-0"
-            >
-              <option value="all">All Return Statuses</option>
-              <option value="Draft">Draft</option>
-              <option value="Dispatched to Supplier">Dispatched to Supplier</option>
-              <option value="Debit Note Settled">Debit Note Settled</option>
-              <option value="Replacement Stock Received">Replacement Received</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
