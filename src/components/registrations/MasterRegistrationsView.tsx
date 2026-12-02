@@ -1674,7 +1674,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           </div>
 
           {/* Glossy Capsule Tab Navigation Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
+          <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
             <SplitActionButton
               tone={activeTab === 'items' ? 'ice' : 'emerald'}
               icon={PackagePlus}

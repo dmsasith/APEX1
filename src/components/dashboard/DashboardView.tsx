@@ -152,7 +152,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   return (
     <div className="space-y-5">
       {/* Top Executive Hero Banner — Harmonized Frosted Glass Synced to Active Glass Tone */}
-      <div className={`glass-waterfall-shell glass-waterfall-band relative ${theme.waterfallHeroBg} text-white rounded-[20px] p-6 sm:p-7 border border-white/45 overflow-hidden transition-colors duration-200`}>
+      <div className={`glass-waterfall-shell glass-waterfall-band relative ${theme.waterfallHeroBg} text-white rounded-[20px] p-5 sm:p-7 border border-white/45 overflow-hidden transition-colors duration-200`}>
         <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide text-amber-100 drop-shadow-[0_1px_1px_rgba(10,30,60,0.28)]">
@@ -171,7 +171,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
 
           {/* Fast Action Toolbar */}
-          <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
+          <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
             <SplitActionButton
               tone="ice"
               icon={FileSpreadsheet}

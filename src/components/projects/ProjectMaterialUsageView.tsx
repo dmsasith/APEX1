@@ -2236,7 +2236,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       )}
 
       {/* Glossy Split-Pill Tabs */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200/80 pb-3">
+      <div className="split-pill-toolbar border-b border-slate-200/80 pb-3">
         <SplitActionButton
           tone={activeTab === 'log' ? 'emerald' : 'ice'}
           icon={FileText}

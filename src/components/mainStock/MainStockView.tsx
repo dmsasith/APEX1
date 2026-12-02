@@ -519,7 +519,7 @@ export const MainStockView: React.FC = () => {
           </div>
 
           {isCentralAdmin ? (
-            <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
+            <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
               <SplitActionButton
                 tone="emerald"
                 icon={ShoppingCart}

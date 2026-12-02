@@ -1649,7 +1649,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2 w-full 2xl:w-auto 2xl:justify-end">
+          <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
             <SplitActionButton
               tone="slate"
               icon={Download}

@@ -556,6 +556,59 @@
     border-color: rgba(255, 255, 255, 0.92);
   }
 
+  /* Responsive Action Toolbar for SplitActionButton groups: uniform clean alignment on mobile & tablet */
+  .split-pill-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+    width: 100%;
+  }
+
+  @media (min-width: 640px) {
+    .split-pill-toolbar {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .split-pill-toolbar:has(> :only-child) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .split-pill-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  }
+
+  @media (max-width: 1279px) {
+    .split-pill-toolbar:not(:has(> :only-child)) > .split-pill-btn,
+    .split-pill-toolbar > .split-pill-btn {
+      width: 100%;
+      min-height: 2.5rem;
+    }
+    .split-pill-toolbar > .split-pill-btn .split-pill-label {
+      justify-content: flex-start;
+      text-align: left;
+      padding: 0.45rem 0.75rem 0.45rem 1.05rem;
+      white-space: normal;
+      line-height: 1.25;
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 1279px) {
+    .split-pill-toolbar:has(> :only-child) > .split-pill-btn {
+      width: auto;
+    }
+    .split-pill-toolbar:has(> :only-child) > .split-pill-btn .split-pill-label {
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+    }
+  }
+
   /* System-Wide Glossy Gradient & Sculpted Capsule Upgrades for Standard Action Buttons */
   #root button:not(.no-glass-btn):not(.split-pill-btn):not(aside button):not(.pagination-bar button):not(.flex-col):not(.text-left):not([role="tab"]):not([role="option"]):not([class*="min-h-["]):not([class*="w-6 h-6"]):not([class*="w-7 h-7"]):not([class*="w-8 h-8"]):not([class*="w-9 h-9"]):not([class*="w-10 h-10"]) {
     border-radius: 9999px;
