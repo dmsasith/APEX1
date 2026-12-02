@@ -272,15 +272,15 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
           'Under Site Operations right below Site Branch Stock sits the dedicated "Issue to Sub-Sites" tab (matching the two-step Issue to Teams layout). Pick a Regional Branch, choose a linked Child Sub-Site, set Priority (Normal / Urgent / Emergency) & Immediate Receive or In-Transit dispatch, assemble items via Barcode Scan or +, and print Transfer Notes. Clicking "Issue Stock to Sub-Site" inside Site Branch Stock redirects straight into this view with your Regional Branch pre-loaded!',
       },
       {
-        stepTitle: '2. Site Branch Stock Ledger — "Central FOC" Highlights & 5-Stage Forward Summary',
+        stepTitle: '2. SELECT SITE Color-Matched Multi-Chevron Clusters, "Central FOC" & 5-Stage Summary',
         detail:
-          'Once HQ approves Regional requisitions or Regional dispatches to Sub-Sites and the yard clicks "Confirm Receipt (GRN)", stock enters "Site Branch Stock". Client FOC items display a bright "Central FOC" badge, and clicking any item opens its 5-Stage Forward Traceability Summary with single-click Print A4 Summary & Download PDF.',
+          'Once HQ approves Regional requisitions or Regional dispatches to Sub-Sites and the yard clicks "Confirm Receipt (GRN)", stock enters "Site Branch Stock". In SELECT SITE, Regional sites link to child Sub-Sites using color-matched gradient multi-chevron flow arrows (horizontal Regional -> Sub 1 and vertical Sub 1 -> Sub 2). Client FOC items display a bright "Central FOC" badge, and clicking any item opens its theme-synced 5-Stage Forward Traceability Summary (with zero Wastage shown in calm gray so real wastage > 0 stands out in red).',
       },
     ],
     keyOutputs: [
       'Dedicated "Issue to Sub-Sites" Sidebar Tab + Direct Redirect from Site Branch Stock',
-      'Atomic HQ -> Regional & Parent Regional -> Sub-Site Transfers with Barcode/Transfer Notes',
-      '"Central FOC" Badge Highlights & Printable 5-Stage Branch Forward Summaries',
+      'Color-Matched SELECT SITE Clusters with Multi-Chevron Gradient Flow Arrows',
+      '"Central FOC" Badge Highlights & Printable Theme-Synced Forward Summaries',
     ],
   },
   {
@@ -375,9 +375,9 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     icon: FileText,
     steps: [
       {
-        stepTitle: '1. Adaptive 3-Tier Item Lifecycle Summary (With/Without Sub-Site) + Print A4 / PDF',
+        stepTitle: '1. Theme-Synced 3-Tier Item Lifecycle Summary (Gray Zero-Wastage) + Print A4 / PDF',
         detail:
-          'In "Main Central Stock", click any item row (or "Summary") to open its complete End-to-End Material Lifecycle Summary numbered dynamically based on actual flow: (1) Main Central -> (2) Regional -> (3) Sub-Site (shown automatically when Regional stock moved to Sub-Sites) -> (4) Team -> (5) Usage -> (6) Total Balance; or directly (1) Main -> (2) Regional -> (3) Team -> (4) Usage -> (5) Total Balance — ready for Print A4 Summary & PDF download.',
+          'In "Main Central Stock", clicking any item row (or "Summary") expands a frosted glass summary panel synced to your active Glass Tone theme — numbered dynamically: (1) Main Central -> (2) Regional -> (3) Sub-Site (shown when Regional stock moved to Sub-Sites) -> (4) Team -> (5) Usage & Waste -> (6) Total Balance. Zero ("0") Wastage/Scrap stays clean muted gray while non-zero wastage (> 0) highlights in red, ready for single-click Print A4 Item Report & Download PDF.',
       },
       {
         stepTitle: '2. ISO 9001:2015 / Custom Company Formats, Signers & "Off Digital Signature" Hand-Sign Mode',
@@ -385,15 +385,15 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
           'Under "Document Templates": Tab 1 provides ISO 9001:2015 Controlled Formats (FORMAT-01 to 04) with Auto Tenant Header or custom PDF/Image upload (max 1MB); Tab 2 manages Logo & Signer Names/Designations (Prepared / Approved / Reviewed); Tab 3 stores Digital Signatures (Draw/Upload) plus an "Off Digital Signature" global/per-print toggle leaving generous blank dashed boxes for wet-ink pen signatures & stamps across all vouchers and reports.',
       },
       {
-        stepTitle: '3. Live "Glass Tone" Themes, Multi-Currency FX Subscriptions, Admin Delete Lock & Backups',
+        stepTitle: '3. 10 Eye-Calm "Glass Tone" Waterfall Themes, Mobile Uniform Toolbars & Backups',
         detail:
-          'Switch live across 9 Apple Liquid Glass themes ("Sapphire & Gold" default) in the Header. Manage Multi-Currency Subscriptions across LKR, USD, EUR, GBP, AUD & SGD with real-time FX rates (Payments.lk / Stripe). Every deletion across the system requires Admin Password verification, logs into Audit Trail, supports Recycle Bin recovery, and exports 1-click JSON Offline Backups & Multi-Sheet Excel.',
+          'Enjoy a fast 60fps Liquid Glass Waterfall navigation menu with 10 live "Glass Tone" themes in the Header dropdown ("Sapphire & Gold" default, plus eye-calm dark matte tones: Midnight Obsidian, Deep Forest Moss, Deep Velvet Plum, Dark Espresso Bronze, Deep Emerald, Abyssal Teal, Deep Indigo, Deep Burgundy & Liquid Titanium). Action button toolbars automatically align full-width on mobile phones and 2-column grids on tablets. Manage Multi-Currency Subscriptions (LKR, USD, EUR, GBP, AUD, SGD with real-time FX), Admin Password Delete Locks, Audit Trail, Recycle Bin & 1-click JSON Offline Backups.',
       },
     ],
     keyOutputs: [
-      'Adaptive 3-Tier Item Lifecycle Flow (Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance)',
+      'Theme-Synced 3-Tier Item Summary (Muted Gray "0" Wastage) + A4 / PDF Export',
       'ISO 9001:2015 Formats, Custom Upload (<=1MB), Digital Signatures & "Off Digital Signature" Hand-Sign',
-      '9 Live Glass Tone Themes, Multi-Currency Subscriptions (6 Currencies), Audit Trail & Backups',
+      '10 Eye-Calm Glass Tone Waterfall Themes, Mobile Uniform Toolbars, Multi-Currency FX & Backups',
     ],
   },
 ];
@@ -604,15 +604,15 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
           'වම් මෙනුවේ Site Operations යටතේ Site Branch Stock ට පහළින්ම "Issue to Sub-Sites" ටැබ් එක ඇත (Issue to Teams ආකෘතියටම). Regional ශාඛාව සහ Child Sub-Site තෝරා, Barcode Scan හෝ + මගින් භාණ්ඩ එකතු කර Priority හා Immediate Receive සමඟ Transfer Note Print කළ හැක. "Site Branch Stock" ඇතුළත "Issue Stock to Sub-Site" බටන් එක එබූ විටත් වෙන Window එකක් Open නොවී කෙලින්ම එම ශාඛාව තෝරාගෙන මෙම ටැබ් එකටම පිවිසේ!',
       },
       {
-        stepTitle: '2. Site Branch Stock වගුව — "Central FOC" Badge සහ 5-Stage Forward Summary',
+        stepTitle: '2. SELECT SITE Multi-Chevron Arrows, "Central FOC" Badge සහ 5-Stage Forward Summary',
         detail:
-          'HQ හෝ Regional ශාඛාවෙන් Approve වී ලැබෙන බඩු "Confirm Receipt (GRN)" කළ සැණින් "Site Branch Stock" වෙත එකතු වේ. Client FOC භාණ්ඩ "Central FOC" Badge එකෙන් පැහැදිලිව වෙන් කර පෙන්වන අතර භාණ්ඩයක් මත ක්ලික් කර 5-Stage Forward Summary හා PDF ගත හැක.',
+          'HQ හෝ Regional ශාඛාවෙන් Approve වී ලැබෙන බඩු "Confirm Receipt (GRN)" කළ සැණින් "Site Branch Stock" වෙත එකතු වේ. SELECT SITE කොටසේ Regional ශාඛා සහ Sub-Sites ඒ ඒ cluster පාටට ගැළපෙන multi-chevron gradient arrows (Regional ➔ Sub 1 සහ පහළට Sub 2) මගින් පැහැදිලිව සම්බන්ධ කර ඇත. Client FOC භාණ්ඩ "Central FOC" Badge එකෙන් පෙන්වන අතර භාණ්ඩයක් මත ක්ලික් කර Theme-synced 5-Stage Forward Summary (Wastage 0 අළු පැහැයෙන්) හා PDF ගත හැක.',
       },
     ],
     keyOutputs: [
       'වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක + Site Stock සිට Direct Redirect',
-      'HQ -> Regional සහ Parent Regional -> Sub-Site නිවැරදි තොග හුවමාරු',
-      '"Central FOC" Badge Highlight සහ Printable 5-Stage Forward Summary',
+      'SELECT SITE පාටට ගැළපෙන Multi-Chevron Gradient Flow Arrows (Regional ➔ Sub-Sites)',
+      '"Central FOC" Badge Highlight සහ Theme-Synced Printable 5-Stage Forward Summary',
     ],
   },
   {
@@ -707,9 +707,9 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     icon: FileText,
     steps: [
       {
-        stepTitle: '1. Adaptive 3-Tier Item Lifecycle Summary (Sub-Site ඇති/නැති පිළිවෙළ) සහ Print A4 / PDF',
+        stepTitle: '1. Theme-Synced 3-Tier Item Lifecycle Summary (Gray 0-Wastage) සහ Print A4 / PDF',
         detail:
-          '"Main Central Stock" හි ඕනෑම Item පේළියක් ක්ලික් කළ විට පැහැදිලි පියවර අංක අනුව සම්පූර්ණ ඉතිහාසය පෙන්වයි: Regional සිට Sub-Site වෙත බඩු දී ඇත්නම් (1) Main Central -> (2) Regional -> (3) Sub-Site -> (4) Team -> (5) Usage -> (6) Total Balance ලෙසත්, නැතිනම් (1) Main -> (2) Regional -> (3) Team -> (4) Usage -> (5) Total Balance ලෙසත් Print A4 / Download PDF කළ හැක.',
+          '"Main Central Stock" හි ඕනෑම Item පේළියක් ක්ලික් කළ විට ඔබේ active Glass Tone theme එකට ගැළපෙන frosted glass summary පැනලය විවෘත වේ: Regional සිට Sub-Site වෙත බඩු දී ඇත්නම් (1) Main Central -> (2) Regional -> (3) Sub-Site -> (4) Team -> (5) Usage & Waste -> (6) Total Balance ලෙස පෙන්වයි. Wastage / Scrap අගය 0 නම් ඇසට පහසු අළු (gray) පැහැයෙන්ද, 0 ට වැඩි නම් පමණක් රතු පැහැයෙන්ද පෙන්වන අතර A4 Report / PDF ගත හැක.',
       },
       {
         stepTitle: '2. ISO 9001:2015 / Company Formats (Upload PDF/Image), Signers සහ "Off Digital Signature"',
@@ -717,15 +717,15 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
           '"Document Templates" හි: Tab 1 තුළ ISO 9001:2015 Formats (FORMAT-01 සිට 04) හෝ ඔබේ PDF/Image Upload (උපරිම 1MB) සැකසිය හැක; Tab 2 හි Logo හා Signers (Prepared / Approved / Reviewed) නම් කරන්න; Tab 3 හි Digital Signatures (Draw/Upload) සුරැකීම හෝ පෑනෙන් අත්සන් (Hand Sign & Stamp) තැබීමට ඉඩ තබන "Off Digital Signature" ක්‍රමය Global ලෙස හෝ Print මොහොතේදී On කළ හැක.',
       },
       {
-        stepTitle: '3. සජීවී "Glass Tone" Theme 9, Multi-Currency Subscriptions (6), Admin Delete Lock සහ Backups',
+        stepTitle: '3. ඇසට පහසු "Glass Tone" Theme 10, Liquid Glass Waterfall Menu, Mobile UI සහ Backups',
         detail:
-          'ඉහළ Header එකෙන් Apple Liquid Glass Theme 9ක් ("Sapphire & Gold" Default) අතර සජීවීව මාරු වන්න. LKR, USD, EUR, GBP, AUD, SGD මුදල් ඒකක 6 සජීවී Real-Time FX අනුපාත සමඟ Subscriptions ගෙවීම් (Payments.lk / Stripe) කළ හැක. ඕනෑම Delete එකකට Admin Password අනිවාර්ය වන අතර Audit Trail, Recycle Bin සහ 1-Click JSON/Excel Backups ඇතුළත්ය.',
+          'ඉහළ Header Dropdown එකෙන් 60fps Liquid Glass Waterfall Menu එක සමඟ ඇසට පහසු Dark Matte ඇතුළු "Glass Tone" Theme 10ක් ("Sapphire & Gold" Default, Midnight Obsidian, Deep Forest Moss, Deep Velvet Plum, Dark Espresso Bronze, Deep Emerald, Abyssal Teal, Deep Indigo, Deep Burgundy, Liquid Titanium) අතර සජීවීව මාරු වන්න. Mobile දුරකථන වලදී Hero Action Buttons එකම ප්‍රමාණයට full-width align වේ. LKR, USD, EUR, GBP, AUD, SGD FX Subscriptions, Admin Delete Lock, Audit Trail, Recycle Bin සහ 1-Click JSON Backups ඇතුළත්ය.',
       },
     ],
     keyOutputs: [
-      'Adaptive 3-Tier Item Summary (Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance)',
+      'Theme-Synced 3-Tier Item Summary (Wastage 0 අළු පැහැයෙන්) + A4 / PDF',
       'ISO 9001:2015 Formats, Custom Upload (<=1MB), Digital Signatures & "Off Digital Signature"',
-      '9 Live Glass Tone Themes, Multi-Currency Subscriptions (6), Audit Trail & Backups',
+      '10 Eye-Calm Glass Tone Waterfall Themes, Mobile Uniform Buttons, Multi-Currency FX & Backups',
     ],
   },
 ];
@@ -839,8 +839,8 @@ const FEATURE_SUMMARY_LIST_EN: FeatureSummaryGroup[] = [
       '5-Stage Standard Client FOC Reconciliation Flow: Initial Central Receipt -> Site Issue -> Team Issue -> Usage & Wastage -> Completion Returnable Balance',
       'Color-Coded Main Project Cards + Sub-Project Individual Flow (KT-RGL-0505, KT-ABK-0506) & Full Consolidated Balance Report',
       'Central FOC A4/PDF Reports: Generate Separate Reports per Issued Item OR One Full Consolidated Report for the Entire Project',
-      'Site Branch Stock "Central FOC" Highlight Badge & 5-Stage Forward Traceability Summary (Printable A4 / PDF)',
-      'Central Stock Item Selection -> Full End-to-End Lifecycle Summary (PO/Manual/FOC Inbound, Regional/Sub-Site Flow, Used/Wasted, In-Hand)',
+      'Site Branch Stock: Color-Matched SELECT SITE Multi-Chevron Arrows, "Central FOC" Badge & Theme-Synced 5-Stage Forward Summary',
+      'Theme-Synced Central Stock Item Summary (Frosted 6-Step Cards, Gray Zero-Wastage, Single-Line Row Pills & A4/PDF Export)',
       'Sequential 0001-Based Codes, IDs & Voucher References (ITM-0001, PO-2026-0001, RN-2026-0001)',
       'Single-Shot Camera & USB Gun Barcode Scanner with Auto-Hide & "Scan Now" Button',
       'Supplier Purchase Orders (PO), Multi-Item Atomic GRN Vouchers & Return to Vendor (RTV) Debit Notes',
@@ -874,8 +874,8 @@ const FEATURE_SUMMARY_LIST_EN: FeatureSummaryGroup[] = [
       'Tab 2 Signer Governance: Prepared By, Approved By & Reviewed By Names, Designations & Departments',
       'Tab 3 Digital Signatures Library (Draw/Upload) + "Off Digital Signature (Default for Printing)" Global Toggle',
       '"Off Digital Signature" Per-Print Hand-Sign Mode Across All Vouchers & Reports (Generous Dashed Ink-Sign & Stamp Space)',
-      'Uniform Crisp Typography (13.5px Body / 12px Headers) Across All Tables, Inbound Ledgers & Printed A4 Reports',
-      'Live "Glass Tone" Theme Switcher in Header (9 Apple Liquid Glass Themes, Default "Sapphire & Gold")',
+      '60fps Liquid Glass Waterfall Sidebar + 10 Eye-Calm "Glass Tone" Themes (Default "Sapphire & Gold" + Dark Matte Obsidian, Forest Moss, Velvet Plum & Espresso)',
+      'Mobile & Tablet Uniform Full-Width / 2-Column Split-Pill Toolbars + Muted Gray Zero-Wastage Tables',
       'Multi-Currency Subscription Checkout (LKR, USD, EUR, GBP, AUD, SGD) with Real-Time FX Rates + Payments.lk / Stripe Auto-Renewal',
       'Optional PDF / Image Company Format Upload (Max 1MB Limit), Live A4 Format Studio & Isolated PDF Export',
       'Admin Password Verification Required for All Deletions, Audit Trail, Recycle Bin & 1-Click JSON Backup',
@@ -906,8 +906,8 @@ const FEATURE_SUMMARY_LIST_SI: FeatureSummaryGroup[] = [
       'පියවර 5 Client FOC Reconciliation Flow: Central Receipt -> Site Issue -> Team Issue -> Usage & Wastage -> Project Completion Returnable Balance',
       'වර්ණ ගැන්වූ Main Project Cards + එක් එක් Sub-Project Flow (KT-RGL-0505, KT-ABK-0506) සහ අවසන් Full Usage & Balance Report',
       'Central Stock වෙතින් එක් එක් Issued Item එක වෙන වෙනමත්, Project එකේ සියලු Items එකටත් A4/PDF Report ලබාගැනීම',
-      'Site Branch Stock හි "Central FOC" Badge/Highlight සහ 5-Stage Forward Summary (Printable A4 / PDF)',
-      'Central Stock Item Summary: PO/Manual/FOC ලැබීම්, Site/Sub-Site/Team බෙදීම්, Used/Wasted සහ Central/Site/Team In-Hand පෙන්වීම',
+      'Site Branch Stock: පාටට ගැළපෙන SELECT SITE Multi-Chevron Arrows, "Central FOC" Badge සහ Theme-Synced 5-Stage Summary',
+      'Theme-Synced Central Stock Item Summary: Frosted 6-Step Cards, Wastage 0 අළු පැහැයෙන් පෙන්වීම සහ A4 / PDF මුද්‍රණය',
       '0001 සිට පිළිවෙළට ජනනය වන Item Codes, Project IDs සහ PO / Requisition / Return Dropdown වල Item Images පෙන්වීම',
       'Detect වූ සැණින් නතර වී Camera ඉවත් වන Single-Shot Scanner සහ "Scan Now" බටන් එක',
       'නිල Purchase Orders (PO), Multi-Item GRN සහ Return to Vendor (RTV) Debit Notes / Gate Pass',
@@ -939,8 +939,8 @@ const FEATURE_SUMMARY_LIST_SI: FeatureSummaryGroup[] = [
       'Tab 2 Signer Governance: Prepared By, Approved By සහ Reviewed By නිලධාරීන්ගේ නම්, තනතුරු සහ අංශ',
       'Tab 3 Digital Signatures (Draw / Upload) සහ ස්ථිර "Off Digital Signature (Default for Printing)" විකල්පය',
       'සෑම වවුචරයකම සහ වාර්තාවකම පෑනෙන් අත්සන් (Hand Sign & Stamp) තැබීමට ඉඩ තබන "Off Digital Signature" ක්‍රමය',
-      'සියලුම වගු (Inbound Receipts ඇතුළුව) සහ A4 වාර්තා සඳහා පැහැදිලි Uniform අකුරු ප්‍රමාණය (13.5px / 12px)',
-      'Header එකෙන් සජීවීව මාරු විය හැකි "Glass Tone" Theme 9 ("Sapphire & Gold" Default ලෙස විවෘත වේ)',
+      '60fps Liquid Glass Waterfall Menu + ඇසට පහසු Dark Matte ඇතුළු "Glass Tone" Theme 10 ("Sapphire & Gold" Default, Obsidian, Forest Moss, Velvet Plum, Espresso)',
+      'Mobile හා Tablet වල එකම ප්‍රමාණයට Align වන Action Buttons + 0 Wastage අළු (Gray) පැහැයෙන් පෙන්වීම',
       'LKR සහ ප්‍රධාන මුදල් ඒකක 5 (USD, EUR, GBP, AUD, SGD) සජීවී Real-Time FX අනුපාත සමඟ Subscriptions (Payments.lk / Stripe)',
       'PDF හෝ Image මගින් ආයතනයේ Format එක Upload කිරීම (උපරිම 1MB), Live A4 Format Studio සහ Isolated PDF',
       'Delete කිරීමේදී Admin Password අනිවාර්ය වීම, Audit Trail, Recycle Bin සහ 1-Click JSON Offline Backup',
@@ -1083,7 +1083,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       'Step 09: Issue to Teams (IN) & Team Site Transfer + History - Issue stock to Teams (IN). Staff can transfer ONLY their own site\'s teams: old-site stock stays isolated under "Stock to Return - [Previous Site]" until cleared to 0, logging Team History + Officer Name.',
       'Step 10: Daily Usage (PU), Pole No./Remarks & Auto FOC Reduce - Choosing a Section filters Teams; log Qty Used + Wastage + optional "Item Remark / Pole No. / Serial" per material row (visible in Reports/Excel/Print) while Main Project FOC auto-deducts.',
       'Step 11: Multi-Item Returns (RV / BRM), Damaged Tab & RTV - Teams return unused/damaged items (RV); damaged goods isolate in the Damaged Returns tab for upstream BRM dispatch (Sub-Site -> Parent Regional -> Main HQ -> Vendor RTV).',
-      'Step 12: 3-Tier Lifecycle Summary, Formats & Final A4/PDF Reports - Click any Main Stock item for clean Adaptive 3-Tier flow (Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance), set ISO/Company Formats & Hand/Digital Signatures, and print A4/PDF reports.',
+      'Step 12: Theme-Synced Item Summary, 10 Glass Tone Waterfall Themes & Reports - Expand any Main/Site/FOC item for a theme-synced frosted summary (zero wastage in muted gray), color-matched SELECT SITE multi-chevron arrows, uniform mobile buttons, 10 eye-calm themes, and A4/PDF reports with Hand/Digital sign modes.',
     ];
 
     doc.setFont('helvetica', 'normal');
@@ -1455,7 +1455,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       'පියවර 09 (Teams වලට බඩු දීම, Team Transfer සහ History): ශාඛාවෙන් Teams වෙත බඩු දේ (IN). නිලධාරීන්ට තම Site එකේ Team පමණක් Transfer කළ හැක: පරණ බඩු "Stock to Return" ලෙස වෙන්ව පෙන්වා 0 වූ පසු Permanent වන අතර Transfer කළ නිලධාරියාගේ නම Team History හි සටහන් වේ.',
       'පියවර 10 (Usage, Item Remark / Pole No. හා FOC අඩුවීම): Section Teams Filter, Qty Used + Wastage සමඟ සෑම Item එකටම Remark / Pole No. දමන්න (Print, Excel, Full Report හි පෙන්වයි); Main Project FOC ඉබේම අඩු වේ.',
       'පියවර 11 (ආපසු භාරදීම - RV/BRM, Damaged Tab සහ RTV): Teams ඉතිරි/කැඩුණු බඩු ශාඛාවට දේ (RV). Damaged ඒවා වෙනම Damaged Returns ටැබ් එකෙන් Sub-Site -> Regional -> HQ -> Supplier (RTV) ලෙස යැවේ.',
-      'පියවර 12 (3-Tier Item Summary, Formats සහ අවසන් වාර්තා): ප්‍රධාන ගබඩාවේ Item ක්ලික් කර 3-Tier Flow බැලීම, ISO/Company Formats හා අත්සන් (Hand-Sign/Digital) සැකසීම සහ A4/PDF වාර්තා මුද්‍රණය.',
+      'පියවර 12 (Theme-Synced Item Summary, Glass Tone 10, SELECT SITE Arrows සහ Mobile UI): Active theme එකට ගැළපෙන Item Summary (Wastage 0 අළු පැහැයෙන්), Multi-Chevron SELECT SITE arrows, Mobile uniform buttons, ඇසට පහසු Dark Matte ඇතුළු Theme 10 සහ A4/PDF වාර්තා.',
     ];
 
     current.ctx.font = `600 16.5px ${fontStack}`;

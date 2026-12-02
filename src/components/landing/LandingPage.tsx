@@ -1005,8 +1005,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
       desc: 'Low-stock items float to the top of requisitions with live "Site Avl:" / "Parent Avl:" / "Main:" balances, while 1-2-3 Usage locks Team & Area until refresh.',
     },
     {
-      title: '"Off Digital Signature" Hand-Sign Mode & 9 Glass Tone Themes',
-      desc: 'Switch live across 9 Apple Liquid Glass themes ("Sapphire & Gold" default) and toggle "Off Digital Signature" on any voucher/report for wet-ink pen signing & stamping.',
+      title: '"Off Digital Signature" Hand-Sign Mode & 10 Glass Tone Themes',
+      desc: 'Switch live across 10 eye-calm Liquid Glass Waterfall themes ("Sapphire & Gold" default + dark matte Midnight Obsidian, Forest Moss, Velvet Plum & Espresso), synced Item Summaries, and "Off Digital Signature" wet-ink print mode.',
     },
   ];
 

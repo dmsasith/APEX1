@@ -191,6 +191,48 @@ export interface User {
   deletedAt?: string;
   deletedBy?: string;
   tenantId?: string;
+  needsProfileCompletion?: boolean;
+  autoRegisteredFromSite?: boolean;
+}
+
+const PLACEHOLDER_SUPERVISOR_NAMES = new Set([
+  '',
+  'unassigned',
+  'assigned supervisor',
+  'administrator',
+  'warehouse manager',
+  'system administrator',
+  'super admin',
+  'system super admin',
+  'arthur vance',
+]);
+
+export function isPlaceholderSupervisorName(name?: string): boolean {
+  const norm = (name || '').trim().toLowerCase();
+  return PLACEHOLDER_SUPERVISOR_NAMES.has(norm);
+}
+
+export function generateUniqueUsernameFromName(
+  fullName: string,
+  existingUsers: Pick<User, 'username'>[]
+): string {
+  const existingSet = new Set(
+    existingUsers
+      .map((u) => (u.username || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const rawSlug = (fullName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '');
+  const baseSlug = rawSlug || 'supervisor';
+  if (!existingSet.has(baseSlug)) return baseSlug;
+  let counter = 2;
+  while (existingSet.has(`${baseSlug}${counter}`)) {
+    counter += 1;
+  }
+  return `${baseSlug}${counter}`;
 }
 
 export function isUserAllSites(

@@ -66,6 +66,7 @@ import {
   getChildSubSites,
   sortSitesHierarchically,
   formatSiteHierarchyLabel,
+  isPlaceholderSupervisorName,
 } from '../../types';
 import { formatDate, formatNumber } from '../../utils/exportUtils';
 import {
@@ -491,6 +492,12 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     const parentBranchObj =
       siteTier === 'subsite' ? regionalBranches.find((r) => r.id === parentSiteId) : undefined;
 
+    const customSupName = isCustomAddSupervisor ? siteSupervisor.trim() : '';
+    const autoCreatedNotice =
+      customSupName &&
+      !isPlaceholderSupervisorName(customSupName) &&
+      !activeUsers.some((u) => u.fullName.trim().toLowerCase() === customSupName.toLowerCase());
+
     try {
       addSite(
         {
@@ -507,7 +514,9 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       );
 
       showToast(
-        siteTier === 'subsite' && parentBranchObj
+        autoCreatedNotice
+          ? `Site Branch "${siteName}" registered & custom supervisor "${customSupName}" auto-created as a Branch Admin System User (editable under System Users)!`
+          : siteTier === 'subsite' && parentBranchObj
           ? `Sub-Site Branch "${siteName}" registered under "${parentBranchObj.name}" & synced!`
           : `Site Branch "${siteName}" added & synced with assigned user account(s)!`
       );
@@ -903,6 +912,15 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const handleSaveUserEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
+    const cleanedUsername = editingUser.username?.trim().toLowerCase() || '';
+    if (!cleanedUsername) {
+      showToast('Username cannot be empty.');
+      return;
+    }
+    if (activeUsers.some((u) => u.id !== editingUser.id && u.username.toLowerCase() === cleanedUsername)) {
+      showToast(`Username "${cleanedUsername}" is already used by another user.`);
+      return;
+    }
     const cleanedEmail = editingUser.email?.trim().toLowerCase() || '';
     if (cleanedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
       showToast('Please enter a valid Recovery / Work Email address or leave it blank.');
@@ -911,7 +929,9 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     const trimmedNewPass = editingUser.password?.trim() || '';
     const userUpdates: Partial<typeof editingUser> = {
       ...editingUser,
+      username: cleanedUsername,
       email: cleanedEmail || undefined,
+      needsProfileCompletion: cleanedEmail || trimmedNewPass ? false : editingUser.needsProfileCompletion,
     };
     if (!trimmedNewPass) {
       delete userUpdates.password;
@@ -2710,14 +2730,21 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   </select>
 
                   {isCustomAddSupervisor && (
-                    <input
-                      type="text"
-                      placeholder="Type custom supervisor full name..."
-                      value={siteSupervisor}
-                      onChange={(e) => setSiteSupervisor(e.target.value)}
-                      className="w-full mt-2 px-4 py-2.5 border border-amber-300 dark:border-amber-700/60 rounded-2xl text-xs focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500 focus:outline-none bg-amber-50/60 dark:bg-amber-950/30 dark:text-white font-medium"
-                      required
-                    />
+                    <div className="mt-2 space-y-1.5">
+                      <input
+                        type="text"
+                        placeholder="Type custom supervisor full name..."
+                        value={siteSupervisor}
+                        onChange={(e) => setSiteSupervisor(e.target.value)}
+                        className="w-full px-4 py-2.5 border border-amber-300 dark:border-amber-700/60 rounded-2xl text-xs focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500 focus:outline-none bg-amber-50/60 dark:bg-amber-950/30 dark:text-white font-medium"
+                        required
+                      />
+                      <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-[11px] text-emerald-800 dark:text-emerald-300 leading-snug">
+                        <strong>Auto-User Sync:</strong> This supervisor will automatically be registered as a{' '}
+                        <strong>Branch Admin</strong> system user linked to this site (default pass:{' '}
+                        <span className="font-mono font-bold">pass123</span>). You can edit their email, password &amp; details anytime under <strong>Add &amp; Manage Users</strong>.
+                      </div>
+                    </div>
                   )}
 
                   {!isCustomAddSupervisor && siteSupervisorUserId && (() => {
@@ -3302,11 +3329,37 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                               No user account linked yet
                             </div>
                           ) : (
-                            <div className="text-slate-700 dark:text-slate-200 font-semibold leading-relaxed break-words">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-700 dark:text-slate-200 font-semibold leading-relaxed break-words">
                               {assignedUsers.map((u, uIdx) => (
                                 <React.Fragment key={u.id}>
-                                  {uIdx > 0 && <span className="text-slate-400 mx-1.5">·</span>}
-                                  <span>{u.fullName}</span>
+                                  {uIdx > 0 && <span className="text-slate-400">·</span>}
+                                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                                    <span>{u.fullName}</span>
+                                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                                      @{u.username}
+                                    </span>
+                                    {u.needsProfileCompletion && isCentralAdmin && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const userAll = isUserAllSites(u);
+                                          const resolvedIds = userAll ? ['all'] : getUserAssignedSiteIds(u, activeSites);
+                                          setEditUserEffectiveDate(getTodayLocalDateInputValue());
+                                          setActiveTab('users');
+                                          setEditingUser({
+                                            ...u,
+                                            password: '',
+                                            siteId: userAll ? 'all' : (resolvedIds[0] || 'unassigned'),
+                                            siteIds: resolvedIds,
+                                          });
+                                        }}
+                                        className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-700/60 px-1.5 py-0.5 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
+                                        title="Auto-registered supervisor account — click to add email, password or update details"
+                                      >
+                                        Complete User Details
+                                      </button>
+                                    )}
+                                  </span>
                                 </React.Fragment>
                               ))}
                             </div>
@@ -3846,6 +3899,11 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                           {u.email && (
                             <div className="text-[11px] text-emerald-700 dark:text-emerald-400 truncate max-w-[210px] mt-0.5">
                               {u.email}
+                            </div>
+                          )}
+                          {(u.needsProfileCompletion || (u.autoRegisteredFromSite && !u.email)) && (
+                            <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                              Auto-added from Site · Edit to complete details
                             </div>
                           )}
                         </td>
@@ -5838,7 +5896,11 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
                     if (val === '__custom__') {
                       setIsCustomEditSupervisor(true);
-                      setEditingSite({ ...editingSite, supervisorUserId: '' });
+                      setEditingSite({
+                        ...editingSite,
+                        supervisorName: prevSup ? '' : editingSite.supervisorName,
+                        supervisorUserId: '',
+                      });
                       if (prevSup) {
                         setEditingSiteUserIds((prev) => prev.filter((id) => id !== prevSup.id));
                       }
@@ -5886,16 +5948,21 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 </select>
 
                 {isCustomEditSupervisor && (
-                  <input
-                    type="text"
-                    placeholder="Type custom supervisor name..."
-                    value={editingSite.supervisorName}
-                    onChange={(e) =>
-                      setEditingSite({ ...editingSite, supervisorName: e.target.value, supervisorUserId: '' })
-                    }
-                    className="w-full mt-2 px-3.5 py-2.5 border border-amber-300 dark:border-amber-700/60 rounded-xl text-xs focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500 focus:outline-none bg-amber-50/50 dark:bg-amber-950/30 dark:text-white"
-                    required
-                  />
+                  <div className="mt-2 space-y-1.5">
+                    <input
+                      type="text"
+                      placeholder="Type custom supervisor name..."
+                      value={editingSite.supervisorName}
+                      onChange={(e) =>
+                        setEditingSite({ ...editingSite, supervisorName: e.target.value, supervisorUserId: '' })
+                      }
+                      className="w-full px-3.5 py-2.5 border border-amber-300 dark:border-amber-700/60 rounded-xl text-xs focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500 focus:outline-none bg-amber-50/50 dark:bg-amber-950/30 dark:text-white"
+                      required
+                    />
+                    <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-1.5 text-[11px] text-emerald-800 dark:text-emerald-300 leading-snug">
+                      Saving a new custom supervisor will automatically create a linked <strong>Branch Admin</strong> user account editable under <strong>System Users</strong>.
+                    </div>
+                  </div>
                 )}
 
                 {/* Selected Registered Supervisor's Site Assignment History */}
@@ -6265,9 +6332,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               </div>
 
               <form onSubmit={handleSaveUserEdit} className="space-y-4">
+                {editingUser.needsProfileCompletion && (
+                  <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 px-3.5 py-2.5 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                    <strong>Auto-Created from Site Branch Supervisor:</strong> Update this supervisor&apos;s username, work/recovery email, or set a custom password below (initial default password:{' '}
+                    <span className="font-mono font-bold">pass123</span>).
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name *</label>
                     <input
                       type="text"
                       value={editingUser.fullName}
@@ -6278,8 +6352,36 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   </div>
 
                   <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Login Username *</label>
+                    <input
+                      type="text"
+                      value={editingUser.username}
+                      onChange={(e) =>
+                        setEditingUser({ ...editingUser, username: e.target.value.toLowerCase().replace(/\s+/g, '') })
+                      }
+                      className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      New Password <span className="text-slate-400 font-normal">(Leave blank to keep current)</span>
+                      Recovery / Work Email <span className="text-slate-400 font-normal">(Forgot Password)</span>
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="e.g. staff@company.com (optional)"
+                      value={editingUser.email ?? ''}
+                      onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
+                      className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      New Password <span className="text-slate-400 font-normal">(Blank = keep current)</span>
                     </label>
                     <input
                       type="password"
@@ -6289,19 +6391,6 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Recovery / Work Email <span className="text-slate-400 font-normal">(Used for Forgot Password)</span>
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="e.g. staff@company.com (optional)"
-                    value={editingUser.email ?? ''}
-                    onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
-                    className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
-                  />
                 </div>
 
                 <div>

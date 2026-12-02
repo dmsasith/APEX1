@@ -68,6 +68,8 @@ import {
   stripSuperAdminSuffix,
   doesAdminFirstNameMatch,
   isTelecomNewConnectionSection,
+  isPlaceholderSupervisorName,
+  generateUniqueUsernameFromName,
 } from '../types';
 import { DEFAULT_SECTION_FORMATS, deriveCompanyMonogram } from '../utils/formatAnalyzerUtils';
 import { generateUniqueBarcode, matchItemByScannedCode } from '../utils/barcodeUtils';
@@ -5294,6 +5296,178 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   }, [sites, letterheadTemplates, digitalSignatures, currentTenantId, currentTenant, config, currentUser]);
 
+  // Auto-sync any active Site Branches that still have an unlinked custom supervisor name (e.g. "SUSIL PERERA")
+  // by linking to an existing active user or auto-creating a Branch Admin system user account.
+  useEffect(() => {
+    if (isFlushingRef.current || sites.length === 0 || users.length === 0) return;
+
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
+    const userIdSet = new Set(users.filter((u) => !u.isDeleted).map((u) => u.id));
+
+    const hasUnlinkedCustomSupervisor = sites.some((s) => {
+      if (s.isDeleted || s.isMainWarehouse) return false;
+      const supName = (s.supervisorName || '').trim();
+      if (isPlaceholderSupervisorName(supName)) return false;
+      const hasValidLinkedUser = Boolean(s.supervisorUserId && userIdSet.has(s.supervisorUserId));
+      return !hasValidLinkedUser;
+    });
+
+    if (!hasUnlinkedCustomSupervisor) return;
+
+    const nowIso = new Date().toISOString();
+    const actorName = actorDisplayName || 'System Sync';
+    const workingUsers: User[] = [...users];
+    const touchedUserIds = new Set<string>();
+    const newlyCreatedUsers: User[] = [];
+    let sitesChanged = false;
+    let usersChanged = false;
+
+    const prelimSites: Site[] = sites.map((s, idx) => {
+      if (s.isDeleted || s.isMainWarehouse) return s;
+      const rawSupName = (s.supervisorName || '').trim();
+      if (isPlaceholderSupervisorName(rawSupName)) return s;
+      const hasValidLinkedUser = Boolean(
+        s.supervisorUserId && workingUsers.some((u) => !u.isDeleted && u.id === s.supervisorUserId)
+      );
+      if (hasValidLinkedUser) return s;
+
+      const normSup = rawSupName.toLowerCase();
+      let matchedUser = workingUsers.find(
+        (u) => !u.isDeleted && u.fullName.trim().toLowerCase() === normSup
+      );
+
+      if (!matchedUser) {
+        const newUserId = `usr-sup-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`;
+        const generatedUsername = generateUniqueUsernameFromName(rawSupName, workingUsers);
+        const autoUser: User = {
+          id: newUserId,
+          username: generatedUsername,
+          fullName: rawSupName,
+          siteId: s.id,
+          siteIds: [s.id],
+          role: 'Branch Admin',
+          password: 'pass123',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          isDeleted: false,
+          tenantId: targetTenantId,
+          needsProfileCompletion: true,
+          autoRegisteredFromSite: true,
+        };
+        workingUsers.push(autoUser);
+        newlyCreatedUsers.push(autoUser);
+        touchedUserIds.add(autoUser.id);
+        matchedUser = autoUser;
+        usersChanged = true;
+      } else {
+        if (!isUserAllSites(matchedUser)) {
+          const existingIds = getUserAssignedSiteIds(matchedUser, sites);
+          if (!existingIds.includes(s.id)) {
+            const nextIds = Array.from(new Set([...existingIds, s.id]));
+            const idxInWorking = workingUsers.findIndex((u) => u.id === matchedUser!.id);
+            if (idxInWorking >= 0) {
+              workingUsers[idxInWorking] = {
+                ...matchedUser,
+                siteId: nextIds[0] || s.id,
+                siteIds: nextIds,
+                updatedAt: nowIso,
+              };
+              matchedUser = workingUsers[idxInWorking];
+              touchedUserIds.add(matchedUser.id);
+              usersChanged = true;
+            }
+          }
+        } else {
+          touchedUserIds.add(matchedUser.id);
+        }
+      }
+
+      sitesChanged = true;
+      return {
+        ...s,
+        supervisorName: matchedUser.fullName,
+        supervisorUserId: matchedUser.id,
+        supervisorHistory: computeNextSiteSupervisorHistory({
+          oldSite: s,
+          nextSupervisorName: matchedUser.fullName,
+          nextSupervisorUserId: matchedUser.id,
+          effectiveIso: s.createdAt || nowIso,
+          actorName,
+        }),
+        updatedAt: nowIso,
+      };
+    });
+
+    if (!sitesChanged && !usersChanged) return;
+
+    const sanitizedSites = sanitizeTenantSites(targetTenantId, prelimSites, tenantsRef.current);
+
+    const finalizedUsers = workingUsers.map((u) => {
+      if (u.isDeleted || !touchedUserIds.has(u.id) || isUserAllSites(u)) return u;
+      const existingIds = getUserAssignedSiteIds(u, sanitizedSites);
+      const supervisedIds = new Set<string>(
+        sanitizedSites
+          .filter((st) => !st.isDeleted && st.supervisorUserId === u.id)
+          .map((st) => st.id)
+      );
+      const combinedIds = Array.from(new Set([...existingIds, ...Array.from(supervisedIds)]));
+      return {
+        ...u,
+        siteId: combinedIds[0] || 'unassigned',
+        siteIds: combinedIds.length > 0 ? combinedIds : ['unassigned'],
+        siteAssignmentHistory: computeNextUserSiteAssignmentHistory({
+          prevUser: u.autoRegisteredFromSite ? undefined : u,
+          nextIsAllSites: false,
+          nextSpecificSiteIds: combinedIds,
+          nextSupervisedSiteIds: supervisedIds,
+          nextUserRole: u.role,
+          allSites: sanitizedSites,
+          effectiveIso: u.createdAt || nowIso,
+          actorName,
+        }),
+        updatedAt: nowIso,
+      };
+    });
+
+    setSites(sanitizedSites);
+    saveTenantData(targetTenantId, 'sites', sanitizedSites);
+    if (isMaster) {
+      writeSitesToFirebase(sanitizedSites).catch(() => {});
+    }
+
+    setUsers(finalizedUsers);
+    saveTenantData(targetTenantId, 'users', finalizedUsers);
+    if (isMaster) {
+      writeUsersToFirebase(finalizedUsers).catch(() => {});
+    }
+
+    if (newlyCreatedUsers.length > 0) {
+      const createdIds = new Set(newlyCreatedUsers.map((nu) => nu.id));
+      hashPasswordForStorage('pass123').then((hashed) => {
+        if (!hashed) return;
+        setUsers((prev) => {
+          let anyHashed = false;
+          const nextHashed = prev.map((u) => {
+            if (createdIds.has(u.id) && !isHashedPassword(u.password)) {
+              anyHashed = true;
+              return { ...u, password: hashed, updatedAt: new Date().toISOString() };
+            }
+            return u;
+          });
+          if (anyHashed) {
+            saveTenantData(targetTenantId, 'users', nextHashed);
+            if (isMaster) {
+              writeUsersToFirebase(nextHashed).catch(() => {});
+            }
+            return nextHashed;
+          }
+          return prev;
+        });
+      });
+    }
+  }, [sites, users, currentTenantId]);
+
   // Demo Data Reset and Clear
   const resetAllData = () => {
     setConfig(INITIAL_CONFIG);
@@ -5412,16 +5586,49 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       resolvedParentSiteName = parentSite.name;
     }
 
-    const normSupName = (siteData.supervisorName || '').trim().toLowerCase();
+    const newSiteId = `site-${Date.now()}`;
+    const cleanSupInput = (siteData.supervisorName || '').trim();
+    const normSupName = cleanSupInput.toLowerCase();
     const matchedSup = users.find(
       (u) =>
         !u.isDeleted &&
         ((siteData.supervisorUserId && u.id === siteData.supervisorUserId) ||
-          (normSupName && u.fullName.trim().toLowerCase() === normSupName))
+          (!isPlaceholderSupervisorName(cleanSupInput) &&
+            normSupName &&
+            u.fullName.trim().toLowerCase() === normSupName))
     );
 
-    const resolvedSupName = matchedSup ? matchedSup.fullName : siteData.supervisorName;
-    const resolvedSupId = matchedSup ? matchedSup.id : '';
+    let autoCreatedSupUser: User | undefined = undefined;
+    if (!matchedSup && !isPlaceholderSupervisorName(cleanSupInput)) {
+      const autoSupId = `usr-sup-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+      const autoUsername = generateUniqueUsernameFromName(cleanSupInput, users);
+      autoCreatedSupUser = {
+        id: autoSupId,
+        username: autoUsername,
+        fullName: cleanSupInput,
+        siteId: newSiteId,
+        siteIds: [newSiteId],
+        role: 'Branch Admin',
+        password: 'pass123',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        isDeleted: false,
+        tenantId: activeTenantId,
+        needsProfileCompletion: true,
+        autoRegisteredFromSite: true,
+      };
+    }
+
+    const resolvedSupName = matchedSup
+      ? matchedSup.fullName
+      : autoCreatedSupUser
+      ? autoCreatedSupUser.fullName
+      : siteData.supervisorName;
+    const resolvedSupId = matchedSup
+      ? matchedSup.id
+      : autoCreatedSupUser
+      ? autoCreatedSupUser.id
+      : '';
 
     const newSite: Site = {
       ...siteData,
@@ -5435,7 +5642,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         effectiveIso: nowIso,
         actorName: actorDisplayName,
       }),
-      id: `site-${Date.now()}`,
+      id: newSiteId,
       createdAt: nowIso,
       updatedAt: nowIso,
       isDeleted: false,
@@ -5452,16 +5659,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return updated;
     });
 
-    // Bi-directional sync: add newSite.id to the selected supervisor & any selected assigned users
+    // Bi-directional sync: add newSite.id to the selected/auto-created supervisor & any selected assigned users
     const targetUserIds = new Set<string>(assignedUserIds || []);
     if (matchedSup) {
       targetUserIds.add(matchedSup.id);
     }
 
-    if (targetUserIds.size > 0) {
+    if (targetUserIds.size > 0 || autoCreatedSupUser) {
+      const finalizedAutoSupUser: User | undefined = autoCreatedSupUser
+        ? {
+            ...autoCreatedSupUser,
+            siteAssignmentHistory: computeNextUserSiteAssignmentHistory({
+              nextIsAllSites: false,
+              nextSpecificSiteIds: [newSite.id],
+              nextSupervisedSiteIds: new Set([newSite.id]),
+              nextUserRole: autoCreatedSupUser.role,
+              allSites: nextSitesSnapshot,
+              effectiveIso: nowIso,
+              actorName: actorDisplayName,
+            }),
+          }
+        : undefined;
+
       setUsers((prevUsers) => {
         let anyUserChanged = false;
-        const updatedUsers = prevUsers.map((u) => {
+        let updatedUsers = prevUsers.map((u) => {
           if (u.isDeleted || !targetUserIds.has(u.id)) return u;
           if (isUserAllSites(u)) {
             return u;
@@ -5505,6 +5727,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           return syncedUser;
         });
 
+        if (finalizedAutoSupUser && !updatedUsers.some((u) => u.id === finalizedAutoSupUser.id)) {
+          updatedUsers = [...updatedUsers, finalizedAutoSupUser];
+          anyUserChanged = true;
+        }
+
         if (anyUserChanged) {
           saveTenantData(activeTenantId, 'users', updatedUsers);
           if (isMaster) {
@@ -5514,6 +5741,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
         return prevUsers;
       });
+
+      if (finalizedAutoSupUser) {
+        hashPasswordForStorage(finalizedAutoSupUser.password).then((hashed) => {
+          if (!hashed) return;
+          setUsers((prev) => {
+            const updated = prev.map((u) =>
+              u.id === finalizedAutoSupUser.id
+                ? { ...u, password: hashed, updatedAt: new Date().toISOString() }
+                : u
+            );
+            saveTenantData(activeTenantId, 'users', updated);
+            if (isMaster) {
+              writeUsersToFirebase(updated).catch(console.warn);
+            }
+            return updated;
+          });
+        });
+
+        addAuditLog(
+          'MASTER_USER_CREATED',
+          finalizedAutoSupUser.username,
+          newSite.name,
+          `Auto-registered custom supervisor "${finalizedAutoSupUser.fullName}" as Branch Admin (@${finalizedAutoSupUser.username}) for site: ${newSite.name}`
+        );
+      }
     }
 
     addAuditLog(
@@ -6284,19 +6536,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
 
     const oldSite = sites.find((s) => s.id === id);
-    const nextSupName =
-      updates.supervisorName !== undefined ? updates.supervisorName : (oldSite?.supervisorName || '');
-    const normNextSup = nextSupName.trim().toLowerCase();
+    const nextSupName = (
+      updates.supervisorName !== undefined ? updates.supervisorName : (oldSite?.supervisorName || '')
+    ).trim();
+    const normNextSup = nextSupName.toLowerCase();
 
-    const matchedNewSup =
-      updates.supervisorUserId === ''
-        ? undefined
-        : users.find(
-            (u) =>
-              !u.isDeleted &&
-              ((updates.supervisorUserId && u.id === updates.supervisorUserId) ||
-                (!updates.supervisorUserId && normNextSup && u.fullName.trim().toLowerCase() === normNextSup))
-          );
+    const matchedNewSup = users.find(
+      (u) =>
+        !u.isDeleted &&
+        ((updates.supervisorUserId && u.id === updates.supervisorUserId) ||
+          (!isPlaceholderSupervisorName(nextSupName) &&
+            normNextSup &&
+            u.fullName.trim().toLowerCase() === normNextSup))
+    );
 
     const oldNormSup = (oldSite?.supervisorName || '').trim().toLowerCase();
     const oldSupUser = oldSite
@@ -6357,8 +6609,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    const resolvedSupName = matchedNewSup ? matchedNewSup.fullName : nextSupName;
-    const resolvedSupId = matchedNewSup ? matchedNewSup.id : '';
+    let autoCreatedSupUser: User | undefined = undefined;
+    if (!matchedNewSup && !isPlaceholderSupervisorName(nextSupName)) {
+      const autoSupId = `usr-sup-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+      const autoUsername = generateUniqueUsernameFromName(nextSupName, users);
+      autoCreatedSupUser = {
+        id: autoSupId,
+        username: autoUsername,
+        fullName: nextSupName,
+        siteId: id,
+        siteIds: [id],
+        role: 'Branch Admin',
+        password: 'pass123',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        isDeleted: false,
+        tenantId: activeTenantId,
+        needsProfileCompletion: true,
+        autoRegisteredFromSite: true,
+      };
+    }
+
+    const resolvedSupName = matchedNewSup
+      ? matchedNewSup.fullName
+      : autoCreatedSupUser
+      ? autoCreatedSupUser.fullName
+      : nextSupName;
+    const resolvedSupId = matchedNewSup
+      ? matchedNewSup.id
+      : autoCreatedSupUser
+      ? autoCreatedSupUser.id
+      : '';
 
     const nextSupervisorHistory = computeNextSiteSupervisorHistory({
       oldSite,
@@ -6401,10 +6682,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return updated;
     });
 
+    const finalizedAutoSupUser: User | undefined = autoCreatedSupUser
+      ? {
+          ...autoCreatedSupUser,
+          siteAssignmentHistory: computeNextUserSiteAssignmentHistory({
+            nextIsAllSites: false,
+            nextSpecificSiteIds: [id],
+            nextSupervisedSiteIds: new Set([id]),
+            nextUserRole: autoCreatedSupUser.role,
+            allSites: nextSitesSnapshot,
+            effectiveIso,
+            actorName: actorDisplayName,
+          }),
+        }
+      : undefined;
+
     // Bi-directional sync: update users' assigned siteIds & assignment history to match this site's supervisor & staff roster
     setUsers((prevUsers) => {
       let anyUserChanged = false;
-      const updatedUsers = prevUsers.map((u) => {
+      let updatedUsers = prevUsers.map((u) => {
         if (u.isDeleted || isUserAllSites(u)) return u;
 
         const prevAssigned = getUserAssignedSiteIds(u, sites);
@@ -6474,6 +6770,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return syncedUser;
       });
 
+      if (finalizedAutoSupUser && !updatedUsers.some((u) => u.id === finalizedAutoSupUser.id)) {
+        updatedUsers = [...updatedUsers, finalizedAutoSupUser];
+        anyUserChanged = true;
+      }
+
       if (anyUserChanged) {
         saveTenantData(activeTenantId, 'users', updatedUsers);
         if (isMaster) {
@@ -6483,6 +6784,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return prevUsers;
     });
+
+    if (finalizedAutoSupUser) {
+      hashPasswordForStorage(finalizedAutoSupUser.password).then((hashed) => {
+        if (!hashed) return;
+        setUsers((prev) => {
+          const updated = prev.map((u) =>
+            u.id === finalizedAutoSupUser.id
+              ? { ...u, password: hashed, updatedAt: new Date().toISOString() }
+              : u
+          );
+          saveTenantData(activeTenantId, 'users', updated);
+          if (isMaster) {
+            writeUsersToFirebase(updated).catch(console.warn);
+          }
+          return updated;
+        });
+      });
+
+      addAuditLog(
+        'MASTER_USER_CREATED',
+        finalizedAutoSupUser.username,
+        updates.name || oldSite?.name || id,
+        `Auto-registered custom supervisor "${finalizedAutoSupUser.fullName}" as Branch Admin (@${finalizedAutoSupUser.username}) on site update`
+      );
+    }
 
     addAuditLog(
       'MASTER_SITE_UPDATED',
@@ -6675,6 +7001,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
 
     const sanitizedUpdates: Partial<User> = { ...updates };
+    if (updates.username !== undefined) {
+      const cleanedUname = updates.username.trim().toLowerCase();
+      if (cleanedUname) {
+        sanitizedUpdates.username = cleanedUname;
+      } else {
+        delete sanitizedUpdates.username;
+      }
+    }
     if (updates.password !== undefined && !updates.password.trim()) {
       delete sanitizedUpdates.password;
     }
@@ -6688,6 +7022,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         siteAssignmentHistory: nextSiteAssignmentHistory,
         updatedAt: nowIso,
       };
+      if (
+        updates.needsProfileCompletion === false ||
+        Boolean(updates.email && updates.email.trim()) ||
+        hasNewPlainPassword
+      ) {
+        base.needsProfileCompletion = false;
+      }
       if (resolvedPassword) {
         base.password = resolvedPassword;
       } else if (hasNewPlainPassword) {

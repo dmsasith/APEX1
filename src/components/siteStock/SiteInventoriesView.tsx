@@ -26,10 +26,9 @@ import {
   ChevronDown,
   ChevronUp,
   Trash2,
-  ArrowRight,
-  ArrowDown,
   MapPin,
 } from 'lucide-react';
+import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, exportToCsv, formatDateTime } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
@@ -967,7 +966,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             {
               clusterWrap:
                 'bg-gradient-to-r from-emerald-50/90 via-emerald-50/45 to-teal-50/35 border-emerald-200/90',
-              arrow: 'text-emerald-500',
+              arrowColor: 'emerald' as ClusterArrowColor,
               regIdle: 'bg-white text-emerald-950 border-emerald-300 hover:bg-emerald-50',
               regActive:
                 'bg-emerald-700 text-white border-emerald-800 shadow-sm ring-2 ring-emerald-500/30',
@@ -985,7 +984,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             {
               clusterWrap:
                 'bg-gradient-to-r from-indigo-50/90 via-indigo-50/45 to-blue-50/35 border-indigo-200/90',
-              arrow: 'text-indigo-500',
+              arrowColor: 'indigo' as ClusterArrowColor,
               regIdle: 'bg-white text-indigo-950 border-indigo-300 hover:bg-indigo-50',
               regActive:
                 'bg-indigo-700 text-white border-indigo-800 shadow-sm ring-2 ring-indigo-500/30',
@@ -1003,7 +1002,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             {
               clusterWrap:
                 'bg-gradient-to-r from-violet-50/90 via-violet-50/45 to-purple-50/35 border-violet-200/90',
-              arrow: 'text-violet-500',
+              arrowColor: 'violet' as ClusterArrowColor,
               regIdle: 'bg-white text-violet-950 border-violet-300 hover:bg-violet-50',
               regActive:
                 'bg-violet-700 text-white border-violet-800 shadow-sm ring-2 ring-violet-500/30',
@@ -1021,7 +1020,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             {
               clusterWrap:
                 'bg-gradient-to-r from-amber-50/90 via-amber-50/45 to-orange-50/35 border-amber-200/90',
-              arrow: 'text-amber-500',
+              arrowColor: 'amber' as ClusterArrowColor,
               regIdle: 'bg-white text-amber-950 border-amber-300 hover:bg-amber-50',
               regActive:
                 'bg-amber-700 text-white border-amber-800 shadow-sm ring-2 ring-amber-500/30',
@@ -1039,7 +1038,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             {
               clusterWrap:
                 'bg-gradient-to-r from-sky-50/90 via-sky-50/45 to-cyan-50/35 border-sky-200/90',
-              arrow: 'text-sky-500',
+              arrowColor: 'sky' as ClusterArrowColor,
               regIdle: 'bg-white text-sky-950 border-sky-300 hover:bg-sky-50',
               regActive:
                 'bg-sky-700 text-white border-sky-800 shadow-sm ring-2 ring-sky-500/30',
@@ -1057,7 +1056,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             {
               clusterWrap:
                 'bg-gradient-to-r from-rose-50/90 via-rose-50/45 to-pink-50/35 border-rose-200/90',
-              arrow: 'text-rose-500',
+              arrowColor: 'rose' as ClusterArrowColor,
               regIdle: 'bg-white text-rose-950 border-rose-300 hover:bg-rose-50',
               regActive:
                 'bg-rose-700 text-white border-rose-800 shadow-sm ring-2 ring-rose-500/30',
@@ -1124,12 +1123,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                       <div className="flex items-start gap-2 pl-2 sm:pl-0">
                         {/* Arrow connecting Regional Site -> First Sub-Site */}
                         <div
-                          className={`flex items-center gap-1 pt-2.5 shrink-0 ${palette.arrow}`}
+                          className="h-[34px] flex items-center shrink-0 px-0.5"
                           aria-hidden="true"
                           title={`Sub-sites under ${reg.name}`}
                         >
-                          <span className="hidden sm:inline-block w-3 h-0.5 bg-current rounded-full opacity-75" />
-                          <ArrowRight className="w-4 h-4 shrink-0" />
+                          <ClusterFlowArrow
+                            color={palette.arrowColor}
+                            direction="right"
+                            className="w-7 h-[22px]"
+                          />
                         </div>
 
                         {/* Vertical Stack of Matched Sub-Sites */}
@@ -1140,10 +1142,14 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                               <React.Fragment key={sub.id}>
                                 {subIdx > 0 && (
                                   <div
-                                    className={`flex items-center justify-center py-0.5 ${palette.arrow}`}
+                                    className="flex items-center justify-center py-1"
                                     aria-hidden="true"
                                   >
-                                    <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                                    <ClusterFlowArrow
+                                      color={palette.arrowColor}
+                                      direction="down"
+                                      className="w-5 h-4"
+                                    />
                                   </div>
                                 )}
                                 <button

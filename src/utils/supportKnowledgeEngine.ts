@@ -452,23 +452,26 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'site branch stock eken item',
     ],
     answerEn: () =>
-      `**How the Adaptive 3-Tier Item Lifecycle & Forward Traceability Summaries Work:**\n\n` +
-      `**1. Central Stock Item Selection — Sequential 3-Tier Flow:**\n` +
-      `• Open **Main Central Stock** and click any item row (or **Summary**) to inspect its full flow:\n` +
-      `  - **When Sub-Sites received stock from Regional:** **1. Main Central -> 2. Regional -> 3. Sub-Site -> 4. Team -> 5. Usage -> 6. Total Balance**.\n` +
-      `  - **When no Sub-Sites are involved:** **1. Main -> 2. Regional -> 3. Team -> 4. Usage -> 5. Total Balance**.\n` +
-      `• Shows PO/GRN, Manual & FOC inbound sources, Regional & Sub-Site In-Hand, Team In-Hand, Used/Wastage, and Central In-Hand — with **Print A4 Summary** and **Download PDF**.\n\n` +
-      `**2. Site Branch Stock — Forward Traceability Summary:**\n` +
-      `• In **Site Branch Stock**, clicking an item opens its branch-forward trace (HQ/Parent receipts -> child Sub-Site dispatch if applicable -> Field Teams -> Usage & Wastage -> Site & Team In-Hand).`,
+      `**Theme-Synced Adaptive 3-Tier Item Lifecycle & Forward Traceability Summaries:**\n\n` +
+      `**1. Central Stock Item Summary — Synchronized Frosted Glass UI:**\n` +
+      `• Open **Main Central Stock** and click **Summary** (or any item row) to expand its frosted glass lifecycle panel styled automatically to your active **Glass Tone** theme:\n` +
+      `  - **With Sub-Sites:** **1. Main Central -> 2. Regional -> 3. Sub-Site -> 4. Team -> 5. Usage & Waste -> 6. Total Balance**.\n` +
+      `  - **Without Sub-Sites:** **1. Main -> 2. Regional -> 3. Team -> 4. Usage & Waste -> 5. Total Balance**.\n` +
+      `• **Muted Gray Zero Wastage:** Across Sub-Project Distribution, Team Breakdown, Usage Vouchers, and Reconciliation tables, **\`0\` Wastage / Scrap** stays calm muted gray so only real wastage (**\`> 0\`**) highlights in red.\n` +
+      `• Includes single-line row buttons (**Summary** / **Hide Trace** / **+ Inbound**), segmented step filter tabs, **Print with Image**, **Off Digital Signature**, **Print A4 Item Report**, and **Download PDF**.\n\n` +
+      `**2. Site Branch Stock — Color-Matched SELECT SITE Clusters & Forward Summary:**\n` +
+      `• Inside **Site Branch Stock**, Regional yards connect to their child Sub-Sites via **color-matched multi-chevron gradient flow arrows** (both horizontal and vertical).\n` +
+      `• Clicking any item opens its branch-forward trace (HQ/Parent receipts -> Sub-Site dispatch -> Field Teams -> Usage & Wastage -> Site & Team In-Hand).`,
     answerSi: () =>
-      `**Central Stock සහ Site Branch Stock හි Item Summary (3-Tier Flow පිළිවෙළ සහ Printable A4/PDF):**\n\n` +
-      `**1. Central Stock Item Summary — 3-Tier අනුපිළිවෙළ:**\n` +
-      `• **"Main Central Stock"** හි ඕනෑම Item පේළියක් ක්ලික් කළ විට (හෝ **"Summary"**) භාණ්ඩය බෙදී ගිය ආකාරය පිළිවෙළට අංකනය කර පෙන්වයි:\n` +
-      `  - **Regional වෙතින් Sub-Sites වලට බඩු දී ඇත්නම්:** **1. Main Central -> 2. Regional -> 3. Sub-Site -> 4. Team -> 5. Usage -> 6. Total Balance**.\n` +
-      `  - **Sub-Site නොමැති නම්:** **1. Main -> 2. Regional -> 3. Team -> 4. Usage -> 5. Total Balance**.\n` +
-      `• **"Print A4 Summary"** සහ **"Download PDF"** මගින් මුද්‍රණය කළ හැක.\n\n` +
-      `**2. Site Branch Stock — Forward Traceability Summary:**\n` +
-      `• **"Site Branch Stock"** හි Item එකක් තේරූ විට එතැන් සිට Sub-Sites, Teams, Projects වෙත ගිය විස්තර සහ ඉතිරි In-Hand තොග පෙන්වයි.`,
+      `**Theme-Synced Item Summary (3-Tier Flow), අළු පැහැති 0 Wastage සහ Printable A4/PDF:**\n\n` +
+      `**1. Central Stock Item Summary — නවීන Theme-Synced Frosted පෙනුම:**\n` +
+      `• **"Main Central Stock"** හි ඕනෑම Item පේළියක් හෝ **"Summary"** ක්ලික් කළ විට ඔබ තෝරාගත් **Glass Tone Theme** එකටම ගැළපෙන frosted glass පැනලයක් විවෘත වේ:\n` +
+      `  - **Sub-Sites ඇත්නම්:** **1. Main Central -> 2. Regional -> 3. Sub-Site -> 4. Team -> 5. Usage & Waste -> 6. Total Balance**.\n` +
+      `  - **Sub-Site නොමැති නම්:** **1. Main -> 2. Regional -> 3. Team -> 4. Usage & Waste -> 5. Total Balance**.\n` +
+      `• **0 Wastage අළු (Gray) පැහැයෙන්:** Sub-Project Distribution, Team Breakdown, Usage Vouchers සහ Reconciliation වල Wastage/Scrap අගය **\`0\`** නම් අළු පැහැයෙන් පෙන්වන අතර **\`0\` ට වැඩි** අගයන් පමණක් රතු පැහැයෙන් highlight වේ.\n` +
+      `• **Print A4 Item Report** සහ **Download PDF** පහසුකම්ද ඇතුළත්ය.\n\n` +
+      `**2. Site Branch Stock — Multi-Chevron SELECT SITE Arrows සහ Forward Summary:**\n` +
+      `• **SELECT SITE** තුළ Regional සහ Sub-Sites ඒ ඒ cluster පාටට ගැළපෙන **Multi-Chevron Gradient Arrows** වලින් සම්බන්ධ කර ඇත.`,
   },
   {
     id: 'project-sections-and-templates',
@@ -1203,8 +1206,18 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     keywords: [
       'glass tone',
       'theme',
+      'themes',
       'sapphire',
       'gold',
+      'midnight obsidian',
+      'forest moss',
+      'velvet plum',
+      'espresso',
+      'waterfall',
+      'mobile button',
+      'select site',
+      'chevron',
+      'arrow',
       'color',
       'colors',
       'palette',
@@ -1230,8 +1243,15 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'glass tone',
       'sapphire & gold',
       'sapphire and gold',
+      'midnight obsidian',
+      'forest moss',
+      'velvet plum',
+      'dark espresso',
+      'waterfall menu',
       'change theme',
       'theme color',
+      'mobile button',
+      'select site arrow',
       'wagu wala akuru',
       'akuru size',
       'font size',
@@ -1243,23 +1263,25 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'card subscription',
     ],
     answerEn: () =>
-      `**Live "Glass Tone" Themes, Crisp Typography & Multi-Currency Subscriptions (LKR + USD, EUR, GBP, AUD, SGD with Real-Time FX):**\n\n` +
-      `1. **9 Live "Glass Tone" Themes (Default: Sapphire & Gold):**\n` +
-      `   • Opens in **Sapphire & Gold**. Click the **"Glass Tone"** dropdown in the Header sub-bar (or **System Config**) to switch live across 9 Apple Liquid Glass themes.\n\n` +
-      `2. **Uniform Report/Table Typography & Main Central Stock Layout:**\n` +
-      `   • All tables, **Inbound Receipts History**, and printed A4 reports use standardized crisp **13.5px body / 12px header** typography.\n\n` +
-      `3. **Multi-Currency Subscription Checkout (LKR + 5 Major Currencies with Real-Time FX):**\n` +
-      `   • Inside **Subscription**, **Trial Expired** screen, **Bank Transfer Slips**, and **Billing Invoices**, select **LKR**, **USD**, **EUR**, **GBP**, **AUD**, or **SGD** with live real-time FX conversion rates.\n` +
-      `   • Pay via **Payments.lk / PAYable** (card checkout converts seamlessly to **LKR** at the live FX rate) or **Stripe**, and manage auto-renewal in the Customer Billing Portal.`,
+      `**10 Eye-Calm "Glass Tone" Waterfall Themes, Modern UI & Multi-Currency FX:**\n\n` +
+      `1. **10 Live "Glass Tone" Themes (Default: Sapphire & Gold):**\n` +
+      `   • Click the **"Glass Tone"** dropdown in the sticky Header bar to switch live across 10 eye-calm themes (now including deep dark matte glare-free options replacing bright glare themes):\n` +
+      `     - **Sapphire & Gold** (Default), **Midnight Obsidian**, **Deep Forest Moss**, **Deep Velvet Plum**, **Dark Espresso Bronze**, **Deep Emerald**, **Abyssal Teal**, **Deep Indigo**, **Deep Burgundy**, and **Liquid Titanium**.\n\n` +
+      `2. **60fps Liquid Glass Waterfall Navigation & Synchronized Item Summaries:**\n` +
+      `   • Cascading color-coded **Waterfall Menu** groups + matching **Item Summary** banners, frosted 6-step cards, and compact row pills (**Summary / Hide Trace / + Inbound**).\n` +
+      `   • **SELECT SITE** clusters connect Regional -> Sub-Sites with **color-matched multi-chevron gradient arrows**.\n` +
+      `   • **Mobile Uniform Action Toolbars:** Multi-button toolbars stack cleanly full-width on mobile phones and 2-column on tablets.\n\n` +
+      `3. **Multi-Currency Subscription Checkout (LKR + USD, EUR, GBP, AUD, SGD with Real-Time FX):**\n` +
+      `   • Pay via **Payments.lk / PAYable** (live **LKR** FX conversion) or **Stripe**, with Customer Billing Portal auto-renewal management.`,
     answerSi: () =>
-      `**සජීවී "Glass Tone" Themes, පැහැදිලි අකුරු සහ ප්‍රධාන මුදල් ඒකක 6 (LKR + USD, EUR, GBP, AUD, SGD) Real-Time Subscriptions:**\n\n` +
-      `1. **සජීවී "Glass Tone" Theme 9 ("Sapphire & Gold" Default):**\n` +
-      `   • ඉහළ Header තීරුවේ **"Glass Tone"** Dropdown එකෙන් Theme 9ක් අතර සජීවීව මාරු විය හැක.\n\n` +
-      `2. **වගු සහ වාර්තා වල පැහැදිලි අකුරු ප්‍රමාණය (13.5px):**\n` +
-      `   • සියලුම වගු, **Inbound Receipts History** සහ Print කරන A4 වාර්තා **13.5px / 12px** ප්‍රමිතියෙන් පැහැදිලිව දිස්වේ.\n\n` +
+      `**ඇසට පහසු "Glass Tone" Theme 10, Liquid Glass Waterfall Menu, Mobile UI සහ FX Subscriptions:**\n\n` +
+      `1. **ඇසට පහසු සජීවී "Glass Tone" Theme 10 ("Sapphire & Gold" Default):**\n` +
+      `   • ඉහළ sticky Header තීරුවේ **"Glass Tone"** Dropdown එකෙන් glare අඩු තද පැහැති Dark Matte themes ඇතුළු Theme 10ක් අතර මාරු විය හැක:\n` +
+      `     - **Sapphire & Gold** (Default), **Midnight Obsidian**, **Deep Forest Moss**, **Deep Velvet Plum**, **Dark Espresso Bronze**, **Deep Emerald**, **Abyssal Teal**, **Deep Indigo**, **Deep Burgundy**, සහ **Liquid Titanium**.\n\n` +
+      `2. **නවීන 60fps Waterfall Menu, Theme-Synced Item Summary & Mobile Buttons:**\n` +
+      `   • වම් පස **Waterfall Menu** එකට හා active theme එකට ගැළපෙන frosted glass **Item Summary** පැනල, අළු (Gray) පැහැති \`0\` Wastage සටහන්, **SELECT SITE** හි පාටට ගැළපෙන **Multi-Chevron Gradient Arrows**, සහ **Mobile** දුරකථන වලදී එකම ප්‍රමාණයට full-width align වන Hero Action Buttons.\n\n` +
       `3. **LKR සහ ප්‍රධාන මුදල් ඒකක 5 (USD, EUR, GBP, AUD, SGD) Real-Time FX ගෙවීම්:**\n` +
-      `   • **Subscription**, **Trial Expired** තිරය, **Bank Transfer** සහ **Invoices** තුළ **LKR**, **USD**, **EUR**, **GBP**, **AUD**, හෝ **SGD** තෝරා සජීවී විනිමය අනුපාත (Real-Time FX) සමඟ මිල ගණන් බලා ගෙවිය හැක.\n` +
-      `   • **Payments.lk / PAYable** කාඩ් ගෙවීම් සජීවී අනුපාතයට **LKR** මගින් හා **Stripe** මගින් සිදු කළ හැක.`,
+      `   • **Payments.lk / PAYable** (සජීවී **LKR** FX අනුපාත) හෝ **Stripe** මගින් ගෙවීම් සහ auto-renewal කළමනාකරණය කළ හැක.`,
   },
   {
     id: 'directory-audit-letterhead-backup',
@@ -1276,13 +1298,13 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       `• **Branch Staff & Teams:** View, filter, export to Excel (**Export Members**), and print the complete hierarchy of branches, supervisors, field teams, and crew members (including **"Off Digital Signature"** toggle).\n` +
       `• **Isolated Single-Click A4 Print & PDF Export:** Every Print button across all Vouchers, Full Site Reports, Barcode Labels, Team In-Hand, Branch Directory, and Audit Trail opens a clean, isolated A4 print preview with crisp uniform typography (**13.5px / 12px**) and optional **"Off Digital Signature"** hand-sign spaces.\n` +
       `• **Audit Trail:** Inspect chronological logs of every transaction and user action with PDF/CSV export.\n` +
-      `• **System Backups & Config (Top Header):** Create/restore versioned JSON backups, open the **Offline Backup Viewer**, switch **Glass Tone** themes (**Sapphire & Gold** default), customize company settings, or perform an **Admin System Flush**.`,
+      `• **System Backups & Config (Top Header):** Create/restore versioned JSON backups, open the **Offline Backup Viewer**, switch across **10 Eye-Calm Glass Tone** themes (**Sapphire & Gold** default), customize company settings, or perform an **Admin System Flush**.`,
     answerSi: () =>
       `**Branch Directory, Isolated Single-Click Print, Audit Trail සහ System Backups:**\n\n` +
       `• **Branch Staff & Teams:** සියලුම Branches, Supervisors, Teams සහ සාමාජිකයින්ගේ විස්තර බලාගැනීමට සහ **"Off Digital Signature"** සහිතව Print / Excel Export කිරීමට.\n` +
       `• **Isolated Single-Click A4 Print:** පද්ධතියේ ඕනෑම වවුචරයක හෝ වාර්තාවක Print එබූ විට පැහැදිලි **13.5px** අකුරු ප්‍රමාණයෙන් අදාළ වවුචරය/වාර්තාව පමණක් Print Preview වේ (අවශ්‍ය නම් **"Off Digital Signature"** මගින් පෑනෙන් අත්සන් තැබීමට ඉඩ තැබිය හැක).\n` +
-      `• **Audit Trail:** පද්ධතියේ සිදු කළ සියලුම ගනුදෙනු පිළිබඳ වාර්තා ලබාගැනීමට.\n` +
-      `• **System Backup, Glass Tone & Config (ඉහළ Header තීරුව):** Backup ලබාගැනීමට, Restore කිරීමට, **Glass Tone** Theme 9 අතර මාරු වීමට සහ ආයතනයේ Settings වෙනස් කිරීමට.`,
+      `• **Audit Trail:** පද්්ධතියේ සිදු කළ සියලුම ගනුදෙනු පිළිබඳ වාර්තා ලබාගැනීමට.\n` +
+      `• **System Backup, Glass Tone & Config (ඉහළ Header තීරුව):** Backup ලබාගැනීමට, Restore කිරීමට, ඇසට පහසු **Glass Tone** Theme 10 අතර මාරු වීමට සහ ආයතනයේ Settings වෙනස් කිරීමට.`,
   },
   {
     id: 'email-verification-branding',
@@ -1363,7 +1385,7 @@ export function resolveSmartSystemSupportAnswer(
         `2. **Material Usage හි Per-Item Remark / Pole No.:** සෑම Item එකකටම කණු අංක/සටහන් දැමීම (Edit, Site Usage Vouchers, Full Site Reports, Excel/CSV & Print).\n` +
         `3. **කර්මාන්ත කාණ්ඩ 11 + Add New Category & Section Templates:** Item Form හි කර්මාන්ත 11, Uniform Section Cards 11, Project හදද්දී මුලින් \`-- Select Section --\` තේරීම.\n` +
         `4. **Stock Requisition \`-- Select Request Branch --\` & Split-Pill බටන්:** වැරදි branch තේරීම වැළැක්වීම සහ Master Registrations Add Items / New Client Register බටන්.\n` +
-        `5. **3-Tier Item Summary, පියවර 5 Client FOC & "Off Digital Signature":** ISO Formats, Hand-Sign මුද්‍රණ සහ Real-Time FX Subscriptions.\n\n` +
+        `5. **Theme-Synced Item Summary, පියවර 5 FOC & "Glass Tone" Theme 10:** Active theme එකට ගැළපෙන Frosted Item Summary (Wastage \`0\` අළු පැහැයෙන්), **SELECT SITE Multi-Chevron Arrows**, **Mobile Uniform Toolbars**, Dark Matte ඇතුළු Theme 10 සහ **Off Digital Signature**.\n\n` +
         `ඉහත Quick Help බටන් එකක් තෝරන්න හෝ ඔබට දැනගැනීමට අවශ්‍ය ඕනෑම කොටසක් ගැන අහන්න!`,
     };
   }
@@ -1375,9 +1397,9 @@ export function resolveSmartSystemSupportAnswer(
       `You are logged in as **${ctx.userRole || 'Staff'}** (${ctx.branchName || 'All Branches'}). Key modules & latest updates:\n` +
       `1. **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Right under Site Branch Stock — dispatch Regional stock to linked Sub-Sites with barcode scanning & Transfer Notes.\n` +
       `2. **Per-Item Remark / Pole No. in Material Usage:** Log pole numbers/serial notes on every material line (searchable in Usage History & Site Stock Vouchers, shown in Full Reports, Print & Excel/CSV).\n` +
-      `3. **11 Contracting Categories (+ Add New) & 11 Trade Section Templates:** Full 11-industry dropdown & uniform templates, plus **\`-- Select Section --\`** first guard in Register Project.\n` +
-      `4. **\`-- Select Request Branch --\` Default Guard & Split-Pill Master Registry Tabs:** Clear branch picker guard on Stock Requisitions plus **Add Items / Add Site Branches / New Client Register** tabs.\n` +
-      `5. **3-Tier Item Summary, 5-Stage Client FOC & "Off Digital Signature":** ISO 9001:2015 formats, wet-ink signing mode & multi-currency FX billing.\n\n` +
+      `3. **10 Eye-Calm Glass Tone Waterfall Themes & Mobile Uniform Toolbars:** Switch between **Sapphire & Gold** and dark matte themes (**Midnight Obsidian**, **Deep Forest Moss**, **Deep Velvet Plum**, **Dark Espresso Bronze**), with full-width aligned mobile buttons.\n` +
+      `4. **Theme-Synced Item Summary, Gray Zero-Wastage & SELECT SITE Chevron Arrows:** Frosted 6-step Item Summaries matching your active theme, calm gray \`0\` Wastage, and color-matched multi-chevron arrows in Site Stock.\n` +
+      `5. **5-Stage Client FOC, ISO 9001:2015 Formats & "Off Digital Signature":** Wet-ink signing mode & multi-currency FX billing.\n\n` +
       `Click any **Quick Help** topic above or ask about any specific feature!`,
   };
 }
