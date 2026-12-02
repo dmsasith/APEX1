@@ -54,6 +54,7 @@ import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
@@ -1301,41 +1302,35 @@ export const ClientFreeIssueView: React.FC = () => {
       {/* Navigation Tabs & Search Toolbar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Segmented Tab Buttons */}
-          <div className="flex flex-wrap items-center p-1 bg-slate-100 rounded-xl w-fit gap-1">
-            <button
+          {/* Theme-Synced Ribbon Tab Buttons */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <RibbonButton
+              tone="theme"
+              icon={FolderKanban}
+              active={activeTab === 'project-balances'}
+              badge={projectSummaries.filter((p) => p.items.length > 0).length}
               onClick={() => setActiveTab('project-balances')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'project-balances'
-                  ? 'bg-white text-indigo-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
             >
-              <FolderKanban className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Project Free Stock Balances ({projectSummaries.filter((p) => p.items.length > 0).length})</span>
-            </button>
-            <button
+              Project Free Stock Balances
+            </RibbonButton>
+            <RibbonButton
+              tone="indigo"
+              icon={FileCheck}
+              active={activeTab === 'inbound-vouchers'}
+              badge={filteredVouchers.length}
               onClick={() => setActiveTab('inbound-vouchers')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'inbound-vouchers'
-                  ? 'bg-white text-indigo-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
             >
-              <FileCheck className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Dispatch Vouchers & History ({filteredVouchers.length})</span>
-            </button>
-            <button
+              Dispatch Vouchers &amp; History
+            </RibbonButton>
+            <RibbonButton
+              tone="emerald"
+              icon={Briefcase}
+              active={activeTab === 'client-register'}
+              badge={activeClients.length}
               onClick={() => setActiveTab('client-register')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'client-register'
-                  ? 'bg-white text-emerald-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
             >
-              <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Client Register ({activeClients.length})</span>
-            </button>
+              Client Register
+            </RibbonButton>
           </div>
 
           {/* Quick Filters */}

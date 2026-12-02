@@ -12,11 +12,13 @@ import {
   ShieldAlert,
   Flame,
   Lock,
+  Layers,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { formatDateTime } from '../../utils/exportUtils';
 import { RecycleEntityType, RecycleBinItem, isSuperAdmin } from '../../types';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { RibbonButton } from '../common/RibbonButton';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 export const RecycleBinView: React.FC = () => {
@@ -260,26 +262,26 @@ export const RecycleBinView: React.FC = () => {
       </div>
 
       {/* Filters and Search Bar */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl">
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 py-0.5">
           {[
-            { id: 'all', label: `All (${recycleBinCount})` },
-            { id: 'item', label: 'Items' },
-            { id: 'site', label: 'Sites' },
-            { id: 'user', label: 'Users' },
-            { id: 'team', label: 'Teams' },
+            { id: 'all', label: 'All', tone: 'theme' as const, icon: Layers, badge: recycleBinCount },
+            { id: 'item', label: 'Items', tone: 'emerald' as const, icon: Package },
+            { id: 'site', label: 'Sites', tone: 'sky' as const, icon: Building },
+            { id: 'user', label: 'Users', tone: 'indigo' as const, icon: Users },
+            { id: 'team', label: 'Teams', tone: 'amber' as const, icon: Users2 },
           ].map((tab) => (
-            <button
+            <RibbonButton
               key={tab.id}
+              size="sm"
+              tone={tab.tone}
+              icon={tab.icon}
+              active={filterType === tab.id}
+              badge={'badge' in tab ? tab.badge : undefined}
               onClick={() => setFilterType(tab.id)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${
-                filterType === tab.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
             >
               {tab.label}
-            </button>
+            </RibbonButton>
           ))}
         </div>
 

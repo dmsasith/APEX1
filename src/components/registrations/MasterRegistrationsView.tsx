@@ -105,6 +105,7 @@ import {
 } from '../../utils/userAssignmentUtils';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 
 interface MasterRegistrationsViewProps {
   initialTab?: 'items' | 'sites' | 'users' | 'teams' | 'clients';
@@ -1694,53 +1695,58 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
             </p>
           </div>
 
-          {/* Glossy Capsule Tab Navigation Buttons */}
-          <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
-            <SplitActionButton
-              tone={activeTab === 'items' ? 'ice' : 'emerald'}
+          {/* Ribbon-Tag Section Navigation Buttons */}
+          <div className="flex flex-wrap items-center gap-2.5 py-1 2xl:w-auto 2xl:justify-end">
+            <RibbonButton
+              surface="header"
+              tone="emerald"
               icon={PackagePlus}
+              active={activeTab === 'items'}
+              badge={activeItems.length}
               onClick={() => setActiveTab('items')}
-              aria-pressed={activeTab === 'items'}
-              className={activeTab === 'items' ? 'ring-2 ring-emerald-400/80 shadow-lg' : 'opacity-90 hover:opacity-100'}
             >
-              Add Items ({activeItems.length})
-            </SplitActionButton>
-            <SplitActionButton
-              tone={activeTab === 'sites' ? 'ice' : 'sky'}
+              Add Items
+            </RibbonButton>
+            <RibbonButton
+              surface="header"
+              tone="sky"
               icon={Building}
+              active={activeTab === 'sites'}
+              badge={activeSites.length}
               onClick={() => setActiveTab('sites')}
-              aria-pressed={activeTab === 'sites'}
-              className={activeTab === 'sites' ? 'ring-2 ring-emerald-400/80 shadow-lg' : 'opacity-90 hover:opacity-100'}
             >
-              Add Site Branches ({activeSites.length})
-            </SplitActionButton>
-            <SplitActionButton
-              tone={activeTab === 'users' ? 'ice' : 'indigo'}
+              Add Site Branches
+            </RibbonButton>
+            <RibbonButton
+              surface="header"
+              tone="indigo"
               icon={UserPlus}
+              active={activeTab === 'users'}
+              badge={activeUsers.length}
               onClick={() => setActiveTab('users')}
-              aria-pressed={activeTab === 'users'}
-              className={activeTab === 'users' ? 'ring-2 ring-emerald-400/80 shadow-lg' : 'opacity-90 hover:opacity-100'}
             >
-              Add System Users ({activeUsers.length})
-            </SplitActionButton>
-            <SplitActionButton
-              tone={activeTab === 'teams' ? 'ice' : 'amber'}
+              Add System Users
+            </RibbonButton>
+            <RibbonButton
+              surface="header"
+              tone="amber"
               icon={Users2}
+              active={activeTab === 'teams'}
+              badge={activeTeams.length}
               onClick={() => setActiveTab('teams')}
-              aria-pressed={activeTab === 'teams'}
-              className={activeTab === 'teams' ? 'ring-2 ring-emerald-400/80 shadow-lg' : 'opacity-90 hover:opacity-100'}
             >
-              Add Field Working Teams ({activeTeams.length})
-            </SplitActionButton>
-            <SplitActionButton
-              tone={activeTab === 'clients' ? 'ice' : 'purple'}
+              Add Field Working Teams
+            </RibbonButton>
+            <RibbonButton
+              surface="header"
+              tone="purple"
               icon={Briefcase}
+              active={activeTab === 'clients'}
+              badge={activeClients.length}
               onClick={() => setActiveTab('clients')}
-              aria-pressed={activeTab === 'clients'}
-              className={activeTab === 'clients' ? 'ring-2 ring-emerald-400/80 shadow-lg' : 'opacity-90 hover:opacity-100'}
             >
-              New Client Register ({activeClients.length})
-            </SplitActionButton>
+              New Client Register
+            </RibbonButton>
           </div>
         </div>
       </div>
@@ -2250,41 +2256,38 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               </span>
             </div>
 
-            {/* Reservation Filter Pills */}
-            <div className="flex items-center gap-1 bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-semibold">
-              <button
-                type="button"
+            {/* Reservation Filter Ribbon Buttons */}
+            <div className="flex flex-wrap items-center gap-2 py-1">
+              <RibbonButton
+                size="sm"
+                tone="theme"
+                icon={Layers}
+                active={itemReservationFilter === 'all'}
+                badge={activeItems.length}
                 onClick={() => setItemReservationFilter('all')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  itemReservationFilter === 'all'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
               >
-                All ({activeItems.length})
-              </button>
-              <button
-                type="button"
+                All
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="emerald"
+                icon={Database}
+                active={itemReservationFilter === 'general'}
+                badge={activeItems.filter((i) => !i.isProjectReserved && (!i.reservedProjectId || i.reservedProjectId === 'none')).length}
                 onClick={() => setItemReservationFilter('general')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  itemReservationFilter === 'general'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
               >
-                📦 General ({activeItems.filter((i) => !i.isProjectReserved && (!i.reservedProjectId || i.reservedProjectId === 'none')).length})
-              </button>
-              <button
-                type="button"
+                General
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="amber"
+                icon={Target}
+                active={itemReservationFilter === 'reserved'}
+                badge={activeItems.filter((i) => i.isProjectReserved || (i.reservedProjectId && i.reservedProjectId !== 'none')).length}
                 onClick={() => setItemReservationFilter('reserved')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  itemReservationFilter === 'reserved'
-                    ? 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 font-bold shadow-2xs'
-                    : 'text-amber-800/80 dark:text-amber-400/80 hover:text-amber-900'
-                }`}
               >
-                🎯 Reserved ({activeItems.filter((i) => i.isProjectReserved || (i.reservedProjectId && i.reservedProjectId !== 'none')).length})
-              </button>
+                Reserved
+              </RibbonButton>
             </div>
 
             <div className="flex items-center gap-2">

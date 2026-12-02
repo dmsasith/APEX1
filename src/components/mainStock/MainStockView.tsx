@@ -38,6 +38,7 @@ import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 
 export const MainStockView: React.FC = () => {
   const {
@@ -575,94 +576,46 @@ export const MainStockView: React.FC = () => {
         {/* Tier 1: Tactile Mode Buttons + Search Input */}
         <div className="px-3.5 sm:px-5 py-3 flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 bg-slate-50/80 border-b border-slate-200/90">
           {/* Separated Mode Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+          <div className="flex flex-wrap items-center gap-2.5">
+            <RibbonButton
+              tone="theme"
+              icon={Boxes}
+              active={activeTab === 'inventory'}
+              badge={activeItems.length}
               onClick={() => setActiveTab('inventory')}
-              className={`h-9 px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all cursor-pointer ${
-                activeTab === 'inventory'
-                  ? 'bg-[#071128] text-white border-[#071128] shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200/95 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
-              }`}
             >
-              <Boxes className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'inventory' ? 'text-amber-400' : 'text-emerald-600'}`} />
-              <span>Central Stock Inventory</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
-                  activeTab === 'inventory'
-                    ? 'bg-amber-400 text-[#071026]'
-                    : 'bg-slate-100 text-slate-700 border border-slate-200/80'
-                }`}
-              >
-                {activeItems.length}
-              </span>
-            </button>
+              Central Stock Inventory
+            </RibbonButton>
 
-            <button
-              type="button"
+            <RibbonButton
+              tone="teal"
+              icon={RotateCcw}
+              active={activeTab === 'returned-sites'}
+              badge={goodReturns.length}
               onClick={() => setActiveTab('returned-sites')}
-              className={`h-9 px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all cursor-pointer ${
-                activeTab === 'returned-sites'
-                  ? 'bg-teal-700 text-white border-teal-800 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200/95 hover:bg-teal-50/60 hover:border-teal-300 hover:text-teal-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
-              }`}
             >
-              <RotateCcw className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'returned-sites' ? 'text-teal-100' : 'text-teal-600'}`} />
-              <span>Returned From Sites</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
-                  activeTab === 'returned-sites'
-                    ? 'bg-teal-900 text-teal-100'
-                    : 'bg-teal-50 text-teal-800 border border-teal-200/80'
-                }`}
-              >
-                {goodReturns.length}
-              </span>
-            </button>
+              Returned From Sites
+            </RibbonButton>
 
-            <button
-              type="button"
+            <RibbonButton
+              tone="amber"
+              icon={ShieldAlert}
+              active={activeTab === 'damaged-returned'}
+              badge={totalDamagedUnitsInYard}
               onClick={() => setActiveTab('damaged-returned')}
-              className={`h-9 px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all cursor-pointer ${
-                activeTab === 'damaged-returned'
-                  ? 'bg-amber-600 text-white border-amber-700 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200/95 hover:bg-amber-50/60 hover:border-amber-300 hover:text-amber-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
-              }`}
             >
-              <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'damaged-returned' ? 'text-amber-100' : 'text-amber-600'}`} />
-              <span>Damaged / Scrap Yard</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
-                  activeTab === 'damaged-returned'
-                    ? 'bg-amber-800 text-amber-100'
-                    : 'bg-amber-50 text-amber-800 border border-amber-200/80'
-                }`}
-              >
-                {totalDamagedUnitsInYard}
-              </span>
-            </button>
+              Damaged / Scrap Yard
+            </RibbonButton>
 
-            <button
-              type="button"
+            <RibbonButton
+              tone="sky"
+              icon={History}
+              active={activeTab === 'history'}
+              badge={mainStockEntries.length}
               onClick={() => setActiveTab('history')}
-              className={`h-9 px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all cursor-pointer ${
-                activeTab === 'history'
-                  ? 'bg-blue-600 text-white border-blue-700 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200/95 hover:bg-blue-50/60 hover:border-blue-300 hover:text-blue-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
-              }`}
             >
-              <History className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'history' ? 'text-blue-100' : 'text-blue-600'}`} />
-              <span>Inbound Receipts History</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
-                  activeTab === 'history'
-                    ? 'bg-blue-800 text-blue-100'
-                    : 'bg-blue-50 text-blue-800 border border-blue-200/80'
-                }`}
-              >
-                {mainStockEntries.length}
-              </span>
-            </button>
+              Inbound Receipts History
+            </RibbonButton>
           </div>
 
           {/* Global Search Input */}
@@ -692,172 +645,92 @@ export const MainStockView: React.FC = () => {
         {activeTab === 'inventory' && (
           <div className="px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs bg-gradient-to-r from-slate-50/80 via-white to-slate-50/80">
             {/* Classification Buttons */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+            <div className="flex flex-wrap items-center gap-2.5">
+              <RibbonButton
+                size="sm"
+                tone="theme"
+                icon={Layers}
+                active={itemTypeFilter === 'all'}
+                badge={activeItems.length}
                 onClick={() => setItemTypeFilter('all')}
-                className={`h-9 px-3.5 rounded-xl border font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 active:scale-[0.98] ${
-                  itemTypeFilter === 'all'
-                    ? 'bg-gradient-to-r from-[#071128] to-[#11244f] text-white border-[#071128] shadow-sm ring-2 ring-[#071128]/15'
-                    : 'bg-slate-100/90 text-slate-800 border-slate-300/90 hover:bg-slate-200/80 hover:border-slate-400 hover:text-slate-950 shadow-2xs'
-                }`}
               >
-                <Layers className={`w-3.5 h-3.5 shrink-0 ${itemTypeFilter === 'all' ? 'text-amber-400' : 'text-slate-600'}`} />
-                <span>All Items</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] leading-none tabular-nums font-extrabold ${
-                    itemTypeFilter === 'all'
-                      ? 'bg-amber-400 text-[#071026]'
-                      : 'bg-white text-slate-800 border border-slate-300'
-                  }`}
-                >
-                  {activeItems.length}
-                </span>
-              </button>
-              <button
-                type="button"
+                All Items
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="indigo"
+                icon={Boxes}
+                active={itemTypeFilter === 'Material'}
+                badge={materialsCount}
                 onClick={() => setItemTypeFilter('Material')}
-                className={`h-9 px-3.5 rounded-xl border font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 active:scale-[0.98] ${
-                  itemTypeFilter === 'Material'
-                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-700 shadow-sm ring-2 ring-indigo-500/20'
-                    : 'bg-indigo-50/85 text-indigo-900 border-indigo-200/95 hover:bg-indigo-100/90 hover:border-indigo-400 shadow-2xs'
-                }`}
               >
-                <Boxes className={`w-3.5 h-3.5 shrink-0 ${itemTypeFilter === 'Material' ? 'text-indigo-100' : 'text-indigo-600'}`} />
-                <span>Materials & Consumables</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] leading-none tabular-nums font-extrabold ${
-                    itemTypeFilter === 'Material'
-                      ? 'bg-white/20 text-white border border-white/25'
-                      : 'bg-white text-indigo-800 border border-indigo-200'
-                  }`}
-                >
-                  {materialsCount}
-                </span>
-              </button>
-              <button
-                type="button"
+                Materials &amp; Consumables
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="amber"
+                icon={Wrench}
+                active={itemTypeFilter === 'Machinery'}
+                badge={machineryCount}
                 onClick={() => setItemTypeFilter('Machinery')}
-                className={`h-9 px-3.5 rounded-xl border font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 active:scale-[0.98] ${
-                  itemTypeFilter === 'Machinery'
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 border-amber-600 shadow-sm ring-2 ring-amber-400/25'
-                    : 'bg-amber-50/90 text-amber-900 border-amber-200/95 hover:bg-amber-100/90 hover:border-amber-400 shadow-2xs'
-                }`}
               >
-                <Wrench className={`w-3.5 h-3.5 shrink-0 ${itemTypeFilter === 'Machinery' ? 'text-slate-950' : 'text-amber-600'}`} />
-                <span>Machinery & Equipment</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] leading-none tabular-nums font-extrabold ${
-                    itemTypeFilter === 'Machinery'
-                      ? 'bg-slate-950/15 text-slate-950 border border-slate-950/15'
-                      : 'bg-white text-amber-800 border border-amber-200'
-                  }`}
-                >
-                  {machineryCount}
-                </span>
-              </button>
+                Machinery &amp; Equipment
+              </RibbonButton>
             </div>
 
             {/* Stock Level Buttons & Category Select (Aligned Horizontally) */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+            <div className="flex flex-wrap items-center gap-2.5">
+              <RibbonButton
+                size="sm"
+                tone="theme"
+                icon={Layers}
+                active={availabilityFilter === 'all' && !onlyAvailable}
                 onClick={() => {
                   setAvailabilityFilter('all');
                   setOnlyAvailable(false);
                 }}
-                className={`h-9 px-3.5 rounded-xl border font-bold whitespace-nowrap transition-all cursor-pointer active:scale-[0.98] ${
-                  availabilityFilter === 'all' && !onlyAvailable
-                    ? 'bg-[#071128] text-white border-[#071128] shadow-sm ring-2 ring-[#071128]/15'
-                    : 'bg-slate-100/90 text-slate-800 border-slate-300/90 hover:bg-slate-200/80 hover:border-slate-400 hover:text-slate-950 shadow-2xs'
-                }`}
               >
                 All
-              </button>
-              <button
-                type="button"
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="emerald"
+                icon={CheckCircle2}
+                active={availabilityFilter === 'in-stock' || onlyAvailable}
+                badge={availableStockItemsCount}
                 onClick={() => {
                   setAvailabilityFilter('in-stock');
                   setOnlyAvailable(true);
                 }}
-                className={`h-9 px-3 rounded-xl border font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
-                  availabilityFilter === 'in-stock' || onlyAvailable
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-700 shadow-sm ring-2 ring-emerald-500/20'
-                    : 'bg-emerald-50/90 text-emerald-900 border-emerald-200/95 hover:bg-emerald-100/90 hover:border-emerald-400 shadow-2xs'
-                }`}
               >
-                <CheckCircle2
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    availabilityFilter === 'in-stock' || onlyAvailable ? 'text-white' : 'text-emerald-600'
-                  }`}
-                />
-                <span>In Stock</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] leading-none tabular-nums font-extrabold ${
-                    availabilityFilter === 'in-stock' || onlyAvailable
-                      ? 'bg-white/20 text-white border border-white/25'
-                      : 'bg-white text-emerald-800 border border-emerald-200'
-                  }`}
-                >
-                  {availableStockItemsCount}
-                </span>
-              </button>
-              <button
-                type="button"
+                In Stock
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="amber"
+                icon={AlertTriangle}
+                active={availabilityFilter === 'low-stock'}
+                badge={lowStockCount}
                 onClick={() => {
                   setAvailabilityFilter('low-stock');
                   setOnlyAvailable(false);
                 }}
-                className={`h-9 px-3 rounded-xl border font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
-                  availabilityFilter === 'low-stock'
-                    ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 border-amber-600 shadow-sm ring-2 ring-amber-400/25'
-                    : 'bg-amber-50/90 text-amber-900 border-amber-200/95 hover:bg-amber-100/90 hover:border-amber-400 shadow-2xs'
-                }`}
               >
-                <AlertTriangle
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    availabilityFilter === 'low-stock' ? 'text-slate-950' : 'text-amber-600'
-                  }`}
-                />
-                <span>Low</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] leading-none tabular-nums font-extrabold ${
-                    availabilityFilter === 'low-stock'
-                      ? 'bg-slate-950/15 text-slate-950 border border-slate-950/15'
-                      : 'bg-white text-amber-800 border border-amber-200'
-                  }`}
-                >
-                  {lowStockCount}
-                </span>
-              </button>
-              <button
-                type="button"
+                Low
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="rose"
+                icon={ShieldAlert}
+                active={availabilityFilter === 'out-of-stock'}
+                badge={outOfStockCount}
                 onClick={() => {
                   setAvailabilityFilter('out-of-stock');
                   setOnlyAvailable(false);
                 }}
-                className={`h-9 px-3 rounded-xl border font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
-                  availabilityFilter === 'out-of-stock'
-                    ? 'bg-gradient-to-r from-rose-600 to-red-600 text-white border-rose-700 shadow-sm ring-2 ring-rose-500/20'
-                    : 'bg-rose-50/90 text-rose-800 border-rose-200/95 hover:bg-rose-100/90 hover:border-rose-400 shadow-2xs'
-                }`}
               >
-                <ShieldAlert
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    availabilityFilter === 'out-of-stock' ? 'text-white' : 'text-rose-600'
-                  }`}
-                />
-                <span>Out of Stock</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] leading-none tabular-nums font-extrabold ${
-                    availabilityFilter === 'out-of-stock'
-                      ? 'bg-white/20 text-white border border-white/25'
-                      : 'bg-white text-rose-700 border border-rose-200'
-                  }`}
-                >
-                  {outOfStockCount}
-                </span>
-              </button>
+                Out of Stock
+              </RibbonButton>
 
               <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
 

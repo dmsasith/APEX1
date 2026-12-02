@@ -32,6 +32,7 @@ import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { matchDigitalSignature } from '../../utils/signatureUtils';
 import { getThemeConfig } from '../../utils/themeUtils';
+import { RibbonButton } from './RibbonButton';
 
 interface ItemTraceabilitySummaryPanelProps {
   item: Item;
@@ -2041,107 +2042,101 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           </div>
         </div>
 
-        {/* Segmented Frosted Glass Filter Track */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-100/85 border border-slate-200/80 p-1.5 rounded-2xl">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
+        {/* Theme-Synced 3D Folded Ribbon Step Sub-Buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-100/85 border border-slate-200/80 px-2.5 py-2 rounded-2xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <RibbonButton
+              size="sm"
+              tone="theme"
+              icon={Layers}
+              active={effectiveSubView === 'overview'}
               onClick={() => setActiveSubView('overview')}
-              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                effectiveSubView === 'overview'
-                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
-              }`}
             >
               All {stepNo.totalSteps} Steps View
-            </button>
+            </RibbonButton>
             {grandTotals.hasFocFlow && (
-              <button
-                type="button"
+              <RibbonButton
+                size="sm"
+                tone="indigo"
+                icon={Gift}
+                active={effectiveSubView === 'central-foc'}
+                badge={initialCentralFocReceipts.length}
                 onClick={() => setActiveSubView('central-foc')}
-                className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                  effectiveSubView === 'central-foc'
-                    ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                    : 'bg-white/80 text-indigo-800 border-indigo-200/80 hover:bg-indigo-50/70'
-                }`}
               >
-                1a. FOC Central Receipt ({initialCentralFocReceipts.length})
-              </button>
+                1a. FOC Central Receipt
+              </RibbonButton>
             )}
-            <button
-              type="button"
+            <RibbonButton
+              size="sm"
+              tone="sky"
+              icon={ShoppingCart}
+              active={effectiveSubView === 'inbound'}
+              badge={
+                mode === 'central' && !focProjectId
+                  ? centralInboundRecords.length
+                  : displayedSiteTransfers.length
+              }
               onClick={() => setActiveSubView('inbound')}
-              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                effectiveSubView === 'inbound'
-                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
-              }`}
             >
               {mode === 'central' && !focProjectId
-                ? `1b. Main Central Inbound (${centralInboundRecords.length})`
+                ? '1b. Main Central Inbound'
                 : isSubSiteView && hasSubSiteStep
-                ? `3. Sub-Site Inbound (${displayedSiteTransfers.length})`
-                : `2. Inbound Receipts (${displayedSiteTransfers.length})`}
-            </button>
+                ? '3. Sub-Site Inbound'
+                : '2. Inbound Receipts'}
+            </RibbonButton>
             {mode === 'central' && !focProjectId && (
-              <button
-                type="button"
+              <RibbonButton
+                size="sm"
+                tone="teal"
+                icon={Building2}
+                active={effectiveSubView === 'sites'}
+                badge={regionalBranchRows.length}
                 onClick={() => setActiveSubView('sites')}
-                className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                  effectiveSubView === 'sites'
-                    ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                    : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
-                }`}
               >
-                2. Regional Branches ({regionalBranchRows.length})
-              </button>
+                2. Regional Branches
+              </RibbonButton>
             )}
             {hasSubSiteStep && !focProjectId && (mode === 'central' || !isSubSiteView) && (
-              <button
-                type="button"
+              <RibbonButton
+                size="sm"
+                tone="indigo"
+                icon={GitBranch}
+                active={effectiveSubView === 'subsites'}
+                badge={displayedSubSiteRows.length}
                 onClick={() => setActiveSubView('subsites')}
-                className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                  effectiveSubView === 'subsites'
-                    ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                    : 'bg-white/80 text-sky-900 border-sky-200/80 hover:bg-sky-50/70'
-                }`}
               >
-                3. Sub-Site Distribution ({displayedSubSiteRows.length})
-              </button>
+                3. Sub-Site Distribution
+              </RibbonButton>
             )}
-            <button
-              type="button"
+            <RibbonButton
+              size="sm"
+              tone="purple"
+              icon={Users}
+              active={effectiveSubView === 'teams'}
+              badge={teamBreakdown.length}
               onClick={() => setActiveSubView('teams')}
-              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                effectiveSubView === 'teams'
-                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
-              }`}
             >
-              {stepNo.team}. Team Issue ({teamBreakdown.length})
-            </button>
-            <button
-              type="button"
+              {stepNo.team}. Team Issue
+            </RibbonButton>
+            <RibbonButton
+              size="sm"
+              tone="amber"
+              icon={Hammer}
+              active={effectiveSubView === 'projects'}
+              badge={projectUsageLogs.length}
               onClick={() => setActiveSubView('projects')}
-              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                effectiveSubView === 'projects'
-                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
-              }`}
             >
-              {stepNo.usage}. Usage &amp; Wastage ({projectUsageLogs.length})
-            </button>
-            <button
-              type="button"
+              {stepNo.usage}. Usage &amp; Wastage
+            </RibbonButton>
+            <RibbonButton
+              size="sm"
+              tone="emerald"
+              icon={CheckCircle2}
+              active={effectiveSubView === 'reconciliation'}
               onClick={() => setActiveSubView('reconciliation')}
-              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                effectiveSubView === 'reconciliation'
-                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
-                  : 'bg-white/80 text-emerald-900 border-emerald-200/80 hover:bg-emerald-50/70'
-              }`}
             >
               {stepNo.balance}. Total Balance &amp; BRM
-            </button>
+            </RibbonButton>
           </div>
 
           <span className="text-[11px] font-semibold text-slate-500 px-2">

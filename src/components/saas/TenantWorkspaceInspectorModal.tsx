@@ -34,6 +34,7 @@ import {
 } from '../../types';
 import { loadTenantData, useStock } from '../../context/StockContext';
 import { formatDateTime } from '../../utils/exportUtils';
+import { RibbonButton } from '../common/RibbonButton';
 
 interface TenantWorkspaceInspectorModalProps {
   tenant: Tenant | null;
@@ -197,30 +198,26 @@ export const TenantWorkspaceInspectorModal: React.FC<TenantWorkspaceInspectorMod
         </div>
 
         {/* Navigation Tabs */}
-        <div className="bg-slate-900 border-b border-slate-800 px-6 pt-3 flex items-center gap-2 shrink-0">
+        <div className="bg-slate-900 border-b border-slate-800 px-6 py-3 flex flex-wrap items-center gap-2 shrink-0">
           {[
-            { id: 'overview', label: 'Workspace Overview', count: undefined },
-            { id: 'sites', label: 'Sites & Yards', count: sites.length },
-            { id: 'items', label: 'Item Catalog', count: items.length },
-            { id: 'requests', label: 'Transfer Requests', count: requests.length },
-            { id: 'users', label: 'Users & Roles', count: users.length },
+            { id: 'overview', label: 'Workspace Overview', tone: 'theme' as const, icon: Building2, count: undefined },
+            { id: 'sites', label: 'Sites & Yards', tone: 'sky' as const, icon: Warehouse, count: sites.length },
+            { id: 'items', label: 'Item Catalog', tone: 'emerald' as const, icon: Package, count: items.length },
+            { id: 'requests', label: 'Transfer Requests', tone: 'amber' as const, icon: FileText, count: requests.length },
+            { id: 'users', label: 'Users & Roles', tone: 'indigo' as const, icon: Users2, count: users.length },
           ].map((tab) => (
-            <button
+            <RibbonButton
               key={tab.id}
+              surface="header"
+              size="sm"
+              tone={tab.tone}
+              icon={tab.icon}
+              active={activeTab === tab.id}
+              badge={tab.count}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition flex items-center gap-1.5 cursor-pointer ${
-                activeTab === tab.id
-                  ? 'border-emerald-400 text-white'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
             >
-              <span>{tab.label}</span>
-              {tab.count !== undefined && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">
-                  {tab.count}
-                </span>
-              )}
-            </button>
+              {tab.label}
+            </RibbonButton>
           ))}
         </div>
 

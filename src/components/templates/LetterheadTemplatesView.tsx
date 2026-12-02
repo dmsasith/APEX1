@@ -36,6 +36,7 @@ import {
 } from '../../types';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
+import { RibbonButton } from '../common/RibbonButton';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
@@ -635,43 +636,32 @@ export const LetterheadTemplatesView: React.FC = () => {
           </div>
 
           {/* 3-Tab Switcher */}
-          <div className="bg-slate-950/60 p-1.5 rounded-2xl border border-slate-800 backdrop-blur-md shrink-0 flex flex-wrap gap-1">
-            <button
-              type="button"
+          <div className="shrink-0 flex flex-wrap items-center gap-2.5">
+            <RibbonButton
+              tone="theme"
+              icon={FileUp}
+              active={activeTab === 'section-formats'}
               onClick={() => setActiveTab('section-formats')}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === 'section-formats'
-                  ? 'bg-white text-slate-950 shadow-md'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
-              }`}
             >
-              <FileUp className={`w-3.5 h-3.5 ${activeTab === 'section-formats' ? 'text-emerald-600' : 'text-emerald-400'}`} />
-              <span>1. Section Formats (ISO Standard & Upload PDF/Image)</span>
-            </button>
-            <button
-              type="button"
+              1. Section Formats (ISO Standard &amp; Upload PDF/Image)
+            </RibbonButton>
+            <RibbonButton
+              tone="emerald"
+              icon={Building2}
+              active={activeTab === 'templates'}
               onClick={() => setActiveTab('templates')}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === 'templates'
-                  ? 'bg-white text-slate-950 shadow-md'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
-              }`}
             >
-              <Building2 className={`w-3.5 h-3.5 ${activeTab === 'templates' ? 'text-emerald-600' : 'text-emerald-400'}`} />
-              <span>2. Auto Tenant Header & Signers</span>
-            </button>
-            <button
-              type="button"
+              2. Auto Tenant Header &amp; Signers
+            </RibbonButton>
+            <RibbonButton
+              tone="indigo"
+              icon={PenTool}
+              active={activeTab === 'signatures'}
+              badge={digitalSignatures.length}
               onClick={() => setActiveTab('signatures')}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === 'signatures'
-                  ? 'bg-white text-slate-950 shadow-md'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
-              }`}
             >
-              <PenTool className={`w-3.5 h-3.5 ${activeTab === 'signatures' ? 'text-emerald-600' : 'text-emerald-400'}`} />
-              <span>3. Digital Signatures ({digitalSignatures.length})</span>
-            </button>
+              3. Digital Signatures
+            </RibbonButton>
           </div>
         </div>
       </div>

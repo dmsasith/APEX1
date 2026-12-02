@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 import {
   Project,
   ProjectScope,
@@ -1717,32 +1718,26 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-1">
-        <button
-          type="button"
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 pb-2.5">
+        <RibbonButton
+          tone="theme"
+          icon={Briefcase}
+          active={activeTab === 'projects'}
+          badge={activeProjects.length}
           onClick={() => setActiveTab('projects')}
-          className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition ${
-            activeTab === 'projects'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
         >
-          <Briefcase className="w-4 h-4" />
-          <span>Project Master List ({activeProjects.length})</span>
-        </button>
+          Project Master List
+        </RibbonButton>
 
-        <button
-          type="button"
+        <RibbonButton
+          tone="emerald"
+          icon={Layers}
+          active={activeTab === 'sections'}
+          badge={activeProjectTypes.length}
           onClick={() => setActiveTab('sections')}
-          className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
-            activeTab === 'sections'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
         >
-          <Layers className="w-4 h-4 text-emerald-400" />
-          <span>New Section Registry & Material Templates ({activeProjectTypes.length})</span>
-        </button>
+          New Section Registry &amp; Material Templates
+        </RibbonButton>
       </div>
 
       {/* TAB 1: PROJECTS MASTER LIST */}

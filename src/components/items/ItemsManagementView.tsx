@@ -21,6 +21,7 @@ import {
   Lock,
   ScanLine,
   Printer,
+  Wrench,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { Item, ExcelItemRow, ImportResult, isSuperAdmin } from '../../types';
@@ -47,6 +48,7 @@ import { ItemImageUploader } from '../common/ItemImageUploader';
 import { generateUniqueBarcode, generateNextSequentialItemCode } from '../../utils/barcodeUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 
 interface ItemsManagementViewProps {
@@ -613,65 +615,39 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold uppercase text-slate-400 mr-1">Classification:</span>
-            
-            <button
-              type="button"
+
+            <RibbonButton
+              size="sm"
+              tone="theme"
+              icon={Layers}
+              active={selectedItemType === 'all'}
+              badge={activeItems.length}
               onClick={() => setSelectedItemType('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
-                selectedItemType === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
             >
-              <Package className="w-3.5 h-3.5" />
-              <span>All Items</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  selectedItemType === 'all' ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-700'
-                }`}
-              >
-                {activeItems.length}
-              </span>
-            </button>
+              All Items
+            </RibbonButton>
 
-            <button
-              type="button"
+            <RibbonButton
+              size="sm"
+              tone="emerald"
+              icon={Package}
+              active={selectedItemType === 'Material'}
+              badge={materialsCount}
               onClick={() => setSelectedItemType('Material')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
-                selectedItemType === 'Material'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
             >
-              <Package className="w-3.5 h-3.5 shrink-0" />
-              <span>Materials & Consumables</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  selectedItemType === 'Material' ? 'bg-emerald-800 text-white' : 'bg-emerald-100 text-emerald-800'
-                }`}
-              >
-                {materialsCount}
-              </span>
-            </button>
+              Materials &amp; Consumables
+            </RibbonButton>
 
-            <button
-              type="button"
+            <RibbonButton
+              size="sm"
+              tone="amber"
+              icon={Wrench}
+              active={selectedItemType === 'Machinery'}
+              badge={machineryCount}
               onClick={() => setSelectedItemType('Machinery')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
-                selectedItemType === 'Machinery'
-                  ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
             >
-              <span>🚜 Machinery & Equipment</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  selectedItemType === 'Machinery' ? 'bg-amber-800 text-white' : 'bg-amber-100 text-amber-800'
-                }`}
-              >
-                {machineryCount}
-              </span>
-            </button>
+              Machinery &amp; Equipment
+            </RibbonButton>
           </div>
 
           {/* Clear All Items Button (Central Admin Only) */}

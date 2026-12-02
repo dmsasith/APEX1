@@ -64,6 +64,7 @@ import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { matchDigitalSignature } from '../../utils/signatureUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import {
@@ -2235,49 +2236,35 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         </div>
       )}
 
-      {/* Glossy Split-Pill Tabs */}
-      <div className="split-pill-toolbar border-b border-slate-200/80 pb-3">
-        <SplitActionButton
-          tone={activeTab === 'log' ? 'emerald' : 'ice'}
+      {/* Ribbon-Tag Section Sub-Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200/80 pt-1 pb-3">
+        <RibbonButton
+          tone="emerald"
           icon={FileText}
+          active={activeTab === 'log'}
           onClick={() => setActiveTab('log')}
-          aria-pressed={activeTab === 'log'}
-          className={
-            activeTab === 'log'
-              ? 'ring-2 ring-emerald-500/45 ring-offset-2 shadow-lg'
-              : 'opacity-90 hover:opacity-100'
-          }
         >
           Log Material Usage
-        </SplitActionButton>
+        </RibbonButton>
 
-        <SplitActionButton
-          tone={activeTab === 'history' ? 'indigo' : 'ice'}
+        <RibbonButton
+          tone="indigo"
           icon={Clock}
+          active={activeTab === 'history'}
+          badge={filteredUsages.length}
           onClick={() => setActiveTab('history')}
-          aria-pressed={activeTab === 'history'}
-          className={
-            activeTab === 'history'
-              ? 'ring-2 ring-indigo-500/45 ring-offset-2 shadow-lg'
-              : 'opacity-90 hover:opacity-100'
-          }
         >
-          Usage Vouchers History ({filteredUsages.length})
-        </SplitActionButton>
+          Usage Vouchers History
+        </RibbonButton>
 
-        <SplitActionButton
-          tone={activeTab === 'reconciliation' ? 'sky' : 'ice'}
+        <RibbonButton
+          tone="sky"
           icon={Users2}
+          active={activeTab === 'reconciliation'}
           onClick={() => setActiveTab('reconciliation')}
-          aria-pressed={activeTab === 'reconciliation'}
-          className={
-            activeTab === 'reconciliation'
-              ? 'ring-2 ring-sky-500/45 ring-offset-2 shadow-lg'
-              : 'opacity-90 hover:opacity-100'
-          }
         >
           Project &amp; Multi-Team Reconciliation
-        </SplitActionButton>
+        </RibbonButton>
       </div>
 
       {successToast && (
@@ -2799,34 +2786,31 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         <span>{showQuickAddNcMainModal ? 'Close Quick Add' : 'Add Main Project'}</span>
                       </button>
                     ) : (
-                      <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold shadow-2xs">
-                        <button
-                          type="button"
+                      <div className="flex flex-wrap items-center gap-2 py-1">
+                        <RibbonButton
+                          size="sm"
+                          tone="teal"
+                          icon={FolderKanban}
+                          active={projectEntryMode === 'existing'}
+                          badge={sectionProjects.length}
                           onClick={() => setProjectEntryMode('existing')}
-                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                            projectEntryMode === 'existing'
-                              ? 'bg-teal-700 text-white shadow-2xs font-bold'
-                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                          }`}
                         >
-                          Registered Project ({sectionProjects.length})
-                        </button>
-                        <button
-                          type="button"
+                          Registered Project
+                        </RibbonButton>
+                        <RibbonButton
+                          size="sm"
+                          tone="emerald"
+                          icon={FolderPlus}
+                          active={projectEntryMode === 'new'}
                           onClick={() => {
                             setProjectEntryMode('new');
                             if (!newParentProjectId && (primaryDetectedAreaFoc?.project.id || mainProjectsList.length > 0)) {
                               setNewParentProjectId(primaryDetectedAreaFoc?.project.id || mainProjectsList[0]?.id || '');
                             }
                           }}
-                          className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                            projectEntryMode === 'new'
-                              ? 'bg-teal-700 text-white shadow-2xs font-bold'
-                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                          }`}
                         >
-                          + New Sub-Project / Site
-                        </button>
+                          New Sub-Project / Site
+                        </RibbonButton>
                       </div>
                     )}
                   </div>
@@ -3061,19 +3045,22 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                   </div>
                 ) : (
                   <div className="space-y-2 bg-white/95 p-3 rounded-xl border border-white/80 text-slate-900">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         {(
                           [
-                            { id: 'all', label: 'All Projects' },
-                            { id: 'sub', label: '↳ Sub-Projects' },
-                            { id: 'main', label: '🏢 Main Projects' },
-                            { id: 'individual', label: '📄 Individual' },
+                            { id: 'all', label: 'All Projects', tone: 'theme' as const, icon: Layers },
+                            { id: 'sub', label: 'Sub-Projects', tone: 'sky' as const, icon: Compass },
+                            { id: 'main', label: 'Main Projects', tone: 'indigo' as const, icon: Building2 },
+                            { id: 'individual', label: 'Individual', tone: 'teal' as const, icon: FileText },
                           ] as const
                         ).map((tab) => (
-                          <button
+                          <RibbonButton
                             key={tab.id}
-                            type="button"
+                            size="sm"
+                            tone={tab.tone}
+                            icon={tab.icon}
+                            active={existingScopeFilter === tab.id}
                             onClick={() => {
                               setExistingScopeFilter(tab.id);
                               const nextList = activeProjects.filter((p) => {
@@ -3088,14 +3075,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               });
                               setSelectedProjectId(nextList[0]?.id || '');
                             }}
-                            className={`px-2 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
-                              existingScopeFilter === tab.id
-                                ? 'bg-teal-700 text-white shadow-2xs'
-                                : 'text-slate-600 hover:bg-slate-100'
-                            }`}
                           >
                             {tab.label}
-                          </button>
+                          </RibbonButton>
                         ))}
                       </div>
 

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
 import { ConfirmModal } from './common/ConfirmModal';
+import { RibbonButton, RibbonTone } from './common/RibbonButton';
 import { SystemBackupModal } from './backup/SystemBackupModal';
 import { SubscriptionModal } from './subscription/SubscriptionModal';
 import { UserProfileModal } from './auth/UserProfileModal';
@@ -413,42 +414,40 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
             )}
           </div>
 
-          {/* Zone 2: Distinct Frosted Glass Action Pills (Right-aligned with Main Workspace) */}
-          <div className="relative z-10 hidden lg:flex flex-wrap items-center justify-end gap-1.5 xl:gap-2 text-xs min-w-0">
+          {/* Zone 2: Theme-Synchronized 3D Folded Ribbon Action Buttons */}
+          <div className="relative z-10 hidden lg:flex flex-wrap items-center justify-end gap-2 text-xs min-w-0">
             {onReturnToGateway && authUser.username === 'admin' && (
-              <button
-                type="button"
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="amber"
+                icon={Zap}
+                active={false}
                 onClick={onReturnToGateway}
-                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-950/45 hover:bg-amber-950/65 text-amber-100 border border-amber-300/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-colors duration-100 cursor-pointer"
                 title="Return to Developer Portal Gateway"
               >
-                <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Portal Gateway</span>
-              </button>
+                Portal Gateway
+              </RibbonButton>
             )}
 
             {/* Subscription Trial Badge & Verify Email Badge (Admin Only) */}
             {isAdmin && currentTenant && (() => {
               const subSummary = getSubscriptionStatusSummary(currentTenant.subscription);
-              const badgeStyles =
+              const ribbonTone: RibbonTone =
                 subSummary.isExpired || subSummary.isCanceled
-                  ? 'bg-rose-950/55 hover:bg-rose-950/75 border-rose-300/60 text-rose-100'
+                  ? 'rose'
                   : subSummary.isTrial || subSummary.daysLeft <= 3
-                  ? 'bg-amber-950/50 hover:bg-amber-950/70 border-amber-300/60 text-amber-100'
-                  : 'bg-emerald-950/45 hover:bg-emerald-950/65 border-emerald-300/60 text-emerald-100';
-
-              const iconColor =
-                subSummary.isExpired || subSummary.isCanceled
-                  ? 'text-rose-300'
-                  : subSummary.isTrial || subSummary.daysLeft <= 3
-                  ? 'text-amber-300'
-                  : 'text-emerald-300';
+                  ? 'amber'
+                  : 'emerald';
 
               return (
-                <button
-                  type="button"
+                <RibbonButton
+                  surface="header"
+                  size="sm"
+                  tone={ribbonTone}
+                  icon={Crown}
+                  active={subSummary.isExpired || subSummary.isCanceled || subSummary.daysLeft <= 3}
                   onClick={() => setShowSubscriptionModal(true)}
-                  className={`h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${badgeStyles}`}
                   title={
                     subSummary.isCanceled
                       ? `Subscription: ${subSummary.planLabel} (Suspended). Click to view details.`
@@ -459,128 +458,146 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                         } remaining). Click to view details.`
                   }
                 >
-                  <Crown className={`w-3.5 h-3.5 shrink-0 ${iconColor}`} />
-                  <span>{subSummary.badgeText}</span>
-                </button>
+                  {subSummary.badgeText}
+                </RibbonButton>
               );
             })()}
 
             {isAdmin && currentTenant && (
               !currentTenant.emailVerified ? (
-                <button
-                  type="button"
+                <RibbonButton
+                  surface="header"
+                  size="sm"
+                  tone="orange"
+                  icon={ShieldCheck}
                   onClick={() => setShowEmailVerifyModal(true)}
-                  className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-950/50 hover:bg-amber-950/70 border border-amber-300/60 text-amber-100 transition cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
                   title="Verify Email"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>Verify Email</span>
-                </button>
+                  Verify Email
+                </RibbonButton>
               ) : (
-                <div
-                  className="h-9 flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-teal-950/42 border border-teal-200/50 text-teal-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                <RibbonButton
+                  asDiv
+                  surface="header"
+                  size="sm"
+                  tone="teal"
+                  icon={ShieldCheck}
+                  active={false}
                   title="Email Verified"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>Verified</span>
-                </div>
+                  Verified
+                </RibbonButton>
               )
             )}
 
             {pendingRequestsCount > 0 && (
-              <button
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="orange"
+                icon={Bell}
+                badge={pendingRequestsCount}
                 onClick={onOpenPendingRequests}
-                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl whitespace-nowrap bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 border border-amber-100/80 text-slate-950 font-extrabold transition-colors duration-100 cursor-pointer shadow-sm"
+                title="Open Pending Stock Requisitions"
               >
-                <Bell className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-                <span>{pendingRequestsCount} Pending</span>
-              </button>
+                Pending
+              </RibbonButton>
             )}
 
             {recycleBinCount > 0 && (
-              <button
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="rose"
+                icon={Trash2}
+                active={false}
+                badge={recycleBinCount}
                 onClick={onOpenRecycleBin}
-                className="h-9 flex items-center gap-1.5 px-3 xl:px-3.5 rounded-xl whitespace-nowrap bg-rose-600/85 hover:bg-rose-600 border border-rose-200/60 text-white font-bold transition-colors duration-100 cursor-pointer shadow-sm"
+                title="Open Recycle Bin"
               >
-                <Trash2 className="w-3.5 h-3.5 text-rose-100 shrink-0" />
-                <span>{recycleBinCount} in Bin</span>
-              </button>
+                in Bin
+              </RibbonButton>
             )}
 
             {/* Backup/Flush & Settings - Restricted to Central Admin */}
             {isCentralAdmin && (
               <>
-                <button
+                <RibbonButton
+                  surface="header"
+                  size="sm"
+                  tone="rose"
+                  icon={ShieldAlert}
+                  active={false}
                   onClick={() => setShowBackupModal(true)}
-                  className="h-8 px-2.5 rounded-xl whitespace-nowrap bg-rose-950/55 hover:bg-rose-950/75 text-rose-100 border border-rose-300/55 text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-colors duration-100"
                   title="Backup & Flush"
                 >
-                  <ShieldAlert className="w-3.5 h-3.5 text-rose-300 shrink-0" />
-                  <span>Backup & Flush</span>
-                </button>
-                <button
+                  Backup &amp; Flush
+                </RibbonButton>
+                <RibbonButton
+                  surface="header"
+                  size="sm"
+                  tone="theme"
+                  icon={Sliders}
+                  active={false}
                   onClick={() => setShowConfigModal(true)}
-                  className="h-8 w-8 flex items-center justify-center rounded-xl bg-white/18 hover:bg-white/30 text-white border border-white/40 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-colors duration-100 shrink-0"
                   title="System Settings (Main Admin Only)"
                 >
-                  <Sliders className="w-3.5 h-3.5 text-white" />
-                </button>
+                  Settings
+                </RibbonButton>
               </>
             )}
 
             {/* Tutorial Videos Play Button & Bilingual User Guides (Available to All System Users) */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
+            <div className="flex flex-wrap items-center gap-2">
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="emerald"
+                icon={Play}
+                iconFill
+                badge={tutorialVideosCount > 0 ? tutorialVideosCount : undefined}
                 onClick={() => {
                   setShowTutorialVideosModal(true);
                   setIsTutorialMinimized(false);
                 }}
-                className="h-9 flex items-center gap-2 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap bg-emerald-600/85 hover:bg-emerald-500 border border-emerald-200/65 text-white transition-colors duration-100 cursor-pointer shadow-sm"
                 title={
                   showTutorialVideosModal && isTutorialMinimized
                     ? 'Restore Minimized Tutorial Video Window'
                     : 'Watch Step-by-Step System Tutorial Videos'
                 }
               >
-                <span className="w-5 h-5 rounded-full bg-white text-emerald-700 flex items-center justify-center shrink-0 shadow-xs">
-                  <Play className="w-2.5 h-2.5 fill-emerald-700 ml-0.5" />
-                </span>
-                <span>
-                  {showTutorialVideosModal && isTutorialMinimized ? 'Tutorial (Docked)' : 'Tutorial Videos'}
-                </span>
-                {tutorialVideosCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-950/45 text-emerald-100 border border-emerald-200/40 text-[10px] font-black leading-none tabular-nums">
-                    {tutorialVideosCount}
-                  </span>
-                )}
-              </button>
+                {showTutorialVideosModal && isTutorialMinimized ? 'Tutorial (Docked)' : 'Tutorial Videos'}
+              </RibbonButton>
 
-              <button
-                type="button"
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="sky"
+                icon={BookOpen}
+                active={false}
                 onClick={() => {
                   setUserGuideModalLang('en');
                   setShowUserGuideModal(true);
                 }}
-                className="h-9 flex items-center gap-1.5 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-sky-950/45 hover:bg-sky-950/65 border border-sky-200/55 text-sky-50 transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
                 title="Open Complete System User Guide (English)"
               >
-                <BookOpen className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                <span>User Guide (EN)</span>
-              </button>
+                User Guide (EN)
+              </RibbonButton>
 
-              <button
-                type="button"
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="amber"
+                icon={BookOpen}
+                active={false}
                 onClick={() => {
                   setUserGuideModalLang('si');
                   setShowUserGuideModal(true);
                 }}
-                className="h-9 flex items-center gap-1.5 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-950/45 hover:bg-amber-950/65 border border-amber-300/55 text-amber-100 transition-colors duration-100 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
                 title="සිංහල පරිශීලක අත්පොත විවෘත කරන්න (Sinhala User Guide)"
               >
-                <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>සිංහල Guide</span>
-              </button>
+                සිංහල Guide
+              </RibbonButton>
             </div>
           </div>
           </div>
@@ -660,33 +677,36 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                 </div>
               </div>
 
-              <button
-                type="button"
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="rose"
+                icon={LogOut}
+                active={false}
                 onClick={logout}
-                className="group h-8 flex items-center gap-1.5 px-3 rounded-xl bg-white/14 hover:bg-rose-600/85 text-white border border-white/30 hover:border-rose-300/60 font-bold text-xs shadow-2xs cursor-pointer transition whitespace-nowrap shrink-0"
                 title="Log Out"
               >
-                <LogOut className="w-3.5 h-3.5 text-white/85 group-hover:text-white shrink-0 transition-colors" />
-                <span>Log Out</span>
-              </button>
+                Log Out
+              </RibbonButton>
             </div>
 
             {/* Status, Scope & Developer Credit */}
-            <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 xl:gap-2 min-w-0 max-w-full">
+            <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 min-w-0 max-w-full">
               {config.barcodeEnabled !== false && (
-                <button
-                  type="button"
+                <RibbonButton
+                  surface="header"
+                  size="sm"
+                  tone="theme"
+                  icon={Barcode}
                   onClick={() => setShowBarcodeLookupModal(true)}
-                  className={`h-8 flex items-center gap-1.5 px-2.5 xl:px-3 rounded-xl border font-extrabold text-xs cursor-pointer transition whitespace-nowrap shrink-0 ${currentTheme.primaryCtaBg}`}
                   title="Scan Barcode via USB Gun or Mobile Phone Camera to check live stock"
                 >
-                  <Barcode className={`w-3.5 h-3.5 ${currentTheme.logoBadgeText} shrink-0`} />
-                  <span>Scan Barcode</span>
-                </button>
+                  Scan Barcode
+                </RibbonButton>
               )}
 
               <div
-                className="h-8 flex items-center gap-1.5 xl:gap-2 bg-slate-950/32 border border-cyan-200/40 rounded-xl px-2.5 xl:px-3 text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] min-w-0 max-w-full whitespace-nowrap"
+                className="h-8 flex items-center gap-1.5 xl:gap-2 bg-slate-950/32 border border-cyan-200/40 rounded-lg px-2.5 xl:px-3 text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] min-w-0 max-w-full whitespace-nowrap"
                 title={`Scope: ${activeSiteName} · Role: ${currentUser.role}`}
               >
                 <Layers className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
@@ -701,21 +721,24 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
 
               {/* Interactive Glass Tone Color Palette Picker */}
               <div className="relative z-40" ref={toneMenuRef}>
-                <button
-                  type="button"
+                <RibbonButton
+                  surface="header"
+                  size="sm"
+                  tone="theme"
+                  icon={Palette}
+                  active={false}
                   onClick={() => setShowToneMenu((prev) => !prev)}
                   aria-haspopup="listbox"
                   aria-expanded={showToneMenu}
-                  className="h-8 flex items-center gap-2 bg-indigo-950/42 hover:bg-indigo-950/60 border border-purple-200/45 rounded-xl px-2.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-100"
                   title="Switch Glass Tone Theme"
                 >
                   <span
-                    className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${currentTheme.swatchGradient} ring-1 ring-white/50 shadow-xs shrink-0`}
+                    className={`w-3 h-3 rounded-full bg-gradient-to-br ${currentTheme.swatchGradient} ring-1 ring-slate-400/60 shadow-xs shrink-0`}
                   />
-                  <span className="text-[11px] text-purple-100/90 font-medium hidden 2xl:inline">Glass Tone:</span>
-                  <span className="text-white text-xs font-bold max-w-[120px] truncate">{currentTheme.name}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-purple-200 transition-transform duration-150 shrink-0 ${showToneMenu ? 'rotate-180' : ''}`} />
-                </button>
+                  <span className="text-[11px] opacity-70 font-semibold hidden 2xl:inline">Tone:</span>
+                  <span className="font-bold max-w-[120px] truncate">{currentTheme.name}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform duration-150 shrink-0 ${showToneMenu ? 'rotate-180' : ''}`} />
+                </RibbonButton>
 
                 {showToneMenu && (
                   <div

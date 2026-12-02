@@ -27,6 +27,8 @@ import {
   ChevronUp,
   Trash2,
   MapPin,
+  Gift,
+  Package,
 } from 'lucide-react';
 import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow';
 import { useStock } from '../../context/StockContext';
@@ -50,6 +52,7 @@ import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 
 interface SiteInventoriesViewProps {
   onNavigateToIssueSubSites?: (sourceSiteId: string) => void;
@@ -1528,51 +1531,48 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
 
           {/* Filter and Search Bar */}
           <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Scope Filter Buttons */}
-              <div className="inline-flex flex-wrap rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
-                <button
-                  onClick={() => setStockScopeFilter('allocated')}
-                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    stockScopeFilter === 'allocated'
-                      ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span>Site Allocated ({siteAllocatedCount})</span>
-                </button>
-                <button
-                  onClick={() => setStockScopeFilter('central-foc')}
-                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    stockScopeFilter === 'central-foc'
-                      ? 'bg-indigo-600 text-white shadow-2xs font-bold'
-                      : 'text-indigo-800 hover:bg-indigo-50'
-                  }`}
-                >
-                  <span>🎁 Central FOC Only ({siteCentralFocItemsCount})</span>
-                </button>
-                <button
-                  onClick={() => setStockScopeFilter('low-stock')}
-                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    stockScopeFilter === 'low-stock'
-                      ? 'bg-rose-50 text-rose-700 shadow-2xs font-bold border border-rose-200'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <AlertTriangle className="w-3 h-3 text-rose-500" />
-                  <span>Low Stock ({siteLowStockCount})</span>
-                </button>
-                <button
-                  onClick={() => setStockScopeFilter('all')}
-                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    stockScopeFilter === 'all'
-                      ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span>Full Master Catalog ({activeItems.length})</span>
-                </button>
-              </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Scope Filter Sub-Buttons */}
+              <RibbonButton
+                size="sm"
+                tone="theme"
+                icon={Layers}
+                active={stockScopeFilter === 'allocated'}
+                badge={siteAllocatedCount}
+                onClick={() => setStockScopeFilter('allocated')}
+              >
+                Site Allocated
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="indigo"
+                icon={Gift}
+                active={stockScopeFilter === 'central-foc'}
+                badge={siteCentralFocItemsCount}
+                onClick={() => setStockScopeFilter('central-foc')}
+              >
+                Central FOC Only
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="rose"
+                icon={AlertTriangle}
+                active={stockScopeFilter === 'low-stock'}
+                badge={siteLowStockCount}
+                onClick={() => setStockScopeFilter('low-stock')}
+              >
+                Low Stock
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="slate"
+                icon={Package}
+                active={stockScopeFilter === 'all'}
+                badge={activeItems.length}
+                onClick={() => setStockScopeFilter('all')}
+              >
+                Full Master Catalog
+              </RibbonButton>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">

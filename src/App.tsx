@@ -60,6 +60,7 @@ import { DeveloperPortalGateway } from './components/saas/DeveloperPortalGateway
 import { BranchDirectoryView } from './components/directory/BranchDirectoryView';
 import { AiSupportChatWidget } from './components/support/AiSupportChatWidget';
 import { FloatingTableScrollbar } from './components/common/FloatingTableScrollbar';
+import { RibbonButton, RibbonTone } from './components/common/RibbonButton';
 import { useStock } from './context/StockContext';
 import { getThemeConfig } from './utils/themeUtils';
 import { isSuperAdmin, isCentralOrAllSiteAdmin } from './types';
@@ -372,21 +373,25 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         onReturnToGateway={onReturnToGateway}
       />
 
-      {/* Mobile Horizontal Frosted Glass Sub-Navigation Strip */}
-      <div className={`lg:hidden mx-4 sm:mx-5 mt-1 rounded-2xl ${theme.waterfallSubBarRow} backdrop-blur-md border border-white/35 shadow-sm overflow-x-auto no-print px-3 py-2 flex items-center gap-1.5 scrollbar-thin transition-colors duration-200`}>
-        {allMobileModules.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setCurrentTab(tab.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer ${
-              currentTab === tab.id
-                ? 'bg-white text-slate-900 border-white shadow-xs'
-                : 'text-white/95 bg-white/14 hover:bg-white/24 border-white/25'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Mobile Horizontal Ribbon-Tag Sub-Navigation Strip */}
+      <div className={`lg:hidden mx-4 sm:mx-5 mt-1 rounded-2xl ${theme.waterfallSubBarRow} backdrop-blur-md border border-white/35 shadow-sm overflow-x-auto no-print px-3 py-2.5 flex items-center gap-2 scrollbar-thin transition-colors duration-200`}>
+        {allMobileModules.map((tab, idx) => {
+          const mobileTones: RibbonTone[] = ['theme', 'emerald', 'sky', 'indigo', 'teal', 'amber'];
+          return (
+            <RibbonButton
+              key={tab.id}
+              surface="header"
+              size="sm"
+              tone={currentTab === tab.id ? 'theme' : mobileTones[idx % mobileTones.length]}
+              icon={tab.icon}
+              active={currentTab === tab.id}
+              onClick={() => setCurrentTab(tab.id)}
+              className="shrink-0 whitespace-nowrap"
+            >
+              {tab.label}
+            </RibbonButton>
+          );
+        })}
       </div>
 
       {/* Main Body with Sleek Glass Desktop Sidebar - Aligned to exact 1680px grid as Header */}

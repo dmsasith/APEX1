@@ -17,6 +17,12 @@ import {
   PauseCircle,
   XCircle,
   Search,
+  Layers,
+  Package,
+  Gift,
+  Building2,
+  FileText,
+  Wrench,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -42,6 +48,7 @@ import { ConfirmModal } from '../common/ConfirmModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 
 export const StockRequestsView: React.FC = () => {
   const {
@@ -890,33 +897,25 @@ export const StockRequestsView: React.FC = () => {
       </div>
 
       {/* Main View Tabs: Requisitions vs Client FOC Materials */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setActiveViewTab('requests')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeViewTab === 'requests'
-                ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <ArrowRightLeft className="w-4 h-4 text-emerald-600" />
-            <span>Stock Transfer Requisitions ({stockRequests.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveViewTab('foc-materials')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeViewTab === 'foc-materials'
-                ? 'bg-white text-indigo-950 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span className="text-indigo-600">🎁</span>
-            <span>Client FOC Materials ({clientFreeIssues?.filter(e => !e.isDeleted).length || 0})</span>
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 pt-1 pb-3">
+        <RibbonButton
+          tone="emerald"
+          icon={ArrowRightLeft}
+          active={activeViewTab === 'requests'}
+          badge={stockRequests.length}
+          onClick={() => setActiveViewTab('requests')}
+        >
+          Stock Transfer Requisitions
+        </RibbonButton>
+        <RibbonButton
+          tone="indigo"
+          icon={Gift}
+          active={activeViewTab === 'foc-materials'}
+          badge={clientFreeIssues?.filter((e) => !e.isDeleted).length || 0}
+          onClick={() => setActiveViewTab('foc-materials')}
+        >
+          Client FOC Materials
+        </RibbonButton>
       </div>
 
       {activeViewTab === 'foc-materials' && (
@@ -1056,104 +1055,94 @@ export const StockRequestsView: React.FC = () => {
       {activeViewTab === 'requests' && (
         <div className="space-y-6">
           {/* Workflow Tabs: Dedicated Pending Approval Routing + Branch Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 py-1">
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <RibbonButton
+            size="sm"
+            tone="theme"
+            icon={Layers}
+            active={statusFilter === 'all'}
+            badge={visibleRequests.length}
             onClick={() => setStatusFilter('all')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              statusFilter === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
           >
-            All Requisitions ({visibleRequests.length})
-          </button>
+            All Requisitions
+          </RibbonButton>
 
-          <button
+          <RibbonButton
+            size="sm"
+            tone="amber"
+            icon={Clock}
+            active={statusFilter === 'pending'}
+            badge={visibleRequests.filter((r) => r.status === 'Pending Approval').length}
             onClick={() => setStatusFilter('pending')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              statusFilter === 'pending'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100'
-            }`}
           >
-            <Clock className="w-3.5 h-3.5 text-amber-500" />
-            <span>Pending Approval Queue ({visibleRequests.filter((r) => r.status === 'Pending Approval').length})</span>
-          </button>
+            Pending Approval Queue
+          </RibbonButton>
 
-          <button
+          <RibbonButton
+            size="sm"
+            tone="sky"
+            icon={ArrowRightLeft}
+            active={statusFilter === 'in-transit'}
+            badge={visibleRequests.filter((r) => r.status === 'Approved / In-Transit').length}
             onClick={() => setStatusFilter('in-transit')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              statusFilter === 'in-transit'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-blue-50 border border-blue-200 text-blue-900 hover:bg-blue-100'
-            }`}
           >
-            <ArrowRightLeft className="w-3.5 h-3.5 text-blue-500" />
-            <span>Dispatched / In-Transit ({visibleRequests.filter((r) => r.status === 'Approved / In-Transit').length})</span>
-          </button>
+            Dispatched / In-Transit
+          </RibbonButton>
 
-          <button
+          <RibbonButton
+            size="sm"
+            tone="emerald"
+            icon={CheckCircle}
+            active={statusFilter === 'accepted'}
+            badge={visibleRequests.filter((r) => r.status === 'Accepted').length}
             onClick={() => setStatusFilter('accepted')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              statusFilter === 'accepted'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-emerald-50 border border-emerald-200 text-emerald-900 hover:bg-emerald-100'
-            }`}
           >
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Completed & Accepted ({visibleRequests.filter((r) => r.status === 'Accepted').length})</span>
-          </button>
+            Completed &amp; Accepted
+          </RibbonButton>
 
-          <button
+          <RibbonButton
+            size="sm"
+            tone="rose"
+            icon={AlertTriangle}
+            active={statusFilter === 'rejected'}
+            badge={visibleRequests.filter((r) => r.status === 'Rejected').length}
             onClick={() => setStatusFilter('rejected')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              statusFilter === 'rejected'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'bg-rose-50 border border-rose-200 text-rose-900 hover:bg-rose-100'
-            }`}
           >
-            <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-            <span>Rejected Requests ({visibleRequests.filter((r) => r.status === 'Rejected').length})</span>
-          </button>
+            Rejected Requests
+          </RibbonButton>
         </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Request Category Filter (Normal vs Client FOC) */}
-            <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5 text-xs font-semibold shadow-2xs">
-              <button
-                type="button"
+            <div className="flex flex-wrap items-center gap-2 py-0.5">
+              <RibbonButton
+                size="sm"
+                tone="theme"
+                icon={Layers}
+                active={requestTypeFilter === 'all'}
                 onClick={() => setRequestTypeFilter('all')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                  requestTypeFilter === 'all'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
               >
                 All Types
-              </button>
-              <button
-                type="button"
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="emerald"
+                icon={Package}
+                active={requestTypeFilter === 'normal'}
                 onClick={() => setRequestTypeFilter('normal')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                  requestTypeFilter === 'normal'
-                    ? 'bg-emerald-700 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
               >
-                📦 Normal Stock
-              </button>
-              <button
-                type="button"
+                Normal Stock
+              </RibbonButton>
+              <RibbonButton
+                size="sm"
+                tone="indigo"
+                icon={Gift}
+                active={requestTypeFilter === 'foc'}
                 onClick={() => setRequestTypeFilter('foc')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                  requestTypeFilter === 'foc'
-                    ? 'bg-indigo-700 text-white'
-                    : 'text-indigo-700 hover:bg-indigo-50'
-                }`}
               >
-                🎁 Client FOC Stock
-              </button>
+                Client FOC Stock
+              </RibbonButton>
             </div>
 
             {/* Central Admin Branch Filter */}
@@ -1795,10 +1784,14 @@ export const StockRequestsView: React.FC = () => {
                       </p>
                     </div>
 
-                    {/* Scope Filter Pills: All / Major (Main) Projects / Individual Projects */}
-                    <div className="inline-flex items-center bg-indigo-100/90 p-1 rounded-xl border border-indigo-200 shrink-0 self-start">
-                      <button
-                        type="button"
+                    {/* Scope Filter Ribbon Buttons: All / Major (Main) Projects / Individual Projects */}
+                    <div className="flex flex-wrap items-center gap-2 py-1 shrink-0 self-start">
+                      <RibbonButton
+                        size="sm"
+                        tone="theme"
+                        icon={Layers}
+                        active={focScopeFilter === 'all'}
+                        badge={focRootProjectsWithMeta.length}
                         onClick={() => {
                           setFocScopeFilter('all');
                           const nextList = focRootProjectsWithMeta;
@@ -1806,16 +1799,15 @@ export const StockRequestsView: React.FC = () => {
                             applyFocProjectSelection(nextList[0].project.id);
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          focScopeFilter === 'all'
-                            ? 'bg-indigo-900 text-white shadow-2xs'
-                            : 'text-indigo-900 hover:bg-white/60'
-                        }`}
                       >
-                        All ({focRootProjectsWithMeta.length})
-                      </button>
-                      <button
-                        type="button"
+                        All
+                      </RibbonButton>
+                      <RibbonButton
+                        size="sm"
+                        tone="indigo"
+                        icon={Building2}
+                        active={focScopeFilter === 'main'}
+                        badge={focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main').length}
                         onClick={() => {
                           setFocScopeFilter('main');
                           const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main');
@@ -1823,19 +1815,15 @@ export const StockRequestsView: React.FC = () => {
                             applyFocProjectSelection(nextList[0].project.id);
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          focScopeFilter === 'main'
-                            ? 'bg-indigo-700 text-white shadow-2xs'
-                            : 'text-indigo-900 hover:bg-white/60'
-                        }`}
                       >
-                        <span>🏢 Major / Main Projects</span>
-                        <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-800/20">
-                          {focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main').length}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
+                        Major / Main Projects
+                      </RibbonButton>
+                      <RibbonButton
+                        size="sm"
+                        tone="teal"
+                        icon={FileText}
+                        active={focScopeFilter === 'individual'}
+                        badge={focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'individual').length}
                         onClick={() => {
                           setFocScopeFilter('individual');
                           const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'individual');
@@ -1843,17 +1831,9 @@ export const StockRequestsView: React.FC = () => {
                             applyFocProjectSelection(nextList[0].project.id);
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          focScopeFilter === 'individual'
-                            ? 'bg-teal-700 text-white shadow-2xs'
-                            : 'text-indigo-900 hover:bg-white/60'
-                        }`}
                       >
-                        <span>📄 Individual Projects</span>
-                        <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-800/20">
-                          {focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'individual').length}
-                        </span>
-                      </button>
+                        Individual Projects
+                      </RibbonButton>
                     </div>
                   </div>
 
@@ -2078,81 +2058,57 @@ export const StockRequestsView: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* Available Stock Only Toggle requested by user */}
-                    <button
-                      type="button"
+                  <div className="flex flex-wrap items-center gap-2 py-1">
+                    {/* Available Stock Only Toggle */}
+                    <RibbonButton
+                      size="sm"
+                      tone="emerald"
+                      icon={CheckCircle}
+                      active={onlyAvailableInModal}
                       onClick={() => setOnlyAvailableInModal(!onlyAvailableInModal)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs border ${
-                        onlyAvailableInModal
-                          ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-500/20'
-                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-                      }`}
                       title={
                         formRequestCategory === 'foc'
                           ? 'Filter dropdown to show only items available in this Project’s Central FOC Pool'
                           : 'Filter dropdown to show only items with available stock in Central Main Warehouse'
                       }
                     >
-                      <CheckCircle className={`w-3.5 h-3.5 ${onlyAvailableInModal ? 'text-white' : 'text-slate-400'}`} />
-                      <span>{formRequestCategory === 'foc' ? 'Available Project FOC Only' : 'Available Stock Only'}</span>
-                    </button>
+                      {formRequestCategory === 'foc' ? 'Available Project FOC Only' : 'Available Stock Only'}
+                    </RibbonButton>
 
-                    {/* 2-Tab Switcher */}
-                    <div className="flex items-center bg-slate-200/90 p-1 rounded-xl text-xs font-bold shrink-0 shadow-2xs">
-                      <button
-                        type="button"
+                    {/* Category Filter Ribbon Switcher */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <RibbonButton
+                        size="sm"
+                        tone="emerald"
+                        icon={Package}
+                        active={reqModalTab === 'Material'}
+                        badge={materialRowsWithIndex.length}
                         onClick={() => setReqModalTab('Material')}
-                        className={`px-3.5 py-2 rounded-lg flex items-center gap-2 transition-all cursor-pointer ${
-                          reqModalTab === 'Material'
-                            ? 'bg-emerald-700 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
                       >
-                        <span className="text-sm">📦 Materials</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold ${
-                            reqModalTab === 'Material'
-                              ? 'bg-emerald-800 text-emerald-100'
-                              : 'bg-slate-300 text-slate-700'
-                          }`}
-                        >
-                          {materialRowsWithIndex.length}
-                        </span>
-                      </button>
+                        Materials
+                      </RibbonButton>
 
-                      <button
-                        type="button"
+                      <RibbonButton
+                        size="sm"
+                        tone="amber"
+                        icon={Wrench}
+                        active={reqModalTab === 'Machinery'}
+                        badge={machineryRowsWithIndex.length}
                         onClick={() => setReqModalTab('Machinery')}
-                        className={`px-3.5 py-2 rounded-lg flex items-center gap-2 transition-all cursor-pointer ${
-                          reqModalTab === 'Machinery'
-                            ? 'bg-amber-600 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
                       >
-                        <span className="text-sm">🚜 Machinery</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold ${
-                            reqModalTab === 'Machinery'
-                              ? 'bg-amber-700 text-amber-100'
-                              : 'bg-slate-300 text-slate-700'
-                          }`}
-                        >
-                          {machineryRowsWithIndex.length}
-                        </span>
-                      </button>
+                        Machinery
+                      </RibbonButton>
 
-                      <button
-                        type="button"
+                      <RibbonButton
+                        size="sm"
+                        tone="theme"
+                        icon={Layers}
+                        active={reqModalTab === 'all'}
+                        badge={rows.length}
                         onClick={() => setReqModalTab('all')}
-                        className={`px-3 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                          reqModalTab === 'all'
-                            ? 'bg-slate-900 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
                       >
-                        <span>All ({rows.length})</span>
-                      </button>
+                        All
+                      </RibbonButton>
                     </div>
                   </div>
                 </div>

@@ -59,6 +59,7 @@ import { exportElementToPdf, printHtmlElement } from '../../utils/printUtils';
 import { matchDigitalSignature } from '../../utils/signatureUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RibbonButton } from '../common/RibbonButton';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { SupplierReturnModal } from './SupplierReturnModal';
 import { DebitNoteModal } from './DebitNoteModal';
@@ -1015,67 +1016,37 @@ Email: ${tenantEmail}`;
 
       {/* Unified Segmented Navigation & Search/Filter Toolbar */}
       <div className="bg-white/95 backdrop-blur-xl rounded-2xl p-3 sm:p-3.5 border border-slate-200/90 shadow-2xs flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
-        {/* Clean Wrapped Segmented Tabs */}
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/60">
-          <button
-            type="button"
+        {/* Theme-Synced Ribbon Tabs */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <RibbonButton
+            tone="theme"
+            icon={FileText}
+            active={activeTab === 'orders'}
+            badge={activePurchaseOrders.length}
             onClick={() => setActiveTab('orders')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'orders'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-            }`}
           >
-            <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>Purchase Orders</span>
-            <span
-              className={`font-mono tabular-nums text-[11px] px-1.5 py-0.2 rounded-md ${
-                activeTab === 'orders' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
-              }`}
-            >
-              {activePurchaseOrders.length}
-            </span>
-          </button>
+            Purchase Orders
+          </RibbonButton>
 
-          <button
-            type="button"
+          <RibbonButton
+            tone="sky"
+            icon={Building2}
+            active={activeTab === 'suppliers'}
+            badge={activeSuppliers.length}
             onClick={() => setActiveTab('suppliers')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'suppliers'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-            }`}
           >
-            <Building2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Suppliers Directory</span>
-            <span
-              className={`font-mono tabular-nums text-[11px] px-1.5 py-0.2 rounded-md ${
-                activeTab === 'suppliers' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
-              }`}
-            >
-              {activeSuppliers.length}
-            </span>
-          </button>
+            Suppliers Directory
+          </RibbonButton>
 
-          <button
-            type="button"
+          <RibbonButton
+            tone="amber"
+            icon={RotateCcw}
+            active={activeTab === 'returns'}
+            badge={activeSupplierReturns.length}
             onClick={() => setActiveTab('returns')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'returns'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-            }`}
           >
-            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-            <span>Return to Supplier (RTV & Debit Notes)</span>
-            <span
-              className={`font-mono tabular-nums text-[11px] px-1.5 py-0.2 rounded-md ${
-                activeTab === 'returns' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
-              }`}
-            >
-              {activeSupplierReturns.length}
-            </span>
-          </button>
+            Return to Supplier (RTV &amp; Debit Notes)
+          </RibbonButton>
         </div>
 
         {/* Search Input & Contextual Status Filter */}
