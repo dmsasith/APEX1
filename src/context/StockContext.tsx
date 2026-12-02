@@ -8064,10 +8064,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
   };
 
-  // Project Types / Sections CRUD & Templates
+  // Project Types / Sections CRUD & Templates (Main Admin Only)
   const addProjectType = (
     data: Omit<ProjectType, 'id' | 'createdAt' | 'isDeleted'>
   ): ProjectType => {
+    if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
+      throw new Error(
+        'ADMIN_ONLY: Only Main Admin (Super Admin Central) can create Project Sections.'
+      );
+    }
     const newPt: ProjectType = {
       ...data,
       id: `pt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -8090,6 +8095,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateProjectType = (id: string, updates: Partial<ProjectType>) => {
+    if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
+      throw new Error(
+        'ADMIN_ONLY: Only Main Admin (Super Admin Central) can edit Project Sections.'
+      );
+    }
     setProjectTypes((prev) => {
       const next = prev.map((pt) => (pt.id === id ? { ...pt, ...updates } : pt));
       saveTenantData(currentTenantIdRef.current, 'projectTypes', next);
@@ -8116,6 +8126,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteProjectType = (id: string) => {
+    if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
+      throw new Error(
+        'ADMIN_ONLY: Only Main Admin (Super Admin Central) can delete Project Sections.'
+      );
+    }
     const targetTenantId = currentTenantIdRef.current || activeTenantId;
     markTenantRecordsDeleted(targetTenantId, [id]);
     setProjectTypes((prev) => {
@@ -8135,6 +8150,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     projectTypeId: string,
     templateItems: ProjectTypeTemplateItem[]
   ) => {
+    if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
+      throw new Error(
+        'ADMIN_ONLY: Only Main Admin (Super Admin Central) can edit Project Section Material Templates.'
+      );
+    }
     setProjectTypes((prev) => {
       const next = prev.map((pt) => (pt.id === projectTypeId ? { ...pt, templateItems } : pt));
       saveTenantData(currentTenantIdRef.current, 'projectTypes', next);

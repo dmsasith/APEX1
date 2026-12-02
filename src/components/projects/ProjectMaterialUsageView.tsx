@@ -2376,11 +2376,17 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         <span>Project Section / Type *</span>
                       </label>
                       <span className="text-[11px] text-sky-100/80 block mt-0.5">
-                        Register New Project Section: <strong>e.g. Telecom / Water / Power New Connection, Cable Development, etc.</strong>
+                        {isCentralAdmin ? (
+                          <>
+                            Register New Project Section: <strong>e.g. Telecom / Water / Power New Connection, Cable Development, etc.</strong>
+                          </>
+                        ) : (
+                          <>Select a Project Section configured by your Main Admin to log material usage.</>
+                        )}
                       </span>
                     </div>
 
-                    {onNavigate && (
+                    {isCentralAdmin && onNavigate && (
                       <button
                         type="button"
                         onClick={() => onNavigate('projects-sections')}
@@ -2395,12 +2401,16 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                   {registeredSections.length === 0 ? (
                     <div className="p-4 rounded-xl bg-slate-900/75 border-2 border-dashed border-sky-400/60 text-center space-y-2.5">
                       <div className="text-xs sm:text-sm font-extrabold text-white">
-                        Register New Project Section: e.g. Telecom / Water / Power New Connection, etc.
+                        {isCentralAdmin
+                          ? 'Register New Project Section: e.g. Telecom / Water / Power New Connection, etc.'
+                          : 'No Project Sections Available Yet'}
                       </div>
                       <p className="text-[11px] text-sky-100/85 max-w-xl mx-auto">
-                        No project sections have been added yet. Register your sections in the Section Registry — only the sections you add will appear here.
+                        {isCentralAdmin
+                          ? 'No project sections have been added yet. Register your sections in the Section Registry — only the sections you add will appear here.'
+                          : 'No project sections have been configured yet. Please contact the Main Admin to add sections in the Section Registry.'}
                       </p>
-                      {onNavigate && (
+                      {isCentralAdmin && onNavigate && (
                         <button
                           type="button"
                           onClick={() => onNavigate('projects-sections')}

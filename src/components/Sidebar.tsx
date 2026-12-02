@@ -89,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
           },
           {
             id: 'projects',
-            label: 'Project & New Section Registry',
+            label: isCentralAdmin ? 'Project & New Section Registry' : 'Project Registry',
             icon: FolderKanban,
           },
         ],

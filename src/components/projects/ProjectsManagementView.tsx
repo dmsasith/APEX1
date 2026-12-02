@@ -57,6 +57,7 @@ import {
   isTelecomNewConnectionSection,
   isUserAllSites,
   getUserAssignedSiteIds,
+  isSuperAdmin,
 } from '../../types';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
@@ -345,6 +346,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     currentTenant,
   } = useStock();
 
+  const isMainAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
+
   const branchSites = useMemo(
     () => activeSites.filter((s) => !s.isMainWarehouse),
     [activeSites]
@@ -434,12 +437,18 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     return { siteId: '', siteName: p.siteName || '' };
   };
 
-  const [activeTab, setActiveTab] = useState<'projects' | 'sections'>(initialTab || 'projects');
+  const [activeTab, setActiveTab] = useState<'projects' | 'sections'>(
+    initialTab === 'sections' && isMainAdmin ? 'sections' : 'projects'
+  );
   React.useEffect(() => {
+    if (!isMainAdmin) {
+      setActiveTab('projects');
+      return;
+    }
     if (initialTab) {
       setActiveTab(initialTab);
     }
-  }, [initialTab]);
+  }, [initialTab, isMainAdmin]);
   const [searchQuery, setSearchQuery] = useState('');
   const [siteBranchFilter, setSiteBranchFilter] = useState('all');
   const [districtFilter, setDistrictFilter] = useState('all');
@@ -918,6 +927,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   };
 
   const handleAddInlineCustomFieldToSection = () => {
+    if (!isMainAdmin) return;
     const cleanLabel = inlineNewFieldLabel.trim();
     if (!cleanLabel) return;
     if (selectedModalSection) {
@@ -1213,10 +1223,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     }
   };
 
-  // Section / Type Handlers
+  // Section / Type Handlers (Main Admin Only)
   const handleOpenAddSectionModal = (
     presetMode: SectionIndustryPreset | 'new_connection' = 'standard'
   ) => {
+    if (!isMainAdmin) return;
     setEditingSection(null);
     const resolvedPreset: SectionIndustryPreset =
       presetMode === 'new_connection' ? 'telecom_nc' : presetMode;
@@ -1231,6 +1242,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   };
 
   const handleOpenEditSectionModal = (pt: ProjectType) => {
+    if (!isMainAdmin) return;
     setEditingSection(pt);
     const inferredPreset = inferSectionIndustryPreset(pt);
     setSectionName(pt.name);
@@ -1275,6 +1287,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
   const handleSaveSection = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isMainAdmin) return;
     setSectionError('');
 
     if (!sectionName.trim()) {
@@ -1330,8 +1343,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setShowSectionModal(false);
   };
 
-  // Material Template Handlers
+  // Material Template Handlers (Main Admin Only)
   const handleOpenTemplateModal = (pt: ProjectType) => {
+    if (!isMainAdmin) return;
     setTemplateSection(pt);
     setTemplateError('');
     const existing: Array<{ itemId: string; suggestedQty: number | '' }> = (pt.templateItems || []).map((t) => ({
@@ -1344,7 +1358,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
   const handleSaveTemplate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!templateSection) return;
+    if (!isMainAdmin || !templateSection) return;
 
     const validItems: ProjectTypeTemplateItem[] = [];
     const seen = new Set<string>();
@@ -1642,10 +1656,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
               <span className="text-emerald-200">Main Projects, Sub-Projects & Standalone Registry</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Project Registry & New Section Registry
+              {isMainAdmin ? 'Project Registry & New Section Registry' : 'Project Registry'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Manage <strong>Major / Main Projects</strong> (with shared Client Free Stock pools), linked <strong>Sub-Projects</strong> (for granular field usage tracking), and <strong>Individual Projects</strong> alongside custom BOM templates.
+              Manage <strong>Major / Main Projects</strong> (with shared Client Free Stock pools), linked <strong>Sub-Projects</strong> (for granular field usage tracking), and <strong>Individual Projects</strong>
+              {isMainAdmin ? ' alongside custom BOM templates.' : ' under registered project sections.'}
             </p>
           </div>
 
@@ -1689,16 +1704,18 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
-              <SplitActionButton
-                tone="amber"
-                icon={Layers}
-                onClick={() => {
-                  setActiveTab('sections');
-                  handleOpenAddSectionModal();
-                }}
-              >
-                New Section Registry
-              </SplitActionButton>
+              {isMainAdmin && (
+                <SplitActionButton
+                  tone="amber"
+                  icon={Layers}
+                  onClick={() => {
+                    setActiveTab('sections');
+                    handleOpenAddSectionModal();
+                  }}
+                >
+                  New Section Registry
+                </SplitActionButton>
+              )}
 
               <SplitActionButton
                 tone="indigo"
@@ -1733,15 +1750,17 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           Project Master List
         </RibbonButton>
 
-        <RibbonButton
-          tone="emerald"
-          icon={Layers}
-          active={activeTab === 'sections'}
-          badge={activeProjectTypes.length}
-          onClick={() => setActiveTab('sections')}
-        >
-          New Section Registry &amp; Material Templates
-        </RibbonButton>
+        {isMainAdmin && (
+          <RibbonButton
+            tone="emerald"
+            icon={Layers}
+            active={activeTab === 'sections'}
+            badge={activeProjectTypes.length}
+            onClick={() => setActiveTab('sections')}
+          >
+            New Section Registry &amp; Material Templates
+          </RibbonButton>
+        )}
       </div>
 
       {/* TAB 1: PROJECTS MASTER LIST */}
@@ -2594,8 +2613,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         </div>
       )}
 
-      {/* TAB 2: PROJECT SECTIONS & MATERIAL TEMPLATES */}
-      {activeTab === 'sections' && (
+      {/* TAB 2: PROJECT SECTIONS & MATERIAL TEMPLATES (MAIN ADMIN ONLY) */}
+      {isMainAdmin && activeTab === 'sections' && (
         <div className="space-y-6">
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -2869,30 +2888,32 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       <span>Project Section / Type *</span>
                     </label>
                   </div>
-                  <div className="flex items-center gap-3">
-                    {selectedModalSection && (
+                  {isMainAdmin && (
+                    <div className="flex items-center gap-3">
+                      {selectedModalSection && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAddModal(false);
+                            handleOpenEditSectionModal(selectedModalSection);
+                          }}
+                          className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                        >
+                          Edit Section Fields
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
                           setShowAddModal(false);
-                          handleOpenEditSectionModal(selectedModalSection);
+                          handleOpenAddSectionModal();
                         }}
-                        className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                        className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
                       >
-                        Edit Section Fields
+                        + Add New Section
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAddModal(false);
-                        handleOpenAddSectionModal();
-                      }}
-                      className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
-                    >
-                      + Add New Section
-                    </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
                 <select
                   required
@@ -2943,7 +2964,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   <p className="text-[11px] font-semibold text-emerald-900 flex items-center gap-1.5">
                     <span>
                       {activeProjectTypes.length === 0
-                        ? 'No sections found yet — click "+ Add New Section" above to create a section first.'
+                        ? isMainAdmin
+                          ? 'No sections found yet — click "+ Add New Section" above to create a section first.'
+                          : 'No project sections configured yet — please contact the Main Admin to create a Project Section first.'
                         : 'Select a Project Section first above, then fill in the remaining project details below.'}
                     </span>
                   </p>
@@ -3404,8 +3427,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         </div>
       )}
 
-      {/* CREATE / EDIT PROJECT SECTION MODAL (WITH INTERNATIONAL TEMPLATES & + ADD FIELD BUILDER) */}
-      {showSectionModal && (
+      {/* CREATE / EDIT PROJECT SECTION MODAL (MAIN ADMIN ONLY) */}
+      {isMainAdmin && showSectionModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 border border-slate-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3.5 mb-4 sticky top-0 bg-white z-10">
@@ -3972,8 +3995,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         </div>
       )}
 
-      {/* CONFIGURE DEFAULT MATERIAL TEMPLATE MODAL (BOM) */}
-      {showTemplateModal && templateSection && (
+      {/* CONFIGURE DEFAULT MATERIAL TEMPLATE MODAL (MAIN ADMIN ONLY) */}
+      {isMainAdmin && showTemplateModal && templateSection && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 border border-slate-200 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
@@ -4438,8 +4461,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         />
       )}
 
-      {/* Delete Confirmation Modal for Project Section */}
-      {deleteConfirmSection && (
+      {/* Delete Confirmation Modal for Project Section (Main Admin Only) */}
+      {isMainAdmin && deleteConfirmSection && (
         <ConfirmModal
           isOpen={!!deleteConfirmSection}
           title={`Delete Project Section "${deleteConfirmSection.name}"?`}

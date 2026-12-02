@@ -179,7 +179,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       items: [
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'registrations', label: 'Master Setup', icon: Database },
-        { id: 'projects', label: 'Projects & Sections', icon: FolderKanban },
+        { id: 'projects', label: isCentralAdmin ? 'Projects & Sections' : 'Project Registry', icon: FolderKanban },
       ],
     },
     {
@@ -287,7 +287,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       case 'project-management':
         return <ProjectsManagementView />;
       case 'projects-sections':
-        return <ProjectsManagementView initialTab="sections" />;
+        return <ProjectsManagementView initialTab={isCentralAdmin ? 'sections' : 'projects'} />;
       case 'project-usage':
         return <ProjectMaterialUsageView onNavigate={handleSelectTab} />;
       case 'registrations':
