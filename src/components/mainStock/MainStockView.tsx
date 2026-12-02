@@ -1100,23 +1100,23 @@ export const MainStockView: React.FC = () => {
                             />
                           </td>
                           <td
-                            className="py-3.5 px-3.5 text-center"
+                            className="py-3.5 px-3.5 text-center whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="flex items-center justify-center gap-1.5">
+                            <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() =>
                                   setExpandedTraceItemId((prev) => (prev === item.id ? null : item.id))
                                 }
-                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 ${
+                                className={`no-glass-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
                                   isExpanded
-                                    ? 'bg-emerald-700 text-white border-emerald-800'
-                                    : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
+                                    ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-teal-500/30'
+                                    : 'bg-slate-800 hover:bg-slate-900 text-white border-slate-800'
                                 }`}
                               >
-                                <Layers className="w-3.5 h-3.5" />
-                                {isExpanded ? 'Hide Trace' : 'Summary'}
+                                <Layers className="w-3.5 h-3.5 shrink-0" />
+                                <span>{isExpanded ? 'Hide Trace' : 'Summary'}</span>
                               </button>
                               <button
                                 type="button"
@@ -1125,7 +1125,7 @@ export const MainStockView: React.FC = () => {
                                   setUnitCost(item.unitPrice);
                                   setShowLogModal(true);
                                 }}
-                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 hover:border-emerald-400 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
+                                className="no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 hover:border-teal-400 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                               >
                                 + Inbound
                               </button>

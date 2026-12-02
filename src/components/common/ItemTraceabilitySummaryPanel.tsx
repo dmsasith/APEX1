@@ -31,6 +31,7 @@ import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { matchDigitalSignature } from '../../utils/signatureUtils';
+import { getThemeConfig } from '../../utils/themeUtils';
 
 interface ItemTraceabilitySummaryPanelProps {
   item: Item;
@@ -82,6 +83,8 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
   const [activeSubView, setActiveSubView] = useState<
     'overview' | 'central-foc' | 'inbound' | 'sites' | 'subsites' | 'teams' | 'projects' | 'reconciliation'
   >('overview');
+
+  const theme = useMemo(() => getThemeConfig(config?.glassTone), [config?.glassTone]);
 
   const printElementId = `item-trace-print-${mode}-${item.id}-${siteId || 'hq'}-${focProjectId || 'all'}`;
 
@@ -1444,24 +1447,24 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
   const displayedSubSiteRows = mode === 'central' ? subSiteBranchRows : childSubSiteRows;
 
   return (
-    <div className="my-2 mx-2 rounded-2xl border-2 border-emerald-600/30 bg-gradient-to-b from-slate-50 via-white to-slate-50/90 shadow-lg overflow-hidden transition-all">
-      {/* Top Header Banner */}
-      <div className="bg-gradient-to-r from-[#071a12] via-[#0c2e20] to-[#134e35] text-white px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-3">
+    <div className="my-2 mx-1 sm:mx-2 rounded-[22px] border border-white/90 bg-gradient-to-b from-white/96 via-slate-50/92 to-white/96 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,1)] overflow-hidden transition-all">
+      {/* Theme-Synchronized Frosted Glass Waterfall Header Banner */}
+      <div className={`glass-waterfall-header ${theme.waterfallHeroBg} text-white px-5 py-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-white/20 transition-colors duration-200`}>
+        <div className="relative z-10 flex items-start sm:items-center gap-3.5 min-w-0">
           {item.imageUrl ? (
             <img
               src={item.imageUrl}
               alt={item.itemName}
-              className="w-12 h-12 rounded-xl object-cover border border-emerald-400/40 bg-white shrink-0 shadow-sm"
+              className="w-12 h-12 rounded-2xl object-cover border border-white/40 bg-white shrink-0 shadow-md"
               title={`Item Image (${item.imageSizeKb ? `${item.imageSizeKb} KB` : '< 200KB'})`}
             />
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
-              <Layers className="w-5 h-5 text-emerald-300" />
+            <div className={`w-11 h-11 rounded-2xl border ${theme.logoBadgeBg} flex items-center justify-center shrink-0`}>
+              <Layers className={`w-5 h-5 ${theme.logoBadgeText}`} />
             </div>
           )}
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-200 font-semibold">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-white/85 font-semibold">
               <span className="text-white font-extrabold tracking-tight">{perspectiveTitle}</span>
               {grandTotals.hasFocFlow && (() => {
                 const focClientLabel = Array.from(
@@ -1469,13 +1472,13 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 ).join(', ') || targetFocProject?.customerName || '';
                 return (
                   <>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 text-indigo-200 font-extrabold">
-                      <Gift className="w-3.5 h-3.5 text-indigo-300" />
+                    <span aria-hidden="true" className="text-white/40">·</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/14 border border-white/20 text-white font-bold text-[10.5px]">
+                      <Gift className="w-3 h-3 text-amber-300" />
                       Central FOC
                     </span>
                     {focClientLabel && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/40 text-amber-200 font-extrabold text-[11px]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/35 text-amber-100 font-bold text-[10.5px]">
                         Client: {focClientLabel}
                       </span>
                     )}
@@ -1484,44 +1487,51 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               })()}
               {targetFocProject && (
                 <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-indigo-200">
+                  <span aria-hidden="true" className="text-white/40">·</span>
+                  <span className="text-white/90 font-semibold">
                     Project: [{targetFocProject.projectId}] {targetFocProject.projectName}
                   </span>
                 </>
               )}
-              <span aria-hidden="true">·</span>
-              <span className="font-mono font-bold text-emerald-300">{item.itemCode}</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-slate-300 font-medium">
+              <span aria-hidden="true" className="text-white/40">·</span>
+              <span className={`font-mono font-bold px-2 py-0.5 rounded-md bg-black/25 border border-white/15 ${theme.accentText}`}>
+                {item.itemCode}
+              </span>
+              <span className="text-white/80 font-medium">
                 {item.category} ({item.unit})
               </span>
             </div>
-            <h3 className="text-base sm:text-lg font-extrabold text-white mt-0.5 tracking-tight">
+            <h3 className="text-lg sm:text-xl font-extrabold text-white mt-0.5 tracking-tight truncate">
               {item.itemName}
             </h3>
-            <p className="text-[11px] text-emerald-200/95 font-semibold mt-0.5">
+            <p className="text-[11px] text-white/75 font-medium mt-0.5">
               Flow: {flowBreadcrumbText}
             </p>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/30 hover:bg-black/40 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer select-none whitespace-nowrap">
+        {/* Unified Frosted Glass Action Bar */}
+        <div className="relative z-10 flex flex-wrap items-center gap-1.5 bg-slate-950/28 border border-white/20 p-1.5 rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] shrink-0">
+          <label
+            className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-xl border text-[11.5px] font-bold cursor-pointer select-none whitespace-nowrap transition-colors ${
+              printWithImage
+                ? 'bg-white/18 border-white/35 text-white'
+                : 'bg-white/8 hover:bg-white/14 border-white/15 text-white/80'
+            }`}
+          >
             <input
               type="checkbox"
               checked={printWithImage}
               onChange={(e) => setPrintWithImage(e.target.checked)}
-              className="rounded border-amber-400 text-amber-500 focus:ring-amber-500"
+              className="rounded border-white/40 text-amber-400 focus:ring-0"
             />
             <span>Print with Image</span>
           </label>
           <label
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer select-none transition-colors whitespace-nowrap ${
+            className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-xl border text-[11.5px] font-bold cursor-pointer select-none transition-colors whitespace-nowrap ${
               offDigitalSignature
-                ? 'bg-rose-500/25 border-rose-300 text-rose-100'
-                : 'bg-black/30 hover:bg-black/40 border-white/25 text-slate-200'
+                ? 'bg-rose-500/30 border-rose-300/60 text-rose-50'
+                : 'bg-white/8 hover:bg-white/14 border-white/15 text-white/85'
             }`}
             title="Hide digital signatures and leave blank space for manual hand signing"
           >
@@ -1529,7 +1539,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               type="checkbox"
               checked={offDigitalSignature}
               onChange={(e) => setOffDigitalSignature(e.target.checked)}
-              className="rounded border-slate-400 text-rose-500 focus:ring-rose-500"
+              className="rounded border-white/40 text-rose-500 focus:ring-0"
             />
             <PenTool className="w-3.5 h-3.5 shrink-0" />
             <span>Off Digital Signature</span>
@@ -1537,26 +1547,27 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           <button
             type="button"
             onClick={handlePrintReport}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-sm transition-all cursor-pointer active:scale-95 whitespace-nowrap"
+            className={`no-glass-btn h-8 inline-flex items-center gap-1.5 px-3 rounded-xl border font-extrabold text-[11.5px] transition-all cursor-pointer active:scale-95 whitespace-nowrap ${theme.primaryCtaBg}`}
           >
-            <Printer className="w-3.5 h-3.5" />
-            Print A4 Item Report
+            <Printer className="w-3.5 h-3.5 shrink-0" />
+            <span>Print A4 Report</span>
           </button>
           <button
             type="button"
             onClick={handleDownloadPdf}
             disabled={isExportingPdf}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 whitespace-nowrap"
+            className="no-glass-btn h-8 inline-flex items-center gap-1.5 px-3 rounded-xl bg-white/14 hover:bg-white/24 text-white border border-white/25 font-bold text-[11.5px] transition-all cursor-pointer active:scale-95 disabled:opacity-50 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5" />
-            {isExportingPdf ? 'Generating PDF...' : 'Download PDF'}
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>{isExportingPdf ? 'Generating...' : 'Download PDF'}</span>
           </button>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-rose-500/30 text-white border border-white/15 text-xs font-bold transition-all cursor-pointer"
+              className="no-glass-btn h-8 w-8 inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-rose-500/40 text-white border border-white/20 text-xs font-bold transition-all cursor-pointer shrink-0"
               title="Close Summary Panel"
+              aria-label="Close Summary Panel"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1565,7 +1576,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
       </div>
 
       {/* Interactive Screen Content */}
-      <div className="p-4 sm:p-5 space-y-5">
+      <div className="p-4 sm:p-5 space-y-4">
         {pdfNotice && (
           <div
             className={`px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center justify-between gap-2 ${
@@ -1578,7 +1589,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             <button
               type="button"
               onClick={() => setPdfNotice(null)}
-              className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+              className="no-glass-btn text-current opacity-70 hover:opacity-100 cursor-pointer"
               aria-label="Dismiss notice"
             >
               ✕
@@ -1586,50 +1597,46 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           </div>
         )}
 
-        {/* SEQUENTIAL VISUAL FLOW TRAIL STRIP */}
+        {/* SEQUENTIAL VISUAL FLOW TRAIL STRIP (THEME-SYNCHRONIZED WATERFALL) */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border ${
-            grandTotals.hasFocFlow
-              ? 'bg-indigo-950 text-white border-indigo-800'
-              : 'bg-slate-900 text-white border-slate-800'
-          }`}
+          className={`glass-waterfall-band ${theme.waterfallSubBarRow} flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border border-white/25 text-white shadow-sm transition-colors duration-200`}
         >
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-            <span className="px-2 py-0.5 rounded bg-white/15 font-bold text-white">
+          <div className="relative z-10 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+            <span className="px-2.5 py-1 rounded-lg bg-white/14 border border-white/20 font-bold text-white">
               1. Main Central
             </span>
-            <ArrowRight className="w-3 h-3 text-emerald-400" />
-            <span className="px-2 py-0.5 rounded bg-blue-500/30 font-bold text-blue-100">
+            <ArrowRight className="w-3 h-3 text-white/60 shrink-0" />
+            <span className="px-2.5 py-1 rounded-lg bg-white/14 border border-white/20 font-bold text-white">
               2. {isSubSiteView ? `Regional (${parentRegionalSite?.name || 'Parent'})` : 'Regional'}
             </span>
             {hasSubSiteStep && (
               <>
-                <ArrowRight className="w-3 h-3 text-sky-400" />
-                <span className="px-2 py-0.5 rounded bg-sky-500/35 font-bold text-sky-100">
+                <ArrowRight className="w-3 h-3 text-white/60 shrink-0" />
+                <span className="px-2.5 py-1 rounded-lg bg-white/14 border border-white/20 font-bold text-white">
                   3. Sub-Site{isSubSiteView ? ` (${targetSite?.name})` : ''}
                 </span>
               </>
             )}
-            <ArrowRight className="w-3 h-3 text-indigo-400" />
-            <span className="px-2 py-0.5 rounded bg-indigo-500/30 font-bold text-indigo-100">
+            <ArrowRight className="w-3 h-3 text-white/60 shrink-0" />
+            <span className="px-2.5 py-1 rounded-lg bg-white/14 border border-white/20 font-bold text-white">
               {stepNo.team}. Team
             </span>
-            <ArrowRight className="w-3 h-3 text-amber-400" />
-            <span className="px-2 py-0.5 rounded bg-amber-500/25 font-bold text-amber-100">
+            <ArrowRight className="w-3 h-3 text-white/60 shrink-0" />
+            <span className="px-2.5 py-1 rounded-lg bg-white/14 border border-white/20 font-bold text-white">
               {stepNo.usage}. Usage &amp; Wastage
             </span>
-            <ArrowRight className="w-3 h-3 text-emerald-400" />
-            <span className="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-extrabold">
+            <ArrowRight className="w-3 h-3 text-white/60 shrink-0" />
+            <span className="px-2.5 py-1 rounded-lg bg-white text-slate-900 font-extrabold shadow-xs">
               {stepNo.balance}. Total Balance
             </span>
           </div>
-          <span className="text-[11px] font-mono text-emerald-300">
+          <span className={`relative z-10 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-lg bg-black/25 border border-white/15 ${theme.accentText}`}>
             {hasSubSiteStep ? '6-Step Sub-Site Flow' : '5-Step Direct Branch Flow'}
           </span>
         </div>
 
         {/* =================================================================== */}
-        {/* ORDERED STEP FLOW CARDS (5 STEPS OR 6 STEPS WHEN SUB-SITE ISSUE EXISTS) */}
+        {/* ORDERED STEP FLOW CARDS (FROSTED TOP-ACCENT GLASS CARDS)             */}
         {/* =================================================================== */}
         <div
           className={`grid grid-cols-1 sm:grid-cols-2 ${
@@ -1638,33 +1645,35 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
         >
           {/* STEP 1: MAIN CENTRAL */}
           {grandTotals.hasFocFlow ? (
-            <div className="bg-indigo-50/80 p-3.5 rounded-xl border-2 border-indigo-400/70 shadow-2xs">
-              <div className="flex items-center justify-between text-[11px] font-extrabold text-indigo-950 uppercase">
-                <span>1. Main Central (FOC)</span>
-                <Gift className="w-3.5 h-3.5 text-indigo-700" />
+            <div className="glass-waterfall-band bg-gradient-to-br from-indigo-50/90 via-white to-slate-50/90 p-3.5 rounded-2xl border border-indigo-200/80 border-t-[3px] border-t-indigo-600 shadow-[0_8px_20px_-10px_rgba(79,70,229,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col justify-between">
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-extrabold text-indigo-950 uppercase tracking-wider">1. Main Central (FOC)</span>
+                <span className="w-6 h-6 rounded-lg bg-indigo-100/90 text-indigo-700 flex items-center justify-center shrink-0">
+                  <Gift className="w-3.5 h-3.5" />
+                </span>
               </div>
-              <div className="text-xl font-black font-mono tabular-nums text-indigo-900 mt-1">
+              <div className="relative z-10 text-xl font-black font-mono tabular-nums text-slate-900 mt-1.5">
                 {formatNumber(
                   mode === 'central' && mainStock.totalReceived > grandTotals.stage1InitialCentralFoc
                     ? mainStock.totalReceived
                     : grandTotals.stage1InitialCentralFoc
                 )}{' '}
-                <span className="text-xs font-semibold text-indigo-700">{item.unit}</span>
+                <span className="text-xs font-semibold text-indigo-600">{item.unit}</span>
               </div>
-              <div className="mt-2 pt-1.5 border-t border-indigo-200/80 space-y-0.5 text-[11px] text-indigo-900">
+              <div className="relative z-10 mt-2.5 pt-2 border-t border-indigo-100 space-y-1 text-[11px] text-slate-700">
                 <div className="flex justify-between">
                   <span>Central FOC Rec:</span>
-                  <strong className="font-mono tabular-nums">
+                  <strong className="font-mono tabular-nums text-indigo-900">
                     +{formatNumber(grandTotals.stage1InitialCentralFoc)}
                   </strong>
                 </div>
                 {mode === 'central' && mainStock.companyReceived > 0 && (
-                  <div className="flex justify-between text-slate-700">
+                  <div className="flex justify-between">
                     <span>PO / Manual GRN:</span>
                     <strong className="font-mono tabular-nums">+{formatNumber(mainStock.companyReceived)}</strong>
                   </div>
                 )}
-                <div className="flex justify-between font-bold text-emerald-800">
+                <div className="flex justify-between font-bold text-emerald-700">
                   <span>HQ Balance:</span>
                   <strong className="font-mono tabular-nums">
                     {formatNumber(mode === 'central' ? grandTotals.centralInHand : grandTotals.centralFocPoolRemaining)}{' '}
@@ -1674,16 +1683,18 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               </div>
             </div>
           ) : (
-            <div className="bg-white p-3.5 rounded-xl border border-slate-300 shadow-2xs">
-              <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-800 uppercase">
-                <span>1. Main Central</span>
-                <ShoppingCart className="w-3.5 h-3.5 text-emerald-700" />
+            <div className="glass-waterfall-band bg-gradient-to-br from-teal-50/80 via-white to-slate-50/90 p-3.5 rounded-2xl border border-slate-200/90 border-t-[3px] border-t-teal-600 shadow-[0_8px_20px_-10px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col justify-between">
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-extrabold text-slate-800 uppercase tracking-wider">1. Main Central</span>
+                <span className="w-6 h-6 rounded-lg bg-teal-100/90 text-teal-700 flex items-center justify-center shrink-0">
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                </span>
               </div>
-              <div className="text-xl font-black font-mono tabular-nums text-slate-900 mt-1">
+              <div className="relative z-10 text-xl font-black font-mono tabular-nums text-slate-900 mt-1.5">
                 {formatNumber(grandTotals.totalReceivedAtHq)}{' '}
                 <span className="text-xs font-semibold text-slate-500">{item.unit}</span>
               </div>
-              <div className="mt-2 pt-1.5 border-t border-slate-100 space-y-0.5 text-[11px] text-slate-600">
+              <div className="relative z-10 mt-2.5 pt-2 border-t border-slate-100 space-y-1 text-[11px] text-slate-600">
                 <div className="flex justify-between">
                   <span>PO + Manual:</span>
                   <strong className="font-mono tabular-nums text-slate-900">
@@ -1692,9 +1703,9 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 </div>
                 <div className="flex justify-between">
                   <span>HQ Dispatched:</span>
-                  <strong className="font-mono tabular-nums">-{formatNumber(grandTotals.dispatchedFromHq)}</strong>
+                  <strong className="font-mono tabular-nums text-slate-800">-{formatNumber(grandTotals.dispatchedFromHq)}</strong>
                 </div>
-                <div className="flex justify-between font-bold text-emerald-800">
+                <div className="flex justify-between font-bold text-emerald-700">
                   <span>HQ Balance:</span>
                   <strong className="font-mono tabular-nums">{formatNumber(grandTotals.centralInHand)}</strong>
                 </div>
@@ -1703,18 +1714,20 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           )}
 
           {/* STEP 2: REGIONAL BRANCHES (OR SITE RECEIPT WHEN DIRECT) */}
-          <div className="bg-blue-50/70 p-3.5 rounded-xl border border-blue-300 shadow-2xs">
-            <div className="flex items-center justify-between text-[11px] font-extrabold text-blue-950 uppercase">
-              <span>
+          <div className="glass-waterfall-band bg-gradient-to-br from-blue-50/85 via-white to-slate-50/90 p-3.5 rounded-2xl border border-blue-200/80 border-t-[3px] border-t-blue-600 shadow-[0_8px_20px_-10px_rgba(37,99,235,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col justify-between">
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-extrabold text-blue-950 uppercase tracking-wider">
                 {hasSubSiteStep
                   ? isSubSiteView
                     ? '2. Regional Parent'
                     : '2. Regional'
                   : '2. Regional / Site'}
               </span>
-              <Building2 className="w-3.5 h-3.5 text-blue-700" />
+              <span className="w-6 h-6 rounded-lg bg-blue-100/90 text-blue-700 flex items-center justify-center shrink-0">
+                <Building2 className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl font-black font-mono tabular-nums text-blue-900 mt-1">
+            <div className="relative z-10 text-xl font-black font-mono tabular-nums text-slate-900 mt-1.5">
               {formatNumber(
                 mode === 'central'
                   ? grandTotals.hqToRegionalIssued
@@ -1722,24 +1735,24 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                   ? parentSiteStock?.received || 0
                   : grandTotals.siteSpecificStock?.received || 0
               )}{' '}
-              <span className="text-xs font-semibold text-blue-700">{item.unit}</span>
+              <span className="text-xs font-semibold text-blue-600">{item.unit}</span>
             </div>
-            <div className="mt-2 pt-1.5 border-t border-blue-200/70 space-y-0.5 text-[11px] text-blue-950">
+            <div className="relative z-10 mt-2.5 pt-2 border-t border-blue-100 space-y-1 text-[11px] text-slate-700">
               {mode === 'central' ? (
                 <>
                   <div className="flex justify-between">
                     <span>Regional Hubs:</span>
-                    <strong className="font-mono tabular-nums">{grandTotals.regionalSitesCount}</strong>
+                    <strong className="font-mono tabular-nums text-slate-900">{grandTotals.regionalSitesCount}</strong>
                   </div>
                   {hasSubSiteStep && grandTotals.regionalToSubSiteIssued > 0 && (
-                    <div className="flex justify-between text-sky-800 font-semibold">
+                    <div className="flex justify-between text-sky-700 font-semibold">
                       <span>Sent → Sub-Sites:</span>
                       <strong className="font-mono tabular-nums">
                         -{formatNumber(grandTotals.regionalToSubSiteIssued)}
                       </strong>
                     </div>
                   )}
-                  <div className="flex justify-between font-bold">
+                  <div className="flex justify-between font-bold text-blue-900">
                     <span>Regional Yard Bal:</span>
                     <strong className="font-mono tabular-nums">
                       {formatNumber(grandTotals.regionalSitesYardInHand)} {item.unit}
@@ -1750,11 +1763,11 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 <>
                   <div className="flex justify-between">
                     <span>Branch:</span>
-                    <strong className="truncate max-w-[110px]" title={parentRegionalSite?.name}>
+                    <strong className="truncate max-w-[110px] text-slate-900" title={parentRegionalSite?.name}>
                       {parentRegionalSite?.name || 'Parent'}
                     </strong>
                   </div>
-                  <div className="flex justify-between font-bold">
+                  <div className="flex justify-between font-bold text-blue-900">
                     <span>Parent Yard Bal:</span>
                     <strong className="font-mono tabular-nums">
                       {formatNumber(parentSiteStock?.availableBalance || 0)} {item.unit}
@@ -1764,7 +1777,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               ) : (
                 <>
                   {grandTotals.effectiveSiteFocIssued > 0 && (
-                    <div className="flex justify-between text-indigo-800 font-semibold">
+                    <div className="flex justify-between text-indigo-700 font-semibold">
                       <span>Central FOC:</span>
                       <strong className="font-mono tabular-nums">+{formatNumber(grandTotals.effectiveSiteFocIssued)}</strong>
                     </div>
@@ -1772,10 +1785,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                   {grandTotals.effectiveSiteNormalIssued > 0 && (
                     <div className="flex justify-between">
                       <span>Normal HQ:</span>
-                      <strong className="font-mono tabular-nums">+{formatNumber(grandTotals.effectiveSiteNormalIssued)}</strong>
+                      <strong className="font-mono tabular-nums text-slate-900">+{formatNumber(grandTotals.effectiveSiteNormalIssued)}</strong>
                     </div>
                   )}
-                  <div className="flex justify-between font-bold">
+                  <div className="flex justify-between font-bold text-blue-900">
                     <span>Yard Balance:</span>
                     <strong className="font-mono tabular-nums">
                       {formatNumber(grandTotals.siteSpecificStock?.availableBalance || 0)} {item.unit}
@@ -1788,12 +1801,14 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
 
           {/* STEP 3 (ONLY WHEN GOODS WERE ISSUED TO SUB-SITES): SUB-SITE */}
           {hasSubSiteStep && (
-            <div className="bg-sky-50/80 p-3.5 rounded-xl border-2 border-sky-400/80 shadow-2xs">
-              <div className="flex items-center justify-between text-[11px] font-extrabold text-sky-950 uppercase">
-                <span>3. Sub-Site</span>
-                <GitBranch className="w-3.5 h-3.5 text-sky-700" />
+            <div className="glass-waterfall-band bg-gradient-to-br from-sky-50/85 via-white to-cyan-50/70 p-3.5 rounded-2xl border border-sky-200/80 border-t-[3px] border-t-sky-500 shadow-[0_8px_20px_-10px_rgba(14,165,233,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col justify-between">
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-extrabold text-sky-950 uppercase tracking-wider">3. Sub-Site</span>
+                <span className="w-6 h-6 rounded-lg bg-sky-100/90 text-sky-700 flex items-center justify-center shrink-0">
+                  <GitBranch className="w-3.5 h-3.5" />
+                </span>
               </div>
-              <div className="text-xl font-black font-mono tabular-nums text-sky-900 mt-1">
+              <div className="relative z-10 text-xl font-black font-mono tabular-nums text-slate-900 mt-1.5">
                 {formatNumber(
                   mode === 'central'
                     ? grandTotals.regionalToSubSiteIssued > 0
@@ -1803,26 +1818,26 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                     ? grandTotals.siteSpecificStock?.received || 0
                     : targetSiteBreakdownRow?.issuedToSubSites || 0
                 )}{' '}
-                <span className="text-xs font-semibold text-sky-700">{item.unit}</span>
+                <span className="text-xs font-semibold text-sky-600">{item.unit}</span>
               </div>
-              <div className="mt-2 pt-1.5 border-t border-sky-200/80 space-y-0.5 text-[11px] text-sky-950">
+              <div className="relative z-10 mt-2.5 pt-2 border-t border-sky-100 space-y-1 text-[11px] text-slate-700">
                 {mode === 'central' ? (
                   <>
                     <div className="flex justify-between">
                       <span>From Regional:</span>
-                      <strong className="font-mono tabular-nums">
+                      <strong className="font-mono tabular-nums text-sky-800">
                         +{formatNumber(grandTotals.subSiteFromParentReceived)}
                       </strong>
                     </div>
                     {grandTotals.hqToSubSiteDirectIssued > 0 && (
-                      <div className="flex justify-between text-indigo-800">
+                      <div className="flex justify-between text-indigo-700">
                         <span>Direct HQ / FOC:</span>
                         <strong className="font-mono tabular-nums">
                           +{formatNumber(grandTotals.hqToSubSiteDirectIssued)}
                         </strong>
                       </div>
                     )}
-                    <div className="flex justify-between font-bold">
+                    <div className="flex justify-between font-bold text-sky-950">
                       <span>Sub-Site Bal ({grandTotals.subSitesCount}):</span>
                       <strong className="font-mono tabular-nums">
                         {formatNumber(grandTotals.subSitesYardInHand)} {item.unit}
@@ -1833,19 +1848,19 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                   <>
                     <div className="flex justify-between">
                       <span>From Parent:</span>
-                      <strong className="font-mono tabular-nums">
+                      <strong className="font-mono tabular-nums text-sky-800">
                         +{formatNumber(grandTotals.receivedFromParentQty)}
                       </strong>
                     </div>
                     {grandTotals.receivedFromHqDirectQty > 0 && (
-                      <div className="flex justify-between text-indigo-800">
+                      <div className="flex justify-between text-indigo-700">
                         <span>Direct HQ / FOC:</span>
                         <strong className="font-mono tabular-nums">
                           +{formatNumber(grandTotals.receivedFromHqDirectQty)}
                         </strong>
                       </div>
                     )}
-                    <div className="flex justify-between font-bold">
+                    <div className="flex justify-between font-bold text-sky-950">
                       <span>Sub-Site Bal:</span>
                       <strong className="font-mono tabular-nums">
                         {formatNumber(grandTotals.siteSpecificStock?.availableBalance || 0)} {item.unit}
@@ -1856,17 +1871,17 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                   <>
                     <div className="flex justify-between">
                       <span>Issued → Sub-Sites:</span>
-                      <strong className="font-mono tabular-nums">
+                      <strong className="font-mono tabular-nums text-slate-900">
                         {formatNumber(targetSiteBreakdownRow?.issuedToSubSites || 0)}
                       </strong>
                     </div>
-                    <div className="flex justify-between text-teal-800">
+                    <div className="flex justify-between text-teal-700">
                       <span>BRM Returned:</span>
                       <strong className="font-mono tabular-nums">
                         +{formatNumber(targetSiteBreakdownRow?.returnedFromSubSitesGood || 0)}
                       </strong>
                     </div>
-                    <div className="flex justify-between font-bold">
+                    <div className="flex justify-between font-bold text-sky-950">
                       <span>Sub-Site Bal ({childSubSiteRows.length}):</span>
                       <strong className="font-mono tabular-nums">
                         {formatNumber(grandTotals.subSitesClusterYardInHand)} {item.unit}
@@ -1879,25 +1894,27 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           )}
 
           {/* STEP 3/4: TEAM ISSUE */}
-          <div className="bg-indigo-50/60 p-3.5 rounded-xl border border-indigo-300 shadow-2xs">
-            <div className="flex items-center justify-between text-[11px] font-extrabold text-indigo-950 uppercase">
-              <span>{stepNo.team}. Team</span>
-              <Users className="w-3.5 h-3.5 text-indigo-700" />
+          <div className="glass-waterfall-band bg-gradient-to-br from-indigo-50/85 via-white to-violet-50/60 p-3.5 rounded-2xl border border-indigo-200/80 border-t-[3px] border-t-indigo-600 shadow-[0_8px_20px_-10px_rgba(79,70,229,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col justify-between">
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-extrabold text-indigo-950 uppercase tracking-wider">{stepNo.team}. Team</span>
+              <span className="w-6 h-6 rounded-lg bg-indigo-100/90 text-indigo-700 flex items-center justify-center shrink-0">
+                <Users className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl font-black font-mono tabular-nums text-indigo-900 mt-1">
+            <div className="relative z-10 text-xl font-black font-mono tabular-nums text-slate-900 mt-1.5">
               {formatNumber(grandTotals.stage3TeamIssued)}{' '}
-              <span className="text-xs font-semibold text-indigo-700">{item.unit}</span>
+              <span className="text-xs font-semibold text-indigo-600">{item.unit}</span>
             </div>
-            <div className="mt-2 pt-1.5 border-t border-indigo-200/70 space-y-0.5 text-[11px] text-indigo-950">
+            <div className="relative z-10 mt-2.5 pt-2 border-t border-indigo-100 space-y-1 text-[11px] text-slate-700">
               <div className="flex justify-between text-emerald-700">
                 <span>Returned Good:</span>
                 <strong className="font-mono tabular-nums">+{formatNumber(grandTotals.stage3TeamReturnedGood)}</strong>
               </div>
               <div className="flex justify-between">
                 <span>Net Allocated:</span>
-                <strong className="font-mono tabular-nums">{formatNumber(grandTotals.stage3NetTeamIssued)}</strong>
+                <strong className="font-mono tabular-nums text-slate-900">{formatNumber(grandTotals.stage3NetTeamIssued)}</strong>
               </div>
-              <div className="flex justify-between font-bold">
+              <div className="flex justify-between font-bold text-indigo-950">
                 <span>Teams In-Hand:</span>
                 <strong className="font-mono tabular-nums">
                   {formatNumber(grandTotals.allTeamsInHand)} {item.unit}
@@ -1907,16 +1924,18 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           </div>
 
           {/* STEP 4/5: USAGE & WASTAGE */}
-          <div className="bg-amber-50/70 p-3.5 rounded-xl border border-amber-300 shadow-2xs">
-            <div className="flex items-center justify-between text-[11px] font-extrabold text-amber-950 uppercase">
-              <span>{stepNo.usage}. Usage &amp; Waste</span>
-              <Hammer className="w-3.5 h-3.5 text-amber-700" />
+          <div className="glass-waterfall-band bg-gradient-to-br from-amber-50/75 via-white to-orange-50/55 p-3.5 rounded-2xl border border-amber-200/80 border-t-[3px] border-t-amber-500 shadow-[0_8px_20px_-10px_rgba(217,119,6,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col justify-between">
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-extrabold text-amber-950 uppercase tracking-wider">{stepNo.usage}. Usage &amp; Waste</span>
+              <span className="w-6 h-6 rounded-lg bg-amber-100/90 text-amber-700 flex items-center justify-center shrink-0">
+                <Hammer className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl font-black font-mono tabular-nums text-slate-900 mt-1">
+            <div className="relative z-10 text-xl font-black font-mono tabular-nums text-slate-900 mt-1.5">
               {formatNumber(grandTotals.stage4TotalConsumed)}{' '}
-              <span className="text-xs font-semibold text-slate-600">{item.unit}</span>
+              <span className="text-xs font-semibold text-amber-700">{item.unit}</span>
             </div>
-            <div className="mt-2 pt-1.5 border-t border-amber-200/80 space-y-0.5 text-[11px]">
+            <div className="relative z-10 mt-2.5 pt-2 border-t border-amber-100 space-y-1 text-[11px]">
               <div className="flex justify-between text-teal-800 font-semibold">
                 <span>Used (Installed):</span>
                 <strong className="font-mono tabular-nums">{formatNumber(grandTotals.stage4Used)}</strong>
@@ -1937,40 +1956,42 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           </div>
 
           {/* STEP 5/6: TOTAL BALANCE */}
-          <div className="bg-emerald-50/90 p-3.5 rounded-xl border-2 border-emerald-500/60 shadow-2xs">
-            <div className="flex items-center justify-between text-[11px] font-extrabold text-emerald-950 uppercase">
-              <span>{stepNo.balance}. Total Balance</span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+          <div className="glass-waterfall-band bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/75 p-3.5 rounded-2xl border border-emerald-300/80 border-t-[3px] border-t-emerald-600 shadow-[0_8px_20px_-10px_rgba(5,150,105,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col justify-between">
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-extrabold text-emerald-950 uppercase tracking-wider">{stepNo.balance}. Total Balance</span>
+              <span className="w-6 h-6 rounded-lg bg-emerald-100/90 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </span>
             </div>
-            <div className="text-xl font-black font-mono tabular-nums text-emerald-800 mt-1">
+            <div className="relative z-10 text-xl font-black font-mono tabular-nums text-emerald-800 mt-1.5">
               {formatNumber(
                 mode === 'central'
                   ? grandTotals.totalSystemRemainingAllTiers
                   : grandTotals.siteSpecificStock?.availableBalance ?? 0
               )}{' '}
-              <span className="text-xs font-semibold text-emerald-700">{item.unit}</span>
+              <span className="text-xs font-semibold text-emerald-600">{item.unit}</span>
             </div>
-            <div className="mt-2 pt-1.5 border-t border-emerald-200 space-y-0.5 text-[11px] text-emerald-950">
+            <div className="relative z-10 mt-2.5 pt-2 border-t border-emerald-100 space-y-1 text-[11px] text-slate-700">
               {mode === 'central' ? (
                 <>
                   <div className="flex justify-between">
                     <span>HQ + Regional:</span>
-                    <strong className="font-mono tabular-nums">
+                    <strong className="font-mono tabular-nums text-slate-900">
                       {formatNumber(grandTotals.centralInHand + grandTotals.regionalSitesYardInHand)}
                     </strong>
                   </div>
                   {hasSubSiteStep && (
-                    <div className="flex justify-between text-sky-900">
+                    <div className="flex justify-between text-sky-800">
                       <span>Sub-Sites Yard:</span>
                       <strong className="font-mono tabular-nums">{formatNumber(grandTotals.subSitesYardInHand)}</strong>
                     </div>
                   )}
-                  <div className="flex justify-between">
+                  <div className="flex justify-between font-bold text-emerald-900">
                     <span>Teams In-Hand:</span>
                     <strong className="font-mono tabular-nums">{formatNumber(grandTotals.allTeamsInHand)}</strong>
                   </div>
                   {grandTotals.hasFocFlow && (
-                    <div className="flex justify-between font-bold text-indigo-900 pt-0.5 border-t border-emerald-200/70">
+                    <div className="flex justify-between font-bold text-indigo-900 pt-1 border-t border-emerald-100">
                       <span>Client FOC Ret:</span>
                       <strong className="font-mono tabular-nums">
                         {formatNumber(grandTotals.stage5TotalProjectReturnableToClient)}
@@ -1980,14 +2001,14 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 </>
               ) : (
                 <>
-                  <div className="flex justify-between font-bold">
+                  <div className="flex justify-between font-bold text-emerald-900">
                     <span>{isSubSiteView ? 'Sub-Site Yard:' : 'Regional Yard:'}</span>
                     <strong className="font-mono tabular-nums">
                       {formatNumber(grandTotals.siteSpecificStock?.availableBalance || 0)}
                     </strong>
                   </div>
                   {hasSubSiteStep && !isSubSiteView && (
-                    <div className="flex justify-between text-sky-900">
+                    <div className="flex justify-between text-sky-800">
                       <span>Sub-Sites Yards:</span>
                       <strong className="font-mono tabular-nums">{formatNumber(grandTotals.subSitesClusterYardInHand)}</strong>
                     </div>
@@ -2001,7 +2022,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                     </div>
                   )}
                   {grandTotals.hasFocFlow && (
-                    <div className="flex justify-between font-bold text-indigo-900 pt-0.5 border-t border-emerald-200/70">
+                    <div className="flex justify-between font-bold text-indigo-900 pt-1 border-t border-emerald-100">
                       <span>FOC Returnable:</span>
                       <strong className="font-mono tabular-nums">
                         {formatNumber(grandTotals.stage5SiteFocReturnableBalance)}
@@ -2014,16 +2035,16 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           </div>
         </div>
 
-        {/* Filter Tabs (Strictly Numbered in Flow Order) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+        {/* Segmented Frosted Glass Filter Track */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-100/85 border border-slate-200/80 p-1.5 rounded-2xl">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveSubView('overview')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                 effectiveSubView === 'overview'
-                  ? 'bg-slate-900 text-white shadow-2xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
               }`}
             >
               All {stepNo.totalSteps} Steps View
@@ -2032,10 +2053,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               <button
                 type="button"
                 onClick={() => setActiveSubView('central-foc')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                   effectiveSubView === 'central-foc'
-                    ? 'bg-indigo-700 text-white shadow-2xs'
-                    : 'bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100'
+                    ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                    : 'bg-white/80 text-indigo-800 border-indigo-200/80 hover:bg-indigo-50/70'
                 }`}
               >
                 1a. FOC Central Receipt ({initialCentralFocReceipts.length})
@@ -2044,10 +2065,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             <button
               type="button"
               onClick={() => setActiveSubView('inbound')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                 effectiveSubView === 'inbound'
-                  ? 'bg-emerald-700 text-white shadow-2xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
               }`}
             >
               {mode === 'central' && !focProjectId
@@ -2060,10 +2081,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               <button
                 type="button"
                 onClick={() => setActiveSubView('sites')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                   effectiveSubView === 'sites'
-                    ? 'bg-blue-700 text-white shadow-2xs'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                    ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                    : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 2. Regional Branches ({regionalBranchRows.length})
@@ -2073,10 +2094,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               <button
                 type="button"
                 onClick={() => setActiveSubView('subsites')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                   effectiveSubView === 'subsites'
-                    ? 'bg-sky-700 text-white shadow-2xs'
-                    : 'bg-sky-50 text-sky-900 border border-sky-200 hover:bg-sky-100'
+                    ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                    : 'bg-white/80 text-sky-900 border-sky-200/80 hover:bg-sky-50/70'
                 }`}
               >
                 3. Sub-Site Distribution ({displayedSubSiteRows.length})
@@ -2085,10 +2106,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             <button
               type="button"
               onClick={() => setActiveSubView('teams')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                 effectiveSubView === 'teams'
-                  ? 'bg-blue-700 text-white shadow-2xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
               }`}
             >
               {stepNo.team}. Team Issue ({teamBreakdown.length})
@@ -2096,10 +2117,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             <button
               type="button"
               onClick={() => setActiveSubView('projects')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                 effectiveSubView === 'projects'
-                  ? 'bg-teal-700 text-white shadow-2xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                  : 'bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white hover:text-slate-900'
               }`}
             >
               {stepNo.usage}. Usage &amp; Wastage ({projectUsageLogs.length})
@@ -2107,40 +2128,42 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             <button
               type="button"
               onClick={() => setActiveSubView('reconciliation')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`no-glass-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                 effectiveSubView === 'reconciliation'
-                  ? 'bg-emerald-800 text-white shadow-2xs'
-                  : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                  ? `${theme.waterfallHeaderRow} text-white border-white/25 shadow-sm`
+                  : 'bg-white/80 text-emerald-900 border-emerald-200/80 hover:bg-emerald-50/70'
               }`}
             >
               {stepNo.balance}. Total Balance &amp; BRM
             </button>
           </div>
 
-          <span className="text-[11px] font-semibold text-slate-500">
-            Print or export the matching {stepNo.totalSteps}-Step A4 Final Report above.
+          <span className="text-[11px] font-semibold text-slate-500 px-2">
+            Print or export matching {stepNo.totalSteps}-Step A4 Report
           </span>
         </div>
 
         {/* STEP 1A TABLE: INITIAL FOC RECEIPT AT CENTRAL STOCK */}
         {grandTotals.hasFocFlow &&
           (effectiveSubView === 'overview' || effectiveSubView === 'central-foc') && (
-            <div className="bg-white rounded-xl border-2 border-indigo-300 shadow-2xs overflow-hidden">
-              <div className="px-4 py-2.5 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-white/95 rounded-2xl border border-indigo-200/85 shadow-[0_8px_22px_-12px_rgba(79,70,229,0.16)] overflow-hidden">
+              <div className="px-4 py-3 bg-gradient-to-r from-indigo-50/90 via-white to-slate-50 border-b border-indigo-200/75 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Gift className="w-4 h-4 text-indigo-300" />
-                  <h4 className="text-xs font-extrabold uppercase tracking-wider">
+                  <span className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                    <Gift className="w-3.5 h-3.5" />
+                  </span>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-indigo-950">
                     1a. FOC Central Stock Receipt (Client FOC Received at Main Central Warehouse)
                   </h4>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums">
-                  <span className="text-indigo-200">
+                  <span className="text-indigo-800">
                     Initial Central FOC:{' '}
-                    <strong className="text-white">
+                    <strong className="text-indigo-950">
                       {formatNumber(grandTotals.stage1InitialCentralFoc)} {item.unit}
                     </strong>
                   </span>
-                  <span className="text-emerald-300">
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100/80 text-emerald-900 border border-emerald-200">
                     Central FOC Rem:{' '}
                     <strong>
                       {formatNumber(grandTotals.centralFocPoolRemaining)} {item.unit}
@@ -2210,10 +2233,12 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
 
         {/* STEP 1B (CENTRAL INBOUND) OR STEP 2/3 (SITE INBOUND TRANSFERS) */}
         {(effectiveSubView === 'overview' || effectiveSubView === 'inbound') && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white/95 rounded-2xl border border-slate-200/85 shadow-[0_8px_22px_-12px_rgba(15,23,42,0.12)] overflow-hidden">
+            <div className="px-4 py-3 bg-gradient-to-r from-teal-50/75 via-white to-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-emerald-700" />
+                <span className="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                  <Truck className="w-3.5 h-3.5" />
+                </span>
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
                   {mode === 'central' && !focProjectId
                     ? '1b. Main Central Inbound Sources (POs, Manual GRN, Client FOC & HQ Branch Returns)'
@@ -2376,10 +2401,12 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
 
         {/* STEP 2 TABLE (CENTRAL MODE): REGIONAL SITE BRANCHES DISTRIBUTION */}
         {mode === 'central' && !focProjectId && (effectiveSubView === 'overview' || effectiveSubView === 'sites') && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="px-4 py-2.5 bg-blue-50/80 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white/95 rounded-2xl border border-blue-200/85 shadow-[0_8px_22px_-12px_rgba(37,99,235,0.12)] overflow-hidden">
+            <div className="px-4 py-3 bg-gradient-to-r from-blue-50/85 via-white to-slate-50 border-b border-blue-200/80 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-blue-700" />
+                <span className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                  <Building2 className="w-3.5 h-3.5" />
+                </span>
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-950">
                   2. Regional Site Branches — Distribution from Main Central ({regionalBranchRows.length} Hub(s))
                 </h4>
@@ -2506,15 +2533,17 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           !focProjectId &&
           (mode === 'central' || !isSubSiteView) &&
           (effectiveSubView === 'overview' || effectiveSubView === 'subsites') && (
-            <div className="bg-white rounded-xl border-2 border-sky-300 shadow-2xs overflow-hidden">
-              <div className="px-4 py-2.5 bg-sky-900 text-white flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-white/95 rounded-2xl border border-sky-200/85 shadow-[0_8px_22px_-12px_rgba(14,165,233,0.14)] overflow-hidden">
+              <div className="px-4 py-3 bg-gradient-to-r from-sky-50/90 via-white to-cyan-50/60 border-b border-sky-200/80 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <GitBranch className="w-4 h-4 text-sky-300" />
-                  <h4 className="text-xs font-extrabold uppercase tracking-wider">
+                  <span className="w-7 h-7 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <GitBranch className="w-3.5 h-3.5" />
+                  </span>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-sky-950">
                     3. Sub-Site Distribution — Issued from Regional Branches to Sub-Sites ({displayedSubSiteRows.length})
                   </h4>
                 </div>
-                <span className="text-xs font-mono tabular-nums font-bold text-sky-200">
+                <span className="text-xs font-mono tabular-nums font-bold text-sky-900">
                   Regional → Sub-Site: {formatNumber(mode === 'central' ? grandTotals.regionalToSubSiteIssued : targetSiteBreakdownRow?.issuedToSubSites || 0)} {item.unit} | Sub-Site Yards:{' '}
                   {formatNumber(mode === 'central' ? grandTotals.subSitesYardInHand : grandTotals.subSitesClusterYardInHand)} {item.unit}
                 </span>
@@ -2659,11 +2688,13 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
 
         {/* STEP 3 OR 4: FIELD TEAMS ISSUE */}
         {(effectiveSubView === 'overview' || effectiveSubView === 'teams') && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="px-4 py-2.5 bg-blue-50/80 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white/95 rounded-2xl border border-indigo-200/85 shadow-[0_8px_22px_-12px_rgba(79,70,229,0.12)] overflow-hidden">
+            <div className="px-4 py-3 bg-gradient-to-r from-indigo-50/85 via-white to-slate-50 border-b border-indigo-200/80 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-blue-700" />
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-950">
+                <span className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                  <Users className="w-3.5 h-3.5" />
+                </span>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-indigo-950">
                   {stepNo.team}. Team Issue — Field Teams Allocation, Returns &amp; Team In-Hand Balance
                 </h4>
               </div>
@@ -2739,11 +2770,13 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
 
         {/* STEP 4 OR 5: USAGE & WASTAGE */}
         {(effectiveSubView === 'overview' || effectiveSubView === 'projects') && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="px-4 py-2.5 bg-teal-50/80 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white/95 rounded-2xl border border-amber-200/85 shadow-[0_8px_22px_-12px_rgba(217,119,6,0.12)] overflow-hidden">
+            <div className="px-4 py-3 bg-gradient-to-r from-amber-50/75 via-white to-orange-50/45 border-b border-amber-200/80 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Hammer className="w-4 h-4 text-teal-700" />
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-950">
+                <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Hammer className="w-3.5 h-3.5" />
+                </span>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-950">
                   {stepNo.usage}. Usage &amp; Wastage — Sub-Project Usage Flow &amp; Field Scrap Logs
                 </h4>
               </div>
@@ -2764,10 +2797,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                     <button
                       type="button"
                       onClick={() => setSelectedSubProjectFilter('all')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                      className={`no-glass-btn whitespace-nowrap px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
                         selectedSubProjectFilter === 'all'
-                          ? 'bg-indigo-600 text-white border-indigo-700'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50'
+                          ? `${theme.waterfallHeaderRow} text-white border-transparent shadow-xs`
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       All ({subProjectFlowSections.length})
@@ -2781,10 +2814,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                             prev === spf.subProject.id ? 'all' : spf.subProject.id
                           )
                         }
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border cursor-pointer ${
+                        className={`no-glass-btn whitespace-nowrap px-2.5 py-1 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer ${
                           selectedSubProjectFilter === spf.subProject.id
-                            ? 'bg-teal-700 text-white border-teal-800'
-                            : 'bg-white text-teal-900 border-teal-300 hover:bg-teal-50'
+                            ? `${theme.primaryCtaBg} text-white border-transparent shadow-xs`
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-teal-50/70 hover:text-teal-900'
                         }`}
                       >
                         ↳ {spf.subProject.projectId} ({formatNumber(spf.spTotalConsumed)})
@@ -2915,15 +2948,17 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
         {(effectiveSubView === 'overview' || effectiveSubView === 'reconciliation') && (
           <div className="space-y-4">
             {branchReturnRecords.length > 0 && (
-              <div className="bg-white rounded-xl border border-teal-300 shadow-2xs overflow-hidden">
-                <div className="px-4 py-2.5 bg-teal-900 text-white flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white/95 rounded-2xl border border-teal-200/85 shadow-[0_8px_22px_-12px_rgba(13,148,136,0.14)] overflow-hidden">
+                <div className="px-4 py-3 bg-gradient-to-r from-teal-50/85 via-white to-emerald-50/50 border-b border-teal-200/80 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <RotateCcw className="w-4 h-4 text-teal-300" />
-                    <h4 className="text-xs font-extrabold uppercase tracking-wider">
+                    <span className="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </span>
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-950">
                       Upstream Branch Return Notes (BRM — Sub-Site → Regional &amp; Regional → Main Central)
                     </h4>
                   </div>
-                  <span className="text-xs font-mono tabular-nums text-teal-200 font-bold">
+                  <span className="text-xs font-mono tabular-nums text-teal-900 font-bold">
                     {branchReturnRecords.length} BRM Voucher(s)
                   </span>
                 </div>
@@ -2975,16 +3010,16 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               </div>
             )}
 
-            {/* Final Reconciliation Statement Table (Matched 5-Step or 6-Step Columns) */}
-            <div className="bg-emerald-50/50 rounded-xl border-2 border-emerald-500/50 shadow-2xs overflow-hidden">
-              <div className="px-4 py-2.5 bg-emerald-900 text-white flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+            {/* Final Reconciliation Statement Table (Theme-Matched Footer Anchor) */}
+            <div className="bg-white/95 rounded-2xl border border-emerald-200/85 shadow-[0_10px_26px_-12px_rgba(15,23,42,0.16)] overflow-hidden">
+              <div className={`glass-waterfall-band ${theme.waterfallHeaderRow} px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2`}>
+                <div className="relative z-10 flex items-center gap-2">
+                  <CheckCircle2 className={`w-4 h-4 ${theme.accentText} shrink-0`} />
                   <h4 className="text-xs font-extrabold uppercase tracking-wider">
                     {stepNo.balance}. Total Balance &amp; {stepNo.totalSteps}-Step Reconciliation Statement
                   </h4>
                 </div>
-                <span className="text-xs font-mono tabular-nums font-bold text-emerald-200">
+                <span className="relative z-10 text-xs font-mono tabular-nums font-bold px-2.5 py-0.5 rounded-lg bg-black/25 border border-white/15 text-white">
                   {mode === 'central'
                     ? `Total Custody Balance: ${formatNumber(grandTotals.totalSystemRemainingAllTiers)} ${item.unit}${
                         grandTotals.hasFocFlow

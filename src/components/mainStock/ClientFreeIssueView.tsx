@@ -1889,14 +1889,14 @@ export const ClientFreeIssueView: React.FC = () => {
                                                       prev === rowTraceKey ? null : rowTraceKey
                                                     )
                                                   }
-                                                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                                                  className={`no-glass-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
                                                     isExpanded
-                                                      ? 'bg-emerald-700 text-white border-emerald-800'
-                                                      : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
+                                                      ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-teal-500/30'
+                                                      : 'bg-slate-800 hover:bg-slate-900 text-white border-slate-800'
                                                   }`}
                                                   title="Expand complete step-by-step Item Flow (Central → Site → Team → Sub-Projects → Balance)"
                                                 >
-                                                  <Layers className="w-3.5 h-3.5" />
+                                                  <Layers className="w-3.5 h-3.5 shrink-0" />
                                                   <span>{isExpanded ? 'Hide Flow' : 'Item Flow'}</span>
                                                 </button>
                                                 <button
@@ -1907,10 +1907,10 @@ export const ClientFreeIssueView: React.FC = () => {
                                                       itemId: it.itemId,
                                                     })
                                                   }
-                                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition-all cursor-pointer"
+                                                  className="no-glass-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                                                   title="Open & Print Official A4 Report for this Individual Item"
                                                 >
-                                                  <Printer className="w-3.5 h-3.5" />
+                                                  <Printer className="w-3.5 h-3.5 shrink-0" />
                                                   <span>Item Report</span>
                                                 </button>
                                               </div>
@@ -3683,13 +3683,13 @@ export const ClientFreeIssueView: React.FC = () => {
                                       prev === catalogItem.id ? null : catalogItem.id
                                     )
                                   }
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border cursor-pointer transition-colors ${
+                                  className={`no-glass-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10.5px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
                                     isTraceOpen
-                                      ? 'bg-emerald-700 text-white border-emerald-800'
-                                      : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
+                                      ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-teal-500/30'
+                                      : 'bg-slate-800 hover:bg-slate-900 text-white border-slate-800'
                                   }`}
                                 >
-                                  <Layers className="w-3 h-3" />
+                                  <Layers className="w-3 h-3 shrink-0" />
                                   <span>{isTraceOpen ? 'Hide Trace' : 'Summary'}</span>
                                 </button>
                               </td>

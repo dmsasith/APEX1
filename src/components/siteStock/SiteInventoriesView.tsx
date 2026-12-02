@@ -1911,16 +1911,16 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                 onClick={() =>
                                   setExpandedSiteTraceItemId((prev) => (prev === item.id ? null : item.id))
                                 }
-                                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 ${
+                                className={`no-glass-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
                                   isExpanded
-                                    ? 'bg-emerald-700 text-white border-emerald-800'
+                                    ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-teal-500/30'
                                     : hasCentralFoc
-                                    ? 'bg-indigo-700 hover:bg-indigo-600 text-white border-indigo-800'
-                                    : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
+                                    ? 'bg-indigo-700 hover:bg-indigo-800 text-white border-indigo-800'
+                                    : 'bg-slate-800 hover:bg-slate-900 text-white border-slate-800'
                                 }`}
                               >
                                 <Layers className="w-3.5 h-3.5 shrink-0" />
-                                <span>{isExpanded ? 'Hide' : 'Flow Summary'}</span>
+                                <span>{isExpanded ? 'Hide Trace' : 'Flow Summary'}</span>
                               </button>
                             </td>
                           </tr>
@@ -2097,7 +2097,11 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                 onClick={() =>
                                   setExpandedFocTabTraceItemId((prev) => (prev === itm.id ? null : itm.id))
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-700 hover:bg-indigo-600 text-white shadow-2xs cursor-pointer"
+                                className={`no-glass-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
+                                  isExpanded
+                                    ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-indigo-500/30'
+                                    : 'bg-indigo-700 hover:bg-indigo-800 text-white border-indigo-800'
+                                }`}
                               >
                                 <Printer className="w-3.5 h-3.5 shrink-0" />
                                 <span>{isExpanded ? 'Hide Report' : 'Report & Print'}</span>
