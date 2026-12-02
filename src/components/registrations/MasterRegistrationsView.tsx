@@ -556,6 +556,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const [userRole, setUserRole] = useState<UserRole>('Branch Admin');
   const [password, setPassword] = useState('pass123');
   const [showPassword, setShowPassword] = useState(false);
+  const [showEditUserPassword, setShowEditUserPassword] = useState(false);
 
   const toggleCreateUserSite = (targetSiteId: string) => {
     setUserSelectedSiteIds((prev) =>
@@ -6346,7 +6347,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       type="text"
                       value={editingUser.fullName}
                       onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })}
-                      className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all shadow-2xs"
                       required
                     />
                   </div>
@@ -6359,7 +6360,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       onChange={(e) =>
                         setEditingUser({ ...editingUser, username: e.target.value.toLowerCase().replace(/\s+/g, '') })
                       }
-                      className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all shadow-2xs"
                       required
                     />
                   </div>
@@ -6375,7 +6376,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       placeholder="e.g. staff@company.com (optional)"
                       value={editingUser.email ?? ''}
                       onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
-                      className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all shadow-2xs"
                     />
                   </div>
 
@@ -6383,13 +6384,23 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       New Password <span className="text-slate-400 font-normal">(Blank = keep current)</span>
                     </label>
-                    <input
-                      type="password"
-                      placeholder="Leave blank to keep unchanged"
-                      value={editingUser.password}
-                      onChange={(e) => setEditingUser({ ...editingUser, password: e.target.value })}
-                      className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showEditUserPassword ? 'text' : 'password'}
+                        placeholder="Leave blank to keep unchanged"
+                        value={editingUser.password}
+                        onChange={(e) => setEditingUser({ ...editingUser, password: e.target.value })}
+                        className="w-full px-3.5 py-2.5 pr-10 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all shadow-2xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEditUserPassword((prev) => !prev)}
+                        className="no-glass-btn absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                        title={showEditUserPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showEditUserPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
 

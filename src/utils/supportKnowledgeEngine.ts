@@ -998,20 +998,20 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       `**Master Registrations Split-Pill Tabs, 11 Contracting Categories (+ Add New Category) & Tenant Governance:**\n\n` +
       `• **Glossy Split-Pill Tabs in Master Registrations:** Switch cleanly between **Add Items**, **Add Site Branches**, **Add System Users**, **Add Field Working Teams**, and **New Client Register**.\n` +
       `• **11 Contracting Categories + Custom Category Builder:** The Master Item Creation Form & Item Catalog include all **11 Contracting Industry Categories** (*Electrical & Power, Telecom/FTTH, Solar PV, Water Supply, Pantry Cupboards & Joinery, Ceilings, Landscaping, Aluminum & Glazing, HVAC, CCTV/Fire, Civil & Road*) plus **"+ Add New Category..."** to create your own anytime.\n` +
-      `• **Sites / Branches (3-Tier · 20 Included + HQ):** Create **Regional Site Branches** or child **Sub-Site Branches** (Sub-Sites lock once stock or FOC is issued).\n` +
+      `• **Sites / Branches (3-Tier · 20 Included + HQ):** Create **Regional Site Branches** or child **Sub-Site Branches** (Sub-Sites lock once stock or FOC is issued). Entering any **Custom / Unregistered Supervisor Name** automatically creates a linked **Branch Admin** System User (default pass \`pass123\`) editable later under **System Users**.\n` +
       `• **Field Teams & Users:** Main Admin controls Teams (View-Only for staff + Own-Site Team Transfers) and tracks User/Supervisor **Previous Sites, Start Dates & End Dates**.\n\n` +
       `📌 *Workspace Summary:* **${ctx.activeItemsCount ?? 0}** Items · **${ctx.activeSitesCount ?? 0}** Branches · **${ctx.activeTeamsCount ?? 0}** Teams.`,
     answerSi: (ctx) =>
       `**Master Registrations Split-Pill බටන්, කර්මාන්ත කාණ්ඩ 11 (+ Add New Category) සහ Governance:**\n\n` +
       `• **Master Registrations Split-Pill බටන්:** **Add Items**, **Add Site Branches**, **Add System Users**, **Add Field Working Teams**, සහ **New Client Register** ලෙස පැහැදිලිව වෙන් කර ඇත.\n` +
       `• **කර්මාන්ත කාණ්ඩ 11 + Add New Category:** Item Form හා Catalog හි ප්‍රධාන කර්මාන්ත කාණ්ඩ 11ම මෙන්ම **\`+ Add New Category...\`** මගින් අලුත් කාණ්ඩ සෑදීමටද පුළුවන.\n` +
-      `• **Sites / Branches (20ක් ඇතුළත් + Sub-Site Lock) & Teams:** Regional / Sub-Site ශාඛා සෑදීම, Main Admin Teams පාලනය සහ Users **Site Assignment History** සුරැකේ.\n\n` +
+      `• **Sites / Branches & Custom Supervisor Auto-Sync:** Regional / Sub-Site ශාඛා සෑදීමේදී **Custom Supervisor Name** එකක් දුන් විට එයා ස්වයංක්‍රීයව **Branch Admin** User කෙනෙක් ලෙස Register වී **System Users** තුළින් Username/Email/Password Edit කිරීමට පෙන්වයි.\n\n` +
       `📌 *දැනට පද්ධතියේ:* Items **${ctx.activeItemsCount ?? 0}**ක් · Branches **${ctx.activeSitesCount ?? 0}**ක් · Teams **${ctx.activeTeamsCount ?? 0}**ක් ඇත.`,
   },
   {
     id: 'users-roles-permissions',
     suggestedTab: 'manage-users',
-    keywords: ['role', 'permission', 'access', 'user', 'password', 'login', 'supervisor', 'storekeeper', 'admin', 'view as', 'first name', 'super admin', 'site history', 'start date', 'end date'],
+    keywords: ['role', 'permission', 'access', 'user', 'password', 'login', 'supervisor', 'storekeeper', 'admin', 'view as', 'first name', 'super admin', 'site history', 'start date', 'end date', 'custom supervisor'],
     phrases: [
       'what permissions',
       'my role',
@@ -1023,17 +1023,19 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'super admin login',
       'site assignment history',
       'previous sites',
+      'custom supervisor',
     ],
     answerEn: (ctx) =>
-      `**User Roles, User/Supervisor Site Assignment History, Teams View-Only & Super Admin First-Name Login:**\n\n` +
+      `**User Roles, Custom Supervisor Auto-Sync, Site Assignment History & Super Admin Login:**\n\n` +
       `You are logged in as **${ctx.userName || 'User'}** with role **${ctx.userRole || 'Staff'}** (Branch: **${ctx.branchName || 'All Branches'}**).\n\n` +
+      `• **Custom Supervisor Auto-Registration:** Adding or editing a Site Branch with a Custom Supervisor name automatically creates a linked **Branch Admin** account (default password \`pass123\`). Open **System Users** (or click **Complete User Details** on the Branch card) anytime to customize their Username, Email, Password, Role, or Sites.\n` +
       `• **User / Supervisor Site Assignment History:** Reassigning any User or Supervisor to a different Site Branch automatically records an **Assigned Sites History** log displaying **Previous Sites, Start Dates, and End Dates**.\n` +
       `• **Teams Governance:** **Main Admin** holds full Teams create/edit/delete control. All other roles see Teams as **View-Only** and can only execute **Own-Site Team Transfers** (with officer accountability logged in Team History).\n` +
-      `• **Super Admin Central (First-Name Verified):** Full control across HQ, Regional/Sub-Sites, POs, Templates, Audit Trail & Backups; verifies First Name on login and stamps **[Name] (as Super Admin)**.\n` +
-      `• **All Site Branch Admin / Branch Admin / Branch System User:** Operates across assigned Regional or Sub-Site yards (Parent Regional Branch Admins can dispatch to and approve child Sub-Sites).`,
+      `• **Super Admin Central (First-Name Verified):** Full control across HQ, Regional/Sub-Sites, POs, Templates, Audit Trail & Backups; verifies First Name on login and stamps **[Name] (as Super Admin)**.`,
     answerSi: (ctx) =>
-      `**User Roles, Site Assignment History (Start/End Dates), Teams View-Only සහ Super Admin First-Name Login:**\n\n` +
+      `**User Roles, Custom Supervisor Auto-Sync, Site Assignment History සහ Super Admin Login:**\n\n` +
       `ඔබ දැනට ලොග් වී සිටින්නේ **${ctx.userName || 'User'}** ලෙස **${ctx.userRole || 'Staff'}** තනතුරෙන් (Branch: **${ctx.branchName || 'All Branches'}**).\n\n` +
+      `• **Custom Supervisor Auto-Sync:** Site Branch එකක් හදද්දී හෝ edit කරද්දී Custom Supervisor නමක් දුන් විට ස්වයංක්‍රීයව **Branch Admin** User account එකක් හැදී Site එකට link වේ (මුල් password: \`pass123\`). පසුව **System Users** තුළ Edit කර Username, Email සහ Password වෙනස් කළ හැක.\n` +
       `• **User / Supervisor Site Assignment History:** ඕනෑම User හෝ Supervisor කෙනෙකු වෙනත් Site එකකට Assign කරන විට **Previous Sites, Start Dates සහ End Dates** පෙන්වන සම්පූර්ණ Site History වාර්තාවක් පවත්වාගෙන යයි.\n` +
       `• **Teams පාලනය:** **Main Admin** හැර අනිත් සියලු Users ලට Teams **View-Only** වන අතර තම Site එකේ Team Transfer පමණක් කර **Team History** හි වගකීම සටහන් කරයි.\n` +
       `• **Super Admin Central (First-Name Verified):** පූර්ණ බලතල හිමි අතර ලොග් වීමේදී First Name පරීක්ෂා කර **[නම] (as Super Admin)** ලෙස සටහන් වේ.`,
