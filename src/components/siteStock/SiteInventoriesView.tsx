@@ -2080,7 +2080,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                               <div className="text-[10px] font-sans">
                                 <span className="text-teal-700 font-bold">Used: {formatNumber(rec.stage4Used)}</span>
                                 {' • '}
-                                <span className="text-rose-600 font-bold">Waste: {formatNumber(rec.stage4Wastage)}</span>
+                                <span className={rec.stage4Wastage > 0 ? 'text-rose-600 font-bold' : 'text-slate-400 font-medium'}>
+                                  Waste: {formatNumber(rec.stage4Wastage)}
+                                </span>
                               </div>
                             </td>
                             <td className="py-3 px-2.5 text-right font-mono bg-emerald-50/50 whitespace-nowrap">

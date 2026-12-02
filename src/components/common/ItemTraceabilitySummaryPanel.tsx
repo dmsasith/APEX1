@@ -1940,7 +1940,13 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 <span>Used (Installed):</span>
                 <strong className="font-mono tabular-nums">{formatNumber(grandTotals.stage4Used)}</strong>
               </div>
-              <div className="flex justify-between text-rose-700 font-semibold">
+              <div
+                className={`flex justify-between ${
+                  grandTotals.stage4Wastage > 0
+                    ? 'text-rose-700 font-semibold'
+                    : 'text-slate-400 font-medium'
+                }`}
+              >
                 <span>Wastage / Scrap:</span>
                 <strong className="font-mono tabular-nums">{formatNumber(grandTotals.stage4Wastage)}</strong>
               </div>
@@ -2753,7 +2759,11 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-teal-700">
                           {formatNumber(tb.usedQty)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-rose-600">
+                        <td
+                          className={`py-2.5 px-3 text-right font-mono tabular-nums ${
+                            tb.wastedQty > 0 ? 'font-bold text-rose-600' : 'font-medium text-slate-400'
+                          }`}
+                        >
                           {formatNumber(tb.wastedQty)}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums font-black text-indigo-800 bg-indigo-50/40">
@@ -2869,7 +2879,11 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                             <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-teal-700">
                               {formatNumber(spf.spUsed)}
                             </td>
-                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-600">
+                            <td
+                              className={`py-2 px-3 text-right font-mono tabular-nums ${
+                                spf.spWastage > 0 ? 'font-bold text-rose-600' : 'font-medium text-slate-400'
+                              }`}
+                            >
                               {formatNumber(spf.spWastage)}
                             </td>
                             <td className="py-2 px-3 text-right font-mono tabular-nums font-black text-slate-900">
@@ -2929,7 +2943,11 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                           <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-teal-700">
                             {formatNumber(log.usedQty)}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-600">
+                          <td
+                            className={`py-2 px-3 text-right font-mono tabular-nums ${
+                              log.wastedQty > 0 ? 'font-bold text-rose-600' : 'font-medium text-slate-400'
+                            }`}
+                          >
                             {formatNumber(log.wastedQty)}
                           </td>
                           <td className="py-2 px-3 text-right font-mono tabular-nums font-black text-slate-900">
@@ -3122,7 +3140,15 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                         </div>
                         <div className="text-[11px] mt-0.5">
                           <span className="text-teal-700 font-bold">{formatNumber(grandTotals.stage4Used)}U</span> ·{' '}
-                          <span className="text-rose-600 font-bold">{formatNumber(grandTotals.stage4Wastage)}W</span>
+                          <span
+                            className={
+                              grandTotals.stage4Wastage > 0
+                                ? 'text-rose-600 font-bold'
+                                : 'text-slate-400 font-medium'
+                            }
+                          >
+                            {formatNumber(grandTotals.stage4Wastage)}W
+                          </span>
                         </div>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums bg-emerald-50/70">

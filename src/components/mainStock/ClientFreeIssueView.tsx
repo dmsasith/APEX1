@@ -1967,7 +1967,10 @@ export const ClientFreeIssueView: React.FC = () => {
                                           <div className="text-[11px] text-slate-600 font-mono mt-1">
                                             Used: <strong className="text-teal-800">{formatNumber(spf.spTotalInstalled)}</strong>
                                             {' · '}
-                                            Waste: <strong className="text-rose-600">{formatNumber(spf.spTotalWastage)}</strong>
+                                            Waste:{' '}
+                                            <strong className={spf.spTotalWastage > 0 ? 'text-rose-600' : 'text-slate-400 font-medium'}>
+                                              {formatNumber(spf.spTotalWastage)}
+                                            </strong>
                                           </div>
                                         </div>
                                         <div
@@ -4132,7 +4135,11 @@ export const ClientFreeIssueView: React.FC = () => {
                               <td className="py-2 px-3 text-right font-mono font-bold text-teal-700">
                                 {formatNumber(row.used)}
                               </td>
-                              <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">
+                              <td
+                                className={`py-2 px-3 text-right font-mono ${
+                                  row.waste > 0 ? 'font-bold text-rose-600' : 'font-medium text-slate-400'
+                                }`}
+                              >
                                 {formatNumber(row.waste)}
                               </td>
                               <td className="py-2 px-3 text-right font-mono font-black text-slate-900">
@@ -4150,7 +4157,11 @@ export const ClientFreeIssueView: React.FC = () => {
                           <td className="py-2 px-3 text-right font-mono text-teal-800">
                             {formatNumber(it.stage4InstalledUsage)}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono text-rose-700">
+                          <td
+                            className={`py-2 px-3 text-right font-mono ${
+                              it.stage4Wastage > 0 ? 'text-rose-700' : 'text-slate-400 font-medium'
+                            }`}
+                          >
                             {formatNumber(it.stage4Wastage)}
                           </td>
                           <td className="py-2 px-3 text-right font-mono text-slate-900">
@@ -4193,7 +4204,11 @@ export const ClientFreeIssueView: React.FC = () => {
                               <td className="py-2 px-3 text-right font-mono font-bold text-teal-700">
                                 {formatNumber(u.usedQty)}
                               </td>
-                              <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">
+                              <td
+                                className={`py-2 px-3 text-right font-mono ${
+                                  u.wastedQty > 0 ? 'font-bold text-rose-600' : 'font-medium text-slate-400'
+                                }`}
+                              >
                                 {formatNumber(u.wastedQty)}
                               </td>
                             </tr>
@@ -4573,7 +4588,13 @@ export const ClientFreeIssueView: React.FC = () => {
                                       <td className="py-1.5 px-3 text-right font-mono font-bold text-teal-700">
                                         {formatNumber(spIt.spInstalledUsed)}
                                       </td>
-                                      <td className="py-1.5 px-3 text-right font-mono font-bold text-rose-600">
+                                      <td
+                                        className={`py-1.5 px-3 text-right font-mono ${
+                                          spIt.spWastage > 0
+                                            ? 'font-bold text-rose-600'
+                                            : 'font-medium text-slate-400'
+                                        }`}
+                                      >
                                         {formatNumber(spIt.spWastage)}
                                       </td>
                                       <td className="py-1.5 px-3 text-right font-mono font-black text-slate-900">
@@ -4619,7 +4640,13 @@ export const ClientFreeIssueView: React.FC = () => {
                                   <td className="py-1.5 px-3 text-right font-mono font-bold text-teal-700">
                                     {formatNumber(row.used)}
                                   </td>
-                                  <td className="py-1.5 px-3 text-right font-mono font-bold text-rose-600">
+                                  <td
+                                    className={`py-1.5 px-3 text-right font-mono ${
+                                      row.waste > 0
+                                        ? 'font-bold text-rose-600'
+                                        : 'font-medium text-slate-400'
+                                    }`}
+                                  >
                                     {formatNumber(row.waste)}
                                   </td>
                                   <td className="py-1.5 px-3 text-right font-mono font-black text-slate-900">
@@ -4889,9 +4916,25 @@ export const ClientFreeIssueView: React.FC = () => {
                         {formatNumber(spf.spTotalInstalled)}
                       </div>
                     </div>
-                    <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/60">
-                      <div className="text-[11px] font-extrabold uppercase text-rose-900">Wastage</div>
-                      <div className="text-lg font-black font-mono text-rose-700 mt-0.5">
+                    <div
+                      className={`p-3 rounded-xl border ${
+                        spf.spTotalWastage > 0
+                          ? 'border-rose-200 bg-rose-50/60'
+                          : 'border-slate-200 bg-slate-50/80'
+                      }`}
+                    >
+                      <div
+                        className={`text-[11px] font-extrabold uppercase ${
+                          spf.spTotalWastage > 0 ? 'text-rose-900' : 'text-slate-500'
+                        }`}
+                      >
+                        Wastage
+                      </div>
+                      <div
+                        className={`text-lg font-black font-mono mt-0.5 ${
+                          spf.spTotalWastage > 0 ? 'text-rose-700' : 'text-slate-400'
+                        }`}
+                      >
                         {formatNumber(spf.spTotalWastage)}
                       </div>
                     </div>
@@ -4942,7 +4985,11 @@ export const ClientFreeIssueView: React.FC = () => {
                             <td className="py-2 px-2.5 text-right font-mono font-bold text-teal-700">
                               {formatNumber(spIt.spInstalledUsed)}
                             </td>
-                            <td className="py-2 px-2.5 text-right font-mono font-bold text-rose-600">
+                            <td
+                              className={`py-2 px-2.5 text-right font-mono ${
+                                spIt.spWastage > 0 ? 'font-bold text-rose-600' : 'font-medium text-slate-400'
+                              }`}
+                            >
                               {formatNumber(spIt.spWastage)}
                             </td>
                             <td className="py-2 px-2.5 text-right font-mono font-black text-slate-900">
@@ -4996,7 +5043,13 @@ export const ClientFreeIssueView: React.FC = () => {
                                 <td className="py-2 px-2.5 text-right font-mono font-bold text-teal-700">
                                   {formatNumber(uLog.usedQty)} {spIt.unit}
                                 </td>
-                                <td className="py-2 px-2.5 text-right font-mono font-bold text-rose-600">
+                                <td
+                                  className={`py-2 px-2.5 text-right font-mono ${
+                                    uLog.wastedQty > 0
+                                      ? 'font-bold text-rose-600'
+                                      : 'font-medium text-slate-400'
+                                  }`}
+                                >
                                   {formatNumber(uLog.wastedQty)} {spIt.unit}
                                 </td>
                               </tr>
