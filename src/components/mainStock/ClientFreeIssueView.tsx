@@ -1302,39 +1302,42 @@ export const ClientFreeIssueView: React.FC = () => {
       {/* Navigation Tabs & Search Toolbar (Clearly Separated Tabs vs Search/Filters) */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         {/* Top Row: Section Tabs */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
-            FOC Sections
+        <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+            Views
           </span>
-          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+          <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <RibbonButton
+              size="sm"
               tone="theme"
               icon={FolderKanban}
               active={activeTab === 'project-balances'}
               badge={projectSummaries.filter((p) => p.items.length > 0).length}
               onClick={() => setActiveTab('project-balances')}
             >
-              Project Free Stock Balances
+              Project Balances
             </RibbonButton>
             <RibbonButton
+              size="sm"
               tone="indigo"
               icon={FileCheck}
               active={activeTab === 'inbound-vouchers'}
               badge={filteredVouchers.length}
               onClick={() => setActiveTab('inbound-vouchers')}
             >
-              Dispatch Vouchers &amp; History
+              Vouchers &amp; History
             </RibbonButton>
             <RibbonButton
+              size="sm"
               tone="emerald"
               icon={Briefcase}
               active={activeTab === 'client-register'}
               badge={activeClients.length}
               onClick={() => setActiveTab('client-register')}
             >
-              Client Register
+              Clients
             </RibbonButton>
           </div>
         </div>

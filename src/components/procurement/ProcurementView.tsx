@@ -1017,14 +1017,15 @@ Email: ${tenantEmail}`;
       {/* Unified Segmented Navigation & Search/Filter Card (2 Clearly Separated Rows) */}
       <div className="bg-white/95 backdrop-blur-xl rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         {/* Top Row: Procurement Section Tabs */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
-            Procurement
+        <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+            Views
           </span>
-          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+          <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <RibbonButton
+              size="sm"
               tone="theme"
               icon={FileText}
               active={activeTab === 'orders'}
@@ -1035,23 +1036,25 @@ Email: ${tenantEmail}`;
             </RibbonButton>
 
             <RibbonButton
+              size="sm"
               tone="sky"
               icon={Building2}
               active={activeTab === 'suppliers'}
               badge={activeSuppliers.length}
               onClick={() => setActiveTab('suppliers')}
             >
-              Suppliers Directory
+              Suppliers
             </RibbonButton>
 
             <RibbonButton
+              size="sm"
               tone="amber"
               icon={RotateCcw}
               active={activeTab === 'returns'}
               badge={activeSupplierReturns.length}
               onClick={() => setActiveTab('returns')}
             >
-              Return to Supplier (RTV &amp; Debit Notes)
+              Supplier Returns
             </RibbonButton>
           </div>
         </div>

@@ -35,6 +35,7 @@ interface StructurePalette {
   branchHoverShadow: string;
   subBorder: string;
   subBorderHover: string;
+  subCardBg: string;
   subAccent: string;
   subSoftBg: string;
   teamChipAccent: string;
@@ -53,10 +54,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 54%, #1e40af 100%)',
     branchShadow: '0 14px 30px -12px rgba(29, 78, 216, 0.45)',
     branchHoverShadow: '0 18px 36px -10px rgba(29, 78, 216, 0.56)',
-    subBorder: 'rgba(37, 99, 235, 0.34)',
-    subBorderHover: '#2563eb',
-    subAccent: '#1d4ed8',
-    subSoftBg: '#eff6ff',
+    subBorder: 'rgba(56, 189, 248, 0.58)',
+    subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #dbeafe 55%, #eff6ff 100%)',
+    subAccent: '#0369a1',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#0369a1',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(56, 189, 248, 0.11) 0%, transparent 56%)',
   },
@@ -71,10 +73,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #10b981 0%, #059669 52%, #0f766e 100%)',
     branchShadow: '0 14px 30px -12px rgba(5, 150, 105, 0.44)',
     branchHoverShadow: '0 18px 36px -10px rgba(5, 150, 105, 0.56)',
-    subBorder: 'rgba(16, 185, 129, 0.38)',
-    subBorderHover: '#059669',
-    subAccent: '#047857',
-    subSoftBg: '#ecfdf5',
+    subBorder: 'rgba(56, 189, 248, 0.52)',
+    subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #e0f7fa 55%, #ecfdf5 100%)',
+    subAccent: '#0f766e',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#0f766e',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(20, 184, 166, 0.11) 0%, transparent 56%)',
   },
@@ -89,10 +92,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #14b8a6 0%, #0d9488 52%, #0e7490 100%)',
     branchShadow: '0 14px 30px -12px rgba(13, 148, 136, 0.44)',
     branchHoverShadow: '0 18px 36px -10px rgba(13, 148, 136, 0.56)',
-    subBorder: 'rgba(13, 148, 136, 0.36)',
-    subBorderHover: '#0d9488',
-    subAccent: '#0f766e',
-    subSoftBg: '#f0fdfa',
+    subBorder: 'rgba(56, 189, 248, 0.55)',
+    subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #cffafe 55%, #f0fdfa 100%)',
+    subAccent: '#0e7490',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#0e7490',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(6, 182, 212, 0.11) 0%, transparent 56%)',
   },
@@ -107,10 +111,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 55%, #3730a3 100%)',
     branchShadow: '0 14px 30px -12px rgba(79, 70, 229, 0.44)',
     branchHoverShadow: '0 18px 36px -10px rgba(79, 70, 229, 0.56)',
-    subBorder: 'rgba(99, 102, 241, 0.36)',
+    subBorder: 'rgba(99, 102, 241, 0.45)',
     subBorderHover: '#4f46e5',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #e0e7ff 56%, #eef2ff 100%)',
     subAccent: '#4338ca',
-    subSoftBg: '#eef2ff',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#4338ca',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(99, 102, 241, 0.10) 0%, transparent 56%)',
   },
@@ -125,10 +130,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #0284c7 0%, #1e40af 56%, #172554 100%)',
     branchShadow: '0 14px 30px -12px rgba(30, 58, 138, 0.44)',
     branchHoverShadow: '0 18px 36px -10px rgba(30, 58, 138, 0.56)',
-    subBorder: 'rgba(2, 132, 199, 0.34)',
+    subBorder: 'rgba(56, 189, 248, 0.55)',
     subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #dbeafe 55%, #f0f9ff 100%)',
     subAccent: '#0369a1',
-    subSoftBg: '#f0f9ff',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#0369a1',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(56, 189, 248, 0.10) 0%, transparent 56%)',
   },
@@ -143,10 +149,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #059669 0%, #047857 54%, #064e3b 100%)',
     branchShadow: '0 14px 30px -12px rgba(6, 78, 59, 0.42)',
     branchHoverShadow: '0 18px 36px -10px rgba(6, 78, 59, 0.54)',
-    subBorder: 'rgba(4, 120, 87, 0.34)',
-    subBorderHover: '#047857',
+    subBorder: 'rgba(56, 189, 248, 0.50)',
+    subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #e0f7fa 55%, #ecfdf5 100%)',
     subAccent: '#065f46',
-    subSoftBg: '#ecfdf5',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#065f46',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(16, 185, 129, 0.10) 0%, transparent 56%)',
   },
@@ -161,10 +168,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #a855f7 0%, #7e22ce 55%, #581c87 100%)',
     branchShadow: '0 14px 30px -12px rgba(107, 33, 168, 0.44)',
     branchHoverShadow: '0 18px 36px -10px rgba(107, 33, 168, 0.56)',
-    subBorder: 'rgba(147, 51, 234, 0.34)',
+    subBorder: 'rgba(147, 197, 253, 0.62)',
     subBorderHover: '#7e22ce',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #ede9fe 55%, #f5f3ff 100%)',
     subAccent: '#6b21a8',
-    subSoftBg: '#faf5ff',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#6b21a8',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(168, 85, 247, 0.10) 0%, transparent 56%)',
   },
@@ -179,10 +187,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
     branchShadow: '0 14px 30px -12px rgba(146, 64, 14, 0.42)',
     branchHoverShadow: '0 18px 36px -10px rgba(146, 64, 14, 0.54)',
-    subBorder: 'rgba(180, 83, 9, 0.34)',
-    subBorderHover: '#b45309',
-    subAccent: '#92400e',
-    subSoftBg: '#fffbeb',
+    subBorder: 'rgba(56, 189, 248, 0.52)',
+    subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #dbeafe 55%, #f0f9ff 100%)',
+    subAccent: '#0369a1',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#92400e',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(245, 158, 11, 0.10) 0%, transparent 56%)',
   },
@@ -197,10 +206,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 55%, #9f1239 100%)',
     branchShadow: '0 14px 30px -12px rgba(190, 18, 60, 0.44)',
     branchHoverShadow: '0 18px 36px -10px rgba(190, 18, 60, 0.56)',
-    subBorder: 'rgba(225, 29, 72, 0.34)',
-    subBorderHover: '#be123c',
-    subAccent: '#9f1239',
-    subSoftBg: '#fff1f2',
+    subBorder: 'rgba(56, 189, 248, 0.52)',
+    subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #dbeafe 55%, #f0f9ff 100%)',
+    subAccent: '#0369a1',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#9f1239',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(244, 63, 94, 0.10) 0%, transparent 56%)',
   },
@@ -215,10 +225,11 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     branchGradient: 'linear-gradient(135deg, #475569 0%, #334155 55%, #1e293b 100%)',
     branchShadow: '0 14px 30px -12px rgba(30, 41, 59, 0.40)',
     branchHoverShadow: '0 18px 36px -10px rgba(30, 41, 59, 0.52)',
-    subBorder: 'rgba(71, 85, 105, 0.34)',
-    subBorderHover: '#334155',
-    subAccent: '#1e293b',
-    subSoftBg: '#f8fafc',
+    subBorder: 'rgba(56, 189, 248, 0.54)',
+    subBorderHover: '#0284c7',
+    subCardBg: 'linear-gradient(135deg, #e0f2fe 0%, #dbeafe 55%, #f0f9ff 100%)',
+    subAccent: '#0369a1',
+    subSoftBg: 'rgba(255, 255, 255, 0.86)',
     teamChipAccent: '#334155',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(100, 116, 139, 0.10) 0%, transparent 56%)',
   },
@@ -371,16 +382,16 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
             e.stopPropagation();
             onInspectTeam(tm.id);
           }}
-          className={`group/tm inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer shadow-2xs ${
+          className={`no-glass-btn org-shimmer-btn group/tm inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold cursor-pointer shadow-2xs ${
             isTemp
-              ? 'bg-amber-300 text-amber-950 hover:bg-amber-200 border border-amber-200'
-              : 'bg-white text-slate-900 hover:bg-slate-50 border border-white/90'
+              ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 border border-amber-200/80'
+              : 'org-shimmer-light bg-white/95 text-slate-900 hover:bg-white border border-white/90'
           }`}
           title={`Click to view ${baseName} details, members & stock`}
         >
           <Users2
             className="w-3 h-3 shrink-0"
-            style={{ color: isTemp ? '#92400e' : palette.teamChipAccent }}
+            style={{ color: isTemp ? '#78350f' : palette.teamChipAccent }}
           />
           <span className="truncate max-w-[128px]">{baseName}</span>
           {secObj?.code && (
@@ -407,16 +418,16 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
           e.stopPropagation();
           onInspectTeam(tm.id);
         }}
-        className={`group/tm inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-bold transition-all cursor-pointer ${
+        className={`no-glass-btn org-shimmer-btn group/tm inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
           isTemp
-            ? 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100'
-            : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-white hover:shadow-2xs'
+            ? 'bg-gradient-to-r from-amber-400 to-amber-500 border-amber-400/90 text-slate-950 shadow-2xs'
+            : 'org-shimmer-light bg-white/90 border-sky-200/90 text-slate-800 hover:bg-white hover:border-sky-300 shadow-2xs'
         }`}
         title={`Click to view ${baseName} details, members & stock`}
       >
         <Users2
           className="w-3 h-3 shrink-0"
-          style={{ color: isTemp ? '#b45309' : palette.subAccent }}
+          style={{ color: isTemp ? '#78350f' : palette.subAccent }}
         />
         <span className="truncate max-w-[125px]">{baseName}</span>
         {secObj?.code && (
@@ -468,8 +479,8 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="w-2.5 h-2.5 rounded bg-white border-2"
-                style={{ borderColor: palette.subBorderHover }}
+                className="w-2.5 h-2.5 rounded border-[1.5px]"
+                style={{ background: palette.subCardBg, borderColor: palette.subBorderHover }}
               />
               <span>Sub-Site</span>
             </span>
@@ -490,16 +501,16 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
           <button
             type="button"
             onClick={onToggleShowFlow}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer transition-colors shadow-2xs"
+            className="no-glass-btn org-shimmer-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-bold text-white cursor-pointer shadow-xs"
           >
             {showFlow ? (
               <>
-                <ChevronUp className="w-3.5 h-3.5" />
+                <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
                 <span>Hide Structure</span>
               </>
             ) : (
               <>
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
                 <span>Show Structure</span>
               </>
             )}
@@ -582,8 +593,8 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                           onInspectSite(hqNode);
                         }
                       }}
-                      className={`w-full h-full rounded-full bg-white flex flex-col items-center justify-center text-center px-2 py-1.5 shadow-lg transition-all cursor-pointer group/hq focus:outline-none focus-visible:ring-2 ${
-                        hqNode && selectedSiteId === hqNode.id ? 'ring-4 ring-white/80' : ''
+                      className={`org-shimmer-btn org-shimmer-light w-full h-full rounded-full bg-white flex flex-col items-center justify-center text-center px-2 py-1.5 shadow-lg cursor-pointer group/hq focus:outline-none focus-visible:ring-2 ${
+                        hqNode && selectedSiteId === hqNode.id ? 'org-shimmer-active ring-4 ring-white/80' : ''
                       }`}
                       style={{
                         boxShadow: `0 10px 22px -8px ${palette.hubGlow}`,
@@ -610,7 +621,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                             e.stopPropagation();
                             onInspectSupervisor(hqNode, hqSup.matchedUser);
                           }}
-                          className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold transition-colors cursor-pointer max-w-full"
+                          className="no-glass-btn org-shimmer-btn org-shimmer-light mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200/70 text-[9.5px] font-bold cursor-pointer max-w-full"
                           style={{
                             backgroundColor: palette.hubSoftBg,
                             color: palette.hubPrimary,
@@ -687,18 +698,20 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                           style={{
                             background: palette.branchGradient,
                             boxShadow: isRegSelected
-                              ? `0 0 0 2.5px #ffffff, 0 0 0 4.5px ${palette.curveStroke}, ${palette.branchHoverShadow}`
-                              : palette.branchShadow,
+                              ? `0 0 0 2.5px #ffffff, 0 0 0 4.5px ${palette.curveStroke}, inset 0 1px 0 rgba(255,255,255,0.42), ${palette.branchHoverShadow}`
+                              : `inset 0 1px 0 rgba(255,255,255,0.28), ${palette.branchShadow}`,
                           }}
-                          className="relative w-[254px] xl:w-[270px] rounded-xl px-3 py-2.5 text-white transition-all duration-150 cursor-pointer group/reg hover:-translate-y-0.5 focus:outline-none"
+                          className={`org-shimmer-btn relative w-[254px] xl:w-[270px] rounded-xl px-3 py-2.5 text-white border border-white/20 cursor-pointer group/reg hover:-translate-y-0.5 focus:outline-none ${
+                            isRegSelected ? 'org-shimmer-active' : ''
+                          }`}
                           title={`Click to view ${reg.name} details`}
                         >
-                          {/* Subtle Diagonal Gloss Accent */}
+                          {/* Subtle Metallic Top-Left Specular Depth */}
                           <div
                             className="absolute inset-0 rounded-xl pointer-events-none opacity-20"
                             style={{
                               background:
-                                'linear-gradient(125deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0) 48%)',
+                                'linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0) 48%)',
                             }}
                           />
 
@@ -731,14 +744,14 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                               </div>
                             </div>
 
-                            {/* Single-Line Distinct Supervisor Button */}
+                            {/* Single-Line Distinct Supervisor Enterprise Action Button */}
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onInspectSupervisor(reg, regSup.matchedUser);
                               }}
-                              className="w-full flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-black/20 hover:bg-black/30 border border-white/20 text-left transition-colors cursor-pointer"
+                              className="no-glass-btn org-shimmer-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/30 hover:bg-slate-950/45 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-left cursor-pointer"
                               title="Click to view Supervisor details & assignment history"
                             >
                               <div className="flex items-center gap-1.5 min-w-0">
@@ -750,7 +763,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                   {regSup.name}
                                 </span>
                               </div>
-                              <ChevronRight className="w-3 h-3 text-white/75 shrink-0" />
+                              <ChevronRight className="w-3 h-3 text-white/80 shrink-0" />
                             </button>
 
                             {/* Compact Inline Field Teams Row */}
@@ -816,15 +829,18 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                     }
                                   }}
                                   style={{
+                                    background: palette.subCardBg,
                                     borderColor: isSubSelected ? palette.subBorderHover : palette.subBorder,
                                     boxShadow: isSubSelected
-                                      ? `0 0 0 2px ${palette.subBorder}, 0 10px 20px -10px ${palette.hubGlow}`
-                                      : '0 6px 16px -8px rgba(15, 23, 42, 0.13)',
+                                      ? `0 0 0 2px ${palette.subBorder}, inset 0 1px 0 rgba(255,255,255,0.85), 0 10px 20px -10px ${palette.hubGlow}`
+                                      : 'inset 0 1px 0 rgba(255,255,255,0.85), 0 6px 16px -8px rgba(15, 23, 42, 0.13)',
                                   }}
-                                  className="relative w-[228px] xl:w-[244px] rounded-xl bg-white border-[1.5px] px-3 py-2.5 transition-all duration-150 cursor-pointer group/sub hover:-translate-y-0.5 focus:outline-none"
+                                  className={`org-shimmer-btn org-shimmer-light relative w-[228px] xl:w-[244px] rounded-xl border-[1.5px] px-3 py-2.5 cursor-pointer group/sub hover:-translate-y-0.5 focus:outline-none ${
+                                    isSubSelected ? 'org-shimmer-active' : ''
+                                  }`}
                                   title={`Click to view Sub-Site ${sub.name} details`}
                                 >
-                                  <div className="space-y-1.5">
+                                  <div className="relative z-10 space-y-1.5">
                                     {/* Compact Top Header */}
                                     <div className="flex items-start justify-between gap-2">
                                       <div className="min-w-0 flex-1">
@@ -859,7 +875,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                       </div>
                                     </div>
 
-                                    {/* Single-Line Distinct Supervisor Button */}
+                                    {/* Single-Line Distinct Supervisor Enterprise Action Button */}
                                     <button
                                       type="button"
                                       onClick={(e) => {
@@ -867,7 +883,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                         onInspectSupervisor(sub, subSup.matchedUser);
                                       }}
                                       style={{ backgroundColor: palette.subSoftBg }}
-                                      className="w-full flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border border-slate-200/80 hover:border-slate-300 text-left transition-colors cursor-pointer"
+                                      className="no-glass-btn org-shimmer-btn org-shimmer-light w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/90 hover:border-slate-300 text-left cursor-pointer"
                                       title="Click to view Sub-Site Supervisor details & history"
                                     >
                                       <div className="flex items-center gap-1.5 min-w-0">
@@ -933,7 +949,9 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                       onInspectSite(hqNode);
                     }
                   }}
-                  className="bg-white rounded-lg px-3 py-2 flex items-center justify-between gap-2.5 cursor-pointer"
+                  className={`org-shimmer-btn org-shimmer-light bg-white rounded-lg px-3 py-2 flex items-center justify-between gap-2.5 cursor-pointer ${
+                    hqNode && selectedSiteId === hqNode.id ? 'org-shimmer-active' : ''
+                  }`}
                 >
                   <div className="min-w-0">
                     <div
@@ -955,7 +973,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                           e.stopPropagation();
                           onInspectSupervisor(hqNode, hqSup.matchedUser);
                         }}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer"
+                        className="no-glass-btn org-shimmer-btn org-shimmer-light inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200/70 text-[10px] font-bold cursor-pointer"
                         style={{
                           backgroundColor: palette.hubSoftBg,
                           color: palette.hubPrimary,
@@ -991,6 +1009,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                 const regSup = resolveSiteSupervisor(reg);
                 const regTeams = getSiteTeamsList(reg.id);
                 const subs = getChildSubSites(reg.id, sites);
+                const isRegSelected = selectedSiteId === reg.id;
 
                 return (
                   <div key={reg.id} className="space-y-1.5">
@@ -1005,7 +1024,9 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                         }
                       }}
                       style={{ background: palette.branchGradient }}
-                      className="rounded-xl px-3 py-2.5 text-white shadow-sm space-y-1.5 cursor-pointer"
+                      className={`org-shimmer-btn rounded-xl px-3 py-2.5 text-white border border-white/20 shadow-sm space-y-1.5 cursor-pointer ${
+                        isRegSelected ? 'org-shimmer-active ring-2 ring-white/80' : ''
+                      }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
@@ -1027,14 +1048,14 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                           e.stopPropagation();
                           onInspectSupervisor(reg, regSup.matchedUser);
                         }}
-                        className="w-full flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-black/20 border border-white/20 text-left cursor-pointer"
+                        className="no-glass-btn org-shimmer-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/30 hover:bg-slate-950/45 border border-white/25 text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-1 min-w-0">
                           <UserCheck className="w-3 h-3 shrink-0" />
                           <span className="text-[10px] text-white/75">Sup:</span>
                           <span className="text-[11px] font-bold truncate">{regSup.name}</span>
                         </div>
-                        <ChevronRight className="w-3 h-3 text-white/75 shrink-0" />
+                        <ChevronRight className="w-3 h-3 text-white/80 shrink-0" />
                       </button>
 
                       <div className="flex flex-wrap items-center gap-1">
@@ -1057,6 +1078,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                           const subCode = `${regNum}/${formatSubIndexSuffix(subIdx)}`;
                           const subSup = resolveSiteSupervisor(sub);
                           const subTeams = getSiteTeamsList(sub.id);
+                          const isSubSelected = selectedSiteId === sub.id;
 
                           return (
                             <div
@@ -1070,8 +1092,13 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                   onInspectSite(sub);
                                 }
                               }}
-                              style={{ borderColor: palette.subBorder }}
-                              className="rounded-xl bg-white border-[1.5px] px-3 py-2 shadow-2xs space-y-1.5 cursor-pointer"
+                              style={{
+                                background: palette.subCardBg,
+                                borderColor: isSubSelected ? palette.subBorderHover : palette.subBorder,
+                              }}
+                              className={`org-shimmer-btn org-shimmer-light rounded-xl border-[1.5px] px-3 py-2 shadow-2xs space-y-1.5 cursor-pointer ${
+                                isSubSelected ? 'org-shimmer-active' : ''
+                              }`}
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <div className="min-w-0">
@@ -1100,7 +1127,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                   onInspectSupervisor(sub, subSup.matchedUser);
                                 }}
                                 style={{ backgroundColor: palette.subSoftBg }}
-                                className="w-full flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border border-slate-200/80 text-left cursor-pointer"
+                                className="no-glass-btn org-shimmer-btn org-shimmer-light w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/90 text-left cursor-pointer"
                               >
                                 <div className="flex items-center gap-1 min-w-0">
                                   <UserCheck

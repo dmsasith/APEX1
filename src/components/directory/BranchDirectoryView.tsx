@@ -15,7 +15,6 @@ import {
   Briefcase,
   Layers,
   ArrowRight,
-  Filter,
   CheckCircle2,
   Calendar,
   Clock,
@@ -29,6 +28,7 @@ import {
   ArrowDown,
   Lock,
 } from 'lucide-react';
+import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, exportToCsv, formatDateTime } from '../../utils/exportUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
@@ -48,7 +48,6 @@ import {
 } from '../../types';
 import { TeamTransferAndDetailsModal } from '../common/TeamTransferAndDetailsModal';
 import { UserSiteHistoryModal } from '../common/UserSiteHistoryModal';
-import { SiteSelector } from '../common/SiteSelector';
 import { CompanyStructureFlow } from './CompanyStructureFlow';
 import { SiteDetailsModal } from './SiteDetailsModal';
 import {
@@ -391,90 +390,401 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
         </div>
       </div>
 
-      {/* Branch Selector Toolbar & Live Search Filter (Screen View) */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3.5 no-print">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          {/* Branch Select Dropdown / Quick Switcher */}
-          <div className="flex items-center gap-2.5 flex-1">
-            <label className="text-xs font-bold text-slate-700 shrink-0 flex items-center gap-1.5">
-              <Filter className="w-4 h-4 text-emerald-600" />
-              <span>Select Branch Yard:</span>
-            </label>
-            <div className="flex-1 max-w-md">
-              <SiteSelector
-                value={selectedSiteId}
-                onChange={setSelectedSiteId}
-                sites={orderedActiveSites}
-                allSites={activeSites}
-                includeAllOption={true}
-                allOptionLabel="🏢 All Branches & Yards (All Members)"
-              />
+      {/* SELECT SITE Panel (Matches Branch Stock's Color-Coded Regional -> Sub-Site Flow Design) */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3.5 no-print">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-slate-900 text-emerald-400 flex items-center justify-center shadow-2xs shrink-0">
+              <MapPin className="w-3.5 h-3.5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-black tracking-wider uppercase text-slate-900">
+                SELECT SITE
+              </h2>
+              <p className="text-[11px] text-slate-500 font-medium truncate">
+                Main warehouse, regional sites &amp; color-matched linked sub-sites arranged in operational order
+              </p>
             </div>
           </div>
 
-          {/* Search Input */}
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search branch, supervisor, team or NIC..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-8 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 transition-all shadow-2xs"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold p-0.5 cursor-pointer"
-                title="Clear Search"
-              >
-                ✕
-              </button>
-            )}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full md:w-auto">
+            {/* Live Search Input */}
+            <div className="relative flex-1 md:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search branch, supervisor, team or NIC..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-8 py-1.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 transition-all shadow-2xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold p-0.5 cursor-pointer"
+                  title="Clear Search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            <span className="px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold tabular-nums shrink-0">
+              {activeSites.length} Active Branch{activeSites.length === 1 ? '' : 'es'}
+            </span>
           </div>
         </div>
 
-        {/* Horizontal Quick Branch Pills for fast navigation */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => setSelectedSiteId('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-              selectedSiteId === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            All Branches ({activeSites.length})
-          </button>
-          {orderedActiveSites.map((site) => {
-            const isSel = selectedSiteId === site.id;
-            const teamsAtSite = activeTeams.filter((t) => t.assignedSiteId === site.id).length;
-            const subFlag = isSubSite(site);
-            return (
-              <button
-                key={site.id}
-                type="button"
-                onClick={() => setSelectedSiteId(site.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
-                  isSel
-                    ? subFlag
-                      ? 'bg-sky-700 text-white shadow-xs'
-                      : 'bg-emerald-700 text-white shadow-xs'
-                    : subFlag
-                    ? 'bg-sky-50 text-sky-900 border border-sky-200 hover:bg-sky-100'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                <span>{subFlag ? `↳ ${site.name}` : site.name}</span>
-                <span className={`px-1.5 py-0.2 rounded text-[10px] ${isSel ? 'bg-black/20 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                  {teamsAtSite}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {(() => {
+          const HQ_PALETTE = {
+            clusterWrap:
+              'bg-gradient-to-r from-slate-100/90 via-slate-50/60 to-cyan-50/35 border-slate-200/95',
+            arrowColor: 'sky' as ClusterArrowColor,
+            regIdle: 'bg-white text-slate-900 border-slate-300 hover:bg-slate-50',
+            regActive:
+              'bg-slate-900 text-white border-slate-950 shadow-sm ring-2 ring-slate-700/25',
+            regIconIdle: 'text-slate-600',
+            regBadgeIdle: 'bg-slate-100 text-slate-700 border-slate-200',
+            regBadgeActive: 'bg-slate-700 text-white border-slate-600',
+            subIdle:
+              'bg-gradient-to-r from-sky-100/65 to-sky-50/40 text-sky-950 border-sky-200 hover:from-sky-100 hover:to-sky-50/80',
+            subActive:
+              'bg-sky-600 text-white border-sky-700 shadow-sm ring-2 ring-sky-500/25',
+            subIconIdle: 'text-sky-600',
+            subBadgeIdle: 'bg-white/85 text-sky-900 border-sky-200',
+            subBadgeActive: 'bg-sky-500 text-white border-sky-400',
+          };
+
+          const CLUSTER_PALETTES = [
+            {
+              clusterWrap:
+                'bg-gradient-to-r from-emerald-50/90 via-emerald-50/45 to-teal-50/35 border-emerald-200/90',
+              arrowColor: 'emerald' as ClusterArrowColor,
+              regIdle: 'bg-white text-emerald-950 border-emerald-300 hover:bg-emerald-50',
+              regActive:
+                'bg-emerald-700 text-white border-emerald-800 shadow-sm ring-2 ring-emerald-500/30',
+              regIconIdle: 'text-emerald-600',
+              regBadgeIdle: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+              regBadgeActive: 'bg-emerald-600 text-white border-emerald-500',
+              subIdle:
+                'bg-gradient-to-r from-emerald-100/65 to-emerald-50/40 text-emerald-950 border-emerald-200 hover:from-emerald-100 hover:to-emerald-50/80',
+              subActive:
+                'bg-emerald-600 text-white border-emerald-700 shadow-sm ring-2 ring-emerald-500/25',
+              subIconIdle: 'text-emerald-600',
+              subBadgeIdle: 'bg-white/85 text-emerald-800 border-emerald-200',
+              subBadgeActive: 'bg-emerald-500 text-white border-emerald-400',
+            },
+            {
+              clusterWrap:
+                'bg-gradient-to-r from-indigo-50/90 via-indigo-50/45 to-blue-50/35 border-indigo-200/90',
+              arrowColor: 'indigo' as ClusterArrowColor,
+              regIdle: 'bg-white text-indigo-950 border-indigo-300 hover:bg-indigo-50',
+              regActive:
+                'bg-indigo-700 text-white border-indigo-800 shadow-sm ring-2 ring-indigo-500/30',
+              regIconIdle: 'text-indigo-600',
+              regBadgeIdle: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+              regBadgeActive: 'bg-indigo-600 text-white border-indigo-500',
+              subIdle:
+                'bg-gradient-to-r from-indigo-100/65 to-indigo-50/40 text-indigo-950 border-indigo-200 hover:from-indigo-100 hover:to-indigo-50/80',
+              subActive:
+                'bg-indigo-600 text-white border-indigo-700 shadow-sm ring-2 ring-indigo-500/25',
+              subIconIdle: 'text-indigo-600',
+              subBadgeIdle: 'bg-white/85 text-indigo-800 border-indigo-200',
+              subBadgeActive: 'bg-indigo-500 text-white border-indigo-400',
+            },
+            {
+              clusterWrap:
+                'bg-gradient-to-r from-violet-50/90 via-violet-50/45 to-purple-50/35 border-violet-200/90',
+              arrowColor: 'violet' as ClusterArrowColor,
+              regIdle: 'bg-white text-violet-950 border-violet-300 hover:bg-violet-50',
+              regActive:
+                'bg-violet-700 text-white border-violet-800 shadow-sm ring-2 ring-violet-500/30',
+              regIconIdle: 'text-violet-600',
+              regBadgeIdle: 'bg-violet-100 text-violet-800 border-violet-200',
+              regBadgeActive: 'bg-violet-600 text-white border-violet-500',
+              subIdle:
+                'bg-gradient-to-r from-violet-100/65 to-violet-50/40 text-violet-950 border-violet-200 hover:from-violet-100 hover:to-violet-50/80',
+              subActive:
+                'bg-violet-600 text-white border-violet-700 shadow-sm ring-2 ring-violet-500/25',
+              subIconIdle: 'text-violet-600',
+              subBadgeIdle: 'bg-white/85 text-violet-800 border-violet-200',
+              subBadgeActive: 'bg-violet-500 text-white border-violet-400',
+            },
+            {
+              clusterWrap:
+                'bg-gradient-to-r from-amber-50/90 via-amber-50/45 to-orange-50/35 border-amber-200/90',
+              arrowColor: 'amber' as ClusterArrowColor,
+              regIdle: 'bg-white text-amber-950 border-amber-300 hover:bg-amber-50',
+              regActive:
+                'bg-amber-700 text-white border-amber-800 shadow-sm ring-2 ring-amber-500/30',
+              regIconIdle: 'text-amber-600',
+              regBadgeIdle: 'bg-amber-100 text-amber-900 border-amber-200',
+              regBadgeActive: 'bg-amber-600 text-white border-amber-500',
+              subIdle:
+                'bg-gradient-to-r from-amber-100/65 to-amber-50/40 text-amber-950 border-amber-200 hover:from-amber-100 hover:to-amber-50/80',
+              subActive:
+                'bg-amber-600 text-white border-amber-700 shadow-sm ring-2 ring-amber-500/25',
+              subIconIdle: 'text-amber-600',
+              subBadgeIdle: 'bg-white/85 text-amber-900 border-amber-200',
+              subBadgeActive: 'bg-amber-500 text-white border-amber-400',
+            },
+            {
+              clusterWrap:
+                'bg-gradient-to-r from-sky-50/90 via-sky-50/45 to-cyan-50/35 border-sky-200/90',
+              arrowColor: 'sky' as ClusterArrowColor,
+              regIdle: 'bg-white text-sky-950 border-sky-300 hover:bg-sky-50',
+              regActive:
+                'bg-sky-700 text-white border-sky-800 shadow-sm ring-2 ring-sky-500/30',
+              regIconIdle: 'text-sky-600',
+              regBadgeIdle: 'bg-sky-100 text-sky-900 border-sky-200',
+              regBadgeActive: 'bg-sky-600 text-white border-sky-500',
+              subIdle:
+                'bg-gradient-to-r from-sky-100/65 to-sky-50/40 text-sky-950 border-sky-200 hover:from-sky-100 hover:to-sky-50/80',
+              subActive:
+                'bg-sky-600 text-white border-sky-700 shadow-sm ring-2 ring-sky-500/25',
+              subIconIdle: 'text-sky-600',
+              subBadgeIdle: 'bg-white/85 text-sky-900 border-sky-200',
+              subBadgeActive: 'bg-sky-500 text-white border-sky-400',
+            },
+            {
+              clusterWrap:
+                'bg-gradient-to-r from-rose-50/90 via-rose-50/45 to-pink-50/35 border-rose-200/90',
+              arrowColor: 'rose' as ClusterArrowColor,
+              regIdle: 'bg-white text-rose-950 border-rose-300 hover:bg-rose-50',
+              regActive:
+                'bg-rose-700 text-white border-rose-800 shadow-sm ring-2 ring-rose-500/30',
+              regIconIdle: 'text-rose-600',
+              regBadgeIdle: 'bg-rose-100 text-rose-900 border-rose-200',
+              regBadgeActive: 'bg-rose-600 text-white border-rose-500',
+              subIdle:
+                'bg-gradient-to-r from-rose-100/65 to-rose-50/40 text-rose-950 border-rose-200 hover:from-rose-100 hover:to-rose-50/80',
+              subActive:
+                'bg-rose-600 text-white border-rose-700 shadow-sm ring-2 ring-rose-500/25',
+              subIconIdle: 'text-rose-600',
+              subBadgeIdle: 'bg-white/85 text-rose-900 border-rose-200',
+              subBadgeActive: 'bg-rose-500 text-white border-rose-400',
+            },
+          ];
+
+          const topBranches = orderedActiveSites.filter((s) => !isSubSite(s));
+          const topBranchIds = new Set(topBranches.map((s) => s.id));
+          const orphanSubSites = orderedActiveSites.filter(
+            (s) => isSubSite(s) && (!s.parentSiteId || !topBranchIds.has(s.parentSiteId))
+          );
+
+          let regionalColorCounter = 0;
+
+          return (
+            <div className="flex flex-wrap items-start gap-3">
+              {/* All Branches Scope Card */}
+              <div className="rounded-2xl border p-2.5 bg-gradient-to-r from-slate-100/80 to-slate-50/60 border-slate-200/90 inline-flex items-start">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSiteId('all')}
+                  className={`px-3.5 py-2 text-xs font-extrabold rounded-xl border transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
+                    selectedSiteId === 'all'
+                      ? 'bg-slate-900 text-white border-slate-950 shadow-sm ring-2 ring-slate-900/25'
+                      : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <Layers
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      selectedSiteId === 'all' ? 'text-emerald-400' : 'text-slate-500'
+                    }`}
+                  />
+                  <span className="whitespace-nowrap">All Branches</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums border ${
+                      selectedSiteId === 'all'
+                        ? 'bg-slate-700 text-white border-slate-600'
+                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {activeSites.length}
+                  </span>
+                </button>
+              </div>
+
+              {/* Main Warehouse + Regional Branches with Linked Sub-Sites */}
+              {topBranches.map((reg) => {
+                const palette = reg.isMainWarehouse
+                  ? HQ_PALETTE
+                  : CLUSTER_PALETTES[regionalColorCounter++ % CLUSTER_PALETTES.length];
+                const childSubs = orderedActiveSites.filter(
+                  (s) => isSubSite(s) && s.parentSiteId === reg.id
+                );
+                const isRegSelected = selectedSiteId === reg.id;
+                const regTeamCount = activeTeams.filter((t) => t.assignedSiteId === reg.id).length;
+
+                return (
+                  <div
+                    key={reg.id}
+                    className={`rounded-2xl border p-2.5 transition-all ${palette.clusterWrap} ${
+                      childSubs.length > 0
+                        ? 'flex flex-col sm:flex-row items-start gap-2'
+                        : 'inline-flex items-start'
+                    }`}
+                  >
+                    {/* Regional / HQ Site Button */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSiteId(reg.id)}
+                      className={`px-3.5 py-2 text-xs font-extrabold rounded-xl border transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
+                        isRegSelected ? palette.regActive : palette.regIdle
+                      }`}
+                    >
+                      <Building2
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isRegSelected ? 'text-white' : palette.regIconIdle
+                        }`}
+                      />
+                      <span className="whitespace-nowrap">{reg.name}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase border ${
+                          isRegSelected ? palette.regBadgeActive : palette.regBadgeIdle
+                        }`}
+                      >
+                        {reg.isMainWarehouse ? 'HQ' : 'Regional'}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                          isRegSelected ? 'bg-black/20 text-white' : 'bg-slate-100/90 text-slate-700'
+                        }`}
+                        title={`${regTeamCount} active team${regTeamCount === 1 ? '' : 's'}`}
+                      >
+                        {regTeamCount}
+                      </span>
+                    </button>
+
+                    {/* Linked Sub-Sites via Horizontal & Downward ClusterFlowArrows */}
+                    {childSubs.length > 0 && (
+                      <div className="flex items-start gap-2 pl-2 sm:pl-0">
+                        <div
+                          className="h-[34px] flex items-center shrink-0 px-0.5"
+                          aria-hidden="true"
+                          title={`Sub-sites under ${reg.name}`}
+                        >
+                          <ClusterFlowArrow
+                            color={palette.arrowColor}
+                            direction="right"
+                            className="w-7 h-[22px]"
+                          />
+                        </div>
+
+                        <div className="flex flex-col items-stretch">
+                          {childSubs.map((sub, subIdx) => {
+                            const isSubSelected = selectedSiteId === sub.id;
+                            const subTeamCount = activeTeams.filter(
+                              (t) => t.assignedSiteId === sub.id
+                            ).length;
+                            return (
+                              <React.Fragment key={sub.id}>
+                                {subIdx > 0 && (
+                                  <div
+                                    className="flex items-center justify-center py-1"
+                                    aria-hidden="true"
+                                  >
+                                    <ClusterFlowArrow
+                                      color={palette.arrowColor}
+                                      direction="down"
+                                      className="w-5 h-4"
+                                    />
+                                  </div>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedSiteId(sub.id)}
+                                  className={`px-3 py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                                    isSubSelected ? palette.subActive : palette.subIdle
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <Building2
+                                      className={`w-3.5 h-3.5 shrink-0 ${
+                                        isSubSelected ? 'text-white' : palette.subIconIdle
+                                      }`}
+                                    />
+                                    <span className="truncate whitespace-nowrap">{sub.name}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase border ${
+                                        isSubSelected
+                                          ? palette.subBadgeActive
+                                          : palette.subBadgeIdle
+                                      }`}
+                                    >
+                                      Sub {subIdx + 1}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                                        isSubSelected
+                                          ? 'bg-black/20 text-white'
+                                          : 'bg-white/80 text-slate-700'
+                                      }`}
+                                      title={`${subTeamCount} active team${subTeamCount === 1 ? '' : 's'}`}
+                                    >
+                                      {subTeamCount}
+                                    </span>
+                                  </div>
+                                </button>
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Fallback for any orphan sub-sites */}
+              {orphanSubSites.map((sub) => {
+                const subParent = getParentSite(sub, activeSites);
+                const isSubSelected = selectedSiteId === sub.id;
+                const subTeamCount = activeTeams.filter((t) => t.assignedSiteId === sub.id).length;
+                return (
+                  <div
+                    key={sub.id}
+                    className="rounded-2xl border p-2.5 bg-sky-50/75 border-sky-200/90 inline-flex items-start"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSiteId(sub.id)}
+                      className={`px-3.5 py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer flex items-center gap-2 ${
+                        isSubSelected
+                          ? 'bg-sky-700 text-white border-sky-800 shadow-xs ring-2 ring-sky-600/25'
+                          : 'bg-white text-sky-950 border-sky-300 hover:bg-sky-50'
+                      }`}
+                    >
+                      <Building2
+                        className={`w-3.5 h-3.5 ${isSubSelected ? 'text-white' : 'text-sky-600'}`}
+                      />
+                      <span>↳ {sub.name}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                          isSubSelected
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-sky-100 text-sky-800 border border-sky-300'
+                        }`}
+                      >
+                        Sub ({subParent?.name || sub.parentSiteName || 'Parent'})
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                          isSubSelected ? 'bg-black/20 text-white' : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {subTeamCount}
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Interactive Organization & Field Teams Flow Diagram (Screen View) */}

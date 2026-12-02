@@ -613,8 +613,9 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
         {/* Classification Segmented Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold uppercase text-slate-400 mr-1">Classification:</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-0.5">Type</span>
+            <span className="hidden sm:block h-4 w-px bg-slate-200 mr-0.5" aria-hidden="true" />
 
             <RibbonButton
               size="sm"
@@ -624,7 +625,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               badge={activeItems.length}
               onClick={() => setSelectedItemType('all')}
             >
-              All Items
+              All
             </RibbonButton>
 
             <RibbonButton
@@ -635,7 +636,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               badge={materialsCount}
               onClick={() => setSelectedItemType('Material')}
             >
-              Materials &amp; Consumables
+              Materials
             </RibbonButton>
 
             <RibbonButton
@@ -646,7 +647,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               badge={machineryCount}
               onClick={() => setSelectedItemType('Machinery')}
             >
-              Machinery &amp; Equipment
+              Machinery
             </RibbonButton>
           </div>
 

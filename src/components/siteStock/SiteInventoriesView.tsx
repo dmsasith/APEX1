@@ -1531,13 +1531,13 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
 
           {/* Filter and Search Card (Clearly Separated Scope Bar + Search Row) */}
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div className="px-4 py-3 bg-slate-100/75 border-b border-slate-200/80 flex flex-wrap items-center gap-2.5">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
-                Stock Scope
+            <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+                Scope
               </span>
-              <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+              <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <RibbonButton
                   size="sm"
                   tone="theme"
@@ -1546,7 +1546,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                   badge={siteAllocatedCount}
                   onClick={() => setStockScopeFilter('allocated')}
                 >
-                  Site Allocated
+                  Allocated
                 </RibbonButton>
                 <RibbonButton
                   size="sm"
@@ -1556,7 +1556,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                   badge={siteCentralFocItemsCount}
                   onClick={() => setStockScopeFilter('central-foc')}
                 >
-                  Central FOC Only
+                  FOC Only
                 </RibbonButton>
                 <RibbonButton
                   size="sm"
@@ -1576,7 +1576,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                   badge={activeItems.length}
                   onClick={() => setStockScopeFilter('all')}
                 >
-                  Full Master Catalog
+                  Full Catalog
                 </RibbonButton>
               </div>
             </div>

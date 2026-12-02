@@ -1057,13 +1057,13 @@ export const StockRequestsView: React.FC = () => {
           {/* Workflow Tabs: Clearly Separated Status Queue + Type & Branch Filters */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         {/* Row 1: Requisition Status Queue */}
-        <div className="px-4 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
-            Status Queue
+        <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+            Status
           </span>
-          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+          <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <RibbonButton
               size="sm"
               tone="theme"
@@ -1072,7 +1072,7 @@ export const StockRequestsView: React.FC = () => {
               badge={visibleRequests.length}
               onClick={() => setStatusFilter('all')}
             >
-              All Requisitions
+              All
             </RibbonButton>
 
             <RibbonButton
@@ -1083,7 +1083,7 @@ export const StockRequestsView: React.FC = () => {
               badge={visibleRequests.filter((r) => r.status === 'Pending Approval').length}
               onClick={() => setStatusFilter('pending')}
             >
-              Pending Approval Queue
+              Pending
             </RibbonButton>
 
             <RibbonButton
@@ -1094,7 +1094,7 @@ export const StockRequestsView: React.FC = () => {
               badge={visibleRequests.filter((r) => r.status === 'Approved / In-Transit').length}
               onClick={() => setStatusFilter('in-transit')}
             >
-              Dispatched / In-Transit
+              In-Transit
             </RibbonButton>
 
             <RibbonButton
@@ -1105,7 +1105,7 @@ export const StockRequestsView: React.FC = () => {
               badge={visibleRequests.filter((r) => r.status === 'Accepted').length}
               onClick={() => setStatusFilter('accepted')}
             >
-              Completed &amp; Accepted
+              Accepted
             </RibbonButton>
 
             <RibbonButton
@@ -1116,17 +1116,18 @@ export const StockRequestsView: React.FC = () => {
               badge={visibleRequests.filter((r) => r.status === 'Rejected').length}
               onClick={() => setStatusFilter('rejected')}
             >
-              Rejected Requests
+              Rejected
             </RibbonButton>
           </div>
         </div>
 
         {/* Row 2: Request Category Filter (Left) + Branch Filter (Right) */}
-        <div className="px-4 py-3 bg-white flex flex-wrap items-center justify-between gap-3">
-          <div className="bg-slate-50/90 border border-slate-200/90 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2.5">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 pr-2.5 border-r border-slate-300/80 shrink-0">
-              Request Type
+        <div className="px-4 py-2.5 bg-white flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+              Type
             </span>
+            <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
             <RibbonButton
               size="sm"
               tone="theme"
@@ -1134,7 +1135,7 @@ export const StockRequestsView: React.FC = () => {
               active={requestTypeFilter === 'all'}
               onClick={() => setRequestTypeFilter('all')}
             >
-              All Types
+              All
             </RibbonButton>
             <RibbonButton
               size="sm"
@@ -1143,7 +1144,7 @@ export const StockRequestsView: React.FC = () => {
               active={requestTypeFilter === 'normal'}
               onClick={() => setRequestTypeFilter('normal')}
             >
-              Normal Stock
+              Normal
             </RibbonButton>
             <RibbonButton
               size="sm"
@@ -1152,7 +1153,7 @@ export const StockRequestsView: React.FC = () => {
               active={requestTypeFilter === 'foc'}
               onClick={() => setRequestTypeFilter('foc')}
             >
-              Client FOC Stock
+              Client FOC
             </RibbonButton>
           </div>
 

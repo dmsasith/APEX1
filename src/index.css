@@ -1103,9 +1103,12 @@
     .split-pill-btn,
     .split-pill-ring,
     .ribbon-tag-btn,
+    .org-shimmer-btn,
+    .org-shimmer-btn::after,
     #root button:not(.no-glass-btn) {
       transition: none !important;
       transform: none !important;
+      animation: none !important;
     }
   }
 
@@ -1266,6 +1269,113 @@
       rgba(255, 255, 255, 0.04) 42%,
       rgba(255, 255, 255, 0) 64%
     );
+  }
+
+  /* ==========================================================================
+     ENTERPRISE 45-DEGREE DIAGONAL SILVER LIGHT SHIMMER SWEEP
+     Smooth metallic silver-white feathered sheen on hover & active/selected state
+     ========================================================================== */
+  @keyframes org-silver-shimmer-sweep {
+    0% {
+      transform: translate3d(-120%, 0, 0);
+      opacity: 0;
+    }
+    3% {
+      opacity: 1;
+    }
+    29.4% {
+      transform: translate3d(120%, 0, 0);
+      opacity: 1;
+    }
+    32%,
+    100% {
+      transform: translate3d(120%, 0, 0);
+      opacity: 0;
+    }
+  }
+
+  .org-shimmer-btn {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms ease,
+      border-color 200ms ease,
+      background-color 200ms ease,
+      filter 200ms ease;
+  }
+
+  .org-shimmer-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 20;
+    background: linear-gradient(
+      135deg,
+      rgba(226, 232, 240, 0) 24%,
+      rgba(203, 213, 225, 0.16) 37%,
+      rgba(241, 245, 249, 0.5) 47%,
+      rgba(255, 255, 255, 0.78) 50%,
+      rgba(203, 213, 225, 0.34) 55%,
+      rgba(226, 232, 240, 0) 70%
+    );
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+    transition: transform 0s linear, opacity 140ms ease;
+    will-change: transform, opacity;
+  }
+
+  /* Light-surface metallic silver-white specular variant for light-blue Sub-Site cards & white chips */
+  .org-shimmer-btn.org-shimmer-light::after {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0) 24%,
+      rgba(226, 232, 240, 0.28) 37%,
+      rgba(248, 250, 252, 0.72) 47%,
+      rgba(255, 255, 255, 0.96) 50%,
+      rgba(203, 213, 225, 0.36) 56%,
+      rgba(255, 255, 255, 0) 70%
+    );
+  }
+
+  /* Hover / Focus-Visible: 50% slower silky 1240ms ease-in-out 45-degree silver glide */
+  .org-shimmer-btn:hover::after,
+  .org-shimmer-btn:focus-visible::after {
+    opacity: 1;
+    transform: translate3d(120%, 0, 0);
+    transition:
+      transform 1240ms cubic-bezier(0.42, 0, 0.2, 1),
+      opacity 160ms ease;
+  }
+
+  /* Selected / Active state: 1.25s slow metallic glide + 3s calm pause interval (4.25s cycle) */
+  .org-shimmer-btn.org-shimmer-active::after {
+    animation: org-silver-shimmer-sweep 4.25s cubic-bezier(0.42, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes org-silver-shimmer-once {
+    0% {
+      transform: translate3d(-120%, 0, 0);
+      opacity: 0;
+    }
+    10% {
+      opacity: 1;
+    }
+    90% {
+      opacity: 1;
+    }
+    100% {
+      transform: translate3d(120%, 0, 0);
+      opacity: 0;
+    }
+  }
+
+  /* On hover over an already-selected item, play an immediate fresh slow 1240ms sweep */
+  .org-shimmer-btn.org-shimmer-active:hover::after {
+    animation: org-silver-shimmer-once 1240ms cubic-bezier(0.42, 0, 0.2, 1) 1 forwards;
   }
 }
 

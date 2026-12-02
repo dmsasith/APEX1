@@ -503,24 +503,24 @@ export const MainStockView: React.FC = () => {
       )}
 
       {/* Header bar */}
-      <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white rounded-2xl p-6 sm:p-7 border border-emerald-400/20 shadow-[0_16px_36px_-14px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.14)] overflow-hidden">
-        <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
-          <div className="space-y-1.5 min-w-0 max-w-2xl">
-            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
+      <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white rounded-2xl p-5 sm:p-6 border border-emerald-400/20 shadow-[0_16px_36px_-14px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.14)] overflow-hidden">
+        <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0 max-w-xl">
+            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold tracking-wider uppercase max-w-full">
               <span>Central Depot</span>
               <span aria-hidden="true" className="text-emerald-400/50">·</span>
               <span className="text-emerald-200">Main Stock Control</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Main Warehouse Inventory & Inbound Logs
+            <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+              Main Warehouse Inventory &amp; Inbound Logs
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Central stock inventory, branch site returns, quarantined damaged stock, and complete inbound receipt logs.
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Central stock inventory, branch site returns, quarantined damaged stock, and inbound receipt logs.
             </p>
           </div>
 
           {isCentralAdmin ? (
-            <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <SplitActionButton
                 tone="emerald"
                 icon={ShoppingCart}
@@ -529,7 +529,7 @@ export const MainStockView: React.FC = () => {
                 }}
                 title="Create Material Requisition & Purchase Order to Suppliers"
               >
-                Material Requisition (Supplier PO)
+                Supplier PO
               </SplitActionButton>
 
               <SplitActionButton
@@ -543,8 +543,9 @@ export const MainStockView: React.FC = () => {
                   }
                   setShowLogModal(true);
                 }}
+                title="Log Manual / Spot Inbound Stock Receipt"
               >
-                Log Manual / Spot Inbound
+                Log Inbound
               </SplitActionButton>
             </div>
           ) : (
@@ -571,65 +572,70 @@ export const MainStockView: React.FC = () => {
         </div>
       )}
 
-      {/* Unified Enterprise Command & Filter Card (3 Clearly Separated Zones) */}
+      {/* Unified Enterprise Command & Filter Card */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-        {/* Zone 1: Main Section View Tabs (Full-Width Unobstructed Row) */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-100/80 border-b border-slate-200/90 flex flex-wrap items-center gap-2.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
-            Main Views
+        {/* Row 1: Main Section View Tabs */}
+        <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+            Views
           </span>
-          <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+          <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <RibbonButton
+              size="sm"
               tone="theme"
               icon={Boxes}
               active={activeTab === 'inventory'}
               badge={activeItems.length}
               onClick={() => setActiveTab('inventory')}
             >
-              Central Stock Inventory
+              Central Stock
             </RibbonButton>
 
             <RibbonButton
+              size="sm"
               tone="teal"
               icon={RotateCcw}
               active={activeTab === 'returned-sites'}
               badge={goodReturns.length}
               onClick={() => setActiveTab('returned-sites')}
             >
-              Returned From Sites
+              Site Returns
             </RibbonButton>
 
             <RibbonButton
+              size="sm"
               tone="amber"
               icon={ShieldAlert}
               active={activeTab === 'damaged-returned'}
               badge={totalDamagedUnitsInYard}
               onClick={() => setActiveTab('damaged-returned')}
             >
-              Damaged / Scrap Yard
+              Damaged / Scrap
             </RibbonButton>
 
             <RibbonButton
+              size="sm"
               tone="sky"
               icon={History}
               active={activeTab === 'history'}
               badge={mainStockEntries.length}
               onClick={() => setActiveTab('history')}
             >
-              Inbound Receipts History
+              Inbound Logs
             </RibbonButton>
           </div>
         </div>
 
-        {/* Zone 2: Item Classification / Context Controls (Left) + Category & Global Search (Right) */}
-        <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        {/* Row 2: Item Type / Context Controls (Left) + Category & Search (Right) */}
+        <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           {activeTab === 'inventory' && (
-            <div className="bg-slate-50/90 border border-slate-200/90 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2.5">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 pr-2.5 border-r border-slate-300/80 shrink-0">
-                Item Type
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+                Type
               </span>
+              <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
               <RibbonButton
                 size="sm"
                 tone="theme"
@@ -638,7 +644,7 @@ export const MainStockView: React.FC = () => {
                 badge={activeItems.length}
                 onClick={() => setItemTypeFilter('all')}
               >
-                All Items
+                All
               </RibbonButton>
               <RibbonButton
                 size="sm"
@@ -648,7 +654,7 @@ export const MainStockView: React.FC = () => {
                 badge={materialsCount}
                 onClick={() => setItemTypeFilter('Material')}
               >
-                Materials &amp; Consumables
+                Materials
               </RibbonButton>
               <RibbonButton
                 size="sm"
@@ -658,17 +664,17 @@ export const MainStockView: React.FC = () => {
                 badge={machineryCount}
                 onClick={() => setItemTypeFilter('Machinery')}
               >
-                Machinery &amp; Equipment
+                Machinery
               </RibbonButton>
             </div>
           )}
 
           {activeTab === 'returned-sites' && (
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <select
                 value={returnedSiteFilter}
                 onChange={(e) => setReturnedSiteFilter(e.target.value)}
-                className="h-9.5 border border-slate-300 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white shadow-2xs focus:outline-none cursor-pointer"
+                className="h-9 border border-slate-300 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white shadow-2xs focus:outline-none cursor-pointer"
               >
                 <option value="all">All Branch Sites</option>
                 {sites
@@ -682,7 +688,7 @@ export const MainStockView: React.FC = () => {
               <button
                 type="button"
                 onClick={exportGoodReturnsCsv}
-                className="h-9.5 flex items-center gap-1.5 px-3.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+                className="h-9 flex items-center gap-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
               >
                 <Download className="w-3.5 h-3.5 text-slate-600" />
                 <span>Export CSV</span>
@@ -691,11 +697,11 @@ export const MainStockView: React.FC = () => {
           )}
 
           {activeTab === 'damaged-returned' && (
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-9.5 border border-slate-300 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white shadow-2xs focus:outline-none cursor-pointer"
+                className="h-9 border border-slate-300 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white shadow-2xs focus:outline-none cursor-pointer"
               >
                 <option value="all">All Categories</option>
                 {categories.map((c) => (
@@ -707,7 +713,7 @@ export const MainStockView: React.FC = () => {
               <button
                 type="button"
                 onClick={exportDamagedStockCsv}
-                className="h-9.5 flex items-center gap-1.5 px-3.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+                className="h-9 flex items-center gap-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
               >
                 <Download className="w-3.5 h-3.5 text-slate-600" />
                 <span>Export Report</span>
@@ -718,7 +724,7 @@ export const MainStockView: React.FC = () => {
           {activeTab === 'history' && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <Receipt className="w-4 h-4 text-blue-600 shrink-0" />
-              <span className="font-bold text-slate-800">Complete Timestamped Inbound Inventory Receipts</span>
+              <span className="font-bold text-slate-800">Inbound Inventory Receipts</span>
               <span aria-hidden="true" className="text-slate-300">·</span>
               <span>
                 Showing <strong className="font-mono text-slate-900 tabular-nums">{filteredHistory.length}</strong> of{' '}
@@ -728,9 +734,9 @@ export const MainStockView: React.FC = () => {
           )}
 
           {/* Right Utility Group: Category Dropdown (Inventory) + Global Search Box */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 xl:ml-auto shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 lg:ml-auto shrink-0">
             {activeTab === 'inventory' && (
-              <div className="h-9.5 flex items-center gap-1.5 bg-slate-50 hover:bg-white border border-slate-300/90 hover:border-indigo-400 rounded-xl px-3 shadow-2xs transition-colors">
+              <div className="h-9 flex items-center gap-1.5 bg-slate-50 hover:bg-white border border-slate-300/90 hover:border-indigo-400 rounded-xl px-2.5 shadow-2xs transition-colors">
                 <Filter className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                 <select
                   value={categoryFilter}
@@ -747,14 +753,14 @@ export const MainStockView: React.FC = () => {
               </div>
             )}
 
-            <div className="relative w-full sm:w-72 xl:w-80 shrink-0">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <div className="relative w-full sm:w-64 xl:w-72 shrink-0">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search Code, Name, Category, Slip #..."
+                placeholder="Search code, name, slip #..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9.5 w-full pl-9 pr-8 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300/90 focus:border-[#071128] focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors focus:outline-none"
+                className="h-9 w-full pl-8 pr-7 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300/90 focus:border-[#071128] focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors focus:outline-none"
               />
               {searchQuery && (
                 <button
@@ -770,15 +776,15 @@ export const MainStockView: React.FC = () => {
           </div>
         </div>
 
-        {/* Zone 3: Stock Level Status Filters (Dedicated Bottom Strip) */}
+        {/* Row 3: Stock Level Status Filters */}
         {activeTab === 'inventory' && (
-          <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
-              Stock Level
+          <div className="px-4 py-2.5 bg-slate-50/60 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+              Level
             </span>
-            <span className="hidden sm:block h-5 w-px bg-slate-300/80 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <RibbonButton
                 size="sm"
                 tone="theme"

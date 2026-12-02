@@ -1634,8 +1634,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 -mb-10 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
-          <div className="space-y-1.5 min-w-0 max-w-2xl">
+        <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-5">
+          <div className="space-y-1.5 min-w-0 flex-1 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
               <span>Infrastructure Projects</span>
               <span aria-hidden="true" className="text-emerald-400/50">·</span>
@@ -1649,70 +1649,74 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             </p>
           </div>
 
-          {/* Action Buttons */}
-          <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
-            <SplitActionButton
-              tone="slate"
-              icon={Download}
-              onClick={handleDownloadSampleCsv}
-              title="Download CSV Template with sample format"
-            >
-              Sample CSV
-            </SplitActionButton>
+          {/* Action Buttons: Row 1 = CSV Tools, Row 2 = Registry Creation Actions */}
+          <div className="flex flex-col gap-2.5 w-full xl:w-auto xl:items-end shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
+              <SplitActionButton
+                tone="slate"
+                icon={Download}
+                onClick={handleDownloadSampleCsv}
+                title="Download CSV Template with sample format"
+              >
+                Sample CSV
+              </SplitActionButton>
 
-            <SplitActionButton
-              tone="ice"
-              icon={Upload}
-              onClick={() => fileInputRef.current?.click()}
-              title="Import projects from CSV file"
-            >
-              Import CSV
-            </SplitActionButton>
+              <SplitActionButton
+                tone="ice"
+                icon={Upload}
+                onClick={() => fileInputRef.current?.click()}
+                title="Import projects from CSV file"
+              >
+                Import CSV
+              </SplitActionButton>
 
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept=".csv,text/csv"
-              onChange={handleCsvFileUpload}
-              className="hidden"
-            />
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept=".csv,text/csv"
+                onChange={handleCsvFileUpload}
+                className="hidden"
+              />
 
-            <SplitActionButton
-              tone="sky"
-              icon={FileSpreadsheet}
-              onClick={handleExportProjectsCsv}
-              title="Export project catalog to CSV"
-            >
-              Export CSV
-            </SplitActionButton>
+              <SplitActionButton
+                tone="sky"
+                icon={FileSpreadsheet}
+                onClick={handleExportProjectsCsv}
+                title="Export project catalog to CSV"
+              >
+                Export CSV
+              </SplitActionButton>
+            </div>
 
-            <SplitActionButton
-              tone="amber"
-              icon={Layers}
-              onClick={() => {
-                setActiveTab('sections');
-                handleOpenAddSectionModal();
-              }}
-            >
-              New Section Registry
-            </SplitActionButton>
+            <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
+              <SplitActionButton
+                tone="amber"
+                icon={Layers}
+                onClick={() => {
+                  setActiveTab('sections');
+                  handleOpenAddSectionModal();
+                }}
+              >
+                New Section Registry
+              </SplitActionButton>
 
-            <SplitActionButton
-              tone="indigo"
-              icon={FolderTree}
-              onClick={() => handleOpenAddModal(undefined, 'main')}
-              title="Register a Major Umbrella Project that holds multiple Sub-Projects and receives bulk Client Free Stock"
-            >
-              Main Project
-            </SplitActionButton>
+              <SplitActionButton
+                tone="indigo"
+                icon={FolderTree}
+                onClick={() => handleOpenAddModal(undefined, 'main')}
+                title="Register a Major Umbrella Project that holds multiple Sub-Projects and receives bulk Client Free Stock"
+              >
+                Main Project
+              </SplitActionButton>
 
-            <SplitActionButton
-              tone="emerald"
-              icon={Plus}
-              onClick={() => handleOpenAddModal(undefined, 'individual')}
-            >
-              Register Project
-            </SplitActionButton>
+              <SplitActionButton
+                tone="emerald"
+                icon={Plus}
+                onClick={() => handleOpenAddModal(undefined, 'individual')}
+              >
+                Register Project
+              </SplitActionButton>
+            </div>
           </div>
         </div>
       </div>
