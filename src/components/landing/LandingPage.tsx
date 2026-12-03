@@ -1273,12 +1273,45 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                 <div className="absolute -top-24 left-1/5 w-96 h-96 rounded-full bg-gradient-to-br from-sky-400/14 via-blue-400/6 to-transparent blur-3xl pointer-events-none" />
                 <div className="absolute -bottom-24 right-1/5 w-96 h-96 rounded-full bg-gradient-to-tl from-amber-400/14 via-yellow-300/6 to-transparent blur-3xl pointer-events-none" />
 
-                {/* Clean Editorial Kicker */}
-                <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-slate-200 tracking-wide mb-4 sm:mb-5">
-                  <HardHat className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
-                  <span>Built for Construction, EPC, Telecom & Multi-Site Contractors</span>
-                  <span aria-hidden="true" className="text-white/35">·</span>
-                  <span className="text-amber-300 font-extrabold">{pricingMetrics.trialDays}-Day Unrestricted Free Trial</span>
+                {/* Modern Executive Audience & Trial Kicker Bar */}
+                <div className="relative z-10 flex justify-center mb-5 sm:mb-7">
+                  <div className="relative inline-flex flex-col sm:flex-row items-center gap-2 sm:gap-4 px-4 sm:px-5 py-2.5 sm:py-2.5 rounded-xl bg-white/[0.06] border border-white/15 backdrop-blur-md shadow-[0_12px_30px_-14px_rgba(2,6,23,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] max-w-full">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-0 inset-x-8 h-[1px] bg-gradient-to-r from-transparent via-amber-300/70 to-transparent"
+                    />
+                    <div className="flex items-center gap-2.5 text-left sm:text-center">
+                      <span className="w-7 h-7 rounded-lg bg-amber-400/15 border border-amber-300/30 text-amber-300 flex items-center justify-center shrink-0">
+                        <HardHat className="w-4 h-4" />
+                      </span>
+                      <div className="flex flex-wrap items-baseline justify-center sm:justify-start gap-x-2 gap-y-0.5 leading-snug">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-200/85">
+                          Built for
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold text-white tracking-tight">
+                          Construction, EPC, Telecom, Utility &amp; Multi-Site Contractors
+                        </span>
+                      </div>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className="hidden sm:block h-5 w-px bg-gradient-to-b from-transparent via-white/25 to-transparent shrink-0"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="block sm:hidden h-px w-full bg-white/12"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => openSignupWithPlan('trial')}
+                      className="no-glass-btn group inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-300 hover:text-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <span>{pricingMetrics.trialDays}-Day Unrestricted Free Trial</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* High-Impact Display Headline */}
@@ -1321,7 +1354,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
-                          Storekeepers, admins &amp; supervisors at $0 extra
+                          Storekeepers, admins &amp; supervisors at {displayZeroPrice} extra
                         </p>
                       </div>
                     </div>
