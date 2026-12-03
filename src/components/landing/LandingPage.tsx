@@ -12,6 +12,8 @@ import {
   FileSpreadsheet,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   LogIn,
   Check,
   QrCode,
@@ -77,6 +79,12 @@ import {
 import heroTelecomCableCrewImg from '../../assets/images/hero_telecom_cable_crew_1796323471245.jpg';
 import heroWarehouseBlueprintImg from '../../assets/images/hero_warehouse_blueprint_planning_1796323471852.jpg';
 import heroCivilCraneImg from '../../assets/images/hero_civil_crane_construction_1796323472748.jpg';
+import indElectricalPowerMepImg from '../../assets/images/ind_electrical_power_mep_1796325895865.jpg';
+import indWaterPipelineUtilityImg from '../../assets/images/ind_water_pipeline_utility_1796325898254.jpg';
+import indSolarPvEnergyImg from '../../assets/images/ind_solar_pv_energy_1796325897935.jpg';
+import indInteriorJoineryCeilingImg from '../../assets/images/ind_interior_joinery_ceiling_1796325897623.jpg';
+import indAluminumHvacMepImg from '../../assets/images/ind_aluminum_hvac_mep_1796325899060.jpg';
+import indLandscapingCctvSecurityImg from '../../assets/images/ind_landscaping_cctv_security_1796325901087.jpg';
 
 interface LandingPageProps {
   onOpenLogin: () => void;
@@ -286,110 +294,218 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
   ];
 
-  // Top Featured Core Utility & Infrastructure Sectors (4 Prominent Cards)
-  const coreUtilityIndustries = [
+  const [industryTouchStartX, setIndustryTouchStartX] = useState<number | null>(null);
+
+  // Complete 11 Utility, Infrastructure & Finishing Contracting Trades for 3D Book-Flip Coverflow Showcase
+  const allElevenIndustries = [
     {
+      num: '01',
+      shortName: 'Telecom & FTTH',
+      tierLabel: 'Core Utility & Telecom',
       icon: Radio,
       badge: '01 · Core Utility & Telecom',
       title: 'Telecom FTTH, OSP & Tower Projects',
       fitLabel: 'Client FOC tracking · Exchange/LEA fields · Cable usage + wastage',
-      desc: 'Track fiber cable drums, splice closures, drop cables, and network hardware across regional and sub-site yards with strict Client FOC section filtering.',
+      desc: 'Track fiber cable drums, splice closures, drop wires, poles, and active network hardware across regional and sub-site yards with strict Client FOC section filtering.',
       features: [
         'Main Project -> New Connections & FOC Pool',
         'Installed Qty + Cable/Drop Wastage Tracking',
         'Team In-Hand Ledger & Upstream Returns',
       ],
+      image: heroTelecomCableCrewImg,
+      imgPos: 'center 32%',
+      stockHighlight: 'Fiber Drums · Closures · Drop Wire · Poles',
     },
     {
+      num: '02',
+      shortName: 'Electrical & MEP',
+      tierLabel: 'Core Utility & MEP',
       icon: Zap,
       badge: '02 · Core Utility & MEP',
       title: 'Electrical & Power Distribution (MEP)',
       fitLabel: 'HV/LV cable & switchgear issue · Crew custody · Tool returns',
-      desc: 'Control transformers, switchgear, armored cables, and testing tools issued to field crews with real-time branch balances and IEC section templates.',
+      desc: 'Control transformers, HV/LV switchgear panels, armored cable drums, and calibrated testing tools issued to field crews with real-time branch balances and IEC section templates.',
       features: [
         'Material Consumables + Testing Tool Custody',
         '2-Tier or 3-Tier Branch-Locked Stock Flow',
         'Supplier PO, GRN & Outward Gate Passes',
       ],
+      image: indElectricalPowerMepImg,
+      imgPos: 'center 30%',
+      stockHighlight: 'Switchgear · Armored Cables · Transformers · Meters',
     },
     {
+      num: '03',
+      shortName: 'Solar PV & Energy',
+      tierLabel: 'Clean Energy EPC',
       icon: Sun,
       badge: '03 · Clean Energy EPC',
       title: 'Solar PV & Net-Metering Installations',
       fitLabel: 'Panels/inverters dispatch · Site/sub-site flow · Net-metering logs',
-      desc: 'Manage solar panels, inverters, DC cables, and mounting rails across multi-site installation crews with serialized notes and completion audits.',
+      desc: 'Manage monocrystalline solar panels, string inverters, DC cables, and aluminum mounting rails across multi-site installation crews with serialized notes and completion audits.',
       features: [
         'Solar PV Section Fields & BOM Auto-Fill',
         'Crew-Wise Usage, Offcuts & Balance Audits',
         'Printable ISO 9001:2015 A4 PDF Vouchers',
       ],
+      image: indSolarPvEnergyImg,
+      imgPos: 'center 35%',
+      stockHighlight: 'PV Modules · String Inverters · Aluminum Rails · DC Cable',
     },
     {
+      num: '04',
+      shortName: 'Water & Pipelines',
+      tierLabel: 'Municipal Infrastructure',
       icon: Droplets,
       badge: '04 · Municipal Infrastructure',
       title: 'Water Supply, Pipeline & Utility Projects',
       fitLabel: 'HDPE/DI pipe issue · Installed vs. wastage · Surplus BRM returns',
-      desc: 'Reconcile pipes, valves, meters, and jointing kits from depot to trench teams, separating installed lengths from wastage and returning surplus upstream.',
+      desc: 'Reconcile HDPE and ductile iron pipes, gate valves, water meters, and jointing kits from depot to trench teams, separating installed lengths from wastage and returning surplus upstream.',
       features: [
         'Pipeline & New Connection Section Templates',
         'Multi-Item Upstream Returns (RV & BRM)',
         'Client FOC vs. Company Stock Separation',
       ],
+      image: indWaterPipelineUtilityImg,
+      imgPos: 'center 40%',
+      stockHighlight: 'HDPE/DI Pipes · Brass Gate Valves · Flanges · Water Meters',
+    },
+    {
+      num: '05',
+      shortName: 'Pantry & Joinery',
+      tierLabel: 'Interior & Woodwork',
+      icon: Hammer,
+      badge: '05 · Interior & Woodwork',
+      title: 'Pantry Cupboards & Interior Joinery',
+      fitLabel: 'Boards, soft-close hardware, sheet offcuts & unit-by-unit installs',
+      desc: 'Dispatch MDF/HDF boards, laminates, hinges, drawer runners, and quartz tops from factory store to site fitting teams while accounting for usable board offcuts and wastage.',
+      features: [
+        'Sheet & Board Offcut vs. Scrap Separation',
+        'Unit / Apartment-Wise Material Allocation',
+        'Power Tool & Laser Level Crew Custody',
+      ],
+      image: indInteriorJoineryCeilingImg,
+      imgPos: 'center 45%',
+      stockHighlight: 'MDF/Plywood Boards · Soft-Close Hardware · Laminates',
+    },
+    {
+      num: '06',
+      shortName: 'Ceiling Systems',
+      tierLabel: 'Ceiling & Finishing',
+      icon: LayoutGrid,
+      badge: '06 · Ceiling & Finishing',
+      title: 'Ceiling Installation — Gypsum, PVC, T-Grid & Acoustic',
+      fitLabel: 'Boards, galvanized framing, perimeter trims, wastage & returns',
+      desc: 'Control gypsum boards, acoustic mineral fiber tiles, main tees, cross tees, wall angles, and suspension rods across commercial floors with exact installed vs. cut-wastage tracking.',
+      features: [
+        'Grid Framing & Tile Batch Issue Notes (IN)',
+        'Floor-by-Floor Installed vs. Cut-Scrap Logs',
+        'Unused Tile & Coil Upstream Returns (RV)',
+      ],
+      image: indInteriorJoineryCeilingImg,
+      imgPos: 'center 15%',
+      stockHighlight: 'Gypsum Sheets · T-Grid Channels · Acoustic Tiles · Hangers',
+    },
+    {
+      num: '07',
+      shortName: 'Landscaping & Irrigation',
+      tierLabel: 'Outdoor & Garden Works',
+      icon: Trees,
+      badge: '07 · Outdoor & Garden Works',
+      title: 'Landscaping, Hardscaping & Irrigation',
+      fitLabel: 'Paving blocks, plants, drip/sprinkler pipes, site stock & wastage',
+      desc: 'Track architectural paving stones, turf, nursery plants, PVC irrigation lines, solenoid valves, and outdoor lighting across multiple active project sites and maintenance teams.',
+      features: [
+        'Hardscape Stone & Nursery Batch Tracking',
+        'Irrigation Pipe, Valve & Sprinkler Reconciliation',
+        'Machinery, Compactor & Mower Custody Logs',
+      ],
+      image: indLandscapingCctvSecurityImg,
+      imgPos: 'left 60%',
+      stockHighlight: 'Paving Blocks · Sprinkler Valves · Drip Lines · Turf & Plants',
+    },
+    {
+      num: '08',
+      shortName: 'Aluminum & Glazing',
+      tierLabel: 'Metal & Glass Works',
+      icon: Ruler,
+      badge: '08 · Metal & Glass Works',
+      title: 'Aluminum Fabrication & Curtain Wall Glazing',
+      fitLabel: 'Extrusion profiles, tempered glass panels, sealants & bar offcuts',
+      desc: 'Issue aluminum extrusion bars, tempered double-glazed units, EPDM gaskets, structural silicone, and window hardware to fabrication and façade hoisting teams with scrap auditing.',
+      features: [
+        'Profile Bar Length & Offcut Scrap Auditing',
+        'Glass Panel & Curtain Wall Site Delivery Logs',
+        'Silicone, Fastener & Accessory Consumable Control',
+      ],
+      image: indAluminumHvacMepImg,
+      imgPos: 'right 35%',
+      stockHighlight: 'Aluminum Extrusions · Tempered Glass · Structural Silicone',
+    },
+    {
+      num: '09',
+      shortName: 'HVAC & Refrigeration',
+      tierLabel: 'AC & Ventilation',
+      icon: Wind,
+      badge: '09 · AC & Ventilation',
+      title: 'HVAC, Air Conditioning & Chiller Systems',
+      fitLabel: 'VRF/split units, copper coils, nitrile insulation & crew dispatch',
+      desc: 'Track indoor/outdoor VRF & split units, copper refrigerant coils, elastomeric insulation, galvanized spiral ducts, and refrigerant gas cylinders issued to MEP ducting and commissioning crews.',
+      features: [
+        'Indoor/Outdoor AC Unit & Chiller Dispatch',
+        'Copper Pipe, Insulation & Refrigerant Gas Logs',
+        'Vacuum Pump, Gauge & Brazing Kit Custody',
+      ],
+      image: indAluminumHvacMepImg,
+      imgPos: 'left 25%',
+      stockHighlight: 'VRF/Split Units · Copper Coils · Spiral Ducts · Refrigerant',
+    },
+    {
+      num: '10',
+      shortName: 'CCTV & Fire Systems',
+      tierLabel: 'Security & ELV Alarms',
+      icon: Camera,
+      badge: '10 · Security & ELV Alarms',
+      title: 'CCTV, Access Control & Fire Alarm Systems',
+      fitLabel: 'IP cameras, NVRs, fire detectors, CAT6/fiber & multi-site installs',
+      desc: 'Maintain complete accountability over IP cameras, NVR servers, biometric readers, addressable smoke detectors, fire-rated cables, and conduits dispatched across multi-branch rollouts.',
+      features: [
+        'High-Value Camera, NVR & Sensor Custody',
+        'CAT6, Fiber & Fire-Rated Cable Drum Tracking',
+        'Client FOC vs. Contractor Device Reconciliation',
+      ],
+      image: indLandscapingCctvSecurityImg,
+      imgPos: 'right 30%',
+      stockHighlight: 'IP Cameras & NVRs · Fire Detectors · CAT6 & Fire Cable',
+    },
+    {
+      num: '11',
+      shortName: 'Civil & Road Works',
+      tierLabel: 'Civil & Infrastructure',
+      icon: HardHat,
+      badge: '11 · Civil & Infrastructure',
+      title: 'Civil, Road & Building Construction',
+      fitLabel: 'Depot-to-site aggregates, rebar, formwork, heavy fleet & daily usage',
+      desc: 'Control cement, reinforcement steel, scaffolding, shuttering props, road base materials, and heavy earthmoving machinery across central yards, regional depots, and active construction zones.',
+      features: [
+        '3-Tier Central -> Regional -> Sub-Site Transfers',
+        'Heavy Machinery, Excavator & Generator Fleet Logs',
+        'BOQ Project Usage vs. Site Balance Audits',
+      ],
+      image: heroCivilCraneImg,
+      imgPos: 'center 35%',
+      stockHighlight: 'Rebar & Cement · Formwork & Scaffolding · Heavy Fleet',
     },
   ];
 
-  // Additional Construction, Installation & Finishing Work (Simple Clear Labels)
-  const specialtyTradeIndustries = [
-    {
-      icon: Hammer,
-      num: '05',
-      category: 'Interior & Woodwork',
-      title: 'Pantry Cupboards & Interior Joinery',
-      fitLabel: 'Boards, hardware, offcuts & site/unit installs',
-    },
-    {
-      icon: LayoutGrid,
-      num: '06',
-      category: 'Ceiling & Finishing',
-      title: 'Ceiling Installation — Gypsum, PVC, T-Grid & Acoustic',
-      fitLabel: 'Sheets, framing, wastage & returns',
-    },
-    {
-      icon: Trees,
-      num: '07',
-      category: 'Outdoor & Garden Works',
-      title: 'Landscaping, Hardscaping & Irrigation',
-      fitLabel: 'Materials, plants/blocks, site stock & wastage',
-    },
-    {
-      icon: Ruler,
-      num: '08',
-      category: 'Metal & Glass Works',
-      title: 'Aluminum Fabrication & Glazing',
-      fitLabel: 'Profiles, glass, consumables & scrap tracking',
-    },
-    {
-      icon: Wind,
-      num: '09',
-      category: 'AC & Ventilation',
-      title: 'HVAC / Air Conditioning & Refrigeration',
-      fitLabel: 'Units, copper/insulation & crew dispatch',
-    },
-    {
-      icon: Camera,
-      num: '10',
-      category: 'Security & Alarms',
-      title: 'CCTV, Security & Fire Alarm Systems',
-      fitLabel: 'Cables, devices & multi-site installation',
-    },
-    {
-      icon: HardHat,
-      num: '11',
-      category: 'Civil & Road Works',
-      title: 'Civil, Road & Municipal Maintenance',
-      fitLabel: 'Depot-to-site materials, tools & daily progress',
-    },
-  ];
+  const totalIndustriesCount = allElevenIndustries.length;
+  const handlePrevIndustry = () => {
+    setSelectedIndustryIdx((prev) => (prev - 1 + totalIndustriesCount) % totalIndustriesCount);
+  };
+  const handleNextIndustry = () => {
+    setSelectedIndustryIdx((prev) => (prev + 1) % totalIndustriesCount);
+  };
+
 
   const faqs = [
     {
@@ -1847,169 +1963,292 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
             </div>
           </section>
 
-          {/* ==================== SECTION 1: PRIORITIZED INDUSTRIES (#industries — CRISP PEARL PORCELAIN GLASS BAND) ==================== */}
+          {/* ==================== SECTION 1: 11 INDUSTRIES 3D BOOK-FLIP / COVERFLOW SHOWCASE (#industries) ==================== */}
           <section
             id="industries"
-            className="py-12 sm:py-20 relative z-10 bg-gradient-to-b from-[#f3f6fc] via-[#ffffff] to-[#eff4fb] text-slate-900 border-y border-white/80 scroll-mt-20"
+            className="min-h-[860px] sm:min-h-[930px] py-14 sm:py-20 relative z-10 industries-blueprint-grid text-slate-900 border-y border-slate-200/90 scroll-mt-20 overflow-hidden flex flex-col justify-between"
           >
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full">
               {/* Section Header */}
-              <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-10">
-                <div className="text-xs font-extrabold text-amber-700 tracking-wide mb-2 flex items-center justify-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-amber-600" />
-                  <span>Built for 11 Utility, Infrastructure &amp; Finishing Contracting Trades</span>
+              <div className="text-center max-w-4xl mx-auto mb-6 sm:mb-8">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#081024] text-amber-300 text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm mb-3">
+                  <Building2 className="w-3.5 h-3.5 text-amber-400" />
+                  <span>11 UTILITY, INFRASTRUCTURE &amp; FINISHING CONTRACTING TRADES</span>
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-bold text-[#081024] text-balance">
+                <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-black text-[#081024] tracking-tight text-balance leading-tight">
                   See How ApexStox Fits Your Exact Field Workflow
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 font-semibold">
-                  Leading utility &amp; infrastructure sectors first, followed by specialty finishing &amp; contracting trades—every card highlights your exact stock, wastage, and site flow.
+                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 font-semibold max-w-2xl mx-auto">
+                  Flip through all 11 specialized industry cards below—or click any trade tab—to inspect how your materials, Client FOC stock, offcuts, tools, and site teams are controlled.
                 </p>
               </div>
 
-              {/* Tier 1: Core Utility & Infrastructure Sectors (Featured 4) */}
-              <div className="mb-3 flex items-center justify-between gap-2 px-1">
-                <span className="text-[11px] font-black uppercase tracking-wider text-amber-700">
-                  Core Utility &amp; Infrastructure Sectors
-                </span>
-                <span className="text-[11px] font-bold text-slate-500">
-                  Click any sector to highlight
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                {coreUtilityIndustries.map((ind, idx) => {
-                  const IconComponent = ind.icon;
-                  const isSelected = selectedIndustryIdx === idx;
+              {/* Quick-Jump Trade Selector Bar (All 11 Industries) */}
+              <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 mb-4 sm:mb-6 no-scrollbar">
+                {allElevenIndustries.map((ind, idx) => {
+                  const TabIcon = ind.icon;
+                  const isCurrent = selectedIndustryIdx === idx;
                   return (
-                    <div
-                      key={ind.title}
+                    <button
+                      key={ind.num}
+                      type="button"
                       onClick={() => setSelectedIndustryIdx(idx)}
-                      className={`group relative overflow-hidden rounded-2xl sm:rounded-[24px] p-4 sm:p-5 transition-all duration-200 cursor-pointer flex flex-col justify-between ${
-                        isSelected
-                          ? 'bg-gradient-to-br from-[#071026]/98 via-[#0d1b3e]/98 to-[#060d20]/98 backdrop-blur-2xl text-white border border-amber-400/55 shadow-[0_24px_54px_-14px_rgba(245,158,11,0.25),inset_0_1px_0_rgba(255,255,255,0.22)] -translate-y-0.5'
-                          : 'landing-glass-card-light hover:bg-white text-slate-900 hover:border-amber-400/55'
+                      className={`no-glass-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all duration-200 cursor-pointer border ${
+                        isCurrent
+                          ? 'bg-[#081024] text-amber-300 border-amber-400/80 shadow-[0_8px_20px_-6px_rgba(8,16,36,0.45)] -translate-y-0.5'
+                          : 'bg-white/90 hover:bg-white text-slate-700 hover:text-[#081024] border-slate-300/80 hover:border-amber-400/70 shadow-2xs'
                       }`}
                     >
-                      <div
-                        className={`absolute top-0 inset-x-0 h-[2px] ${
-                          isSelected
-                            ? 'bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300'
-                            : 'bg-gradient-to-r from-transparent via-amber-400/50 to-transparent'
-                        }`}
-                      />
-
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-3.5">
-                          <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm ${
-                              isSelected
-                                ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026]'
-                                : 'bg-[#081024] text-amber-400'
-                            }`}
-                          >
-                            <IconComponent className="w-5 h-5" />
-                          </div>
-                          <span
-                            className={`text-[10.5px] font-extrabold ${
-                              isSelected ? 'text-amber-300' : 'text-slate-500'
-                            }`}
-                          >
-                            {ind.badge}
-                          </span>
-                        </div>
-
-                        <h3
-                          className={`text-[15px] font-bold leading-snug ${
-                            isSelected ? 'text-white' : 'text-[#081024]'
-                          }`}
-                        >
-                          {ind.title}
-                        </h3>
-
-                        {/* Instant "Why It Fits" Micro-Label */}
-                        <div
-                          className={`mt-2 px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold leading-snug border ${
-                            isSelected
-                              ? 'bg-amber-400/15 border-amber-300/35 text-amber-200'
-                              : 'bg-amber-50/90 border-amber-200/80 text-amber-900'
-                          }`}
-                        >
-                          Why it fits: {ind.fitLabel}
-                        </div>
-
-                        <p
-                          className={`text-xs mt-2.5 leading-relaxed font-medium ${
-                            isSelected ? 'text-slate-200' : 'text-slate-600'
-                          }`}
-                        >
-                          {ind.desc}
-                        </p>
-                      </div>
-
-                      <div
-                        className={`mt-4 pt-3 border-t space-y-1.5 ${
-                          isSelected ? 'border-white/15' : 'border-slate-200/80'
+                      <span
+                        className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${
+                          isCurrent
+                            ? 'bg-amber-400 text-[#081024] font-black'
+                            : 'bg-slate-100 text-slate-600 font-bold'
                         }`}
                       >
-                        {ind.features.map((feat) => (
-                          <div
-                            key={feat}
-                            className={`flex items-center gap-2 text-[11px] font-bold ${
-                              isSelected ? 'text-white' : 'text-[#081024]'
-                            }`}
-                          >
-                            <CheckCircle2
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                isSelected ? 'text-amber-400' : 'text-amber-600'
-                              }`}
-                            />
-                            <span>{feat}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                        {ind.num}
+                      </span>
+                      <TabIcon className={`w-3.5 h-3.5 ${isCurrent ? 'text-amber-300' : 'text-amber-600'}`} />
+                      <span className="whitespace-nowrap">{ind.shortName}</span>
+                    </button>
                   );
                 })}
               </div>
 
-              {/* Tier 2: More Supported Contracting & Finishing Work */}
-              <div className="mt-8 sm:mt-10 pt-6 border-t border-slate-200/90">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-4 px-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-[#081024]">
-                      More Supported Site &amp; Finishing Work
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      · Instant workflow fit across materials, offcuts &amp; multi-site installs
-                    </span>
-                  </div>
-                </div>
+              {/* 3D Book-Flip / Coverflow Stacked Card Stage */}
+              <div
+                className="relative w-full max-w-6xl mx-auto pt-2 pb-12 sm:pb-14 select-none"
+                onTouchStart={(e) => {
+                  if (e.touches && e.touches[0]) {
+                    setIndustryTouchStartX(e.touches[0].clientX);
+                  }
+                }}
+                onTouchEnd={(e) => {
+                  if (industryTouchStartX === null || !e.changedTouches || !e.changedTouches[0]) return;
+                  const deltaX = e.changedTouches[0].clientX - industryTouchStartX;
+                  if (deltaX > 42) {
+                    handlePrevIndustry();
+                  } else if (deltaX < -42) {
+                    handleNextIndustry();
+                  }
+                  setIndustryTouchStartX(null);
+                }}
+              >
+                {/* Left & Right Floating Page-Turn Arrow Buttons */}
+                <button
+                  type="button"
+                  onClick={handlePrevIndustry}
+                  aria-label="Previous Industry Card"
+                  className="no-glass-btn absolute left-1 sm:left-3 lg:left-0 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#081024]/90 hover:bg-[#081024] text-amber-300 border border-amber-400/50 shadow-[0_14px_30px_-6px_rgba(8,16,36,0.55)] flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {specialtyTradeIndustries.map((trade) => {
-                    const TradeIcon = trade.icon;
+                <button
+                  type="button"
+                  onClick={handleNextIndustry}
+                  aria-label="Next Industry Card"
+                  className="no-glass-btn absolute right-1 sm:right-3 lg:right-0 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#081024]/90 hover:bg-[#081024] text-amber-300 border border-amber-400/50 shadow-[0_14px_30px_-6px_rgba(8,16,36,0.55)] flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+                </button>
+
+                {/* 3D Perspective Container Holding All 11 Cards */}
+                <div className="coverflow-stage-3d relative w-full h-[545px] sm:h-[585px] flex items-center justify-center">
+                  {allElevenIndustries.map((ind, idx) => {
+                    const IconComponent = ind.icon;
+                    let rawDiff = idx - selectedIndustryIdx;
+                    if (rawDiff > Math.floor(totalIndustriesCount / 2)) {
+                      rawDiff -= totalIndustriesCount;
+                    } else if (rawDiff < -Math.floor(totalIndustriesCount / 2)) {
+                      rawDiff += totalIndustriesCount;
+                    }
+
+                    const isCenter = rawDiff === 0;
+                    const posClass =
+                      rawDiff === 0
+                        ? 'coverflow-pos-0'
+                        : rawDiff === -1
+                        ? 'coverflow-pos-left-1'
+                        : rawDiff === 1
+                        ? 'coverflow-pos-right-1'
+                        : rawDiff === -2
+                        ? 'coverflow-pos-left-2'
+                        : rawDiff === 2
+                        ? 'coverflow-pos-right-2'
+                        : rawDiff < -2
+                        ? 'coverflow-pos-hidden-left'
+                        : 'coverflow-pos-hidden-right';
+
+                    const imgPosClass =
+                      ind.num === '06'
+                        ? 'object-top'
+                        : ind.num === '07' || ind.num === '09'
+                        ? 'object-left'
+                        : ind.num === '08' || ind.num === '10'
+                        ? 'object-right'
+                        : 'object-center';
+
                     return (
                       <div
-                        key={trade.title}
-                        className="rounded-2xl bg-white/95 hover:bg-white border border-slate-200/90 hover:border-amber-400/70 p-3.5 shadow-2xs transition-all flex items-start gap-3"
+                        key={ind.num}
+                        onClick={() => {
+                          if (!isCenter) {
+                            setSelectedIndustryIdx(idx);
+                          }
+                        }}
+                        className={`coverflow-card-3d absolute w-[92%] sm:w-[560px] md:w-[630px] h-[525px] sm:h-[565px] rounded-[24px] overflow-hidden flex flex-col justify-between select-none ${posClass} ${
+                          isCenter
+                            ? 'bg-[#071026] text-white border-2 border-amber-400/75 shadow-[0_32px_70px_-14px_rgba(8,16,36,0.62),0_0_32px_-8px_rgba(245,158,11,0.32)] cursor-default'
+                            : 'bg-[#0b1733] text-white border border-slate-300/70 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.42)] cursor-pointer hover:border-amber-400/60'
+                        }`}
                       >
-                        <div className="w-9 h-9 rounded-xl bg-[#081024] text-amber-400 flex items-center justify-center shrink-0 shadow-2xs">
-                          <TradeIcon className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10.5px] font-extrabold text-amber-700">
-                            {trade.num} · {trade.category}
+                        {/* Top Frame Header Bar (Inspired by Reference Window Frame) */}
+                        <div className="relative z-20 flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#eef2f9] via-[#ffffff] to-[#e9eff8] text-[#081024] border-b border-slate-300/90 shrink-0">
+                          <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-full bg-rose-400 border border-rose-500/40" />
+                              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-500/40" />
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-500/40" />
+                            </div>
+                            <span className="ml-1.5 px-2 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[10.5px] font-black tracking-wider">
+                              TRADE {ind.num} / 11
+                            </span>
+                            <span className="hidden sm:inline-block text-[11px] font-extrabold text-slate-700 truncate">
+                              {ind.tierLabel}
+                            </span>
                           </div>
-                          <h4 className="text-xs sm:text-[13px] font-semibold text-[#081024] leading-snug mt-0.5">
-                            {trade.title}
-                          </h4>
-                          <p className="text-[11px] font-semibold text-slate-600 mt-1 leading-snug">
-                            {trade.fitLabel}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10.5px] font-extrabold text-amber-800 bg-amber-100/90 border border-amber-300/80 px-2.5 py-0.5 rounded-full">
+                              {isCenter ? 'Active Field Blueprint' : 'Click to Flip Page'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Shaded High-Resolution Industry Photography Hero Zone */}
+                        <div className="relative w-full h-52 sm:h-60 shrink-0 overflow-hidden bg-[#071026]">
+                          <img
+                            src={ind.image}
+                            alt={ind.title}
+                            className={`w-full h-full object-cover ${imgPosClass} brightness-[0.98] contrast-[1.06] saturate-[1.08] transition-transform duration-700 ${
+                              isCenter ? 'scale-100' : 'scale-105'
+                            }`}
+                          />
+                          {/* Smooth Multi-Stop Dark Sapphire Gradient Shade Blending Image into Card Details */}
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#071026] via-[#071026]/55 to-transparent" />
+                          <div className="absolute inset-0 bg-gradient-to-r from-[#071026]/75 via-transparent to-[#071026]/45" />
+
+                          {/* Floating Sector Icon & Key Tracked Stock Pill Inside Shaded Image Bottom */}
+                          <div className="absolute bottom-3 inset-x-4 sm:inset-x-6 z-10 flex items-end justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-[#071026] flex items-center justify-center shadow-[0_10px_25px_-5px_rgba(245,158,11,0.65)] border border-white/50 shrink-0">
+                                <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
+                              </div>
+                              <div>
+                                <div className="text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-amber-300 drop-shadow">
+                                  {ind.badge}
+                                </div>
+                                <h3 className="text-base sm:text-xl font-black text-white leading-tight drop-shadow-md">
+                                  {ind.title}
+                                </h3>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Detailed Workflow Body (Shaded Deep Sapphire Glass Footer Zone) */}
+                        <div className="relative z-10 flex-1 px-4 sm:px-6 pt-2 pb-4 sm:pb-5 bg-gradient-to-b from-[#071026] via-[#0a1633] to-[#060d20] flex flex-col justify-between">
+                          <div>
+                            {/* Tracked Materials Strip & "Why It Fits" Callout */}
+                            <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-amber-200 border border-white/15">
+                                Tracked Stock: {ind.stockHighlight}
+                              </span>
+                            </div>
+
+                            <div className="px-3 py-2 rounded-xl bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[11.5px] sm:text-xs font-extrabold leading-snug shadow-inner">
+                              <span className="text-amber-300 uppercase tracking-wide mr-1">Why it fits:</span>
+                              {ind.fitLabel}
+                            </div>
+
+                            <p className="text-xs sm:text-[13px] text-slate-200 mt-2.5 leading-relaxed font-medium">
+                              {ind.desc}
+                            </p>
+                          </div>
+
+                          {/* 3 Checkmarked Workflow Capabilities */}
+                          <div className="mt-3 pt-3 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {ind.features.map((feat) => (
+                              <div
+                                key={feat}
+                                className="flex items-start gap-1.5 rounded-xl bg-white/[0.06] border border-white/10 px-2.5 py-2 text-[11px] font-bold text-white leading-tight"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                                <span>{feat}</span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     );
                   })}
+                </div>
+
+                {/* Glossy Floor Reflection Shadow Under the 3D Card Stack */}
+                <div className="pointer-events-none mx-auto -mt-3 w-[82%] max-w-3xl h-7 rounded-full bg-gradient-to-r from-slate-400/20 via-[#081024]/30 to-slate-400/20 blur-xl" />
+
+                {/* Reference-Matched Raised White Pagination Control Dock (< 1 2 3 4 5 6 7 8 9 10 11 >) */}
+                <div className="relative z-40 -mt-5 flex flex-col items-center justify-center">
+                  <div className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-b from-white to-[#f1f5f9] border border-slate-300/90 shadow-[0_14px_32px_-8px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.95)]">
+                    <button
+                      type="button"
+                      onClick={handlePrevIndustry}
+                      aria-label="Previous Page"
+                      className="no-glass-btn w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#081024] hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+
+                    <div className="flex items-center gap-0.5 sm:gap-1 px-1">
+                      {allElevenIndustries.map((ind, idx) => {
+                        const isPageActive = selectedIndustryIdx === idx;
+                        return (
+                          <button
+                            key={ind.num}
+                            type="button"
+                            onClick={() => setSelectedIndustryIdx(idx)}
+                            title={`${ind.num}. ${ind.title}`}
+                            className={`no-glass-btn min-w-[26px] sm:min-w-[30px] h-7 sm:h-8 px-1.5 rounded-lg text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                              isPageActive
+                                ? 'bg-[#081024] text-amber-300 shadow-sm scale-105'
+                                : 'text-slate-500 hover:text-[#081024] hover:bg-slate-200/60'
+                            }`}
+                          >
+                            {idx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextIndustry}
+                      aria-label="Next Page"
+                      className="no-glass-btn w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#081024] hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center gap-2 text-[11px] font-extrabold text-slate-600">
+                    <span>
+                      Showing Page <strong className="text-[#081024]">{selectedIndustryIdx + 1}</strong> of{' '}
+                      <strong className="text-[#081024]">{totalIndustriesCount}</strong>:
+                    </span>
+                    <span className="text-amber-700 font-black">
+                      {allElevenIndustries[selectedIndustryIdx]?.title}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
