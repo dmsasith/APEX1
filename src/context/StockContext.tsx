@@ -959,6 +959,27 @@ function mergeRemoteTenantDeletedRecordIds(
   return set;
 }
 
+function clearTenantDeletedRecordIds(tenantId: string): void {
+  const targetId = tenantId || DEFAULT_TENANT.id;
+  persistTenantDeletedRecordIdsLocal(targetId, new Set<string>());
+  writeTenantDataToFirebase(targetId, 'deletedRecordIds', []).catch(() => {});
+}
+
+function getNextSequenceNumber(existingCodes: Array<string | undefined>): number {
+  let maxNum = 0;
+  for (const code of existingCodes) {
+    if (!code || typeof code !== 'string') continue;
+    const match = code.match(/(\d+)\s*$/);
+    if (match) {
+      const parsed = parseInt(match[1], 10);
+      if (!Number.isNaN(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+  }
+  return Math.max(existingCodes.length, maxNum) + 1;
+}
+
 export function filterPostFlushRecords<T>(tenantId: string, key: string, list: T[]): T[] {
   if (!Array.isArray(list)) return [];
   const deletedRecordIds = getTenantDeletedRecordIds(tenantId);
@@ -1763,18 +1784,26 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return 0;
     };
     const getEffectiveTimeMs = (obj: any): number => {
-      const ts =
-        obj?.updatedAt ||
-        obj?.deletedAt ||
-        obj?.permanentConfirmedAt ||
-        obj?.temporaryAssignedAt ||
-        obj?.acceptanceDate ||
-        obj?.approvalDate ||
-        obj?.requestedDate ||
-        obj?.createdAt;
-      if (!ts) return 0;
-      const ms = new Date(ts).getTime();
-      return Number.isNaN(ms) ? 0 : ms;
+      const candidates = [
+        obj?.updatedAt,
+        obj?.lastEditedAt,
+        obj?.deletedAt,
+        obj?.permanentConfirmedAt,
+        obj?.temporaryAssignedAt,
+        obj?.acceptanceDate,
+        obj?.approvalDate,
+        obj?.requestedDate,
+        obj?.createdAt,
+      ];
+      let maxMs = 0;
+      for (const ts of candidates) {
+        if (!ts) continue;
+        const ms = new Date(ts).getTime();
+        if (!Number.isNaN(ms) && ms > maxMs) {
+          maxMs = ms;
+        }
+      }
+      return maxMs;
     };
 
     const map = new Map<string, T>();
@@ -1905,9 +1934,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   });
 
-  // Tracks the last timestamp when static/master reference data was fetched per tenant in this session
+  // Tracks the last timestamp when static/master reference data was fetched per tenant in-memory
   const lastStaticSyncTimestampRef = useRef<Record<string, number>>({});
-  const STATIC_CACHE_TTL_MS = 5 * 60 * 1000; // 5-minute cooldown to avoid redundant re-downloads on page refreshes
+  const STATIC_CACHE_TTL_MS = 15 * 1000; // Short in-memory deduplication so page reloads always pull fresh cloud data & tombstones
 
   // Helper to sync static/master collections (or all collections on forceRefresh) for any tenantId from Firebase RTDB
   // NOTE: Operational collections are already synced by their live onValue listeners (which deliver an immediate initial snapshot),
@@ -1922,17 +1951,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const forceFullRefresh = options?.forceFullRefresh === true;
     const now = Date.now();
     const lastSyncMs = lastStaticSyncTimestampRef.current[targetTenantId] || 0;
-    let sessionSyncMs = 0;
-    try {
-      sessionSyncMs = Number(sessionStorage.getItem(`apex_static_sync_ts_${targetTenantId}`) || '0');
-    } catch {}
-    const effectiveLastSync = Math.max(lastSyncMs, sessionSyncMs);
 
-    // If static data was already fetched within the 5-minute TTL and local state is populated, skip redundant get() calls unless forced
+    // Only skip rapid back-to-back in-memory re-triggers within 15s; full page reloads always fetch fresh cloud state
     const hasLocalCatalog =
       loadTenantData<Site[]>(targetTenantId, 'sites', []).length > 0 &&
       loadTenantData<User[]>(targetTenantId, 'users', []).length > 0;
-    if (!forceFullRefresh && now - effectiveLastSync < STATIC_CACHE_TTL_MS && hasLocalCatalog) {
+    if (!forceFullRefresh && now - lastSyncMs < STATIC_CACHE_TTL_MS && hasLocalCatalog) {
       hydratedTenantsRef.current.add(targetTenantId);
       return;
     }
@@ -2012,7 +2036,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (remoteConfig && remoteConfig.companyName) {
           runWithRemoteGuard(() => {
             setConfig((prev) => {
-              const merged = { ...prev, ...remoteConfig };
+              const localMs = prev?.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
+              const remoteMs = remoteConfig?.updatedAt ? new Date(remoteConfig.updatedAt).getTime() : 0;
+              const merged =
+                localMs > 0 && (remoteMs === 0 || localMs > remoteMs)
+                  ? { ...remoteConfig, ...prev }
+                  : { ...prev, ...remoteConfig };
               saveTenantDataLocalOnly(targetTenantId, 'config', merged);
               return merged;
             });
@@ -2149,7 +2178,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     // 1. One-time get() fetch for Master/Static/Heavy Reference collections (with 5-min session cache)
     syncTenantCollectionsFromFirebase(activeTenantId);
 
-    // 2. Live onValue listeners ONLY for high-frequency active operational workflows & deletion/flush barriers
+    // 2. Live onValue listeners for active operational workflows, master structure & deletion/flush barriers
     const unsubDeletedRecords = subscribeToFirebaseTenantData<string[] | Record<string, any>>(
       activeTenantId,
       'deletedRecordIds',
@@ -2157,6 +2186,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (remoteDeleted && currentTenantIdRef.current === activeTenantId && !isFlushingRef.current) {
           const deletedSet = mergeRemoteTenantDeletedRecordIds(activeTenantId, remoteDeleted);
           if (deletedSet.size > 0) {
+            const purgeCollection = <T extends { id: string }>(
+              key: string,
+              setter: React.Dispatch<React.SetStateAction<T[]>>
+            ) => {
+              setter((prev) => {
+                const next = filterPostFlushRecords(activeTenantId, key, prev);
+                if (next.length !== prev.length) {
+                  saveTenantDataLocalOnly(activeTenantId, key, next);
+                }
+                return next;
+              });
+            };
             runWithRemoteGuard(() => {
               setUsers((prev) => {
                 const next = sanitizeTenantUsers(
@@ -2172,14 +2213,27 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 saveTenantDataLocalOnly(activeTenantId, 'sites', next);
                 return next;
               });
-              setItems((prev) => filterPostFlushRecords(activeTenantId, 'items', prev));
-              setTeams((prev) => filterPostFlushRecords(activeTenantId, 'teams', prev));
-              setProjects((prev) => filterPostFlushRecords(activeTenantId, 'projects', prev));
-              setProjectTypes((prev) => {
-                const next = filterPostFlushRecords(activeTenantId, 'projectTypes', prev);
-                saveTenantDataLocalOnly(activeTenantId, 'projectTypes', next);
-                return next;
-              });
+              purgeCollection<Item>('items', setItems);
+              purgeCollection<Team>('teams', setTeams);
+              purgeCollection<Project>('projects', setProjects);
+              purgeCollection<ProjectType>('projectTypes', setProjectTypes);
+              purgeCollection<MainStockEntry>('mainStockEntries', setMainStockEntries);
+              purgeCollection<StockTransferRequest>('stockRequests', setStockRequests);
+              purgeCollection<TeamIssue>('teamIssues', setTeamIssues);
+              purgeCollection<TeamReturn>('teamReturns', setTeamReturns);
+              purgeCollection<ProjectMaterialUsage>('projectUsages', setProjectUsages);
+              purgeCollection<CrossProjectOverrideRequest>('crossProjectRequests', setCrossProjectRequests);
+              purgeCollection<ClientFreeIssueEntry>('clientFreeIssues', setClientFreeIssues);
+              purgeCollection<BranchReturn>('branchReturns', setBranchReturns);
+              purgeCollection<DamagedStockRestoration>('damagedRestorations', setDamagedRestorations);
+              purgeCollection<Supplier>('suppliers', setSuppliers);
+              purgeCollection<Client>('clients', setClients);
+              purgeCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders);
+              purgeCollection<SupplierReturn>('supplierReturns', setSupplierReturns);
+              purgeCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates);
+              purgeCollection<DigitalSignature>('digitalSignatures', setDigitalSignatures);
+              purgeCollection<StockBackup>('backups', setBackups);
+              purgeCollection<AuditLogEntry>('auditLogs', setAuditLogs);
             });
           }
         }
@@ -2209,15 +2263,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return subscribeToFirebaseTenantData<T[]>(activeTenantId, key, (remoteList) => {
         setFirebaseConnected(true);
         if (
-          remoteList &&
           Array.isArray(remoteList) &&
-          remoteList.length > 0 &&
           currentTenantIdRef.current === activeTenantId &&
           !isFlushingRef.current
         ) {
           runWithRemoteGuard(() => {
             setter((prev) => {
               const cleanPrev = filterPostFlushRecords(activeTenantId, key, prev);
+              if (remoteList.length === 0) {
+                if (cleanPrev.length !== prev.length) {
+                  saveTenantDataLocalOnly(activeTenantId, key, cleanPrev);
+                }
+                return cleanPrev;
+              }
               const cleanRemote = filterPostFlushRecords(activeTenantId, key, remoteList);
               const merged = mergeListsById(cleanPrev, cleanRemote);
               saveTenantDataLocalOnly(activeTenantId, key, merged);
@@ -2231,9 +2289,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const unsubUsers = subscribeToFirebaseTenantData<User[]>(activeTenantId, 'users', (remoteUsers) => {
       setFirebaseConnected(true);
       if (
-        remoteUsers &&
         Array.isArray(remoteUsers) &&
-        remoteUsers.length > 0 &&
         currentTenantIdRef.current === activeTenantId &&
         !isFlushingRef.current
       ) {
@@ -2243,7 +2299,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             const cleanRemote = filterPostFlushRecords(activeTenantId, 'users', remoteUsers);
             const merged = sanitizeTenantUsers(
               activeTenantId,
-              mergeListsById(cleanPrev, cleanRemote),
+              cleanRemote.length > 0 ? mergeListsById(cleanPrev, cleanRemote) : cleanPrev,
               tenantsRef.current
             );
             saveTenantDataLocalOnly(activeTenantId, 'users', merged);
@@ -2253,6 +2309,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     });
 
+    const unsubSites = subscribeToFirebaseTenantData<Site[]>(activeTenantId, 'sites', (remoteSites) => {
+      setFirebaseConnected(true);
+      if (
+        Array.isArray(remoteSites) &&
+        currentTenantIdRef.current === activeTenantId &&
+        !isFlushingRef.current
+      ) {
+        runWithRemoteGuard(() => {
+          setSites((prev) => {
+            const cleanPrev = filterPostFlushRecords(activeTenantId, 'sites', prev);
+            const cleanRemote = filterPostFlushRecords(activeTenantId, 'sites', remoteSites);
+            const merged = sanitizeTenantSites(
+              activeTenantId,
+              cleanRemote.length > 0 ? mergeListsById(cleanPrev, cleanRemote) : cleanPrev,
+              tenantsRef.current
+            );
+            saveTenantDataLocalOnly(activeTenantId, 'sites', merged);
+            return merged;
+          });
+        });
+      }
+    });
+
+    const unsubItems = subscribeOperationalCollection<Item>('items', setItems);
+    const unsubProjectTypes = subscribeOperationalCollection<ProjectType>('projectTypes', setProjectTypes);
     const unsubTeams = subscribeOperationalCollection<Team>('teams', setTeams);
     const unsubProjects = subscribeOperationalCollection<Project>('projects', setProjects);
     const unsubMainEntries = subscribeOperationalCollection<MainStockEntry>('mainStockEntries', setMainStockEntries);
@@ -2271,6 +2352,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (unsubDeletedRecords) unsubDeletedRecords();
       if (unsubFlushMeta) unsubFlushMeta();
       if (unsubUsers) unsubUsers();
+      if (unsubSites) unsubSites();
+      if (unsubItems) unsubItems();
+      if (unsubProjectTypes) unsubProjectTypes();
       if (unsubTeams) unsubTeams();
       if (unsubProjects) unsubProjects();
       if (unsubMainEntries) unsubMainEntries();
@@ -4248,31 +4332,49 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const targetId = currentTenantIdRef.current || activeTenantId;
       await syncTenantCollectionsFromFirebase(targetId, { forceFullRefresh: true });
 
+      // Read freshly merged & tombstone-filtered local storage instead of stale pre-sync React closures
+      const readClean = <T extends { id: string }>(key: string, fallback: T[]): T[] =>
+        filterPostFlushRecords(targetId, key, loadTenantData<T[]>(targetId, key, fallback));
+
+      const freshSites = sanitizeTenantSites(
+        targetId,
+        loadTenantData<Site[]>(targetId, 'sites', sites),
+        tenantsRef.current
+      );
+      const freshUsers = sanitizeTenantUsers(
+        targetId,
+        filterPostFlushRecords(targetId, 'users', loadTenantData<User[]>(targetId, 'users', users)),
+        tenantsRef.current
+      );
+      const freshConfig = loadTenantData<SystemConfig>(targetId, 'config', config);
+      const freshDeletedIds = Array.from(getTenantDeletedRecordIds(targetId));
+
       await Promise.all([
-        writeTenantDataToFirebase(targetId, 'items', items),
-        writeTenantDataToFirebase(targetId, 'stockRequests', stockRequests),
-        writeTenantDataToFirebase(targetId, 'mainStockEntries', mainStockEntries),
-        writeTenantDataToFirebase(targetId, 'sites', sites),
-        writeTenantDataToFirebase(targetId, 'teams', teams),
-        writeTenantDataToFirebase(targetId, 'users', users),
-        writeTenantDataToFirebase(targetId, 'teamIssues', teamIssues),
-        writeTenantDataToFirebase(targetId, 'teamReturns', teamReturns),
-        writeTenantDataToFirebase(targetId, 'projects', projects),
-        writeTenantDataToFirebase(targetId, 'projectTypes', projectTypes),
-        writeTenantDataToFirebase(targetId, 'projectUsages', projectUsages),
-        writeTenantDataToFirebase(targetId, 'crossProjectRequests', crossProjectRequests),
-        writeTenantDataToFirebase(targetId, 'clientFreeIssues', clientFreeIssues),
-        writeTenantDataToFirebase(targetId, 'branchReturns', branchReturns),
-        writeTenantDataToFirebase(targetId, 'damagedRestorations', damagedRestorations),
-        writeTenantDataToFirebase(targetId, 'backups', backups),
-        writeTenantDataToFirebase(targetId, 'auditLogs', auditLogs),
-        writeTenantDataToFirebase(targetId, 'config', config),
-        writeTenantDataToFirebase(targetId, 'letterheadTemplates', letterheadTemplates),
-        writeTenantDataToFirebase(targetId, 'digitalSignatures', digitalSignatures),
-        writeTenantDataToFirebase(targetId, 'suppliers', suppliers),
-        writeTenantDataToFirebase(targetId, 'clients', clients),
-        writeTenantDataToFirebase(targetId, 'purchaseOrders', purchaseOrders),
-        writeTenantDataToFirebase(targetId, 'supplierReturns', supplierReturns),
+        writeTenantDataToFirebase(targetId, 'deletedRecordIds', freshDeletedIds),
+        writeTenantDataToFirebase(targetId, 'items', readClean<Item>('items', items)),
+        writeTenantDataToFirebase(targetId, 'stockRequests', readClean<StockTransferRequest>('stockRequests', stockRequests)),
+        writeTenantDataToFirebase(targetId, 'mainStockEntries', readClean<MainStockEntry>('mainStockEntries', mainStockEntries)),
+        writeTenantDataToFirebase(targetId, 'sites', freshSites),
+        writeTenantDataToFirebase(targetId, 'teams', readClean<Team>('teams', teams)),
+        writeTenantDataToFirebase(targetId, 'users', freshUsers),
+        writeTenantDataToFirebase(targetId, 'teamIssues', readClean<TeamIssue>('teamIssues', teamIssues)),
+        writeTenantDataToFirebase(targetId, 'teamReturns', readClean<TeamReturn>('teamReturns', teamReturns)),
+        writeTenantDataToFirebase(targetId, 'projects', readClean<Project>('projects', projects)),
+        writeTenantDataToFirebase(targetId, 'projectTypes', readClean<ProjectType>('projectTypes', projectTypes)),
+        writeTenantDataToFirebase(targetId, 'projectUsages', readClean<ProjectMaterialUsage>('projectUsages', projectUsages)),
+        writeTenantDataToFirebase(targetId, 'crossProjectRequests', readClean<CrossProjectOverrideRequest>('crossProjectRequests', crossProjectRequests)),
+        writeTenantDataToFirebase(targetId, 'clientFreeIssues', readClean<ClientFreeIssueEntry>('clientFreeIssues', clientFreeIssues)),
+        writeTenantDataToFirebase(targetId, 'branchReturns', readClean<BranchReturn>('branchReturns', branchReturns)),
+        writeTenantDataToFirebase(targetId, 'damagedRestorations', readClean<DamagedStockRestoration>('damagedRestorations', damagedRestorations)),
+        writeTenantDataToFirebase(targetId, 'backups', readClean<StockBackup>('backups', backups)),
+        writeTenantDataToFirebase(targetId, 'auditLogs', readClean<AuditLogEntry>('auditLogs', auditLogs)),
+        writeTenantDataToFirebase(targetId, 'config', freshConfig),
+        writeTenantDataToFirebase(targetId, 'letterheadTemplates', readClean<LetterheadTemplate>('letterheadTemplates', letterheadTemplates)),
+        writeTenantDataToFirebase(targetId, 'digitalSignatures', readClean<DigitalSignature>('digitalSignatures', digitalSignatures)),
+        writeTenantDataToFirebase(targetId, 'suppliers', readClean<Supplier>('suppliers', suppliers)),
+        writeTenantDataToFirebase(targetId, 'clients', readClean<Client>('clients', clients)),
+        writeTenantDataToFirebase(targetId, 'purchaseOrders', readClean<PurchaseOrder>('purchaseOrders', purchaseOrders)),
+        writeTenantDataToFirebase(targetId, 'supplierReturns', readClean<SupplierReturn>('supplierReturns', supplierReturns)),
       ]);
 
       setFirebaseConnected(true);
@@ -4313,17 +4415,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateSupplier = (id: string, updates: Partial<Supplier>) => {
+    const nowIso = new Date().toISOString();
     setSuppliers((prev) => {
-      const next = prev.map((s) => (s.id === id ? { ...s, ...updates } : s));
+      const next = prev.map((s) => (s.id === id ? { ...s, ...updates, updatedAt: nowIso } : s));
       saveTenantData(currentTenantIdRef.current, 'suppliers', next);
       return next;
     });
   };
 
   const deleteSupplier = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     setSuppliers((prev) => {
       const next = prev.filter((s) => s.id !== id);
-      saveTenantData(currentTenantIdRef.current, 'suppliers', next);
+      saveTenantData(targetTenantId, 'suppliers', next);
       return next;
     });
   };
@@ -4332,7 +4437,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addClient = (
     clientData: Omit<Client, 'id' | 'clientCode' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'> & { clientCode?: string }
   ): Client => {
-    const nextNum = clients.length + 1;
+    const nextNum = getNextSequenceNumber(clients.map((c) => c.clientCode));
     const clientCode = clientData.clientCode?.trim() || `CLT-${String(nextNum).padStart(4, '0')}`;
     const newClient: Client = {
       ...clientData,
@@ -4358,8 +4463,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateClient = (id: string, updates: Partial<Client>) => {
+    const nowIso = new Date().toISOString();
     setClients((prev) => {
-      const next = prev.map((c) => (c.id === id ? { ...c, ...updates } : c));
+      const next = prev.map((c) => (c.id === id ? { ...c, ...updates, updatedAt: nowIso } : c));
       saveToStorage('clients', next);
       saveTenantData(currentTenantIdRef.current, 'clients', next);
       return next;
@@ -4376,11 +4482,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteClient = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     const c = clients.find((x) => x.id === id);
     setClients((prev) => {
       const next = prev.filter((x) => x.id !== id);
       saveToStorage('clients', next);
-      saveTenantData(currentTenantIdRef.current, 'clients', next);
+      saveTenantData(targetTenantId, 'clients', next);
       return next;
     });
     if (c) {
@@ -4411,17 +4519,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updatePurchaseOrder = (id: string, updates: Partial<PurchaseOrder>) => {
+    const nowIso = new Date().toISOString();
     setPurchaseOrders((prev) => {
-      const next = prev.map((po) => (po.id === id ? { ...po, ...updates } : po));
+      const next = prev.map((po) => (po.id === id ? { ...po, ...updates, updatedAt: nowIso } : po));
       saveTenantData(currentTenantIdRef.current, 'purchaseOrders', next);
       return next;
     });
   };
 
   const deletePurchaseOrder = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     setPurchaseOrders((prev) => {
       const next = prev.filter((po) => po.id !== id);
-      saveTenantData(currentTenantIdRef.current, 'purchaseOrders', next);
+      saveTenantData(targetTenantId, 'purchaseOrders', next);
       return next;
     });
   };
@@ -4632,13 +4743,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     if (isFlushingRef.current || !purchaseOrders || purchaseOrders.length === 0) return;
 
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const deletedIds = getTenantDeletedRecordIds(targetTenantId);
     const missingEntriesToRestore: MainStockEntry[] = [];
 
     purchaseOrders.forEach((po) => {
-      if (po.isDeleted) return;
+      if (po.isDeleted || deletedIds.has(po.id)) return;
       if (po.status !== 'Received into Main Stock' && po.status !== 'Partially Received') return;
 
       (po.items || []).forEach((poItem, idx) => {
+        const syncId = `mse-po-sync-${po.id}-${poItem.itemId}-${idx}`;
+        const clearedMarker = `po-receipt-cleared-${po.id}-${poItem.itemId}`;
+        if (deletedIds.has(syncId) || deletedIds.has(clearedMarker)) return;
+
         const expectedReceived =
           Number(
             poItem.receivedQuantity !== undefined
@@ -4667,7 +4784,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               ? po.receiptHistory[0].grnNumber
               : `GRN-${po.poNumber}-0001`;
           missingEntriesToRestore.push({
-            id: `mse-po-sync-${po.id}-${poItem.itemId}-${idx}`,
+            id: syncId,
             timestamp: po.receivedDate || po.createdAt || new Date().toISOString(),
             receivedBy: po.receivedBy || 'Central Store In-Charge',
             entryType: 'Purchase',
@@ -4687,7 +4804,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (missingEntriesToRestore.length > 0) {
       setMainStockEntries((prev) => {
         const existingIds = new Set(prev.map((e) => e.id));
-        const uniqueNew = missingEntriesToRestore.filter((e) => !existingIds.has(e.id));
+        const uniqueNew = missingEntriesToRestore.filter((e) => !existingIds.has(e.id) && !deletedIds.has(e.id));
         if (uniqueNew.length === 0) return prev;
         const next = [...uniqueNew, ...prev];
         setTimeout(() => {
@@ -4733,7 +4850,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addSupplierReturn = (
     rtvData: Omit<SupplierReturn, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>
   ): SupplierReturn => {
-    const nextNum = supplierReturns.length + 1;
+    const nextNum = getNextSequenceNumber(supplierReturns.map((r) => r.rtvNumber));
     const rtvNumber = rtvData.rtvNumber || `RTV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newReturn: SupplierReturn = {
       ...rtvData,
@@ -4757,18 +4874,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateSupplierReturn = (id: string, updates: Partial<SupplierReturn>) => {
+    const nowIso = new Date().toISOString();
     setSupplierReturns((prev) => {
-      const next = prev.map((r) => (r.id === id ? { ...r, ...updates } : r));
+      const next = prev.map((r) => (r.id === id ? { ...r, ...updates, updatedAt: nowIso } : r));
       saveTenantData(currentTenantIdRef.current, 'supplierReturns', next);
       return next;
     });
   };
 
   const deleteSupplierReturn = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     const target = supplierReturns.find((r) => r.id === id);
     setSupplierReturns((prev) => {
       const next = prev.filter((r) => r.id !== id);
-      saveTenantData(currentTenantIdRef.current, 'supplierReturns', next);
+      saveTenantData(targetTenantId, 'supplierReturns', next);
       return next;
     });
     if (target) {
@@ -4850,18 +4970,29 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       settlementNotes: settlementDetails.settlementNotes,
     });
 
-    // If replacement stock was received back at Main Stock, log replacement receipt into main inventory
-    if (settlementDetails.settlementType === 'Replacement Material' && target.locationType === 'Main Stock') {
-      target.items.forEach((itemRow) => {
-        addMainStockEntry({
-          entryType: 'Purchase',
-          referenceNo: `RPL-${target.rtvNumber}`,
-          supplier: target.supplierName,
-          itemId: itemRow.itemId,
-          quantity: itemRow.quantity,
-          unitCost: itemRow.unitCost,
-          notes: `Replacement stock received against Supplier Return #${target.rtvNumber}. Ref: ${settlementDetails.settlementRef}`,
-        });
+    // If replacement stock was received back at Main Stock, batch-insert all replacement receipts atomically
+    if (settlementDetails.settlementType === 'Replacement Material' && target.locationType === 'Main Stock' && target.items.length > 0) {
+      const replacementBatch: MainStockEntry[] = target.items.map((itemRow, idx) => ({
+        id: `mse-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`,
+        timestamp: settledDate,
+        receivedBy: settledBy,
+        entryType: 'Purchase',
+        referenceNo: `RPL-${target.rtvNumber}`,
+        supplier: target.supplierName,
+        itemId: itemRow.itemId,
+        quantity: itemRow.quantity,
+        unitCost: itemRow.unitCost,
+        notes: `Replacement stock received against Supplier Return #${target.rtvNumber}. Ref: ${settlementDetails.settlementRef}`,
+      }));
+      setMainStockEntries((prev) => {
+        const next = [...replacementBatch, ...prev];
+        setTimeout(() => {
+          saveTenantData(currentTenantIdRef.current, 'mainStockEntries', next);
+          if (isMasterWorkspaceActive()) {
+            writeMainStockEntriesToFirebase(next).catch(() => {});
+          }
+        }, 0);
+        return next;
       });
     }
 
@@ -4888,7 +5019,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateConfig = (newConfig: Partial<SystemConfig>) => {
     setConfig((prev) => {
-      const merged = { ...prev, ...newConfig };
+      const merged = { ...prev, ...newConfig, updatedAt: new Date().toISOString() };
       saveToStorage('config', merged);
       saveTenantData(currentTenantIdRef.current, 'config', merged);
       return merged;
@@ -5038,9 +5169,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateLetterheadTemplate = (updated: LetterheadTemplate) => {
-    setLetterheadTemplates((prev) =>
-      prev.map((t) => (t.id === updated.id ? updated : t))
-    );
+    const stamped: LetterheadTemplate = { ...updated, updatedAt: new Date().toISOString() };
+    setLetterheadTemplates((prev) => {
+      const next = prev.map((t) => (t.id === stamped.id ? stamped : t));
+      saveTenantData(currentTenantIdRef.current, 'letterheadTemplates', next);
+      return next;
+    });
     addAuditLog('OTHER', updated.id, 'System', `Updated Letterhead Template: ${updated.templateName}`);
   };
 
@@ -5048,17 +5182,26 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const newTpl: LetterheadTemplate = {
       ...data,
       id: `tpl-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      updatedAt: new Date().toISOString(),
     };
-    setLetterheadTemplates((prev) => [...prev, newTpl]);
+    setLetterheadTemplates((prev) => {
+      const next = [...prev, newTpl];
+      saveTenantData(currentTenantIdRef.current, 'letterheadTemplates', next);
+      return next;
+    });
     setActiveTemplateIdState(newTpl.id);
     addAuditLog('OTHER', newTpl.id, 'System', `Created Letterhead Template: ${newTpl.templateName}`);
     return newTpl;
   };
 
   const deleteLetterheadTemplate = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    if (letterheadTemplates.length <= 1) return;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     setLetterheadTemplates((prev) => {
       const filtered = prev.filter((t) => t.id !== id);
       if (filtered.length === 0) return prev;
+      saveTenantData(targetTenantId, 'letterheadTemplates', filtered);
       return filtered;
     });
     if (activeTemplateId === id) {
@@ -5114,21 +5257,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, [activeTemplate]);
 
   const updateSectionFormat = (groupId: DocumentFormatGroupId, fmtConfig: SectionFormatConfig) => {
+    const nowIso = new Date().toISOString();
     const updatedFormats: Partial<Record<DocumentFormatGroupId, SectionFormatConfig>> = {
       ...(activeTemplate?.sectionFormats || {}),
       [groupId]: {
         ...fmtConfig,
         groupId,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nowIso,
       },
     };
     const updatedTpl: LetterheadTemplate = {
       ...activeTemplate,
       sectionFormats: updatedFormats,
+      updatedAt: nowIso,
     };
-    setLetterheadTemplates((prev) =>
-      prev.map((t) => (t.id === updatedTpl.id ? updatedTpl : t))
-    );
+    setLetterheadTemplates((prev) => {
+      const next = prev.map((t) => (t.id === updatedTpl.id ? updatedTpl : t));
+      saveTenantData(currentTenantIdRef.current, 'letterheadTemplates', next);
+      return next;
+    });
     addAuditLog(
       'TEMPLATE_UPDATED',
       groupId,
@@ -5138,21 +5285,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const resetSectionFormat = (groupId: DocumentFormatGroupId) => {
+    const nowIso = new Date().toISOString();
     const defaultCfg = DEFAULT_SECTION_FORMATS[groupId];
     const updatedFormats: Partial<Record<DocumentFormatGroupId, SectionFormatConfig>> = {
       ...(activeTemplate?.sectionFormats || {}),
       [groupId]: {
         ...defaultCfg,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nowIso,
       },
     };
     const updatedTpl: LetterheadTemplate = {
       ...activeTemplate,
       sectionFormats: updatedFormats,
+      updatedAt: nowIso,
     };
-    setLetterheadTemplates((prev) =>
-      prev.map((t) => (t.id === updatedTpl.id ? updatedTpl : t))
-    );
+    setLetterheadTemplates((prev) => {
+      const next = prev.map((t) => (t.id === updatedTpl.id ? updatedTpl : t));
+      saveTenantData(currentTenantIdRef.current, 'letterheadTemplates', next);
+      return next;
+    });
     addAuditLog(
       'TEMPLATE_UPDATED',
       groupId,
@@ -5170,22 +5321,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateDigitalSignatures = (signatures: DigitalSignature[]) => {
-    setDigitalSignatures(signatures);
+    const nowIso = new Date().toISOString();
+    const stamped = signatures.map((s) => ({ ...s, updatedAt: nowIso }));
+    setDigitalSignatures(stamped);
+    saveTenantData(currentTenantIdRef.current, 'digitalSignatures', stamped);
   };
 
   const addDigitalSignature = (data: Omit<DigitalSignature, 'id' | 'createdAt'>) => {
+    const nowIso = new Date().toISOString();
     const newSig: DigitalSignature = {
       ...data,
       id: `sig-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
-    setDigitalSignatures((prev) => [...prev, newSig]);
+    setDigitalSignatures((prev) => {
+      const next = [...prev, newSig];
+      saveTenantData(currentTenantIdRef.current, 'digitalSignatures', next);
+      return next;
+    });
     addAuditLog('OTHER', newSig.id, 'System', `Added Digital Signature: ${newSig.name} (${newSig.role})`);
     return newSig;
   };
 
   const deleteDigitalSignature = (id: string) => {
-    setDigitalSignatures((prev) => prev.filter((s) => s.id !== id));
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
+    setDigitalSignatures((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      saveTenantData(targetTenantId, 'digitalSignatures', next);
+      return next;
+    });
     addAuditLog('OTHER', id, 'System', `Deleted Digital Signature`);
   };
 
@@ -6005,7 +6171,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         notes: 'Initial received stock during item registration',
         receivedBy: actorDisplayName,
       };
-      setMainStockEntries((prev) => [newEntry, ...prev]);
+      setMainStockEntries((prev) => {
+        const next = [newEntry, ...prev];
+        saveTenantData(activeTenantId, 'mainStockEntries', next);
+        const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+        if (isMaster) {
+          writeMainStockEntriesToFirebase(next).catch(console.warn);
+        }
+        return next;
+      });
       addAuditLog(
         'MAIN_STOCK_RECEIPT',
         entryRef,
@@ -6412,8 +6586,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       flowLock.isLocked && itm ? { ...updates, itemName: itm.itemName } : updates;
 
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const nowIso = new Date().toISOString();
     setItems((prev) => {
-      const updated = prev.map((i) => (i.id === id ? { ...i, ...safeUpdates } : i));
+      const updated = prev.map((i) => (i.id === id ? { ...i, ...safeUpdates, updatedAt: nowIso } : i));
       saveTenantData(activeTenantId, 'items', updated);
       const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
       if (isMaster) {
@@ -8009,16 +8184,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateProject = (id: string, updates: Partial<Project>) => {
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const nowIso = new Date().toISOString();
     setProjects((prev) => {
       const updated = prev.map((p) => {
         if (p.id === id) {
-          return { ...p, ...updates };
+          return { ...p, ...updates, updatedAt: nowIso };
         }
         if (p.parentProjectId === id) {
           return {
             ...p,
             parentProjectCode: updates.projectId !== undefined ? updates.projectId : p.parentProjectCode,
             parentProjectName: updates.projectName !== undefined ? updates.projectName : p.parentProjectName,
+            updatedAt: nowIso,
           };
         }
         return p;
@@ -8048,6 +8225,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 projectName: updates.projectName !== undefined ? updates.projectName : pu.projectName,
                 parentProjectId: updates.parentProjectId !== undefined ? updates.parentProjectId : pu.parentProjectId,
                 parentProjectName: updates.parentProjectName !== undefined ? updates.parentProjectName : pu.parentProjectName,
+                updatedAt: nowIso,
               }
             : pu
         );
@@ -8100,19 +8278,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'ADMIN_ONLY: Only Main Admin (Super Admin Central) can edit Project Sections.'
       );
     }
+    const nowIso = new Date().toISOString();
     setProjectTypes((prev) => {
-      const next = prev.map((pt) => (pt.id === id ? { ...pt, ...updates } : pt));
+      const next = prev.map((pt) => (pt.id === id ? { ...pt, ...updates, updatedAt: nowIso } : pt));
       saveTenantData(currentTenantIdRef.current, 'projectTypes', next);
       return next;
     });
     if (updates.name) {
       setProjects((prev) => {
-        const next = prev.map((p) => (p.projectTypeId === id ? { ...p, projectTypeName: updates.name } : p));
+        const next = prev.map((p) =>
+          p.projectTypeId === id ? { ...p, projectTypeName: updates.name, updatedAt: nowIso } : p
+        );
         saveTenantData(currentTenantIdRef.current, 'projects', next);
         return next;
       });
       setProjectUsages((prev) => {
-        const next = prev.map((pu) => (pu.projectTypeId === id ? { ...pu, projectTypeName: updates.name } : pu));
+        const next = prev.map((pu) =>
+          pu.projectTypeId === id ? { ...pu, projectTypeName: updates.name, updatedAt: nowIso } : pu
+        );
         saveTenantData(currentTenantIdRef.current, 'projectUsages', next);
         return next;
       });
@@ -8155,8 +8338,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'ADMIN_ONLY: Only Main Admin (Super Admin Central) can edit Project Section Material Templates.'
       );
     }
+    const nowIso = new Date().toISOString();
     setProjectTypes((prev) => {
-      const next = prev.map((pt) => (pt.id === projectTypeId ? { ...pt, templateItems } : pt));
+      const next = prev.map((pt) =>
+        pt.id === projectTypeId ? { ...pt, templateItems, updatedAt: nowIso } : pt
+      );
       saveTenantData(currentTenantIdRef.current, 'projectTypes', next);
       return next;
     });
@@ -8182,7 +8368,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const deletedBy = actorDisplayName;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     setItems((prev) => {
-      const updated = prev.map((i) => (i.id === id ? { ...i, isDeleted: true, deletedAt: timestamp, deletedBy } : i));
+      const updated = prev.map((i) =>
+        i.id === id ? { ...i, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp } : i
+      );
       saveTenantData(activeTenantId, 'items', updated);
       const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
       if (isMaster) {
@@ -8392,7 +8580,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const deletedBy = actorDisplayName;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     setProjects((prev) => {
-      const updated = prev.map((p) => (p.id === id ? { ...p, isDeleted: true, deletedAt: timestamp, deletedBy } : p));
+      const updated = prev.map((p) =>
+        p.id === id ? { ...p, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp } : p
+      );
       saveTenantData(activeTenantId, 'projects', updated);
       const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
       if (isMaster) {
@@ -8409,8 +8599,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
   };
 
-  // Bulk Soft Delete
+  // Bulk Soft Delete (atomic batch updates to avoid race conditions and stale parent/child checks)
   const bulkSoftDeleteItems = (ids: string[]) => {
+    if (!ids || ids.length === 0) return;
     for (const id of ids) {
       const flowLock = getItemFlowLockStatus(id);
       if (flowLock.isLocked) {
@@ -8420,10 +8611,35 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         );
       }
     }
-    ids.forEach((id) => softDeleteItem(id));
-  };
-  const bulkSoftDeleteSites = (ids: string[]) => {
     const idSet = new Set(ids);
+    const timestamp = new Date().toISOString();
+    const deletedBy = actorDisplayName;
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+    setItems((prev) => {
+      const updated = prev.map((i) =>
+        idSet.has(i.id)
+          ? { ...i, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp }
+          : i
+      );
+      saveTenantData(activeTenantId, 'items', updated);
+      if (isMaster) {
+        writeItemsToFirebase(updated).catch(console.warn);
+      }
+      return updated;
+    });
+    addAuditLog(
+      'MASTER_ITEM_SOFT_DELETED',
+      `BULK-${ids.length}`,
+      'Main Central Warehouse',
+      `Moved ${ids.length} master item(s) to Recycle Bin`
+    );
+  };
+
+  const bulkSoftDeleteSites = (ids: string[]) => {
+    if (!ids || ids.length === 0) return;
+    const idSet = new Set(ids);
+    const removableIds = new Set<string>();
     for (const id of ids) {
       const site = sites.find((s) => s.id === id);
       if (!site || site.isMainWarehouse) continue;
@@ -8443,11 +8659,153 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           `SUBSITES_EXIST: Cannot delete "${site.name}" while active Sub-Sites (${unremovedChildren.map((c) => c.name).join(', ')}) depend on it.`
         );
       }
+      removableIds.add(id);
     }
-    ids.forEach((id) => softDeleteSite(id));
+    if (removableIds.size === 0) return;
+
+    const timestamp = new Date().toISOString();
+    const deletedBy = actorDisplayName;
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+
+    setSites((prev) => {
+      const updated = prev.map((s) =>
+        removableIds.has(s.id)
+          ? { ...s, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp }
+          : s
+      );
+      saveTenantData(activeTenantId, 'sites', updated);
+      if (isMaster) {
+        writeSitesToFirebase(updated).catch(console.warn);
+      }
+      return updated;
+    });
+
+    setUsers((prevUsers) => {
+      let changed = false;
+      const updatedUsers = prevUsers.map((u) => {
+        if (u.isDeleted || isUserAllSites(u)) return u;
+        const prevIds = getUserAssignedSiteIds(u, sites);
+        const remaining = prevIds.filter((sid) => !removableIds.has(sid));
+        if (remaining.length === prevIds.length && !removableIds.has(u.siteId)) return u;
+        changed = true;
+        const remainingSupIds = new Set<string>(
+          sites
+            .filter(
+              (st) =>
+                !st.isDeleted &&
+                !removableIds.has(st.id) &&
+                (st.supervisorUserId === u.id ||
+                  (!st.supervisorUserId &&
+                    (st.supervisorName || '').trim().toLowerCase() === u.fullName.trim().toLowerCase()))
+            )
+            .map((st) => st.id)
+        );
+        const nextUser: User = {
+          ...u,
+          siteId: remaining[0] || 'unassigned',
+          siteIds: remaining.length > 0 ? remaining : ['unassigned'],
+          siteAssignmentHistory: computeNextUserSiteAssignmentHistory({
+            prevUser: u,
+            nextIsAllSites: false,
+            nextSpecificSiteIds: remaining,
+            nextSupervisedSiteIds: remainingSupIds,
+            nextUserRole: u.role,
+            allSites: sites,
+            effectiveIso: timestamp,
+            actorName: deletedBy,
+          }),
+          updatedAt: timestamp,
+        };
+        if (currentUser?.id === u.id) setCurrentUser(nextUser);
+        if (authUser?.id === u.id) setAuthUser(nextUser);
+        return nextUser;
+      });
+      if (changed) {
+        saveTenantData(activeTenantId, 'users', updatedUsers);
+        if (isMaster) {
+          writeUsersToFirebase(updatedUsers).catch(console.warn);
+        }
+        return updatedUsers;
+      }
+      return prevUsers;
+    });
+
+    addAuditLog(
+      'MASTER_SITE_SOFT_DELETED',
+      `BULK-${removableIds.size}`,
+      'All Sites',
+      `Moved ${removableIds.size} site branch(es) to Recycle Bin`
+    );
   };
+
   const bulkSoftDeleteUsers = (ids: string[]) => {
-    ids.forEach((id) => softDeleteUser(id));
+    if (!ids || ids.length === 0) return;
+    const idSet = new Set(ids);
+    const timestamp = new Date().toISOString();
+    const deletedBy = actorDisplayName;
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+    const deletedNamesLower = new Set(
+      users
+        .filter((u) => idSet.has(u.id))
+        .map((u) => u.fullName.trim().toLowerCase())
+    );
+
+    setUsers((prev) => {
+      const updated = prev.map((u) =>
+        idSet.has(u.id)
+          ? { ...u, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp }
+          : u
+      );
+      saveTenantData(activeTenantId, 'users', updated);
+      if (isMaster) {
+        writeUsersToFirebase(updated).catch(console.warn);
+      }
+      return updated;
+    });
+
+    setSites((prevSites) => {
+      let siteChanged = false;
+      const updatedSites = prevSites.map((s) => {
+        if (s.isDeleted) return s;
+        if (
+          (s.supervisorUserId && idSet.has(s.supervisorUserId)) ||
+          (!s.supervisorUserId && deletedNamesLower.has((s.supervisorName || '').trim().toLowerCase()))
+        ) {
+          siteChanged = true;
+          return {
+            ...s,
+            supervisorName: 'Unassigned',
+            supervisorUserId: '',
+            supervisorHistory: computeNextSiteSupervisorHistory({
+              oldSite: s,
+              nextSupervisorName: 'Unassigned',
+              nextSupervisorUserId: '',
+              effectiveIso: timestamp,
+              actorName: deletedBy,
+            }),
+            updatedAt: timestamp,
+          };
+        }
+        return s;
+      });
+      if (siteChanged) {
+        saveTenantData(activeTenantId, 'sites', updatedSites);
+        if (isMaster) {
+          writeSitesToFirebase(updatedSites).catch(console.warn);
+        }
+        return updatedSites;
+      }
+      return prevSites;
+    });
+
+    addAuditLog(
+      'MASTER_USER_SOFT_DELETED',
+      `BULK-${ids.length}`,
+      'All Sites',
+      `Moved ${ids.length} user account(s) to Recycle Bin`
+    );
   };
   const bulkSoftDeleteTeams = (ids: string[]) => {
     if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
@@ -8562,12 +8920,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Restore Mechanism
   const restoreItem = (id: string) => {
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const timestamp = new Date().toISOString();
+    unmarkTenantRecordDeleted(activeTenantId, id);
     setItems((prev) => {
-      const updated = prev.map((i) => (i.id === id ? { ...i, isDeleted: false, deletedAt: undefined, deletedBy: undefined } : i));
-      saveTenantData(currentTenantIdRef.current, 'items', updated);
+      const updated = prev.map((i) =>
+        i.id === id ? { ...i, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp } : i
+      );
+      saveTenantData(activeTenantId, 'items', updated);
+      const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+      if (isMaster) {
+        writeItemsToFirebase(updated).catch(console.warn);
+      }
       return updated;
     });
-    unmarkTenantRecordDeleted(currentTenantIdRef.current, id);
     const itm = items.find((i) => i.id === id);
     addAuditLog(
       'MASTER_ITEM_RESTORED',
@@ -8580,6 +8946,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const restoreSite = (id: string) => {
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const timestamp = new Date().toISOString();
     const site = sites.find((s) => s.id === id);
     const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
     if (!isMaster && site && !site.isMainWarehouse) {
@@ -8593,8 +8960,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
     unmarkTenantRecordDeleted(activeTenantId, id);
     setSites((prev) => {
-      const updated = prev.map((s) => (s.id === id ? { ...s, isDeleted: false, deletedAt: undefined, deletedBy: undefined } : s));
+      const updated = prev.map((s) =>
+        s.id === id ? { ...s, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp } : s
+      );
       saveTenantData(activeTenantId, 'sites', updated);
+      if (isMaster) {
+        writeSitesToFirebase(updated).catch(console.warn);
+      }
       return updated;
     });
     addAuditLog(
@@ -8607,9 +8979,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const restoreUser = (id: string) => {
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const timestamp = new Date().toISOString();
     unmarkTenantRecordDeleted(activeTenantId, id);
     setUsers((prev) => {
-      const updated = prev.map((u) => (u.id === id ? { ...u, isDeleted: false, deletedAt: undefined, deletedBy: undefined } : u));
+      const updated = prev.map((u) =>
+        u.id === id ? { ...u, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp } : u
+      );
       saveTenantData(activeTenantId, 'users', updated);
       const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
       if (isMaster) {
@@ -8656,10 +9031,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const restoreProject = (id: string) => {
-    unmarkTenantRecordDeleted(currentTenantIdRef.current, id);
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const timestamp = new Date().toISOString();
+    unmarkTenantRecordDeleted(activeTenantId, id);
     setProjects((prev) => {
-      const updated = prev.map((p) => (p.id === id ? { ...p, isDeleted: false, deletedAt: undefined, deletedBy: undefined } : p));
-      saveTenantData(currentTenantIdRef.current, 'projects', updated);
+      const updated = prev.map((p) =>
+        p.id === id ? { ...p, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp } : p
+      );
+      saveTenantData(activeTenantId, 'projects', updated);
+      const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+      if (isMaster) {
+        writeProjectsToFirebase(updated).catch(console.warn);
+      }
       return updated;
     });
     const proj = projects.find((p) => p.id === id);
@@ -8672,14 +9055,102 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const bulkRestore = (records: Array<{ id: string; type: RecycleEntityType }>) => {
+    if (!records || records.length === 0) return;
     const isMain = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
-    records.forEach((r) => {
-      if (r.type === 'item') restoreItem(r.id);
-      else if (r.type === 'site') restoreSite(r.id);
-      else if (r.type === 'user') restoreUser(r.id);
-      else if (r.type === 'team' && isMain) restoreTeam(r.id);
-      else if (r.type === 'project') restoreProject(r.id);
-    });
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+    const timestamp = new Date().toISOString();
+
+    const itemIds = new Set(records.filter((r) => r.type === 'item').map((r) => r.id));
+    const siteIds = new Set(records.filter((r) => r.type === 'site').map((r) => r.id));
+    const userIds = new Set(records.filter((r) => r.type === 'user').map((r) => r.id));
+    const teamIds = new Set(isMain ? records.filter((r) => r.type === 'team').map((r) => r.id) : []);
+    const projectIds = new Set(records.filter((r) => r.type === 'project').map((r) => r.id));
+
+    if (!isMaster && siteIds.size > 0) {
+      const targetTenant = tenantsRef.current.find((t) => t.id === activeTenantId) || currentTenant;
+      const quota = getTenantBranchQuotaSummary(targetTenant, sites, platformPricing);
+      const nonMainToRestore = Array.from(siteIds).filter((sid) => {
+        const s = sites.find((x) => x.id === sid);
+        return Boolean(s && !s.isMainWarehouse && s.isDeleted);
+      }).length;
+      if (quota.activeBranchCount + nonMainToRestore > quota.maxAllowedBranches) {
+        throw new Error(
+          `BRANCH_QUOTA_REACHED: Cannot restore ${nonMainToRestore} Site Branch(es) because your limit is ${quota.maxAllowedBranches} active branches.`
+        );
+      }
+    }
+
+    const allIds = [...itemIds, ...siteIds, ...userIds, ...teamIds, ...projectIds];
+    allIds.forEach((id) => unmarkTenantRecordDeleted(activeTenantId, id));
+
+    if (itemIds.size > 0) {
+      setItems((prev) => {
+        const updated = prev.map((i) =>
+          itemIds.has(i.id)
+            ? { ...i, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp }
+            : i
+        );
+        saveTenantData(activeTenantId, 'items', updated);
+        if (isMaster) writeItemsToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+    if (siteIds.size > 0) {
+      setSites((prev) => {
+        const updated = prev.map((s) =>
+          siteIds.has(s.id)
+            ? { ...s, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp }
+            : s
+        );
+        saveTenantData(activeTenantId, 'sites', updated);
+        if (isMaster) writeSitesToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+    if (userIds.size > 0) {
+      setUsers((prev) => {
+        const updated = prev.map((u) =>
+          userIds.has(u.id)
+            ? { ...u, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp }
+            : u
+        );
+        saveTenantData(activeTenantId, 'users', updated);
+        if (isMaster) writeUsersToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+    if (teamIds.size > 0) {
+      setTeams((prev) => {
+        const updated = prev.map((t) =>
+          teamIds.has(t.id)
+            ? { ...t, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp }
+            : t
+        );
+        saveTenantData(activeTenantId, 'teams', updated);
+        if (isMaster) writeTeamsToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+    if (projectIds.size > 0) {
+      setProjects((prev) => {
+        const updated = prev.map((p) =>
+          projectIds.has(p.id)
+            ? { ...p, isDeleted: false, deletedAt: undefined, deletedBy: undefined, updatedAt: timestamp }
+            : p
+        );
+        saveTenantData(activeTenantId, 'projects', updated);
+        if (isMaster) writeProjectsToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+
+    addAuditLog(
+      'MASTER_ITEM_RESTORED',
+      `BULK-${allIds.length}`,
+      'Main Central Warehouse',
+      `Restored ${allIds.length} record(s) from Recycle Bin.`
+    );
   };
 
   // Permanent Delete Mechanism
@@ -8873,14 +9344,124 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const bulkPermanentlyDelete = (records: Array<{ id: string; type: RecycleEntityType }>) => {
+    if (!records || records.length === 0) return;
     const isMain = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
-    records.forEach((r) => {
-      if (r.type === 'item') permanentlyDeleteItem(r.id);
-      else if (r.type === 'site') permanentlyDeleteSite(r.id);
-      else if (r.type === 'user') permanentlyDeleteUser(r.id);
-      else if (r.type === 'team' && isMain) permanentlyDeleteTeam(r.id);
-      else if (r.type === 'project') permanentlyDeleteProject(r.id);
-    });
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+    const nowIso = new Date().toISOString();
+
+    const itemIds = new Set(records.filter((r) => r.type === 'item').map((r) => r.id));
+    const siteIds = new Set(
+      records
+        .filter((r) => r.type === 'site')
+        .map((r) => r.id)
+        .filter((sid) => !sites.find((s) => s.id === sid)?.isMainWarehouse)
+    );
+    const userIds = new Set(records.filter((r) => r.type === 'user').map((r) => r.id));
+    const teamIds = new Set(isMain ? records.filter((r) => r.type === 'team').map((r) => r.id) : []);
+    const projectIds = new Set(records.filter((r) => r.type === 'project').map((r) => r.id));
+
+    for (const id of itemIds) {
+      const flowLock = getItemFlowLockStatus(id);
+      if (flowLock.isLocked) {
+        const itm = items.find((i) => i.id === id);
+        throw new Error(
+          `ITEM_FLOW_LOCKED: Cannot permanently delete item "${itm?.itemCode || id}" while transactions exist (${flowLock.summaryText}).`
+        );
+      }
+    }
+    for (const id of siteIds) {
+      const site = sites.find((s) => s.id === id);
+      if (site && isSubSite(site)) {
+        const lockStatus = getSiteStockLockStatus(id);
+        if (lockStatus.isLocked) {
+          throw new Error(
+            `SUBSITE_STOCK_LOCKED: Cannot permanently delete Sub-Site "${site.name}" because stock or Client FOC items are linked to it (${lockStatus.summaryText}).`
+          );
+        }
+      }
+    }
+
+    const allDeletedIds = [...itemIds, ...siteIds, ...userIds, ...teamIds, ...projectIds];
+    if (allDeletedIds.length === 0) return;
+
+    markTenantRecordsDeleted(activeTenantId, allDeletedIds);
+
+    if (itemIds.size > 0) {
+      setItems((prev) => {
+        const updated = prev.filter((i) => !itemIds.has(i.id));
+        saveTenantData(activeTenantId, 'items', updated);
+        if (isMaster) writeItemsToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+    if (siteIds.size > 0 || userIds.size > 0) {
+      const deletedUserNamesLower = new Set(
+        users
+          .filter((u) => userIds.has(u.id))
+          .map((u) => u.fullName.trim().toLowerCase())
+      );
+      setSites((prev) => {
+        const filtered = prev
+          .filter((s) => !siteIds.has(s.id))
+          .map((s) => {
+            if (
+              (s.supervisorUserId && userIds.has(s.supervisorUserId)) ||
+              (!s.supervisorUserId && deletedUserNamesLower.has((s.supervisorName || '').trim().toLowerCase()))
+            ) {
+              return { ...s, supervisorName: 'Unassigned', supervisorUserId: '', updatedAt: nowIso };
+            }
+            return s;
+          });
+        const updated = sanitizeTenantSites(activeTenantId, filtered, tenantsRef.current);
+        saveTenantData(activeTenantId, 'sites', updated);
+        if (isMaster) writeSitesToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+
+      setUsers((prevUsers) => {
+        const updatedUsers = prevUsers
+          .filter((u) => !userIds.has(u.id))
+          .map((u) => {
+            if (isUserAllSites(u) || siteIds.size === 0) return u;
+            const prevAssigned = getUserAssignedSiteIds(u, sites);
+            const remaining = prevAssigned.filter((sid) => !siteIds.has(sid));
+            if (remaining.length === prevAssigned.length && !siteIds.has(u.siteId)) return u;
+            return {
+              ...u,
+              siteId: remaining[0] || 'unassigned',
+              siteIds: remaining.length > 0 ? remaining : ['unassigned'],
+              updatedAt: nowIso,
+            };
+          });
+        saveTenantData(activeTenantId, 'users', updatedUsers);
+        if (isMaster) writeUsersToFirebase(updatedUsers).catch(console.warn);
+        return updatedUsers;
+      });
+    }
+    if (teamIds.size > 0) {
+      setTeams((prev) => {
+        const updated = prev.filter((t) => !teamIds.has(t.id));
+        saveTenantData(activeTenantId, 'teams', updated);
+        if (isMaster) writeTeamsToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+    if (projectIds.size > 0) {
+      setProjects((prev) => {
+        const updated = prev.filter((p) => !projectIds.has(p.id));
+        saveTenantData(activeTenantId, 'projects', updated);
+        if (isMaster) writeProjectsToFirebase(updated).catch(console.warn);
+        return updated;
+      });
+    }
+
+    addAuditLog(
+      'MASTER_ITEM_PERMANENTLY_DELETED',
+      `BULK-${allDeletedIds.length}`,
+      'Main Central Warehouse',
+      `Permanently wiped ${allDeletedIds.length} record(s) from database.`
+    );
   };
 
   const emptyRecycleBin = () => {
@@ -8946,9 +9527,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const clearMainStockReceipts = () => {
     const count = mainStockEntries.length;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, mainStockEntries.map((e) => e.id));
+    const tombstoneIds: string[] = mainStockEntries.map((e) => e.id);
+    purchaseOrders.forEach((po) => {
+      (po.items || []).forEach((poItem, idx) => {
+        tombstoneIds.push(`po-receipt-cleared-${po.id}-${poItem.itemId}`);
+        tombstoneIds.push(`mse-po-sync-${po.id}-${poItem.itemId}-${idx}`);
+      });
+    });
+    markTenantRecordsDeleted(activeTenantId, tombstoneIds);
     setMainStockEntries([]);
     saveTenantData(activeTenantId, 'mainStockEntries', []);
+    if (activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main') {
+      writeMainStockEntriesToFirebase([]).catch(() => {});
+    }
     addAuditLog('MAIN_STOCK_RECEIPT', 'CLEAR-INBOUND', 'Main Central Warehouse', `Cleared all ${count} inbound purchase/manual receipt entries.`);
   };
 
@@ -8980,6 +9571,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const clearAuditLogs = () => {
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    if (auditLogs.length > 0) {
+      markTenantRecordsDeleted(activeTenantId, auditLogs.map((l) => l.id));
+    }
     const resetLog: AuditLogEntry = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toISOString(),
@@ -8990,7 +9585,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       details: 'Audit trail history cleared.',
     };
     setAuditLogs([resetLog]);
-    saveTenantData(currentTenantIdRef.current, 'auditLogs', [resetLog]);
+    saveTenantData(activeTenantId, 'auditLogs', [resetLog]);
   };
 
   const clearAllItems = () => {
@@ -9000,7 +9595,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setItems((prev) => {
       const updated = prev.map((i) => {
         if (i.isDeleted || getItemFlowLockStatus(i.id).isLocked) return i;
-        return { ...i, isDeleted: true, deletedAt: timestamp, deletedBy };
+        return { ...i, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp };
       });
       saveTenantData(activeTenantId, 'items', updated);
       const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
@@ -9020,6 +9615,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const clearAllSites = () => {
     const timestamp = new Date().toISOString();
     const deletedBy = actorDisplayName;
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
     const lockedSubSiteParentIds = new Set(
       sites
         .filter((s) => !s.isDeleted && isSubSite(s) && getSiteStockLockStatus(s.id).isLocked && s.parentSiteId)
@@ -9030,9 +9627,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (s.isMainWarehouse || s.isDeleted) return s;
         if (isSubSite(s) && getSiteStockLockStatus(s.id).isLocked) return s;
         if (lockedSubSiteParentIds.has(s.id)) return s;
-        return { ...s, isDeleted: true, deletedAt: timestamp, deletedBy };
+        return { ...s, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp };
       });
-      saveTenantData(currentTenantIdRef.current, 'sites', updated);
+      saveTenantData(activeTenantId, 'sites', updated);
+      if (isMaster) {
+        writeSitesToFirebase(updated).catch(console.warn);
+      }
       return updated;
     });
     addAuditLog(
@@ -9093,11 +9693,28 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Single Record Deletion Handlers
   const deleteMainStockEntry = (id: string) => {
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, [id]);
     const entry = mainStockEntries.find((e) => e.id === id);
+    const tombstoneIds: string[] = [id];
+    if (entry && entry.referenceNo) {
+      const refUpper = entry.referenceNo.toUpperCase();
+      purchaseOrders.forEach((po) => {
+        if (po.poNumber && refUpper.includes(po.poNumber.toUpperCase())) {
+          tombstoneIds.push(`po-receipt-cleared-${po.id}-${entry.itemId}`);
+          (po.items || []).forEach((poItem, idx) => {
+            if (poItem.itemId === entry.itemId) {
+              tombstoneIds.push(`mse-po-sync-${po.id}-${entry.itemId}-${idx}`);
+            }
+          });
+        }
+      });
+    }
+    markTenantRecordsDeleted(activeTenantId, tombstoneIds);
     setMainStockEntries((prev) => {
       const updated = prev.filter((e) => e.id !== id);
       saveTenantData(activeTenantId, 'mainStockEntries', updated);
+      if (activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main') {
+        writeMainStockEntriesToFirebase(updated).catch(() => {});
+      }
       return updated;
     });
     if (entry) {
@@ -9217,7 +9834,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const createStockRequest = (
     data: Omit<StockTransferRequest, 'id' | 'requestNoteNumber' | 'status' | 'requestedDate' | 'requestedBy'>
   ): StockTransferRequest => {
-    const nextNum = stockRequests.length + 1;
+    const nextNum = getNextSequenceNumber(stockRequests.map((r) => r.requestNoteNumber));
     const requestNoteNumber = `RN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const nowIso = new Date().toISOString();
     const targetSite = sites.find((s) => s.id === data.siteId);
@@ -9238,19 +9855,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       ...data,
       sourceSiteId: resolvedSourceSiteId,
       sourceSiteName: resolvedSourceSiteName,
-      id: `req-${Date.now()}`,
+      id: `req-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       requestNoteNumber,
       status: 'Pending Approval',
       requestedDate: nowIso,
       updatedAt: nowIso,
       requestedBy: actorDisplayName,
     };
-    const nextRequests = [newRequest, ...stockRequests];
-    setStockRequests(nextRequests);
-    saveTenantData(currentTenantIdRef.current, 'stockRequests', nextRequests);
-    if (isMasterWorkspaceActive()) {
-      writeStockRequestsToFirebase(nextRequests).catch(() => {});
-    }
+    setStockRequests((prev) => {
+      const nextRequests = [newRequest, ...prev];
+      saveTenantData(currentTenantIdRef.current, 'stockRequests', nextRequests);
+      if (isMasterWorkspaceActive()) {
+        writeStockRequestsToFirebase(nextRequests).catch(() => {});
+      }
+      return nextRequests;
+    });
 
     addAuditLog(
       'SITE_REQUEST_CREATED',
@@ -9307,7 +9926,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    const nextNum = stockRequests.length + 1;
+    const nextNum = getNextSequenceNumber(stockRequests.map((r) => r.requestNoteNumber));
     const requestNoteNumber = `RN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const nowIso = new Date().toISOString();
     const consolidatedItems = Array.from(totalsByItem.entries()).map(([itemId, qty]) => ({
@@ -9319,7 +9938,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const isAutoAccepted = Boolean(data.autoAccept);
     const newTransfer: StockTransferRequest = {
-      id: `req-${Date.now()}`,
+      id: `req-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       requestNoteNumber,
       siteId: subSite.id,
       sourceSiteId: sourceSite.id,
@@ -9348,12 +9967,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       items: consolidatedItems,
     };
 
-    const nextRequests = [newTransfer, ...stockRequests];
-    setStockRequests(nextRequests);
-    saveTenantData(currentTenantIdRef.current, 'stockRequests', nextRequests);
-    if (isMasterWorkspaceActive()) {
-      writeStockRequestsToFirebase(nextRequests).catch(() => {});
-    }
+    setStockRequests((prev) => {
+      const nextRequests = [newTransfer, ...prev];
+      saveTenantData(currentTenantIdRef.current, 'stockRequests', nextRequests);
+      if (isMasterWorkspaceActive()) {
+        writeStockRequestsToFirebase(nextRequests).catch(() => {});
+      }
+      return nextRequests;
+    });
 
     const totalQty = consolidatedItems.reduce((sum, i) => sum + i.requestedQty, 0);
     addAuditLog(
@@ -9561,7 +10182,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const issueStockToTeam = (
     data: Omit<TeamIssue, 'id' | 'issueNoteNumber' | 'issueDate' | 'issuedBy'>
   ): TeamIssue => {
-    const nextNum = teamIssues.length + 1;
+    const nextNum = getNextSequenceNumber(teamIssues.map((i) => i.issueNoteNumber));
     const issueNoteNumber = `IN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newIssue: TeamIssue = {
       ...data,
@@ -9611,7 +10232,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
     }
 
-    const nextNum = teamReturns.length + 1;
+    const nextNum = getNextSequenceNumber(teamReturns.map((r) => r.returnVoucherNumber));
     const returnVoucherNumber = `RV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newReturn: TeamReturn = {
       ...data,
@@ -9680,8 +10301,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    const distinctVouchers = new Set(teamReturns.map((r) => r.returnVoucherNumber)).size;
-    const nextNum = Math.max(teamReturns.length, distinctVouchers) + 1;
+    const nextNum = getNextSequenceNumber(teamReturns.map((r) => r.returnVoucherNumber));
     const returnVoucherNumber = `RV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const nowIso = new Date().toISOString();
     const returnedByPerson =
@@ -9737,7 +10357,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const logProjectMaterialUsage = (
     data: Omit<ProjectMaterialUsage, 'id' | 'usageVoucherNumber' | 'loggedBy'>
   ): ProjectMaterialUsage => {
-    const nextNum = projectUsages.length + 1;
+    const nextNum = getNextSequenceNumber(projectUsages.map((u) => u.usageVoucherNumber));
     const usageVoucherNumber = `PU-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const site = sites.find((s) => s.id === data.siteId);
     const team = teams.find((t) => t.id === data.teamId);
@@ -9852,8 +10472,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const createCrossProjectOverrideRequest = (
     data: Omit<CrossProjectOverrideRequest, 'id' | 'requestNumber' | 'status' | 'requestedDate' | 'requestedBy'>
   ): CrossProjectOverrideRequest => {
-    const nextNum = crossProjectRequests.length + 1;
-    const requestNumber = `OVR-2026-${String(nextNum).padStart(4, '0')}`;
+    const nextNum = getNextSequenceNumber(crossProjectRequests.map((r) => r.requestNumber));
+    const requestNumber = `OVR-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newReq: CrossProjectOverrideRequest = {
       ...data,
       id: `ovr-${Date.now()}`,
@@ -9886,8 +10506,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       logProjectMaterialUsage(req.usagePayload);
     }
 
+    const nowIso = new Date().toISOString();
     setCrossProjectRequests((prev) => {
-      const next = prev.map((r) => (r.id === requestId ? { ...r, status: 'Accepted' as const, adminNotes } : r));
+      const next = prev.map((r) =>
+        r.id === requestId ? { ...r, status: 'Accepted' as const, adminNotes, updatedAt: nowIso } : r
+      );
       saveToStorage('crossProjectRequests', next);
       saveTenantData(currentTenantIdRef.current, 'crossProjectRequests', next);
       return next;
@@ -9905,8 +10528,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const req = crossProjectRequests.find((r) => r.id === requestId);
     if (!req) return;
 
+    const nowIso = new Date().toISOString();
     setCrossProjectRequests((prev) => {
-      const next = prev.map((r) => (r.id === requestId ? { ...r, status: 'Rejected' as const, adminNotes } : r));
+      const next = prev.map((r) =>
+        r.id === requestId ? { ...r, status: 'Rejected' as const, adminNotes, updatedAt: nowIso } : r
+      );
       saveToStorage('crossProjectRequests', next);
       saveTenantData(currentTenantIdRef.current, 'crossProjectRequests', next);
       return next;
@@ -9924,7 +10550,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addClientFreeIssue = (
     data: Omit<ClientFreeIssueEntry, 'id' | 'voucherNumber' | 'createdAt' | 'isDeleted'>
   ): ClientFreeIssueEntry => {
-    const nextNum = clientFreeIssues.length + 1;
+    const nextNum = getNextSequenceNumber(clientFreeIssues.map((e) => e.voucherNumber));
     const voucherNumber = `FOC-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const submissionIso = new Date().toISOString();
     const resolvedReceivedDate = resolveTimestampForDateInput(
@@ -9959,7 +10585,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateClientFreeIssue = (id: string, updates: Partial<ClientFreeIssueEntry>) => {
     const existing = clientFreeIssues.find((e) => e.id === id);
-    const resolvedUpdates = { ...updates };
+    const nowIso = new Date().toISOString();
+    const resolvedUpdates: Partial<ClientFreeIssueEntry> = { ...updates, updatedAt: nowIso };
     if (updates.receivedDate !== undefined) {
       resolvedUpdates.receivedDate = resolveTimestampForDateInput(
         updates.receivedDate,
@@ -9990,11 +10617,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteClientFreeIssue = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     const entry = clientFreeIssues.find((e) => e.id === id);
     setClientFreeIssues((prev) => {
       const next = prev.filter((e) => e.id !== id);
       saveToStorage('clientFreeIssues', next);
-      saveTenantData(currentTenantIdRef.current, 'clientFreeIssues', next);
+      saveTenantData(targetTenantId, 'clientFreeIssues', next);
       return next;
     });
     if (entry) {
@@ -10008,9 +10637,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const clearClientFreeIssues = () => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    if (clientFreeIssues.length > 0) {
+      markTenantRecordsDeleted(targetTenantId, clientFreeIssues.map((e) => e.id));
+    }
     setClientFreeIssues([]);
     saveToStorage('clientFreeIssues', []);
-    saveTenantData(currentTenantIdRef.current, 'clientFreeIssues', []);
+    saveTenantData(targetTenantId, 'clientFreeIssues', []);
   };
 
   const clientFreeStockCache = useMemo(
@@ -10466,6 +11099,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           editHistory: [editLogEntry, ...(pu.editHistory || [])],
           lastEditedBy: actorDisplayName,
           lastEditedAt: nowIso,
+          updatedAt: nowIso,
         };
         if (updates.usageDate !== undefined || updates.date !== undefined) {
           const nextRawDate = updates.usageDate ?? updates.date;
@@ -10497,10 +11131,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteProjectUsage = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     const pu = projectUsages.find((u) => u.id === id);
     setProjectUsages((prev) => {
       const next = prev.filter((u) => u.id !== id);
-      saveTenantData(currentTenantIdRef.current, 'projectUsages', next);
+      saveTenantData(targetTenantId, 'projectUsages', next);
       return next;
     });
     if (pu) {
@@ -10515,9 +11151,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const clearProjectUsages = () => {
     const count = projectUsages.length;
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    if (projectUsages.length > 0) {
+      markTenantRecordsDeleted(targetTenantId, projectUsages.map((u) => u.id));
+    }
     setProjectUsages([]);
     saveToStorage('projectUsages', []);
-    saveTenantData(currentTenantIdRef.current, 'projectUsages', []);
+    saveTenantData(targetTenantId, 'projectUsages', []);
     addAuditLog('RECORD_DELETED', 'CLEAR-USAGES', 'Project Office', `Cleared all ${count} project material usage records.`);
   };
 
@@ -10589,7 +11229,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
     }
 
-    const nextNum = branchReturns.length + 1;
+    const nextNum = getNextSequenceNumber(branchReturns.map((r) => r.branchReturnNumber));
     const branchReturnNumber = `BRM-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const fromSite = sites.find((s) => s.id === sourceSiteId);
     const siteName = data.siteName || data.fromSiteName || fromSite?.name || 'Site Branch';
@@ -10698,8 +11338,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    const distinctNotes = new Set(branchReturns.map((r) => r.branchReturnNumber)).size;
-    const nextNum = Math.max(branchReturns.length, distinctNotes) + 1;
+    const nextNum = getNextSequenceNumber(branchReturns.map((r) => r.branchReturnNumber));
     const branchReturnNumber = `BRM-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const nowIso = new Date().toISOString();
     const returnedByPerson = actorDisplayName;
@@ -10753,10 +11392,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteBranchReturn = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [id]);
     const br = branchReturns.find((b) => b.id === id);
     setBranchReturns((prev) => {
       const next = prev.filter((b) => b.id !== id);
-      saveTenantData(currentTenantIdRef.current, 'branchReturns', next);
+      saveTenantData(targetTenantId, 'branchReturns', next);
       return next;
     });
     if (br) {
@@ -10766,9 +11407,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const clearBranchReturns = () => {
     const count = branchReturns.length;
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    if (branchReturns.length > 0) {
+      markTenantRecordsDeleted(targetTenantId, branchReturns.map((b) => b.id));
+    }
     setBranchReturns([]);
     saveToStorage('branchReturns', []);
-    saveTenantData(currentTenantIdRef.current, 'branchReturns', []);
+    saveTenantData(targetTenantId, 'branchReturns', []);
     addAuditLog('RECORD_DELETED', 'CLEAR-BRANCH-RETURNS', 'Main Central Warehouse', `Cleared all ${count} branch stock return records.`);
   };
 
@@ -10818,7 +11463,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
 
     const item = items.find((i) => i.id === itemId);
-    const count = damagedRestorations.length + 1;
+    const count = getNextSequenceNumber(damagedRestorations.map((r) => r.restorationNumber));
     const restorationNumber = `DSR-${String(count).padStart(4, '0')}`;
 
     const newRestoration: DamagedStockRestoration = {
@@ -10871,9 +11516,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const targetTenantId = currentTenantIdRef.current;
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
 
-    // Clear flushMeta barrier so intentionally restored historical records are never filtered out
+    // Clear flushMeta barrier and deletion tombstones so intentionally restored historical records are never wiped on next sync
     clearTenantFlushMetaLocal(targetTenantId);
     clearFlushMetaInFirebase(targetTenantId, isMaster).catch(() => {});
+    clearTenantDeletedRecordIds(targetTenantId);
 
     const snap = backup.snapshot;
     if (snap.config) {
@@ -10997,11 +11643,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
       return;
     }
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    markTenantRecordsDeleted(targetTenantId, [backupId]);
     const backup = backups.find((b) => b.id === backupId);
     setBackups((prev) => {
       const next = prev.filter((b) => b.id !== backupId);
       saveToStorage('backups', next);
-      saveTenantData(currentTenantIdRef.current, 'backups', next);
+      saveTenantData(targetTenantId, 'backups', next);
       return next;
     });
     if (backup) {

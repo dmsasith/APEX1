@@ -13,6 +13,7 @@ import {
   Flame,
   Lock,
   Layers,
+  FolderKanban,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { formatDateTime } from '../../utils/exportUtils';
@@ -30,11 +31,13 @@ export const RecycleBinView: React.FC = () => {
     restoreSite,
     restoreUser,
     restoreTeam,
+    restoreProject,
     bulkRestore,
     permanentlyDeleteItem,
     permanentlyDeleteSite,
     permanentlyDeleteUser,
     permanentlyDeleteTeam,
+    permanentlyDeleteProject,
     bulkPermanentlyDelete,
     emptyRecycleBin,
   } = useStock();
@@ -107,6 +110,7 @@ export const RecycleBinView: React.FC = () => {
       else if (item.type === 'site') restoreSite(item.id);
       else if (item.type === 'user') restoreUser(item.id);
       else if (item.type === 'team') restoreTeam(item.id);
+      else if (item.type === 'project') restoreProject(item.id);
       showToast(`Restored "${item.title}" back to active master records.`);
       setSelectedIds((prev) => prev.filter((id) => id !== item.id));
     } catch (err: any) {
@@ -130,12 +134,23 @@ export const RecycleBinView: React.FC = () => {
       message: `Are you sure you want to permanently delete "${item.title}"? This record will be completely removed from the database and cannot be recovered.`,
       confirmLabel: 'Permanently Delete',
       onConfirm: () => {
-        if (item.type === 'item') permanentlyDeleteItem(item.id);
-        else if (item.type === 'site') permanentlyDeleteSite(item.id);
-        else if (item.type === 'user') permanentlyDeleteUser(item.id);
-        else if (item.type === 'team') permanentlyDeleteTeam(item.id);
-        showToast(`Permanently purged "${item.title}" from database.`);
-        setSelectedIds((prev) => prev.filter((id) => id !== item.id));
+        try {
+          if (item.type === 'item') permanentlyDeleteItem(item.id);
+          else if (item.type === 'site') permanentlyDeleteSite(item.id);
+          else if (item.type === 'user') permanentlyDeleteUser(item.id);
+          else if (item.type === 'team') permanentlyDeleteTeam(item.id);
+          else if (item.type === 'project') permanentlyDeleteProject(item.id);
+          showToast(`Permanently purged "${item.title}" from database.`);
+          setSelectedIds((prev) => prev.filter((id) => id !== item.id));
+        } catch (err: any) {
+          const msg = String(err?.message || '');
+          showToast(
+            msg
+              .replace(/^ITEM_FLOW_LOCKED:\s*/, '')
+              .replace(/^SUBSITE_STOCK_LOCKED:\s*/, '')
+              .replace(/^ADMIN_ONLY:\s*/, '') || 'Could not permanently delete record.'
+          );
+        }
       },
     });
   };
@@ -170,18 +185,33 @@ export const RecycleBinView: React.FC = () => {
           .filter((i) => selectedIds.includes(i.id))
           .map((i) => ({ id: i.id, type: i.type }));
 
-        bulkPermanentlyDelete(selectedRecords);
-        showToast(`Permanently deleted ${selectedRecords.length} record(s).`);
-        setSelectedIds([]);
+        try {
+          bulkPermanentlyDelete(selectedRecords);
+          showToast(`Permanently deleted ${selectedRecords.length} record(s).`);
+          setSelectedIds([]);
+        } catch (err: any) {
+          const msg = String(err?.message || '');
+          showToast(
+            msg
+              .replace(/^ITEM_FLOW_LOCKED:\s*/, '')
+              .replace(/^SUBSITE_STOCK_LOCKED:\s*/, '')
+              .replace(/^ADMIN_ONLY:\s*/, '') || 'Some locked records could not be permanently deleted.'
+          );
+        }
       },
     });
   };
 
   const handleConfirmEmptyTrash = () => {
-    emptyRecycleBin();
-    setShowEmptyConfirmModal(false);
-    setSelectedIds([]);
-    showToast('Recycle Bin emptied completely.');
+    try {
+      emptyRecycleBin();
+      setShowEmptyConfirmModal(false);
+      setSelectedIds([]);
+      showToast('Recycle Bin emptied.');
+    } catch (err: any) {
+      setShowEmptyConfirmModal(false);
+      showToast(String(err?.message || 'Could not empty Recycle Bin.'));
+    }
   };
 
   const getEntityIcon = (type: RecycleEntityType) => {
@@ -194,6 +224,8 @@ export const RecycleBinView: React.FC = () => {
         return <Users className="w-4 h-4 text-purple-600" />;
       case 'team':
         return <Users2 className="w-4 h-4 text-amber-600" />;
+      case 'project':
+        return <FolderKanban className="w-4 h-4 text-indigo-600" />;
     }
   };
 
@@ -207,6 +239,8 @@ export const RecycleBinView: React.FC = () => {
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 uppercase">User</span>;
       case 'team':
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase">Field Team</span>;
+      case 'project':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase">Project</span>;
     }
   };
 
@@ -270,6 +304,7 @@ export const RecycleBinView: React.FC = () => {
             { id: 'site', label: 'Sites', tone: 'sky' as const, icon: Building },
             { id: 'user', label: 'Users', tone: 'indigo' as const, icon: Users },
             { id: 'team', label: 'Teams', tone: 'amber' as const, icon: Users2 },
+            { id: 'project', label: 'Projects', tone: 'purple' as const, icon: FolderKanban },
           ].map((tab) => (
             <RibbonButton
               key={tab.id}

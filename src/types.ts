@@ -129,6 +129,7 @@ export interface SystemConfig {
   barcodePrefix?: string;
   usbScanMaxLatencyMs?: number;
   ncSectionCleanupV1Done?: boolean;
+  updatedAt?: string;
 }
 
 export interface SiteSupervisorHistoryRecord {
@@ -611,6 +612,7 @@ export interface CrossProjectOverrideRequest {
   reason: string;
   adminNotes?: string;
   usagePayload?: any;
+  updatedAt?: string;
 }
 
 export interface IssueItemRow {
@@ -766,6 +768,7 @@ export interface ProjectType {
   customFields?: SectionCustomFieldDef[];
   templateItems: ProjectTypeTemplateItem[];
   createdAt: string;
+  updatedAt?: string;
   isDeleted?: boolean;
 }
 
@@ -840,6 +843,7 @@ export interface Project {
   subArea: string;
   status?: 'Active' | 'Completed' | 'On-Hold';
   createdAt: string;
+  updatedAt?: string;
   description?: string;
   isDeleted?: boolean;
   deletedAt?: string;
@@ -893,6 +897,7 @@ export interface ProjectMaterialUsage {
   editHistory?: UsageEditLogEntry[];
   lastEditedBy?: string;
   lastEditedAt?: string;
+  updatedAt?: string;
   isDeleted?: boolean;
 }
 
@@ -908,6 +913,7 @@ export interface Client {
   taxRegistrationNo?: string;
   notes?: string;
   createdAt: string;
+  updatedAt?: string;
   isDeleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;
@@ -942,6 +948,7 @@ export interface ClientFreeIssueEntry {
   items: ClientFreeIssueItemRow[];
   notes?: string;
   createdAt: string;
+  updatedAt?: string;
   isDeleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;
@@ -1181,6 +1188,7 @@ export interface LetterheadTemplate {
   paperSize?: string;
   orientation?: string;
   sectionFormats?: Partial<Record<DocumentFormatGroupId, SectionFormatConfig>>;
+  updatedAt?: string;
 }
 
 export interface DigitalSignature {
@@ -1190,6 +1198,7 @@ export interface DigitalSignature {
   department: string;
   signatureDataUrl: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Supplier {
@@ -1204,6 +1213,7 @@ export interface Supplier {
   category?: string;
   notes?: string;
   createdAt: string;
+  updatedAt?: string;
   isDeleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;
@@ -1275,6 +1285,7 @@ export interface PurchaseOrder {
   receiptHistory?: GoodsReceiptRecord[];
   closedNotes?: string;
   createdAt: string;
+  updatedAt?: string;
   isDeleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;
@@ -1348,6 +1359,7 @@ export interface SupplierReturn {
   settlementRef?: string; // Credit note # or Replacement GRN #
   settlementNotes?: string;
   createdAt: string;
+  updatedAt?: string;
   isDeleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;

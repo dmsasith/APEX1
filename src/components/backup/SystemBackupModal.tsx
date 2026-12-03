@@ -74,6 +74,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
   const [restoreConfirmBackup, setRestoreConfirmBackup] = useState<StockBackup | null>(null);
   const [deleteConfirmBackup, setDeleteConfirmBackup] = useState<StockBackup | null>(null);
   const [restoreSuccessMsg, setRestoreSuccessMsg] = useState<string | null>(null);
+  const [restoreErrorMsg, setRestoreErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -168,12 +169,13 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
 
   const handleConfirmRestore = (b: StockBackup) => {
     try {
+      setRestoreErrorMsg(null);
       restoreBackup(b);
       setRestoreConfirmBackup(null);
       setRestoreSuccessMsg(`System restored successfully to "${b.name}" (Backup #${b.backupNumber}).`);
       setTimeout(() => setRestoreSuccessMsg(null), 5000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Restore failed');
+      setRestoreErrorMsg(err instanceof Error ? err.message : 'Restore failed');
     }
   };
 
@@ -304,9 +306,10 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
       try {
         const json = JSON.parse(event.target?.result as string);
         if (!json.snapshot || !json.snapshot.items) {
-          alert('Invalid backup file format. Expected StockBackup JSON structure.');
+          setRestoreErrorMsg('Invalid backup file format. Expected StockBackup JSON structure.');
           return;
         }
+        setRestoreErrorMsg(null);
         const importedBackup: StockBackup = {
           id: json.id || `imported-${Date.now()}`,
           backupNumber: json.backupNumber || 1,
@@ -327,7 +330,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
         };
         setRestoreConfirmBackup(importedBackup);
       } catch {
-        alert('Failed to parse JSON backup file.');
+        setRestoreErrorMsg('Failed to parse JSON backup file.');
       }
     };
     reader.readAsText(file);
@@ -416,6 +419,21 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
           <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 flex items-center gap-2 text-xs text-emerald-800 font-semibold shrink-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{restoreSuccessMsg}</span>
+          </div>
+        )}
+        {restoreErrorMsg && (
+          <div className="bg-rose-50 border-b border-rose-200 px-6 py-2.5 flex items-center justify-between gap-2 text-xs text-rose-800 font-semibold shrink-0">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{restoreErrorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRestoreErrorMsg(null)}
+              className="text-rose-500 hover:text-rose-700 font-bold"
+            >
+              ✕
+            </button>
           </div>
         )}
 

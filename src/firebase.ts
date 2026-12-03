@@ -1397,6 +1397,8 @@ export async function deleteTenantInFirebase(
   }
 }
 
+const TENANT_OBJECT_KEYS = new Set<string>(['config', 'flushMeta', 'platformPricing']);
+
 /**
  * Realtime sync functions for Tenant-specific Data (Users, Sites, Items, Teams, Config, etc.)
  */
@@ -1408,16 +1410,27 @@ export function subscribeToFirebaseTenantData<T>(
 ): () => void {
   if (!tenantId) return () => {};
   const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
+  const isObjectKey = TENANT_OBJECT_KEYS.has(key);
   const unsubscribe = onValue(
     dataRef,
     (snapshot: DataSnapshot) => {
       const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        if (Array.isArray(val) || (typeof val === 'object' && val !== null && !('companyName' in val))) {
-          onData(normalizeFirebaseList<any>(val) as T);
-        } else {
+      if (val === null || val === undefined) {
+        if (!isObjectKey) {
+          onData([] as unknown as T);
+        }
+        return;
+      }
+      if (isObjectKey) {
+        if (typeof val === 'object' && !Array.isArray(val)) {
           onData(val as T);
         }
+        return;
+      }
+      if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
+        onData(normalizeFirebaseList<any>(val) as T);
+      } else {
+        onData(val as T);
       }
     },
     (error) => {
@@ -1450,14 +1463,18 @@ export async function fetchTenantDataFromFirebase<T>(
     if (!tenantId) return null;
     const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
     const snapshot = await get(dataRef);
+    const isObjectKey = TENANT_OBJECT_KEYS.has(key);
     if (snapshot.exists()) {
       const val = snapshot.val();
-      if (Array.isArray(val) || (typeof val === 'object' && val !== null && !('companyName' in val))) {
+      if (isObjectKey) {
+        return typeof val === 'object' && !Array.isArray(val) ? (val as T) : null;
+      }
+      if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
         return normalizeFirebaseList<any>(val) as T;
       }
       return val as T;
     }
-    return null;
+    return isObjectKey ? null : ([] as unknown as T);
   } catch (err) {
     console.warn(`Failed to fetch ${key} for tenant ${tenantId} from Firebase:`, err);
     return null;

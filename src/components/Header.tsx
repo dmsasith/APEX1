@@ -261,7 +261,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
-      alert('Selected image exceeds 2MB. Please choose a smaller logo file.');
+      showStatus('Selected image exceeds 2MB. Please choose a smaller logo file.');
       return;
     }
 
