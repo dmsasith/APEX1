@@ -1290,7 +1290,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               <>
                 {/* ISO 9001:2015 CONTROLLED DOCUMENT HEADER WITH AUTO TENANT DETAILS */}
                 <div
-                  className="border-2 border-black mb-2 bg-white"
+                  className="print-keep-together avoid-break break-inside-avoid border-2 border-black mb-2 bg-white"
                   style={{ borderColor: effectiveFormat.accentColor || '#000000' }}
                 >
                   <div className="grid grid-cols-12 divide-x divide-black">
@@ -1376,7 +1376,8 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
 
             {/* 2. THREE-BOX METADATA BAR */}
             {effectiveFormat.showMetadataThreeBox !== false && (
-              <div className="border border-black flex items-stretch text-xs divide-x divide-black my-2.5 bg-slate-50/40">
+              <div className="print-keep-together avoid-break break-inside-avoid my-2.5">
+                <div className="border border-black flex items-stretch text-xs divide-x divide-black bg-slate-50/40">
                 <div className="w-1/3 p-2 flex items-center justify-between gap-1">
                   <span className="font-bold text-xs uppercase">DATE OF DOCUMENT:</span>
                   <span className="font-mono font-bold text-[13px]">{customDate || new Date().toISOString().split('T')[0]}</span>
@@ -1389,14 +1390,16 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                   <div className="font-mono text-black font-extrabold">{customProjectCode || effectiveFormat.formRefCode || 'ISO-9001-QMS'}</div>
                   <div className="text-slate-900 font-black uppercase text-xs tracking-wide">{customSiteLocation || 'CENTRAL WAREHOUSE'}</div>
                 </div>
+                </div>
               </div>
             )}
 
             {/* 3. DYNAMIC CONTENT & TABLE */}
             {renderTableAndBody()}
 
-            {/* 4. APPROVAL & SIGN-OFF MATRIX WITH DYNAMIC NAMES & DESIGNATIONS */}
-            <div className="border border-black text-xs mt-4 bg-white/95">
+            {/* 4. APPROVAL & SIGN-OFF MATRIX + BOTTOM FORM WATERMARK (Kept indivisible across page breaks) */}
+            <div className="print-keep-together avoid-break break-inside-avoid mt-4">
+              <div className="border border-black text-xs bg-white/95">
               <table className="w-full border-collapse">
                 <tbody>
                   {/* Row 1: Prepared & Checked By */}
@@ -1560,6 +1563,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               <span>
                 Official Document · {tenantHeaderCompanyName}
               </span>
+            </div>
             </div>
           </div>
         </div>

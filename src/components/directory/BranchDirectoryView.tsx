@@ -1530,7 +1530,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
           currentUser?.fullName
         );
         return (
-          <div className="hidden print:block mt-12 pt-8 border-t-2 border-slate-300 break-inside-avoid">
+          <div className="hidden print:block print-keep-together avoid-break mt-12 pt-8 border-t-2 border-slate-300 break-inside-avoid">
             <div className="grid grid-cols-3 gap-8 text-center text-xs">
               <div>
                 {prepSigner.signature ? (

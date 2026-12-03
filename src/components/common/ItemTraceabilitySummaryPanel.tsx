@@ -3875,51 +3875,53 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               currentUser?.fullName
             );
             return (
-              <div className="grid grid-cols-3 gap-6 pt-6 text-xs">
-                <div className="text-center">
-                  {prepSigner.signature ? (
-                    <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400 mb-1.5">
-                      <img
-                        src={prepSigner.signature.signatureDataUrl}
-                        alt="Prepared Signature"
-                        className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                      />
-                    </div>
-                  ) : (
-                    <div className="h-16 flex flex-col justify-end border-b border-dashed border-slate-400 mb-1.5 pb-1">
-                      <span className="text-[11px] text-slate-400 italic">Hand Signature &amp; Date</span>
-                    </div>
-                  )}
-                  {prepSigner.displayName && (
-                    <div className="font-extrabold text-slate-950 text-[13px]">{prepSigner.displayName}</div>
-                  )}
-                  <div className="font-semibold text-slate-800">Prepared By (Store / Inventory Officer)</div>
-                </div>
-                <div className="text-center">
-                  {apprSigner.signature ? (
-                    <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400 mb-1.5">
-                      <img
-                        src={apprSigner.signature.signatureDataUrl}
-                        alt="Verified Signature"
-                        className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                      />
-                    </div>
-                  ) : (
-                    <div className="h-16 flex flex-col justify-end border-b border-dashed border-slate-400 mb-1.5 pb-1">
-                      <span className="text-[11px] text-slate-400 italic">Hand Signature &amp; Date</span>
-                    </div>
-                  )}
-                  {apprSigner.displayName && (
-                    <div className="font-extrabold text-slate-950 text-[13px]">{apprSigner.displayName}</div>
-                  )}
-                  <div className="font-semibold text-slate-800">Verified By (Site / Operations Engineer)</div>
-                </div>
-                <div className="text-center">
-                  <div className="h-16 flex flex-col justify-end border-b border-dashed border-slate-400 mb-1.5 pb-1">
-                    <span className="text-[11px] text-slate-400 italic">Hand Signature &amp; Stamp</span>
+              <div className="print-keep-together avoid-break break-inside-avoid pt-6">
+                <div className="grid grid-cols-3 gap-6 text-xs">
+                  <div className="text-center">
+                    {prepSigner.signature ? (
+                      <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400 mb-1.5">
+                        <img
+                          src={prepSigner.signature.signatureDataUrl}
+                          alt="Prepared Signature"
+                          className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-16 flex flex-col justify-end border-b border-dashed border-slate-400 mb-1.5 pb-1">
+                        <span className="text-[11px] text-slate-400 italic">Hand Signature &amp; Date</span>
+                      </div>
+                    )}
+                    {prepSigner.displayName && (
+                      <div className="font-extrabold text-slate-950 text-[13px]">{prepSigner.displayName}</div>
+                    )}
+                    <div className="font-semibold text-slate-800">Prepared By (Store / Inventory Officer)</div>
                   </div>
-                  <div className="text-xs font-medium text-slate-700 mb-0.5">Name: _______________________</div>
-                  <div className="font-semibold text-slate-800">Client / Management Reconciliation Sign-Off</div>
+                  <div className="text-center">
+                    {apprSigner.signature ? (
+                      <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400 mb-1.5">
+                        <img
+                          src={apprSigner.signature.signatureDataUrl}
+                          alt="Verified Signature"
+                          className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-16 flex flex-col justify-end border-b border-dashed border-slate-400 mb-1.5 pb-1">
+                        <span className="text-[11px] text-slate-400 italic">Hand Signature &amp; Date</span>
+                      </div>
+                    )}
+                    {apprSigner.displayName && (
+                      <div className="font-extrabold text-slate-950 text-[13px]">{apprSigner.displayName}</div>
+                    )}
+                    <div className="font-semibold text-slate-800">Verified By (Site / Operations Engineer)</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="h-16 flex flex-col justify-end border-b border-dashed border-slate-400 mb-1.5 pb-1">
+                      <span className="text-[11px] text-slate-400 italic">Hand Signature &amp; Stamp</span>
+                    </div>
+                    <div className="text-xs font-medium text-slate-700 mb-0.5">Name: _______________________</div>
+                    <div className="font-semibold text-slate-800">Client / Management Reconciliation Sign-Off</div>
+                  </div>
                 </div>
               </div>
             );

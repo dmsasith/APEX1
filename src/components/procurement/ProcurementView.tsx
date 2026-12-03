@@ -3125,7 +3125,8 @@ Email: ${tenantEmail}`;
             )}
 
             {/* Vendor & Ship-To Grid */}
-            <div className="grid grid-cols-2 gap-6 mb-6">
+            <div className="print-keep-together avoid-break break-inside-avoid mb-5">
+              <div className="grid grid-cols-2 gap-5">
               <div className="border border-slate-300 rounded p-4">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                   VENDOR / SUPPLIER
@@ -3162,6 +3163,7 @@ Email: ${tenantEmail}`;
                   Payment Terms: <strong className="text-slate-900">{printingOrder.paymentTerms || 'Net 30'}</strong>
                 </div>
               </div>
+            </div>
             </div>
 
             {/* Line Items Table */}
@@ -3232,7 +3234,7 @@ Email: ${tenantEmail}`;
             </div>
 
             {/* Special Instructions */}
-            <div className="border border-slate-200 rounded p-3 mb-8 text-xs text-slate-600">
+            <div className="print-keep-together avoid-break break-inside-avoid border border-slate-200 rounded p-3 mb-5 text-xs text-slate-600">
               <strong className="text-slate-800">TERMS & SPECIAL CONDITIONS:</strong>
               <p className="mt-0.5">
                 {printingOrder.notes ||
@@ -3241,7 +3243,8 @@ Email: ${tenantEmail}`;
               </p>
             </div>
 
-            {/* Signatures */}
+            {/* Signatures + Form Ref Footer (Kept indivisible across page breaks) */}
+            <div className="print-keep-together avoid-break break-inside-avoid">
             {(() => {
               const prepSigner = resolveSignerInfo(
                 digitalSignatures,
@@ -3309,9 +3312,10 @@ Email: ${tenantEmail}`;
               );
             })()}
 
-            <div className="mt-6 pt-2.5 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-600 font-mono">
+            <div className="mt-5 pt-2.5 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-600 font-mono">
               <span>Form Ref: {poFormat.formRefCode || 'PROC-PO-STD-001'}</span>
               <span>Generated via {config.systemName || 'ApexStox Stock & Site Management System'}</span>
+            </div>
             </div>
           </div>
         )}

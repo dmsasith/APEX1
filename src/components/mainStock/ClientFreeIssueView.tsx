@@ -4583,23 +4583,25 @@ export const ClientFreeIssueView: React.FC = () => {
                   </div>
 
                   {/* Step 5: Final Completion Statement & Signatures */}
-                  <div className="p-4 rounded-xl bg-emerald-50/70 border-2 border-emerald-300 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div className="text-[11px] font-extrabold uppercase text-emerald-900">
-                        Step 5 — Final Returnable Stock on Project Completion
+                  <div className="print-keep-together avoid-break break-inside-avoid">
+                    <div className="p-4 rounded-xl bg-emerald-50/70 border-2 border-emerald-300 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <div className="text-[11px] font-extrabold uppercase text-emerald-900">
+                          Step 5 — Final Returnable Stock on Project Completion
+                        </div>
+                        <p className="text-[13px] text-slate-700 mt-0.5">
+                          Central FOC Left: <strong>{formatNumber(it.centralFocPoolRem)} {it.unit}</strong> + Site Branch Balance:{' '}
+                          <strong>{formatNumber(it.stage5SiteReturnableBalance)} {it.unit}</strong>
+                        </p>
                       </div>
-                      <p className="text-[13px] text-slate-700 mt-0.5">
-                        Central FOC Left: <strong>{formatNumber(it.centralFocPoolRem)} {it.unit}</strong> + Site Branch Balance:{' '}
-                        <strong>{formatNumber(it.stage5SiteReturnableBalance)} {it.unit}</strong>
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[11px] font-bold uppercase text-indigo-800 block">
-                        Final Client Returnable Balance
-                      </span>
-                      <span className="text-xl font-black font-mono text-emerald-800">
-                        {formatNumber(it.stage5TotalClientReturnableBalance)} {it.unit}
-                      </span>
+                      <div className="text-right">
+                        <span className="text-[11px] font-bold uppercase text-indigo-800 block">
+                          Final Client Returnable Balance
+                        </span>
+                        <span className="text-xl font-black font-mono text-emerald-800">
+                          {formatNumber(it.stage5TotalClientReturnableBalance)} {it.unit}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -4622,7 +4624,8 @@ export const ClientFreeIssueView: React.FC = () => {
                       branchSupName || currentUser?.fullName
                     );
                     return (
-                      <div className="grid grid-cols-3 gap-6 pt-5 border-t border-slate-200 text-[13px] text-slate-600">
+                      <div className="print-keep-together avoid-break break-inside-avoid pt-5 border-t border-slate-200">
+                        <div className="grid grid-cols-3 gap-6 text-[13px] text-slate-600">
                         <div>
                           {prepSigner.signature ? (
                             <div className="h-14 flex items-end pb-1 border-b border-slate-400 mb-1.5">
@@ -4670,6 +4673,7 @@ export const ClientFreeIssueView: React.FC = () => {
                           <div className="text-xs font-medium text-slate-700 mb-0.5">Name: _______________________</div>
                           <div className="font-bold text-slate-800 text-xs">Client Representative ({clientName})</div>
                           <div className="text-[11px] text-slate-500">Verification &amp; Sign-Off</div>
+                        </div>
                         </div>
                       </div>
                     );
@@ -5133,7 +5137,8 @@ export const ClientFreeIssueView: React.FC = () => {
                       branchSupName || currentUser?.fullName
                     );
                     return (
-                      <div className="grid grid-cols-3 gap-6 pt-5 border-t-2 border-slate-300 text-[13px] text-slate-600">
+                      <div className="print-keep-together avoid-break break-inside-avoid pt-5 border-t-2 border-slate-300">
+                        <div className="grid grid-cols-3 gap-6 text-[13px] text-slate-600">
                         <div>
                           {prepSigner.signature ? (
                             <div className="h-14 flex items-end pb-1 border-b border-slate-400 mb-1.5">
@@ -5181,6 +5186,7 @@ export const ClientFreeIssueView: React.FC = () => {
                           <div className="text-xs font-medium text-slate-700 mb-0.5">Name: _______________________</div>
                           <div className="font-bold text-slate-800 text-xs">Client Representative ({clientName})</div>
                           <div className="text-[11px] text-slate-500">Final Completion Approval</div>
+                        </div>
                         </div>
                       </div>
                     );
@@ -5484,7 +5490,8 @@ export const ClientFreeIssueView: React.FC = () => {
                       branchSupName || currentUser?.fullName
                     );
                     return (
-                      <div className="grid grid-cols-3 gap-6 pt-5 border-t border-slate-200 text-[13px] text-slate-600">
+                      <div className="print-keep-together avoid-break break-inside-avoid pt-5 border-t border-slate-200">
+                        <div className="grid grid-cols-3 gap-6 text-[13px] text-slate-600">
                         <div>
                           {prepSigner.signature ? (
                             <div className="h-14 flex items-end pb-1 border-b border-slate-400 mb-1.5">
@@ -5532,6 +5539,7 @@ export const ClientFreeIssueView: React.FC = () => {
                           <div className="text-xs font-medium text-slate-700 mb-0.5">Name: _______________________</div>
                           <div className="font-bold text-slate-800 text-xs">Client / Project Inspector</div>
                           <div className="text-[11px] text-slate-500">Sub-Project Sign-Off</div>
+                        </div>
                         </div>
                       </div>
                     );

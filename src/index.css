@@ -1223,8 +1223,50 @@
     color: #000000 !important;
   }
 
+  table {
+    page-break-inside: auto;
+    break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-row-group !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  tr, th, td {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  h1, h2, h3, h4, h5, .break-after-avoid {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .print-keep-together, .avoid-break, .pdf-avoid-break, [class*="break-inside-avoid"] {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-keep-together {
+    display: block !important;
+    width: 100% !important;
+  }
+
   @page {
-    margin: 8mm;
+    margin: 10mm 8mm;
     size: A4 portrait;
   }
 }

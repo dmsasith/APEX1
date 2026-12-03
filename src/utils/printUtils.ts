@@ -365,7 +365,7 @@ function collectPdfLayoutMetrics(rootEl: HTMLElement, fallbackHeight: number): P
     });
   });
 
-  // 2. Protect every table row (`<tr>`) from horizontal slicing
+  // 2. Protect every table row (`<tr>`) and table footer (`<tfoot>`) from horizontal slicing
   rootEl.querySelectorAll('tr').forEach((tr) => {
     const rect = tr.getBoundingClientRect();
     if (rect.height < 2) return;
@@ -378,10 +378,21 @@ function collectPdfLayoutMetrics(rootEl: HTMLElement, fallbackHeight: number): P
     });
   });
 
-  // 3. Protect headings (`<h1>`-`<h5>`) so titles aren't sliced or orphaned
-  rootEl.querySelectorAll('h1, h2, h3, h4, h5').forEach((heading) => {
+  rootEl.querySelectorAll('tfoot').forEach((tfoot) => {
+    const rect = tfoot.getBoundingClientRect();
+    if (rect.height < 2 || rect.height > 360) return;
+    const rel = toRel(rect);
+    atomicSpans.push({
+      top: rel.top,
+      bottom: rel.bottom,
+      kind: 'block',
+    });
+  });
+
+  // 3. Protect headings (`<h1>`-`<h5>`) and `.break-after-avoid` banners so titles aren't sliced or orphaned
+  rootEl.querySelectorAll('h1, h2, h3, h4, h5, .break-after-avoid').forEach((heading) => {
     const rect = heading.getBoundingClientRect();
-    if (rect.height < 2) return;
+    if (rect.height < 2 || rect.height > 160) return;
     const rel = toRel(rect);
     atomicSpans.push({
       top: rel.top,
@@ -390,17 +401,33 @@ function collectPdfLayoutMetrics(rootEl: HTMLElement, fallbackHeight: number): P
     });
   });
 
-  // 4. Protect paragraphs, list items, KPI cards, signature rows & explicit avoid-break blocks
+  // 4. Protect explicit unbreakable containers (signature + footer blocks, ISO headers, approval matrices, summary cards)
+  // Explicit `.print-keep-together` / `.avoid-break` / `.pdf-avoid-break` / `.break-inside-avoid` blocks are honored
+  // even when they contain compact tables (e.g. ISO Sign-Off Matrix).
   rootEl
     .querySelectorAll(
-      'p, li, .avoid-break, .pdf-avoid-break, [class*="break-inside-avoid"], .grid > div'
+      '.print-keep-together, .avoid-break, .pdf-avoid-break, [class*="break-inside-avoid"]'
     )
     .forEach((node) => {
       if (!(node instanceof HTMLElement)) return;
-      // Never lock a huge wrapper that contains a multi-row table
+      const rect = node.getBoundingClientRect();
+      if (rect.height < 2 || rect.height > 540) return;
+      const rel = toRel(rect);
+      atomicSpans.push({
+        top: rel.top,
+        bottom: rel.bottom,
+        kind: 'block',
+      });
+    });
+
+  // 5. Protect paragraphs, list items, and compact grid rows/cards (excluding huge table wrappers)
+  rootEl
+    .querySelectorAll('p, li, .grid, .grid > div')
+    .forEach((node) => {
+      if (!(node instanceof HTMLElement)) return;
       if (node.querySelector('table')) return;
       const rect = node.getBoundingClientRect();
-      if (rect.height < 2 || rect.height > 320) return;
+      if (rect.height < 2 || rect.height > 340) return;
       const rel = toRel(rect);
       atomicSpans.push({
         top: rel.top,
@@ -584,8 +611,14 @@ export async function exportElementToPdf(
 
     if (totalHeightMm <= contentHeightMm) {
       pdf.addImage(imgData, 'PNG', margin, margin, contentWidthMm, totalHeightMm, undefined, 'FAST');
+    } else if (totalHeightMm <= contentHeightMm * 1.08) {
+      // Prevent awkward 1-2 line overflow pages when content is only marginally taller than a single A4 sheet
+      const fitScale = contentHeightMm / totalHeightMm;
+      const fitWidthMm = contentWidthMm * fitScale;
+      const fitX = margin + (contentWidthMm - fitWidthMm) / 2;
+      pdf.addImage(imgData, 'PNG', fitX, margin, fitWidthMm, contentHeightMm, undefined, 'FAST');
     } else {
-      // Smart DOM-aware multi-page slicing: never cuts rows/text mid-line and repeats thead cleanly
+      // Smart DOM-aware multi-page slicing: never cuts rows/signatures/footers mid-block and repeats thead cleanly
       const pxPerMm = imgWidth / contentWidthMm;
       const maxPageImgPx = Math.max(120, Math.floor(contentHeightMm * pxPerMm));
       let offsetY = 0;
@@ -840,7 +873,7 @@ export async function printHtmlElement(
           <title>${title}</title>
           ${styles}
           <style>
-            @page { size: A4 portrait; margin: 8mm; }
+            @page { size: A4 portrait; margin: 10mm 8mm; }
             * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             html, body {
               margin: 0 !important;
@@ -859,12 +892,29 @@ export async function printHtmlElement(
               margin: 0 !important;
               box-shadow: none !important;
             }
-            table { page-break-inside: auto; break-inside: auto; }
+            table { page-break-inside: auto; break-inside: auto; border-collapse: collapse; }
             thead { display: table-header-group; }
-            tfoot { display: table-footer-group; }
+            tfoot { display: table-row-group !important; page-break-inside: avoid !important; break-inside: avoid !important; }
             tr, th, td { page-break-inside: avoid !important; break-inside: avoid !important; }
-            h1, h2, h3, h4, h5 { page-break-after: avoid !important; break-after: avoid !important; }
-            .avoid-break, .pdf-avoid-break, [class*="break-inside-avoid"] { page-break-inside: avoid !important; break-inside: avoid !important; }
+            h1, h2, h3, h4, h5, .break-after-avoid {
+              page-break-after: avoid !important;
+              break-after: avoid !important;
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+            }
+            p { orphans: 3; widows: 3; }
+            .print-keep-together, .avoid-break, .pdf-avoid-break, [class*="break-inside-avoid"] {
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+            }
+            .print-keep-together {
+              display: block !important;
+              width: 100% !important;
+            }
+            .print-keep-together > .grid, .avoid-break > .grid {
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+            }
           </style>
         </head>
         <body>
