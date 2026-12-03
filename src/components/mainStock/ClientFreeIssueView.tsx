@@ -461,32 +461,105 @@ export const ClientFreeIssueView: React.FC = () => {
     return Array.from(names);
   }, [activeClients, activeVouchers]);
 
-  // Overall KPIs (deduplicated by Root/Main Project so Sub-Projects don't double-count)
+  // Overall / Filtered KPIs (deduplicated by Root/Main Project so Sub-Projects don't double-count)
   const kpis = useMemo(() => {
+    const scopedVouchers = activeVouchers.filter((v) => {
+      const matchClient = selectedClientFilter === 'all' || v.clientName === selectedClientFilter;
+      if (!matchClient) return false;
+      if (selectedProjectFilter === 'all') return true;
+      const vProj = projects.find((p) => p.id === v.projectId);
+      const selProj = projects.find((p) => p.id === selectedProjectFilter);
+      const vRoot = vProj?.parentProjectId || v.projectId;
+      const selRoot = selProj?.parentProjectId || selectedProjectFilter;
+      return v.projectId === selectedProjectFilter || vRoot === selRoot;
+    });
+
     let totalUnitsReceived = 0;
     const rootProjectSet = new Set<string>();
+    const clientSet = new Set<string>();
+    const branchIdSet = new Set<string>();
+    const receivedByUnit = new Map<string, number>();
 
-    activeVouchers.forEach((v) => {
+    let latestVoucher: ClientFreeIssueEntry | null = null;
+
+    scopedVouchers.forEach((v) => {
+      if (v.clientName?.trim()) clientSet.add(v.clientName.trim());
+      if (v.assignedSiteId) branchIdSet.add(v.assignedSiteId);
       if (v.projectId) {
         const proj = projects.find((p) => p.id === v.projectId);
         const rootId = proj?.parentProjectId || v.projectId;
         rootProjectSet.add(rootId);
+        if (proj?.siteId) branchIdSet.add(proj.siteId);
+      }
+      if (
+        !latestVoucher ||
+        new Date(v.receivedDate || v.createdAt || 0).getTime() >
+          new Date(latestVoucher.receivedDate || latestVoucher.createdAt || 0).getTime()
+      ) {
+        latestVoucher = v;
       }
       v.items.forEach((it) => {
-        totalUnitsReceived += Number(it.quantity) || 0;
+        const qty = Number(it.quantity) || 0;
+        totalUnitsReceived += qty;
+        const u = (it.unit || 'units').trim();
+        if (qty > 0) {
+          receivedByUnit.set(u, (receivedByUnit.get(u) || 0) + qty);
+        }
       });
     });
 
-    // Calculate total dispatched to site branches and total consumed from client stock across each root project family
+    // Calculate live 5-stage pipeline metrics across each root project family
     let totalUnitsDispatchedToSites = 0;
     let totalUnitsInstalled = 0;
+    let totalWastage = 0;
     let totalCentralAvailable = 0;
+    let atSitesAndTeamsBalance = 0;
+    let totalUninstalledClientBalance = 0;
+    let readyInCentralLines = 0;
+    let depletedCentralLines = 0;
+
+    const distinctItemIds = new Set<string>();
+    const centralByUnit = new Map<string, number>();
+    const siteBalByUnit = new Map<string, number>();
+    const installedByUnit = new Map<string, number>();
+
     rootProjectSet.forEach((rootId) => {
       const stockList = getProjectFreeStockList(rootId);
       stockList.forEach((row) => {
-        totalUnitsDispatchedToSites += row.dispatchedToSites;
-        totalUnitsInstalled += row.totalUsed;
-        totalCentralAvailable += row.centralWarehouseAvailable;
+        const u = (row.unit || 'units').trim();
+        const recv = Number(row.totalReceived) || 0;
+        const disp = Number(row.dispatchedToSites) || 0;
+        const used = Number(row.totalUsed) || 0;
+        const wast = Number(row.totalWastage) || 0;
+        const centralAvail = Math.max(0, Number(row.centralWarehouseAvailable) || 0);
+        const siteHeld = Math.max(0, disp - used);
+        const uninstalledBal = Math.max(
+          0,
+          typeof row.uninstalledProjectBalance === 'number'
+            ? row.uninstalledProjectBalance
+            : recv - used
+        );
+
+        distinctItemIds.add(row.itemId);
+        totalUnitsDispatchedToSites += disp;
+        totalUnitsInstalled += used;
+        totalWastage += wast;
+        totalCentralAvailable += centralAvail;
+        atSitesAndTeamsBalance += siteHeld;
+        totalUninstalledClientBalance += uninstalledBal;
+
+        if (centralAvail > 0) {
+          readyInCentralLines += 1;
+          centralByUnit.set(u, (centralByUnit.get(u) || 0) + centralAvail);
+        } else if (recv > 0) {
+          depletedCentralLines += 1;
+        }
+        if (siteHeld > 0) {
+          siteBalByUnit.set(u, (siteBalByUnit.get(u) || 0) + siteHeld);
+        }
+        if (used > 0) {
+          installedByUnit.set(u, (installedByUnit.get(u) || 0) + used);
+        }
       });
     });
 
@@ -495,15 +568,56 @@ export const ClientFreeIssueView: React.FC = () => {
         ? totalCentralAvailable
         : Math.max(0, totalUnitsReceived - Math.max(totalUnitsDispatchedToSites, totalUnitsInstalled));
 
+    const netInstalledOnly = Math.max(0, totalUnitsInstalled - totalWastage);
+
+    const calcPct = (part: number, whole: number) =>
+      whole > 0 ? Math.min(100, Math.round((part / whole) * 1000) / 10) : 0;
+
+    const formatUnitList = (unitMap: Map<string, number>, maxShown = 2): string => {
+      const entries = Array.from(unitMap.entries())
+        .filter(([, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) return '';
+      const head = entries
+        .slice(0, maxShown)
+        .map(([unit, qty]) => `${formatNumber(qty)} ${unit}`)
+        .join(' · ');
+      return entries.length > maxShown ? `${head} +${entries.length - maxShown}` : head;
+    };
+
+    const singleReceivedUnit =
+      receivedByUnit.size === 1 ? Array.from(receivedByUnit.keys())[0] : '';
+
     return {
-      totalVouchers: activeVouchers.length,
+      isFiltered: selectedProjectFilter !== 'all' || selectedClientFilter !== 'all',
+      totalVouchers: scopedVouchers.length,
       totalUnitsReceived,
       totalUnitsDispatchedToSites,
       totalUnitsInstalled,
+      netInstalledOnly,
+      totalWastage,
       netRemaining,
+      atSitesAndTeamsBalance,
+      totalUninstalledClientBalance,
       assignedProjectsCount: rootProjectSet.size,
+      activeClientsWithFoc: clientSet.size,
+      activeBranchCount: branchIdSet.size,
+      distinctItemCount: distinctItemIds.size,
+      readyInCentralLines,
+      depletedCentralLines,
+      centralPct: calcPct(netRemaining, totalUnitsReceived),
+      dispatchedPct: calcPct(totalUnitsDispatchedToSites, totalUnitsReceived),
+      atSitesPct: calcPct(atSitesAndTeamsBalance, totalUnitsReceived),
+      utilizationPct: calcPct(totalUnitsInstalled, totalUnitsReceived),
+      receivedUnitSummary: formatUnitList(receivedByUnit, 3),
+      centralUnitSummary: formatUnitList(centralByUnit, 2),
+      siteBalUnitSummary: formatUnitList(siteBalByUnit, 2),
+      installedUnitSummary: formatUnitList(installedByUnit, 2),
+      singleReceivedUnit,
+      latestVoucherNo: latestVoucher ? (latestVoucher as ClientFreeIssueEntry).dispatchNoteNo || (latestVoucher as ClientFreeIssueEntry).voucherNumber : '',
+      latestVoucherDate: latestVoucher ? (latestVoucher as ClientFreeIssueEntry).receivedDate : '',
     };
-  }, [activeVouchers, projects, getProjectFreeStockList]);
+  }, [activeVouchers, projects, getProjectFreeStockList, selectedProjectFilter, selectedClientFilter]);
 
   // Filtered Vouchers List
   const filteredVouchers = useMemo(() => {
@@ -1287,81 +1401,239 @@ export const ClientFreeIssueView: React.FC = () => {
           </div>
         </div>
 
-        {/* Executive KPI Cards (Distinct Color-Graded Frosted Glass Bands) */}
-        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mt-6 pt-6 border-t border-white/15">
-          <div className="glass-waterfall-band bg-gradient-to-br from-indigo-600/90 via-indigo-700/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-indigo-300/35 shadow-sm">
-            <div className="flex items-center justify-between text-indigo-100 text-xs font-bold mb-1.5">
-              <span>Client Dispatches</span>
-              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
-                <FileCheck className="w-3.5 h-3.5" />
-              </span>
+        {/* Executive 5-Stage FOC Stock Balance Intelligence Cards */}
+        <div className="relative z-10 mt-6 pt-5 border-t border-white/15">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+              <span>Live FOC Stock Balance Pipeline</span>
+              {kpis.isFiltered && (
+                <span className="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-200 border border-amber-300/35 text-[10px] font-extrabold normal-case">
+                  Filtered Selection
+                </span>
+              )}
             </div>
-            <div className="text-xl sm:text-2xl font-black text-white font-mono">
-              {kpis.totalVouchers}
-            </div>
-            <div className="text-[11px] text-indigo-100/90 mt-0.5 font-medium">
-              Across {kpis.assignedProjectsCount} assigned projects
-            </div>
-          </div>
-
-          <div className="glass-waterfall-band bg-gradient-to-br from-emerald-600/90 via-teal-700/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-emerald-300/35 shadow-sm">
-            <div className="flex items-center justify-between text-emerald-50 text-xs font-bold mb-1.5">
-              <span>Total Received (FOC)</span>
-              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
-                <Boxes className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <div className="text-xl sm:text-2xl font-black text-emerald-200 font-mono">
-              {formatNumber(kpis.totalUnitsReceived)}
-            </div>
-            <div className="text-[11px] text-emerald-100/90 mt-0.5 font-medium">
-              Free-of-cost (Rs. 0.00 liability)
+            <div className="text-[11px] text-slate-300/90 font-medium tabular-nums">
+              Received = <span className="text-cyan-200 font-bold">HQ Pool ({kpis.centralPct}%)</span> +{' '}
+              <span className="text-sky-200 font-bold">At Sites ({kpis.atSitesPct}%)</span> +{' '}
+              <span className="text-amber-200 font-bold">Installed ({kpis.utilizationPct}%)</span>
             </div>
           </div>
 
-          <div className="glass-waterfall-band bg-gradient-to-br from-sky-600/90 via-blue-700/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-sky-300/35 shadow-sm">
-            <div className="flex items-center justify-between text-sky-50 text-xs font-bold mb-1.5">
-              <span>Dispatched to Sites</span>
-              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
-                <TrendingDown className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <div className="text-xl sm:text-2xl font-black text-sky-200 font-mono">
-              {formatNumber(kpis.totalUnitsDispatchedToSites)}
-            </div>
-            <div className="text-[11px] text-sky-100/90 mt-0.5 font-medium">
-              Approved & sent to site branches
-            </div>
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-3.5">
+            {/* Card 1: Client Dispatches (DN) */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('inbound-vouchers')}
+              className="no-glass-btn text-left glass-waterfall-band bg-gradient-to-br from-indigo-600/90 via-indigo-700/85 to-slate-900/95 p-4 rounded-xl border border-indigo-300/35 hover:border-indigo-200/60 shadow-sm transition-all hover:-translate-y-0.5 flex flex-col justify-between cursor-pointer"
+              title="Click to inspect all Client Dispatch Notes (DN)"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 text-indigo-100 text-xs font-bold mb-2">
+                  <span>1. Client Dispatches</span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/20 text-[10px] font-extrabold text-white tabular-nums">
+                    {kpis.distinctItemCount} {kpis.distinctItemCount === 1 ? 'SKU' : 'SKUs'}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-white font-mono tabular-nums leading-none">
+                    {kpis.totalVouchers}
+                  </span>
+                  <span className="text-[11px] font-bold text-indigo-200/90">
+                    {kpis.totalVouchers === 1 ? 'DN Voucher' : 'DN Vouchers'}
+                  </span>
+                </div>
+              </div>
 
-          <div className="glass-waterfall-band bg-gradient-to-br from-amber-500/90 via-orange-600/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-amber-200/40 shadow-sm">
-            <div className="flex items-center justify-between text-amber-50 text-xs font-bold mb-1.5">
-              <span>Installed on Projects</span>
-              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
-                <TrendingDown className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <div className="text-xl sm:text-2xl font-black text-amber-100 font-mono">
-              {formatNumber(kpis.totalUnitsInstalled)}
-            </div>
-            <div className="text-[11px] text-amber-50/90 mt-0.5 font-medium">
-              Logged field installation
-            </div>
-          </div>
+              <div className="mt-3 pt-2.5 border-t border-white/15 space-y-1 text-[11px]">
+                <div className="flex items-center justify-between text-indigo-100/95 font-semibold tabular-nums">
+                  <span>{kpis.assignedProjectsCount} FOC {kpis.assignedProjectsCount === 1 ? 'Project' : 'Projects'}</span>
+                  <span>{kpis.activeClientsWithFoc} {kpis.activeClientsWithFoc === 1 ? 'Client' : 'Clients'}</span>
+                </div>
+                <div className="text-[10.5px] text-indigo-200/85 truncate">
+                  {kpis.latestVoucherNo
+                    ? `Latest: ${kpis.latestVoucherNo}${kpis.latestVoucherDate ? ` · ${formatDate(kpis.latestVoucherDate)}` : ''}`
+                    : 'No client shipments logged yet'}
+                </div>
+              </div>
+            </button>
 
-          <div className="glass-waterfall-band bg-gradient-to-br from-cyan-600/90 via-teal-600/85 to-slate-900/95 p-3.5 sm:p-4 rounded-xl border border-cyan-300/35 shadow-sm col-span-2 lg:col-span-1">
-            <div className="flex items-center justify-between text-cyan-50 text-xs font-bold mb-1.5">
-              <span>Central Pool Balance</span>
-              <span className="p-1.5 rounded-lg bg-white/15 border border-white/25 text-white shadow-2xs">
-                <Clock className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <div className="text-xl sm:text-2xl font-black text-cyan-100 font-mono">
-              {formatNumber(kpis.netRemaining)}
-            </div>
-            <div className="text-[11px] text-cyan-50/90 mt-0.5 font-medium">
-              Available in Main Warehouse Pool
-            </div>
+            {/* Card 2: Total Received (FOC) */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('project-balances')}
+              className="no-glass-btn text-left glass-waterfall-band bg-gradient-to-br from-emerald-600/90 via-teal-700/85 to-slate-900/95 p-4 rounded-xl border border-emerald-300/35 hover:border-emerald-200/60 shadow-sm transition-all hover:-translate-y-0.5 flex flex-col justify-between cursor-pointer"
+              title="Total Free-of-Cost material received from clients"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 text-emerald-50 text-xs font-bold mb-2">
+                  <span>2. Total Received</span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/20 text-[10px] font-extrabold text-emerald-100">
+                    FOC · Rs.0
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-black text-emerald-100 font-mono tabular-nums leading-none">
+                    {formatNumber(kpis.totalUnitsReceived)}
+                  </span>
+                  {kpis.singleReceivedUnit && (
+                    <span className="text-xs font-bold text-emerald-200/90">{kpis.singleReceivedUnit}</span>
+                  )}
+                </div>
+                <div className="mt-2 h-1.5 w-full rounded-full bg-slate-950/45 overflow-hidden flex">
+                  <div
+                    className="h-full bg-cyan-300 transition-all duration-300"
+                    style={{ width: `${kpis.centralPct}%` }}
+                    title={`Central HQ: ${kpis.centralPct}%`}
+                  />
+                  <div
+                    className="h-full bg-sky-300 transition-all duration-300"
+                    style={{ width: `${kpis.atSitesPct}%` }}
+                    title={`At Sites: ${kpis.atSitesPct}%`}
+                  />
+                  <div
+                    className="h-full bg-amber-300 transition-all duration-300"
+                    style={{ width: `${kpis.utilizationPct}%` }}
+                    title={`Installed: ${kpis.utilizationPct}%`}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-2.5 pt-2 border-t border-white/15 space-y-1 text-[11px]">
+                <div className="text-emerald-50 font-bold font-mono tabular-nums truncate" title={kpis.receivedUnitSummary || 'No stock received'}>
+                  {kpis.receivedUnitSummary || '0 units received'}
+                </div>
+                <div className="text-[10.5px] text-emerald-100/80 tabular-nums">
+                  {kpis.dispatchedPct}% sent to branches · {kpis.centralPct}% in HQ
+                </div>
+              </div>
+            </button>
+
+            {/* Card 3: Central Pool Available (HQ) */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('project-balances')}
+              className="no-glass-btn text-left glass-waterfall-band bg-gradient-to-br from-cyan-600/90 via-teal-700/85 to-slate-900/95 p-4 rounded-xl border border-cyan-300/35 hover:border-cyan-200/60 shadow-sm transition-all hover:-translate-y-0.5 flex flex-col justify-between cursor-pointer"
+              title="Available FOC stock ready in Main Central Warehouse"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 text-cyan-50 text-xs font-bold mb-2">
+                  <span>3. Central HQ Pool</span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/25 text-[10px] font-extrabold text-cyan-100 tabular-nums">
+                    {kpis.centralPct}% left
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-black text-white font-mono tabular-nums leading-none">
+                    {formatNumber(kpis.netRemaining)}
+                  </span>
+                  {kpis.singleReceivedUnit && (
+                    <span className="text-xs font-bold text-cyan-200/90">{kpis.singleReceivedUnit}</span>
+                  )}
+                </div>
+                <div className="mt-2 h-1.5 w-full rounded-full bg-slate-950/45 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-emerald-300 transition-all duration-300"
+                    style={{ width: `${kpis.centralPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-2.5 pt-2 border-t border-white/15 space-y-1 text-[11px]">
+                <div className="text-cyan-50 font-bold font-mono tabular-nums truncate" title={kpis.centralUnitSummary || 'HQ Pool Empty'}>
+                  {kpis.centralUnitSummary || '0 available in HQ'}
+                </div>
+                <div className="flex items-center justify-between text-[10.5px] text-cyan-100/85 tabular-nums">
+                  <span>{kpis.readyInCentralLines} items in HQ</span>
+                  {kpis.depletedCentralLines > 0 ? (
+                    <span className="text-amber-200 font-bold">{kpis.depletedCentralLines} empty</span>
+                  ) : (
+                    <span className="text-emerald-200 font-semibold">Ready to issue</span>
+                  )}
+                </div>
+              </div>
+            </button>
+
+            {/* Card 4: Out at Sites & Crews (Live Branch Balance + Total Dispatched) */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('project-balances')}
+              className="no-glass-btn text-left glass-waterfall-band bg-gradient-to-br from-sky-600/90 via-blue-700/85 to-slate-900/95 p-4 rounded-xl border border-sky-300/35 hover:border-sky-200/60 shadow-sm transition-all hover:-translate-y-0.5 flex flex-col justify-between cursor-pointer"
+              title="Uninstalled FOC stock currently sitting at Site Branches & Field Crews"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 text-sky-50 text-xs font-bold mb-2">
+                  <span>4. At Sites &amp; Crews</span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/25 text-[10px] font-extrabold text-sky-100 tabular-nums">
+                    {kpis.atSitesPct}% on site
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-black text-white font-mono tabular-nums leading-none">
+                    {formatNumber(kpis.atSitesAndTeamsBalance)}
+                  </span>
+                  {kpis.singleReceivedUnit && (
+                    <span className="text-xs font-bold text-sky-200/90">{kpis.singleReceivedUnit}</span>
+                  )}
+                </div>
+                <div className="mt-2 h-1.5 w-full rounded-full bg-slate-950/45 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-300 to-indigo-300 transition-all duration-300"
+                    style={{ width: `${kpis.atSitesPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-2.5 pt-2 border-t border-white/15 space-y-1 text-[11px]">
+                <div className="text-sky-50 font-bold font-mono tabular-nums truncate" title={kpis.siteBalUnitSummary || 'No un-installed stock at branches'}>
+                  {kpis.siteBalUnitSummary || '0 un-installed on sites'}
+                </div>
+                <div className="flex items-center justify-between text-[10.5px] text-sky-100/85 tabular-nums">
+                  <span>Sent: {formatNumber(kpis.totalUnitsDispatchedToSites)}</span>
+                  <span>{kpis.activeBranchCount} {kpis.activeBranchCount === 1 ? 'Branch' : 'Branches'}</span>
+                </div>
+              </div>
+            </button>
+
+            {/* Card 5: Installed Usage & Client Returnable Balance */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('project-balances')}
+              className="no-glass-btn text-left glass-waterfall-band bg-gradient-to-br from-amber-500/90 via-orange-600/85 to-slate-900/95 p-4 rounded-xl border border-amber-200/40 hover:border-amber-100/70 shadow-sm transition-all hover:-translate-y-0.5 flex flex-col justify-between cursor-pointer sm:col-span-2 xl:col-span-1"
+              title="Field installation progress and total uninstalled balance accountable to client"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 text-amber-50 text-xs font-bold mb-2">
+                  <span>5. Installed Usage</span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/25 text-[10px] font-extrabold text-amber-100 tabular-nums">
+                    {kpis.utilizationPct}% used
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-black text-white font-mono tabular-nums leading-none">
+                    {formatNumber(kpis.totalUnitsInstalled)}
+                  </span>
+                  {kpis.singleReceivedUnit && (
+                    <span className="text-xs font-bold text-amber-100/90">{kpis.singleReceivedUnit}</span>
+                  )}
+                </div>
+                <div className="mt-2 h-1.5 w-full rounded-full bg-slate-950/45 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-amber-200 to-yellow-300 transition-all duration-300"
+                    style={{ width: `${kpis.utilizationPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-2.5 pt-2 border-t border-white/15 space-y-1 text-[11px]">
+                <div className="flex items-center justify-between text-amber-50 font-semibold tabular-nums">
+                  <span>Net: {formatNumber(kpis.netInstalledOnly)}</span>
+                  <span>Wastage: {formatNumber(kpis.totalWastage)}</span>
+                </div>
+                <div className="text-[10.5px] text-amber-100/90 font-bold tabular-nums">
+                  Client Returnable Bal: {formatNumber(kpis.totalUninstalledClientBalance)}
+                </div>
+              </div>
+            </button>
           </div>
         </div>
       </div>
