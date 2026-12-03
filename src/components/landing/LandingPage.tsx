@@ -74,6 +74,9 @@ import {
   getCurrencyMeta,
   readCachedFxSnapshot,
 } from '../../utils/subscriptionCurrencyUtils';
+import heroTelecomCableCrewImg from '../../assets/images/hero_telecom_cable_crew_1796323471245.jpg';
+import heroWarehouseBlueprintImg from '../../assets/images/hero_warehouse_blueprint_planning_1796323471852.jpg';
+import heroCivilCraneImg from '../../assets/images/hero_civil_crane_construction_1796323472748.jpg';
 
 interface LandingPageProps {
   onOpenLogin: () => void;
@@ -1270,13 +1273,91 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
               {/* Smoked Royal Sapphire Frosted Glass Stage */}
               <div className="relative rounded-2xl sm:rounded-[32px] landing-glass-card p-4 sm:p-10 lg:p-14 overflow-hidden">
                 {/* Specular Top Gold-Sapphire Prism Highlight */}
-                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/85 to-transparent" />
-                <div className="absolute -top-24 left-1/5 w-96 h-96 rounded-full bg-gradient-to-br from-sky-400/14 via-blue-400/6 to-transparent blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-24 right-1/5 w-96 h-96 rounded-full bg-gradient-to-tl from-amber-400/14 via-yellow-300/6 to-transparent blur-3xl pointer-events-none" />
+                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/85 to-transparent z-20" />
+
+                {/* Full-Bleed Blended Mix Industrial Hero Canvas (Fills Top Hero Stage with Soft Dimming & Seamless Edge Feathering) */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute inset-x-0 top-0 h-[590px] sm:h-[670px] lg:h-[710px] z-0 overflow-hidden"
+                >
+                  {/* 3 High-Resolution Scenes Seamlessly Feathered Together via Overlapping Alpha Masks */}
+                  <div className="relative w-full h-full">
+                    {/* Left Blended Wing: Telecom & Underground Cable Drum Field Crew */}
+                    <div
+                      className="absolute inset-y-0 left-0 w-full md:w-[44%] h-full"
+                      style={{
+                        WebkitMaskImage:
+                          'linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                        maskImage:
+                          'linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                      }}
+                    >
+                      <img
+                        src={heroTelecomCableCrewImg}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center opacity-[0.68] brightness-95 contrast-110 saturate-110 scale-[1.03]"
+                      />
+                    </div>
+
+                    {/* Center Blended Core: Central HQ Warehouse & Engineering Blueprints */}
+                    <div
+                      className="hidden md:block absolute inset-y-0 left-[26%] w-[48%] h-full"
+                      style={{
+                        WebkitMaskImage:
+                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.92) 24%, rgba(0,0,0,0.92) 76%, rgba(0,0,0,0) 100%)',
+                        maskImage:
+                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.92) 24%, rgba(0,0,0,0.92) 76%, rgba(0,0,0,0) 100%)',
+                      }}
+                    >
+                      <img
+                        src={heroWarehouseBlueprintImg}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center opacity-[0.62] brightness-90 contrast-110 saturate-110 scale-[1.03]"
+                      />
+                    </div>
+
+                    {/* Right Blended Wing: Civil Construction, Tower Cranes & Site Engineers */}
+                    <div
+                      className="hidden md:block absolute inset-y-0 right-0 w-[44%] h-full"
+                      style={{
+                        WebkitMaskImage:
+                          'linear-gradient(to left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                        maskImage:
+                          'linear-gradient(to left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                      }}
+                    >
+                      <img
+                        src={heroCivilCraneImg}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center opacity-[0.70] brightness-95 contrast-110 saturate-110 scale-[1.03]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Editorial Dim & Warm-Sapphire Cinematic Color Grade (Like the reference screenshot: clearly visible subjects + crisp white/gold headline contrast) */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 56% 46% at 50% 36%, rgba(5, 14, 38, 0.62) 0%, rgba(5, 14, 38, 0.36) 58%, rgba(4, 11, 29, 0.18) 100%)',
+                    }}
+                  />
+                  {/* Top, side, and bottom smooth transition into the Royal Sapphire card */}
+                  <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#050f29]/75 via-[#050f29]/25 to-transparent" />
+                  <div className="absolute inset-y-0 left-0 w-12 sm:w-20 bg-gradient-to-r from-[#050f29]/70 to-transparent" />
+                  <div className="absolute inset-y-0 right-0 w-12 sm:w-20 bg-gradient-to-l from-[#050f29]/70 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#06122e] via-[#06122e]/85 to-transparent" />
+                </div>
+
+                <div className="absolute -top-24 left-1/5 w-96 h-96 rounded-full bg-gradient-to-br from-sky-400/14 via-blue-400/6 to-transparent blur-3xl pointer-events-none z-0" />
+                <div className="absolute -bottom-24 right-1/5 w-96 h-96 rounded-full bg-gradient-to-tl from-amber-400/14 via-yellow-300/6 to-transparent blur-3xl pointer-events-none z-0" />
 
                 {/* Modern Executive Audience & Trial Kicker Bar */}
                 <div className="relative z-10 flex justify-center mb-5 sm:mb-7">
-                  <div className="relative inline-flex flex-col sm:flex-row items-center gap-2 sm:gap-4 px-4 sm:px-5 py-2.5 sm:py-2.5 rounded-xl bg-white/[0.06] border border-white/15 backdrop-blur-md shadow-[0_12px_30px_-14px_rgba(2,6,23,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] max-w-full">
+                  <div className="relative inline-flex flex-col sm:flex-row items-center gap-2 sm:gap-4 px-4 sm:px-5 py-2.5 sm:py-2.5 rounded-xl bg-[#05102a]/70 border border-white/20 backdrop-blur-md shadow-[0_12px_30px_-14px_rgba(2,6,23,0.85),inset_0_1px_0_rgba(255,255,255,0.22)] max-w-full">
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute top-0 inset-x-8 h-[1px] bg-gradient-to-r from-transparent via-amber-300/70 to-transparent"
@@ -1286,7 +1367,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                         <HardHat className="w-4 h-4" />
                       </span>
                       <div className="flex flex-wrap items-baseline justify-center sm:justify-start gap-x-2 gap-y-0.5 leading-snug">
-                        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-200/85">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-200/90">
                           Built for
                         </span>
                         <span className="text-xs sm:text-sm font-bold text-white tracking-tight">
@@ -1316,7 +1397,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                 </div>
 
                 {/* High-Impact Display Headline */}
-                <h1 className="landing-hero-h1 relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance">
+                <h1 className="landing-hero-h1 relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance drop-shadow-[0_4px_24px_rgba(2,6,23,0.9)]">
                   Complete Inventory Control Across All Your{' '}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
                     Warehouses, Project Sites & Field Teams
@@ -1324,7 +1405,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                 </h1>
 
                 {/* Clear Subtitle */}
-                <p className="relative z-10 mt-3.5 sm:mt-5 text-xs sm:text-base lg:text-lg text-slate-200/95 max-w-3xl mx-auto leading-relaxed font-medium">
+                <p className="relative z-10 mt-3.5 sm:mt-5 text-xs sm:text-base lg:text-lg text-slate-100 max-w-3xl mx-auto leading-relaxed font-medium drop-shadow-[0_2px_14px_rgba(2,6,23,0.95)]">
                   Stop losing track of construction materials, tools, and site stock across spreadsheets. Manage your{' '}
                   <strong className="text-white font-bold">Central Warehouse</strong>,{' '}
                   <strong className="text-white font-bold">Regional &amp; Sub-Site Branches</strong>,{' '}
@@ -1334,7 +1415,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                 </p>
 
                 {/* Eye-Catching Unlimited Capacity Showcase Dock (Users · Sites · Teams) */}
-                <div className="relative z-10 mt-6 sm:mt-7 max-w-4xl mx-auto rounded-2xl bg-gradient-to-r from-[#07132f]/95 via-[#0d2252]/90 to-[#07132f]/95 border border-amber-300/40 shadow-[0_18px_40px_-14px_rgba(251,191,36,0.28),inset_0_1px_0_rgba(255,255,255,0.2)] overflow-hidden">
+                <div className="relative z-10 mt-7 sm:mt-8 max-w-4xl mx-auto rounded-2xl bg-gradient-to-r from-[#07132f]/90 via-[#0d2252]/88 to-[#07132f]/90 backdrop-blur-md border border-amber-300/40 shadow-[0_18px_40px_-14px_rgba(251,191,36,0.28),inset_0_1px_0_rgba(255,255,255,0.2)] overflow-hidden">
                   {/* Top Gold Specular Hairline */}
                   <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-amber-300/90 to-transparent" />
                   <div className="px-4 py-2 border-b border-white/10 bg-white/[0.03] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold text-amber-200 tracking-wide">
