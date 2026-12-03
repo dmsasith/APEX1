@@ -42,6 +42,7 @@ import {
   Wind,
   Camera,
   HardHat,
+  ArrowUpRight,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { SplitActionButton } from '../common/SplitActionButton';
@@ -1561,6 +1562,221 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     }
   };
 
+  const resolveSectionHubPalette = (
+    color?: string,
+    preset?: SectionIndustryPreset,
+    fallbackIndex = 0
+  ) => {
+    type HubPaletteKey = 'emerald' | 'blue' | 'indigo' | 'teal' | 'amber' | 'purple' | 'rose';
+    const palettes: Record<
+      HubPaletteKey,
+      {
+        topBar: string;
+        unselectedCard: string;
+        selectedCard: string;
+        iconTile: string;
+        iconTileSelected: string;
+        codeText: string;
+        codeTextSelected: string;
+        countText: string;
+        barTrack: string;
+        barFill: string;
+        barFillSelected: string;
+        openBtn: string;
+        openBtnSelected: string;
+        addBtn: string;
+        addBtnSelected: string;
+      }
+    > = {
+      emerald: {
+        topBar: 'from-emerald-400 via-teal-500 to-emerald-600',
+        unselectedCard:
+          'bg-gradient-to-br from-white via-white to-emerald-50/75 border-slate-200/90 hover:border-emerald-300 text-slate-900',
+        selectedCard:
+          'bg-gradient-to-br from-[#052e2b] via-[#064e3b] to-[#042f2e] border-emerald-400/70 text-white ring-2 ring-emerald-400/35 shadow-[0_16px_34px_-12px_rgba(6,78,59,0.5)]',
+        iconTile:
+          'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-[0_6px_14px_-4px_rgba(16,185,129,0.45)]',
+        iconTileSelected: 'bg-white/15 text-emerald-200 border border-emerald-300/35',
+        codeText: 'text-emerald-700',
+        codeTextSelected: 'text-emerald-300',
+        countText: 'text-emerald-950',
+        barTrack: 'bg-emerald-100/80',
+        barFill: 'bg-gradient-to-r from-emerald-500 to-teal-500',
+        barFillSelected: 'bg-gradient-to-r from-emerald-300 to-teal-200',
+        openBtn:
+          'bg-slate-100/90 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/80 hover:border-emerald-200',
+        openBtnSelected: 'bg-white/15 hover:bg-white/20 text-white border border-white/20',
+        addBtn:
+          'bg-emerald-600 hover:bg-emerald-700 text-white shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)]',
+        addBtnSelected: 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-xs',
+      },
+      blue: {
+        topBar: 'from-sky-400 via-blue-500 to-indigo-600',
+        unselectedCard:
+          'bg-gradient-to-br from-white via-white to-sky-50/75 border-slate-200/90 hover:border-sky-300 text-slate-900',
+        selectedCard:
+          'bg-gradient-to-br from-[#0b1f4b] via-[#123374] to-[#081636] border-sky-400/70 text-white ring-2 ring-sky-400/35 shadow-[0_16px_34px_-12px_rgba(14,116,220,0.45)]',
+        iconTile:
+          'bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.45)]',
+        iconTileSelected: 'bg-white/15 text-sky-200 border border-sky-300/35',
+        codeText: 'text-blue-700',
+        codeTextSelected: 'text-sky-300',
+        countText: 'text-slate-900',
+        barTrack: 'bg-sky-100/85',
+        barFill: 'bg-gradient-to-r from-blue-600 to-sky-500',
+        barFillSelected: 'bg-gradient-to-r from-sky-300 to-cyan-200',
+        openBtn:
+          'bg-slate-100/90 hover:bg-sky-50 text-slate-700 hover:text-blue-800 border border-slate-200/80 hover:border-sky-200',
+        openBtnSelected: 'bg-white/15 hover:bg-white/20 text-white border border-white/20',
+        addBtn:
+          'bg-blue-600 hover:bg-blue-700 text-white shadow-[0_4px_12px_-3px_rgba(37,99,235,0.45)]',
+        addBtnSelected: 'bg-sky-400 hover:bg-sky-300 text-slate-950 shadow-xs',
+      },
+      indigo: {
+        topBar: 'from-indigo-400 via-violet-500 to-indigo-600',
+        unselectedCard:
+          'bg-gradient-to-br from-white via-white to-indigo-50/75 border-slate-200/90 hover:border-indigo-300 text-slate-900',
+        selectedCard:
+          'bg-gradient-to-br from-[#1b1a55] via-[#2b2778] to-[#13123d] border-indigo-400/70 text-white ring-2 ring-indigo-400/35 shadow-[0_16px_34px_-12px_rgba(79,70,229,0.48)]',
+        iconTile:
+          'bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-[0_6px_14px_-4px_rgba(79,70,229,0.45)]',
+        iconTileSelected: 'bg-white/15 text-indigo-200 border border-indigo-300/35',
+        codeText: 'text-indigo-700',
+        codeTextSelected: 'text-indigo-200',
+        countText: 'text-indigo-950',
+        barTrack: 'bg-indigo-100/85',
+        barFill: 'bg-gradient-to-r from-indigo-500 to-violet-500',
+        barFillSelected: 'bg-gradient-to-r from-indigo-300 to-violet-200',
+        openBtn:
+          'bg-slate-100/90 hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 border border-slate-200/80 hover:border-indigo-200',
+        openBtnSelected: 'bg-white/15 hover:bg-white/20 text-white border border-white/20',
+        addBtn:
+          'bg-indigo-600 hover:bg-indigo-700 text-white shadow-[0_4px_12px_-3px_rgba(79,70,229,0.45)]',
+        addBtnSelected: 'bg-indigo-300 hover:bg-indigo-200 text-slate-950 shadow-xs',
+      },
+      teal: {
+        topBar: 'from-teal-400 via-cyan-500 to-teal-600',
+        unselectedCard:
+          'bg-gradient-to-br from-white via-white to-teal-50/75 border-slate-200/90 hover:border-teal-300 text-slate-900',
+        selectedCard:
+          'bg-gradient-to-br from-[#082f36] via-[#0f4c56] to-[#052026] border-teal-400/70 text-white ring-2 ring-teal-400/35 shadow-[0_16px_34px_-12px_rgba(13,148,136,0.48)]',
+        iconTile:
+          'bg-gradient-to-br from-teal-600 to-cyan-600 text-white shadow-[0_6px_14px_-4px_rgba(13,148,136,0.45)]',
+        iconTileSelected: 'bg-white/15 text-teal-200 border border-teal-300/35',
+        codeText: 'text-teal-700',
+        codeTextSelected: 'text-teal-200',
+        countText: 'text-teal-950',
+        barTrack: 'bg-teal-100/85',
+        barFill: 'bg-gradient-to-r from-teal-500 to-cyan-500',
+        barFillSelected: 'bg-gradient-to-r from-teal-300 to-cyan-200',
+        openBtn:
+          'bg-slate-100/90 hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200/80 hover:border-teal-200',
+        openBtnSelected: 'bg-white/15 hover:bg-white/20 text-white border border-white/20',
+        addBtn:
+          'bg-teal-600 hover:bg-teal-700 text-white shadow-[0_4px_12px_-3px_rgba(13,148,136,0.45)]',
+        addBtnSelected: 'bg-teal-300 hover:bg-teal-200 text-slate-950 shadow-xs',
+      },
+      amber: {
+        topBar: 'from-amber-400 via-orange-500 to-amber-600',
+        unselectedCard:
+          'bg-gradient-to-br from-white via-white to-amber-50/75 border-slate-200/90 hover:border-amber-300 text-slate-900',
+        selectedCard:
+          'bg-gradient-to-br from-[#3b1c08] via-[#5c2b0c] to-[#291205] border-amber-400/70 text-white ring-2 ring-amber-400/35 shadow-[0_16px_34px_-12px_rgba(180,83,9,0.5)]',
+        iconTile:
+          'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-[0_6px_14px_-4px_rgba(217,119,6,0.45)]',
+        iconTileSelected: 'bg-white/15 text-amber-200 border border-amber-300/35',
+        codeText: 'text-amber-800',
+        codeTextSelected: 'text-amber-300',
+        countText: 'text-amber-950',
+        barTrack: 'bg-amber-100/85',
+        barFill: 'bg-gradient-to-r from-amber-500 to-orange-500',
+        barFillSelected: 'bg-gradient-to-r from-amber-300 to-yellow-200',
+        openBtn:
+          'bg-slate-100/90 hover:bg-amber-50 text-slate-700 hover:text-amber-900 border border-slate-200/80 hover:border-amber-200',
+        openBtnSelected: 'bg-white/15 hover:bg-white/20 text-white border border-white/20',
+        addBtn:
+          'bg-amber-600 hover:bg-amber-700 text-white shadow-[0_4px_12px_-3px_rgba(217,119,6,0.45)]',
+        addBtnSelected: 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs',
+      },
+      purple: {
+        topBar: 'from-purple-400 via-fuchsia-500 to-violet-600',
+        unselectedCard:
+          'bg-gradient-to-br from-white via-white to-purple-50/75 border-slate-200/90 hover:border-purple-300 text-slate-900',
+        selectedCard:
+          'bg-gradient-to-br from-[#2b1047] via-[#41186b] to-[#1d0a33] border-purple-400/70 text-white ring-2 ring-purple-400/35 shadow-[0_16px_34px_-12px_rgba(126,34,206,0.5)]',
+        iconTile:
+          'bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-[0_6px_14px_-4px_rgba(147,51,234,0.45)]',
+        iconTileSelected: 'bg-white/15 text-purple-200 border border-purple-300/35',
+        codeText: 'text-purple-700',
+        codeTextSelected: 'text-purple-200',
+        countText: 'text-purple-950',
+        barTrack: 'bg-purple-100/85',
+        barFill: 'bg-gradient-to-r from-purple-500 to-fuchsia-500',
+        barFillSelected: 'bg-gradient-to-r from-purple-300 to-fuchsia-200',
+        openBtn:
+          'bg-slate-100/90 hover:bg-purple-50 text-slate-700 hover:text-purple-800 border border-slate-200/80 hover:border-purple-200',
+        openBtnSelected: 'bg-white/15 hover:bg-white/20 text-white border border-white/20',
+        addBtn:
+          'bg-purple-600 hover:bg-purple-700 text-white shadow-[0_4px_12px_-3px_rgba(147,51,234,0.45)]',
+        addBtnSelected: 'bg-purple-300 hover:bg-purple-200 text-slate-950 shadow-xs',
+      },
+      rose: {
+        topBar: 'from-rose-400 via-pink-500 to-rose-600',
+        unselectedCard:
+          'bg-gradient-to-br from-white via-white to-rose-50/75 border-slate-200/90 hover:border-rose-300 text-slate-900',
+        selectedCard:
+          'bg-gradient-to-br from-[#3f0d20] via-[#661433] to-[#2b0815] border-rose-400/70 text-white ring-2 ring-rose-400/35 shadow-[0_16px_34px_-12px_rgba(190,18,60,0.5)]',
+        iconTile:
+          'bg-gradient-to-br from-rose-600 to-pink-600 text-white shadow-[0_6px_14px_-4px_rgba(225,29,72,0.45)]',
+        iconTileSelected: 'bg-white/15 text-rose-200 border border-rose-300/35',
+        codeText: 'text-rose-700',
+        codeTextSelected: 'text-rose-200',
+        countText: 'text-rose-950',
+        barTrack: 'bg-rose-100/85',
+        barFill: 'bg-gradient-to-r from-rose-500 to-pink-500',
+        barFillSelected: 'bg-gradient-to-r from-rose-300 to-pink-200',
+        openBtn:
+          'bg-slate-100/90 hover:bg-rose-50 text-slate-700 hover:text-rose-800 border border-slate-200/80 hover:border-rose-200',
+        openBtnSelected: 'bg-white/15 hover:bg-white/20 text-white border border-white/20',
+        addBtn:
+          'bg-rose-600 hover:bg-rose-700 text-white shadow-[0_4px_12px_-3px_rgba(225,29,72,0.45)]',
+        addBtnSelected: 'bg-rose-300 hover:bg-rose-200 text-slate-950 shadow-xs',
+      },
+    };
+
+    const validKeys: HubPaletteKey[] = [
+      'emerald',
+      'blue',
+      'indigo',
+      'teal',
+      'amber',
+      'purple',
+      'rose',
+    ];
+    if (color && validKeys.includes(color as HubPaletteKey)) {
+      return palettes[color as HubPaletteKey];
+    }
+
+    const presetColorMap: Partial<Record<SectionIndustryPreset, HubPaletteKey>> = {
+      telecom_nc: 'emerald',
+      water_project: 'blue',
+      electric_project: 'amber',
+      solar_project: 'purple',
+      pantry_joinery: 'amber',
+      ceiling_installation: 'indigo',
+      landscaping_irrigation: 'emerald',
+      aluminum_glazing: 'blue',
+      hvac_cooling: 'teal',
+      cctv_security: 'rose',
+      civil_road: 'amber',
+    };
+    if (preset && presetColorMap[preset]) {
+      return palettes[presetColorMap[preset]!];
+    }
+
+    return palettes[validKeys[fallbackIndex % validKeys.length]];
+  };
+
   // Calculate project usage & Sub-Project breakdown for modal
   const viewingEffectiveScope = viewingProjectUsages ? getEffectiveScope(viewingProjectUsages) : 'individual';
   const viewingChildSubProjects = useMemo(() => {
@@ -1971,104 +2187,322 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           </div>
 
           {/* Section Directory & Quick Registration Hub */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-emerald-600" />
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  Project Sections Hub & Directory
-                </span>
+          <div className="bg-white/95 p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.1)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 text-emerald-300 flex items-center justify-center shadow-xs shrink-0">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900 tracking-tight leading-snug">
+                    Project Sections Hub &amp; Directory
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Select a section to filter the registry or register a new project directly inside it.
+                  </p>
+                </div>
               </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Click a section to filter projects or register directly into that section
-              </span>
+              <div className="text-xs text-slate-500 font-medium tabular-nums shrink-0">
+                <span className="font-bold text-slate-800">{activeProjectTypes.length}</span>{' '}
+                {activeProjectTypes.length === 1 ? 'section' : 'sections'}
+                <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-bold text-slate-800">{activeProjects.length}</span>{' '}
+                {activeProjects.length === 1 ? 'project' : 'projects'}
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div
+              className={`grid gap-3.5 ${
+                activeProjectTypes.length <= 2
+                  ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+              }`}
+            >
               {/* All Sections Overview Card */}
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setSectionFilter('all')}
-                className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSectionFilter('all');
+                  }
+                }}
+                className={`org-shimmer-btn group relative rounded-2xl border overflow-hidden cursor-pointer flex flex-col justify-between transition-all duration-200 focus-visible:outline-2 focus-visible:outline-sky-500 focus-visible:outline-offset-2 ${
                   sectionFilter === 'all'
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                    : 'bg-slate-50 hover:bg-white text-slate-800 border-slate-200'
+                    ? 'org-shimmer-active bg-gradient-to-br from-[#0b1936] via-[#102552] to-[#08132b] text-white border-sky-400/60 ring-2 ring-sky-400/30 shadow-[0_16px_34px_-12px_rgba(11,25,54,0.52)]'
+                    : 'org-shimmer-light bg-gradient-to-br from-slate-50/90 via-white to-sky-50/60 text-slate-900 border-slate-200/90 hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(15,23,42,0.14)]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-75">All Sections</span>
-                    <span className={`text-[11px] px-2 py-0.2 rounded-full font-bold ${
-                      sectionFilter === 'all' ? 'bg-slate-800 text-emerald-300' : 'bg-slate-200 text-slate-800'
-                    }`}>
-                      {activeProjects.length}
+                <div
+                  aria-hidden="true"
+                  className={`h-1 w-full bg-gradient-to-r ${
+                    sectionFilter === 'all'
+                      ? 'from-sky-400 via-emerald-400 to-sky-500'
+                      : 'from-slate-700 via-slate-500 to-sky-500'
+                  }`}
+                />
+                <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                          sectionFilter === 'all'
+                            ? 'bg-white/12 text-sky-300 border border-sky-300/30'
+                            : 'bg-gradient-to-br from-slate-900 to-slate-700 text-white shadow-[0_6px_14px_-4px_rgba(15,23,42,0.38)]'
+                        }`}
+                      >
+                        <Layers className="w-4.5 h-4.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div
+                          className={`text-[11px] font-mono font-bold tracking-wider uppercase ${
+                            sectionFilter === 'all' ? 'text-sky-300' : 'text-slate-500'
+                          }`}
+                        >
+                          All Sections
+                        </div>
+                        <div className="text-sm font-extrabold tracking-tight leading-snug truncate mt-0.5">
+                          Complete Registry
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div
+                        className={`text-2xl font-black font-mono tabular-nums leading-none ${
+                          sectionFilter === 'all' ? 'text-white' : 'text-slate-900'
+                        }`}
+                      >
+                        {activeProjects.length}
+                      </div>
+                      <div
+                        className={`text-[10.5px] font-medium mt-1 ${
+                          sectionFilter === 'all' ? 'text-sky-200/80' : 'text-slate-500'
+                        }`}
+                      >
+                        {activeProjects.length === 1 ? 'project' : 'projects'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div
+                      className={`text-xs flex items-center gap-1.5 truncate ${
+                        sectionFilter === 'all' ? 'text-slate-200/85' : 'text-slate-500'
+                      }`}
+                    >
+                      <span className="tabular-nums">
+                        {activeProjectTypes.length} operational{' '}
+                        {activeProjectTypes.length === 1 ? 'section' : 'sections'}
+                      </span>
+                      <span aria-hidden="true" className="opacity-45">
+                        ·
+                      </span>
+                      <span>Unified view</span>
+                    </div>
+
+                    <div
+                      className={`h-1.5 w-full rounded-full overflow-hidden ${
+                        sectionFilter === 'all' ? 'bg-white/15' : 'bg-slate-200/75'
+                      }`}
+                    >
+                      <div
+                        className={`h-full w-full rounded-full ${
+                          sectionFilter === 'all'
+                            ? 'bg-gradient-to-r from-sky-400 via-emerald-300 to-sky-300'
+                            : 'bg-gradient-to-r from-slate-700 via-slate-600 to-sky-500'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className={`pt-3 border-t flex items-center justify-between gap-2 ${
+                      sectionFilter === 'all' ? 'border-white/14' : 'border-slate-200/75'
+                    }`}
+                  >
+                    <span
+                      className={`min-h-[34px] px-3 py-1.5 rounded-[10px] w-full inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
+                        sectionFilter === 'all'
+                          ? 'bg-white/15 text-emerald-300 border border-white/20'
+                          : 'bg-slate-100/90 group-hover:bg-slate-900 text-slate-700 group-hover:text-white border border-slate-200/80 group-hover:border-slate-900'
+                      }`}
+                    >
+                      {sectionFilter === 'all' ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Viewing All Sections</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Show Complete Registry</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </>
+                      )}
                     </span>
                   </div>
-                  <div className="font-bold text-xs sm:text-sm">Complete Registry</div>
-                </div>
-                <div className="mt-2 text-[10px] opacity-70">
-                  Total {activeProjectTypes.length} operational sections
                 </div>
               </div>
 
-              {/* Dynamic Section Cards */}
-              {activeProjectTypes.map((pt) => {
+              {/* Dynamic Section Cards (Existing & Newly Added Sections) */}
+              {activeProjectTypes.map((pt, idx) => {
                 const count = activeProjects.filter((p) => p.projectTypeId === pt.id).length;
                 const templateCount = (pt.templateItems || []).length;
                 const isSelected = sectionFilter === pt.id;
+                const presetKey = inferSectionIndustryPreset(pt);
+                const SectionIcon =
+                  presetKey === 'standard'
+                    ? FolderKanban
+                    : SECTION_PRESET_THEMES[presetKey]?.icon || FolderKanban;
+                const palette = resolveSectionHubPalette(pt.color, presetKey, idx);
+                const sharePct =
+                  activeProjects.length > 0
+                    ? Math.max(count > 0 ? 8 : 0, Math.round((count / activeProjects.length) * 100))
+                    : 0;
+                const isNcMode = isTelecomNewConnectionSection(pt);
 
                 return (
                   <div
                     key={pt.id}
-                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between ${
+                    onClick={() => setSectionFilter(pt.id)}
+                    className={`org-shimmer-btn group relative rounded-2xl border overflow-hidden cursor-pointer flex flex-col justify-between transition-all duration-200 ${
                       isSelected
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-emerald-500/30'
-                        : 'bg-white hover:border-slate-300 text-slate-800 border-slate-200 shadow-2xs'
+                        ? `org-shimmer-active ${palette.selectedCard}`
+                        : `org-shimmer-light ${palette.unselectedCard} hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(15,23,42,0.14)]`
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          isSelected ? 'bg-slate-800 text-emerald-300 border-slate-700' : getColorBadge(pt.color)
-                        }`}>
-                          {pt.code || 'SEC'}
-                        </span>
-                        <span className={`text-[11px] px-2 py-0.2 rounded-full font-bold ${
-                          isSelected ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-800'
-                        }`}>
-                          {count}
-                        </span>
-                      </div>
-                      <div
-                        onClick={() => setSectionFilter(pt.id)}
-                        className="font-bold text-xs sm:text-sm line-clamp-1 cursor-pointer hover:underline"
-                        title={pt.name}
-                      >
-                        {pt.name}
-                      </div>
-                      <div className={`text-[11px] mt-0.5 ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
-                        {templateCount > 0 ? `${templateCount} BOM items` : 'No BOM items'}
-                      </div>
-                    </div>
+                    {/* Sleek Top Color Accent Line */}
+                    <div
+                      aria-hidden="true"
+                      className={`h-1 w-full bg-gradient-to-r ${palette.topBar}`}
+                    />
 
-                    <div className="mt-2.5 pt-2 border-t border-slate-200/20 flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSectionFilter(pt.id)}
-                        className={`flex-1 py-1 rounded text-[11px] font-bold transition text-center cursor-pointer ${
-                          isSelected ? 'bg-slate-800 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
+                      {/* Top Row: Domain Icon + Code + Tabular Count */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                              isSelected ? palette.iconTileSelected : palette.iconTile
+                            }`}
+                          >
+                            <SectionIcon className="w-4.5 h-4.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div
+                              className={`text-[11px] font-mono font-bold tracking-wider uppercase truncate ${
+                                isSelected ? palette.codeTextSelected : palette.codeText
+                              }`}
+                            >
+                              {pt.code || 'SEC'}
+                            </div>
+                            <h3
+                              className="text-sm font-extrabold tracking-tight leading-snug line-clamp-1 mt-0.5"
+                              title={pt.name}
+                            >
+                              {pt.name}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div
+                            className={`text-2xl font-black font-mono tabular-nums leading-none ${
+                              isSelected ? 'text-white' : palette.countText
+                            }`}
+                          >
+                            {count}
+                          </div>
+                          <div
+                            className={`text-[10.5px] font-medium mt-1 ${
+                              isSelected ? 'text-white/75' : 'text-slate-500'
+                            }`}
+                          >
+                            {count === 1 ? 'project' : 'projects'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Middle Quiet Metadata & Registry Share Bar */}
+                      <div className="space-y-2">
+                        <div
+                          className={`text-xs flex items-center gap-1.5 truncate ${
+                            isSelected ? 'text-white/80' : 'text-slate-500'
+                          }`}
+                        >
+                          <span className="tabular-nums">
+                            {templateCount > 0 ? `${templateCount} BOM items` : 'No BOM items'}
+                          </span>
+                          <span aria-hidden="true" className="opacity-45">
+                            ·
+                          </span>
+                          <span className="truncate">
+                            {isNcMode ? 'Service Connection' : 'Standard Workflow'}
+                          </span>
+                        </div>
+
+                        <div
+                          className={`h-1.5 w-full rounded-full overflow-hidden ${
+                            isSelected ? 'bg-white/15' : palette.barTrack
+                          }`}
+                          title={`${count} of ${activeProjects.length} active projects`}
+                        >
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isSelected ? palette.barFillSelected : palette.barFill
+                            }`}
+                            style={{ width: `${sharePct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Bottom Action Controls */}
+                      <div
+                        className={`pt-3 border-t flex items-center gap-2 ${
+                          isSelected ? 'border-white/14' : 'border-slate-200/75'
                         }`}
                       >
-                        {isSelected ? 'Selected' : 'Open'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenAddModal(pt.id)}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold transition cursor-pointer flex items-center gap-1 shadow-2xs"
-                        title={`Register new project inside ${pt.name}`}
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>Add</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSectionFilter(pt.id);
+                          }}
+                          className={`no-glass-btn flex-1 min-h-[34px] px-3 py-1.5 rounded-[10px] text-xs font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                            isSelected ? palette.openBtnSelected : palette.openBtn
+                          }`}
+                        >
+                          {isSelected ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Active</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Open</span>
+                              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenAddModal(pt.id);
+                          }}
+                          className={`no-glass-btn min-h-[34px] px-3.5 py-1.5 rounded-[10px] text-xs font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
+                            isSelected ? palette.addBtnSelected : palette.addBtn
+                          }`}
+                          title={`Register new project inside ${pt.name}`}
+                        >
+                          <Plus className="w-3.5 h-3.5 shrink-0" />
+                          <span>Add</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
