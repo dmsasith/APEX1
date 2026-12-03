@@ -238,7 +238,7 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
               >
                 <div className="grid grid-cols-12 divide-x divide-slate-900">
                   <div className="col-span-8 p-4">
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-500 mb-0.5">
+                    <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-600 mb-0.5">
                       ISO 9001:2015 Controlled Non-Conformance & Return Document
                     </div>
                     <h1
@@ -247,20 +247,20 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
                     >
                       {tenantCompanyName}
                     </h1>
-                    <p className="text-[11px] text-slate-600 leading-tight mt-1">
+                    <p className="text-xs text-slate-700 leading-snug mt-1">
                       {activeTemplate?.subtitle ||
                         'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document'}
                     </p>
-                    <p className="text-[11px] text-slate-700 font-semibold mt-1.5">
+                    <p className="text-xs text-slate-800 font-semibold mt-1.5">
                       {tenantAddress}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-700 mt-0.5">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-800 mt-0.5">
                       {tenantPhone && <span><strong>Tel:</strong> {tenantPhone}</span>}
                       {tenantEmail && <span><strong>Email:</strong> {tenantEmail}</span>}
                     </div>
                   </div>
 
-                  <div className="col-span-4 text-[10px] divide-y divide-slate-900 flex flex-col justify-between">
+                  <div className="col-span-4 text-xs divide-y divide-slate-900 flex flex-col justify-between">
                     <div
                       className="p-2 text-white font-black text-xs uppercase tracking-wider text-center"
                       style={{ backgroundColor: rtvFormat.accentColor || '#0f172a' }}
@@ -268,17 +268,17 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
                       {rtvFormat.customMainTitle || 'DEBIT NOTE / RTV'}
                     </div>
                     <div className="px-2.5 py-1.5 flex items-center justify-between bg-slate-50">
-                      <span className="font-bold text-slate-600">Form Code:</span>
+                      <span className="font-bold text-slate-700">Form Code:</span>
                       <span className="font-mono font-black text-slate-900">{rtvFormat.formRefCode || 'ISO-9001-QMS-F04'}</span>
                     </div>
                     <div className="px-2.5 py-1.5 flex items-center justify-between">
-                      <span className="font-bold text-slate-600">Issue / Rev:</span>
+                      <span className="font-bold text-slate-700">Issue / Rev:</span>
                       <span className="font-mono font-bold text-slate-900">
                         ISS {activeTemplate?.issueNo || '01'} / REV {activeTemplate?.revisionNo || '00'}
                       </span>
                     </div>
                     <div className="px-2.5 py-1.5 flex items-center justify-between">
-                      <span className="font-bold text-slate-600">Status:</span>
+                      <span className="font-bold text-slate-700">Status:</span>
                       <div>{getStatusBadge()}</div>
                     </div>
                   </div>
@@ -287,20 +287,20 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
             )}
 
             {/* Document Info & Supplier Details Box */}
-            <div className="grid grid-cols-2 gap-4 mb-6 text-xs">
+            <div className="grid grid-cols-2 gap-4 mb-6 text-[13px]">
               {/* Supplier Info */}
               <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60">
-                <div className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-1">
+                <div className="text-xs font-black uppercase text-slate-600 tracking-wider mb-1">
                   DEBIT TO (SUPPLIER / VENDOR)
                 </div>
                 <div className="font-bold text-slate-900 text-sm">{supplierReturn.supplierName}</div>
                 {supplierReturn.supplierContactPerson && (
-                  <div className="text-slate-600 mt-0.5">Attn: {supplierReturn.supplierContactPerson}</div>
+                  <div className="text-slate-700 mt-0.5">Attn: {supplierReturn.supplierContactPerson}</div>
                 )}
                 {supplierReturn.supplierAddress && (
-                  <div className="text-slate-500 mt-0.5">{supplierReturn.supplierAddress}</div>
+                  <div className="text-slate-600 mt-0.5">{supplierReturn.supplierAddress}</div>
                 )}
-                <div className="text-slate-500 mt-1 flex flex-wrap gap-2 text-[11px]">
+                <div className="text-slate-600 mt-1 flex flex-wrap gap-2 text-xs">
                   {supplierReturn.supplierPhone && <span>Tel: {supplierReturn.supplierPhone}</span>}
                   {supplierReturn.supplierEmail && <span>Email: {supplierReturn.supplierEmail}</span>}
                   {supplierReturn.supplierTaxNo && <span>Tax / VAT Reg: {supplierReturn.supplierTaxNo}</span>}
@@ -344,10 +344,10 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
 
             {/* Items Table */}
             <div className="mb-6">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
                   <tr
-                    className="text-white text-[11px] uppercase tracking-wider"
+                    className="text-white text-xs uppercase tracking-wider"
                     style={{ backgroundColor: rtvFormat.accentColor || '#0f172a' }}
                   >
                     <th className="py-2.5 px-3 font-semibold text-center w-10">
@@ -371,23 +371,23 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
                 <tbody className="divide-y divide-slate-200 border-x border-b border-slate-200">
                   {supplierReturn.items.map((row, idx) => (
                     <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
-                      <td className="py-2.5 px-3 text-center text-slate-500 font-mono text-[11px]">{idx + 1}</td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-slate-800 text-[11px]">{row.itemCode}</td>
+                      <td className="py-2.5 px-3 text-center text-slate-600 font-mono text-xs">{idx + 1}</td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-slate-800 text-xs">{row.itemCode}</td>
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-slate-900">{row.itemName}</div>
-                        <div className="text-[11px] text-amber-800 font-medium mt-0.5 flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                        <div className="text-xs text-amber-800 font-medium mt-0.5 flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                           <span>Reason: <strong>{row.reasonCategory}</strong></span>
                         </div>
                         {row.defectRemarks && (
-                          <div className="text-[10px] text-slate-500 italic mt-0.5">Remarks: {row.defectRemarks}</div>
+                          <div className="text-xs text-slate-600 italic mt-0.5">Remarks: {row.defectRemarks}</div>
                         )}
                         {row.batchNo && (
-                          <div className="text-[10px] text-slate-400">Batch / Heat No: {row.batchNo}</div>
+                          <div className="text-xs text-slate-500">Batch / Heat No: {row.batchNo}</div>
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-right font-bold text-slate-900">
-                        {row.quantity} <span className="text-[10px] font-normal text-slate-500">{row.unit}</span>
+                        {row.quantity} <span className="text-xs font-normal text-slate-600">{row.unit}</span>
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono text-slate-700">
                         {formatNumber(row.unitCost)}
@@ -423,27 +423,27 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
 
             {/* Transporter / Gate Pass Outward Info */}
             {(supplierReturn.gatePassNo || supplierReturn.transporterName || supplierReturn.vehicleNo || supplierReturn.notes) && (
-              <div className="border border-slate-200 rounded-lg p-3 bg-slate-50/50 mb-6 text-xs">
-                <div className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5 text-slate-500" />
+              <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/50 mb-6 text-[13px]">
+                <div className="text-xs font-black uppercase text-slate-600 tracking-wider mb-1 flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 text-slate-600" />
                   <span>Outward Logistics & Dispatch Details</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-slate-700 mt-1">
                   {supplierReturn.gatePassNo && (
-                    <div><span className="text-slate-500">Gate Pass:</span> <strong>{supplierReturn.gatePassNo}</strong></div>
+                    <div><span className="text-slate-600">Gate Pass:</span> <strong>{supplierReturn.gatePassNo}</strong></div>
                   )}
                   {supplierReturn.transporterName && (
-                    <div><span className="text-slate-500">Carrier:</span> <strong>{supplierReturn.transporterName}</strong></div>
+                    <div><span className="text-slate-600">Carrier:</span> <strong>{supplierReturn.transporterName}</strong></div>
                   )}
                   {supplierReturn.vehicleNo && (
-                    <div><span className="text-slate-500">Vehicle No:</span> <strong>{supplierReturn.vehicleNo}</strong></div>
+                    <div><span className="text-slate-600">Vehicle No:</span> <strong>{supplierReturn.vehicleNo}</strong></div>
                   )}
                   {supplierReturn.driverContact && (
-                    <div><span className="text-slate-500">Driver Phone:</span> {supplierReturn.driverContact}</div>
+                    <div><span className="text-slate-600">Driver Phone:</span> {supplierReturn.driverContact}</div>
                   )}
                 </div>
                 {supplierReturn.notes && (
-                  <div className="mt-2 text-slate-600 pt-1 border-t border-slate-200 text-[11px]">
+                  <div className="mt-2 text-slate-700 pt-1.5 border-t border-slate-200 text-xs">
                     <strong>Instructions / Remarks:</strong> {supplierReturn.notes}
                   </div>
                 )}
@@ -452,24 +452,24 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
 
             {/* Settlement Status Record (if settled) */}
             {(supplierReturn.settledDate || supplierReturn.settlementRef) && (
-              <div className="border border-emerald-200 bg-emerald-50/60 rounded-lg p-3 mb-6 text-xs text-emerald-900">
+              <div className="border border-emerald-200 bg-emerald-50/60 rounded-lg p-3.5 mb-6 text-[13px] text-emerald-900">
                 <div className="font-bold flex items-center gap-1.5 text-emerald-800">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   <span>Settlement Fulfilled ({supplierReturn.status})</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1.5 text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1.5 text-xs">
                   <div>Settled Date: <strong>{formatDate(supplierReturn.settledDate || '')}</strong></div>
                   <div>Settlement Ref / Credit Note: <strong>{supplierReturn.settlementRef || 'N/A'}</strong></div>
                   <div>Settled By: <strong>{supplierReturn.settledBy || 'Finance Dept'}</strong></div>
                 </div>
                 {supplierReturn.settlementNotes && (
-                  <div className="text-[10px] text-emerald-700 mt-1 italic">Remarks: {supplierReturn.settlementNotes}</div>
+                  <div className="text-xs text-emerald-800 mt-1 italic">Remarks: {supplierReturn.settlementNotes}</div>
                 )}
               </div>
             )}
 
             {/* Official Signature Blocks */}
-            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-300 mt-8 text-center text-xs">
+            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-300 mt-8 text-center text-[13px]">
               <div>
                 {!offDigitalSignature &&
                 matchDigitalSignature(digitalSignatures, supplierReturn.preparedBy || activeTemplate?.preparedBy, 'prepared') ? (
@@ -487,13 +487,13 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
                     />
                   </div>
                 ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-400 text-[10px] italic">
+                  <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
                     Hand Signature &amp; Date
                   </div>
                 )}
                 <div className="font-bold text-slate-900">{supplierReturn.preparedBy || 'Storekeeper'}</div>
-                <div className="font-semibold text-slate-700 text-[11px]">{rtvFormat.signPreparedLabel || 'Prepared By'}</div>
-                <div className="text-[10px] text-slate-500">Storekeeper / Yard In-Charge</div>
+                <div className="font-semibold text-slate-700 text-xs">{rtvFormat.signPreparedLabel || 'Prepared By'}</div>
+                <div className="text-xs text-slate-600">Storekeeper / Yard In-Charge</div>
               </div>
 
               <div>
@@ -517,28 +517,28 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
                     />
                   </div>
                 ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-400 text-[10px] italic">
+                  <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
                     Hand Signature &amp; Stamp
                   </div>
                 )}
                 <div className="font-bold text-slate-900">
                   {supplierReturn.approvedBy || activeTemplate?.approvedBy || 'Operations Head'}
                 </div>
-                <div className="font-semibold text-slate-700 text-[11px]">{rtvFormat.signApprovedLabel || 'Authorized By'}</div>
-                <div className="text-[10px] text-slate-500">Procurement / Logistics Manager</div>
+                <div className="font-semibold text-slate-700 text-xs">{rtvFormat.signApprovedLabel || 'Authorized By'}</div>
+                <div className="text-xs text-slate-600">Procurement / Logistics Manager</div>
               </div>
 
               <div>
-                <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-400 text-[10px] italic">
+                <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
                   Signature &amp; Company Rubber Stamp
                 </div>
                 <div className="font-bold text-slate-800">{rtvFormat.signThirdLabel || 'Supplier Acknowledgment'}</div>
-                <div className="text-[10px] text-slate-500">Receiver Name, Date &amp; Seal</div>
+                <div className="text-xs text-slate-600">Receiver Name, Date &amp; Seal</div>
               </div>
             </div>
 
             {/* Footer Disclaimer */}
-            <div className="mt-8 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-400 gap-2">
+            <div className="mt-8 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-600 gap-2">
               <span>Form Ref: {rtvFormat.formRefCode || 'PROC-RTV-DN-009'}</span>
               <span className="text-center">
                 {rtvFormat.termsAndConditionsText ||

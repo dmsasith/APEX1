@@ -3081,7 +3081,7 @@ Email: ${tenantEmail}`;
               >
                 <div className="grid grid-cols-12 divide-x divide-slate-900">
                   <div className="col-span-8 p-4">
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-500 mb-0.5">
+                    <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-600 mb-0.5">
                       ISO 9001:2015 Controlled Procurement Document
                     </div>
                     <h1
@@ -3090,17 +3090,17 @@ Email: ${tenantEmail}`;
                     >
                       {tenantCompanyName}
                     </h1>
-                    <p className="text-xs text-slate-700 font-semibold mt-1">
+                    <p className="text-[13px] text-slate-700 font-semibold mt-1">
                       {tenantAddress}
                     </p>
-                    <p className="text-xs text-slate-600 mt-0.5">
+                    <p className="text-xs text-slate-700 mt-0.5">
                       {tenantPhone ? `Tel: ${tenantPhone}` : ''}
                       {tenantPhone && tenantEmail ? ' • ' : ''}
                       {tenantEmail ? `Email: ${tenantEmail}` : ''}
                     </p>
                   </div>
 
-                  <div className="col-span-4 text-[10px] divide-y divide-slate-900 flex flex-col justify-between">
+                  <div className="col-span-4 text-xs divide-y divide-slate-900 flex flex-col justify-between">
                     <div
                       className="p-2 text-white text-xs font-black uppercase tracking-wider text-center"
                       style={{ backgroundColor: poFormat.accentColor || '#0f172a' }}
@@ -3108,15 +3108,15 @@ Email: ${tenantEmail}`;
                       {poFormat.customMainTitle || 'PURCHASE ORDER (ISO 9001:2015)'}
                     </div>
                     <div className="px-2.5 py-1.5 flex items-center justify-between bg-slate-50">
-                      <span className="font-bold text-slate-600">Form Code:</span>
+                      <span className="font-bold text-slate-700">Form Code:</span>
                       <span className="font-mono font-black text-slate-900">{poFormat.formRefCode || 'ISO-9001-QMS-F03'}</span>
                     </div>
                     <div className="px-2.5 py-1.5 flex items-center justify-between">
-                      <span className="font-bold text-slate-600">PO Number:</span>
+                      <span className="font-bold text-slate-700">PO Number:</span>
                       <span className="font-mono font-black text-slate-900">#{printingOrder.poNumber}</span>
                     </div>
                     <div className="px-2.5 py-1.5 flex items-center justify-between">
-                      <span className="font-bold text-slate-600">Order Date:</span>
+                      <span className="font-bold text-slate-700">Order Date:</span>
                       <span className="font-mono font-bold text-slate-900">{printingOrder.orderDate}</span>
                     </div>
                   </div>
@@ -3127,46 +3127,46 @@ Email: ${tenantEmail}`;
             {/* Vendor & Ship-To Grid */}
             <div className="grid grid-cols-2 gap-6 mb-6">
               <div className="border border-slate-300 rounded p-4">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                   VENDOR / SUPPLIER
                 </div>
                 <div className="text-sm font-bold text-slate-900">{printingOrder.supplierName}</div>
                 {printingOrder.supplierAddress && (
-                  <div className="text-xs text-slate-600 mt-1">{printingOrder.supplierAddress}</div>
+                  <div className="text-[13px] text-slate-700 mt-1">{printingOrder.supplierAddress}</div>
                 )}
-                <div className="text-xs text-slate-600 mt-1">
+                <div className="text-[13px] text-slate-700 mt-1">
                   Email: {printingOrder.supplierEmail}
                 </div>
-                <div className="text-xs text-slate-600">
+                <div className="text-[13px] text-slate-700">
                   Phone: {printingOrder.supplierPhone}
                 </div>
                 {printingOrder.supplierTaxNo && (
-                  <div className="text-xs text-slate-600">
+                  <div className="text-[13px] text-slate-700">
                     Tax / VAT No: {printingOrder.supplierTaxNo}
                   </div>
                 )}
               </div>
 
               <div className="border border-slate-300 rounded p-4">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                   SHIP TO / DESTINATION
                 </div>
                 <div className="text-sm font-bold text-slate-900">
                   {tenantCompanyName} - MAIN STOCK
                 </div>
-                <div className="text-xs text-slate-600 mt-1">{printingOrder.deliveryLocation}</div>
-                <div className="text-xs text-slate-600 mt-1">
-                  Delivery Due Date: <strong className="text-slate-800">{printingOrder.expectedDeliveryDate}</strong>
+                <div className="text-[13px] text-slate-700 mt-1">{printingOrder.deliveryLocation}</div>
+                <div className="text-[13px] text-slate-700 mt-1">
+                  Delivery Due Date: <strong className="text-slate-900">{printingOrder.expectedDeliveryDate}</strong>
                 </div>
-                <div className="text-xs text-slate-600">
-                  Payment Terms: <strong className="text-slate-800">{printingOrder.paymentTerms || 'Net 30'}</strong>
+                <div className="text-[13px] text-slate-700">
+                  Payment Terms: <strong className="text-slate-900">{printingOrder.paymentTerms || 'Net 30'}</strong>
                 </div>
               </div>
             </div>
 
             {/* Line Items Table */}
             <div className="border border-slate-300 rounded overflow-hidden mb-6">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="w-full text-left text-[13px] border-collapse">
                 <thead
                   className="font-bold border-b border-slate-300"
                   style={
@@ -3196,7 +3196,7 @@ Email: ${tenantEmail}`;
                       <td className="py-2.5 px-3 text-center font-bold">
                         {it.quantity}
                         {it.receivedQuantity !== undefined && it.receivedQuantity > 0 && (
-                          <div className="text-[10px] text-emerald-700 font-semibold">
+                          <div className="text-[11px] text-emerald-700 font-semibold">
                             (Rec: {it.receivedQuantity})
                           </div>
                         )}
@@ -3242,7 +3242,7 @@ Email: ${tenantEmail}`;
             </div>
 
             {/* Signatures */}
-            <div className="grid grid-cols-3 gap-6 pt-6 border-t border-slate-300 text-center text-xs">
+            <div className="grid grid-cols-3 gap-6 pt-6 border-t border-slate-300 text-center text-[13px]">
               <div>
                 {!offDigitalSignature &&
                 matchDigitalSignature(digitalSignatures, printingOrder.preparedBy || activeTemplate?.preparedBy, 'prepared') ? (
@@ -3260,13 +3260,13 @@ Email: ${tenantEmail}`;
                     />
                   </div>
                 ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-400 text-[10px] italic">
+                  <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
                     Hand Signature &amp; Date
                   </div>
                 )}
                 <div className="font-bold text-slate-900">{printingOrder.preparedBy}</div>
-                <div className="font-bold text-slate-800">{poFormat.signPreparedLabel || 'Prepared By'}</div>
-                <div className="text-[10px] text-slate-500">Central Warehouse Store</div>
+                <div className="font-bold text-slate-800 text-xs">{poFormat.signPreparedLabel || 'Prepared By'}</div>
+                <div className="text-xs text-slate-600">Central Warehouse Store</div>
               </div>
 
               <div>
@@ -3290,27 +3290,27 @@ Email: ${tenantEmail}`;
                     />
                   </div>
                 ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-400 text-[10px] italic">
+                  <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
                     Hand Signature &amp; Stamp
                   </div>
                 )}
                 <div className="font-bold text-slate-900">
                   {printingOrder.approvedBy || activeTemplate?.approvedBy || 'Authorized Manager'}
                 </div>
-                <div className="font-bold text-slate-800">{poFormat.signApprovedLabel || 'Approved By'}</div>
-                <div className="text-[10px] text-slate-500">Procurement / Project Director</div>
+                <div className="font-bold text-slate-800 text-xs">{poFormat.signApprovedLabel || 'Approved By'}</div>
+                <div className="text-xs text-slate-600">Procurement / Project Director</div>
               </div>
 
               <div>
-                <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-400 text-[10px] italic">
+                <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
                   Sign &amp; Date
                 </div>
-                <div className="font-bold text-slate-800">{poFormat.signThirdLabel || 'Supplier Acknowledgment'}</div>
-                <div className="text-[10px] text-slate-500">Stamp &amp; Delivery Acceptance</div>
+                <div className="font-bold text-slate-800 text-xs">{poFormat.signThirdLabel || 'Supplier Acknowledgment'}</div>
+                <div className="text-xs text-slate-600">Stamp &amp; Delivery Acceptance</div>
               </div>
             </div>
 
-            <div className="mt-6 pt-2 border-t border-slate-200 flex items-center justify-between text-[9px] text-slate-400 font-mono">
+            <div className="mt-6 pt-2.5 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-600 font-mono">
               <span>Form Ref: {poFormat.formRefCode || 'PROC-PO-STD-001'}</span>
               <span>Generated via {config.systemName || 'ApexStox Stock & Site Management System'}</span>
             </div>

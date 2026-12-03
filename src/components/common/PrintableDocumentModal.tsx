@@ -381,9 +381,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
       const displayTitle = effectiveFormat.customMainTitle || title || 'OFFICIAL INVENTORY VOUCHER';
       return (
         <div className="space-y-4">
-          <div className="text-center my-2">
+          <div className="text-center my-2.5">
             <h2
-              className="text-sm font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
+              className="text-base font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
               style={
                 isModernGrid
                   ? { backgroundColor: effectiveFormat.accentColor || '#0f172a', color: '#ffffff' }
@@ -395,31 +395,31 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
           </div>
 
           {(recipientName || recipientLabel || notes) && (
-            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3 rounded border border-slate-300 text-xs text-slate-700 mb-2">
+            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3.5 rounded border border-slate-300 text-[13px] text-slate-800 mb-2">
               <div>
                 <div className="font-bold text-slate-900 mb-0.5">
                   {recipientLabel || 'RECIPIENT / DESTINATION'}:
                 </div>
                 <div className="font-semibold text-slate-900">{recipientName}</div>
-                {recipientSubDetails && <div className="text-[11px] text-slate-600">{recipientSubDetails}</div>}
+                {recipientSubDetails && <div className="text-xs text-slate-700 mt-0.5">{recipientSubDetails}</div>}
               </div>
               <div>
                 <div className="font-bold text-slate-900 mb-0.5">PURPOSE / NOTES:</div>
-                <div className="text-slate-600 text-[11px]">{notes || 'Standard logistics transaction processed.'}</div>
+                <div className="text-slate-700 text-xs">{notes || 'Standard logistics transaction processed.'}</div>
               </div>
             </div>
           )}
 
           <div className="border border-black">
-            <table className="w-full text-xs border-collapse">
+            <table className="w-full text-[13px] border-collapse">
               <thead>
                 <tr className="font-bold text-center border-b border-black" style={tableHeaderStyle}>
-                  <th className="py-1.5 px-1.5 w-[7%] border-r border-black/40 font-extrabold">{colNo}</th>
-                  <th className="py-1.5 px-2 w-[41%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
-                  <th className="py-1.5 px-1 w-[14%] border-r border-black/40 font-extrabold">{colSec}</th>
-                  <th className="py-1.5 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
-                  <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">{colQty}</th>
-                  <th className="py-1.5 px-2 w-[16%] text-left font-extrabold">{colRem}</th>
+                  <th className="py-2 px-1.5 w-[7%] border-r border-black/40 font-extrabold">{colNo}</th>
+                  <th className="py-2 px-2 w-[41%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
+                  <th className="py-2 px-1 w-[14%] border-r border-black/40 font-extrabold">{colSec}</th>
+                  <th className="py-2 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
+                  <th className="py-2 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">{colQty}</th>
+                  <th className="py-2 px-2 w-[16%] text-left font-extrabold">{colRem}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-black text-black bg-white/90">
@@ -438,9 +438,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     );
                     const imgUrl = matchedItm?.imageUrl;
                     return (
-                      <tr key={idx} className="h-7">
-                        <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
-                        <td className="py-1.5 px-2 text-left border-r border-black font-medium">
+                      <tr key={idx} className="h-8">
+                        <td className="py-2 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
+                        <td className="py-2 px-2 text-left border-r border-black font-medium">
                           <div className="flex items-center gap-2">
                             {printWithImage && imgUrl && (
                               <img
@@ -455,10 +455,10 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                             </div>
                           </div>
                         </td>
-                        <td className="py-1.5 px-1 text-center border-r border-black text-slate-600">{item.category || 'General'}</td>
-                        <td className="py-1.5 px-1 text-center font-mono border-r border-black">{item.unit || 'Nos'}</td>
-                        <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-black">{formatNumber(item.quantity)}</td>
-                        <td className="py-1.5 px-2 text-left text-slate-600 text-[11px]">{item.remarks || 'Verified / Logged'}</td>
+                        <td className="py-2 px-1 text-center border-r border-black text-slate-700">{item.category || 'General'}</td>
+                        <td className="py-2 px-1 text-center font-mono border-r border-black">{item.unit || 'Nos'}</td>
+                        <td className="py-2 px-1.5 text-right font-mono font-bold border-r border-black">{formatNumber(item.quantity)}</td>
+                        <td className="py-2 px-2 text-left text-slate-700 text-xs">{item.remarks || 'Verified / Logged'}</td>
                       </tr>
                     );
                   })
@@ -494,9 +494,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
 
         return (
           <div className="space-y-4">
-            <div className="text-center my-2">
+            <div className="text-center my-2.5">
               <h2
-                className="text-sm font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
+                className="text-base font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
                 style={
                   isModernGrid
                     ? { backgroundColor: effectiveFormat.accentColor || '#0f172a', color: '#ffffff' }
@@ -509,12 +509,12 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3 rounded border border-slate-300 text-xs text-slate-700 mb-2">
+            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3.5 rounded border border-slate-300 text-[13px] text-slate-800 mb-2">
               <div>
                 <div className="font-bold text-slate-900">SOURCE WAREHOUSE / SUPPLYING BRANCH:</div>
                 <div>{resolvedSourceLabel}</div>
                 <div className="mt-1 font-bold text-slate-900">REQUISITION PURPOSE:</div>
-                <div className="italic text-[11px]">{req.purpose || 'Site maintenance & installation project'}</div>
+                <div className="italic text-xs">{req.purpose || 'Site maintenance & installation project'}</div>
               </div>
               <div>
                 <div className="font-bold text-slate-900">
@@ -523,30 +523,30 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                 <div className="font-semibold text-slate-900">
                   {site?.name}
                   {site?.parentSiteId && (site.parentSiteName || parentSite?.name) && (
-                    <span className="text-[11px] font-normal text-slate-600">
+                    <span className="text-xs font-normal text-slate-700">
                       {' '}(Sub-Site under {site.parentSiteName || parentSite?.name})
                     </span>
                   )}
                 </div>
                 <div>Location: {site?.location} | Supervisor: {site?.supervisorName}</div>
-                <div className="mt-1 font-mono text-[11px]">
+                <div className="mt-1 font-mono text-xs">
                   Priority: <strong className="text-slate-900">{req.priority}</strong> | Status: <strong>{req.status}</strong>
                 </div>
               </div>
             </div>
 
             <div className="border border-black">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-[13px] border-collapse">
                 <thead>
                   <tr className="font-bold text-center border-b border-black" style={tableHeaderStyle}>
-                    <th className="py-1.5 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
-                    <th className="py-1.5 px-2 w-[42%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
-                    <th className="py-1.5 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
-                    <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Requested Qty</th>
-                    <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">
+                    <th className="py-2 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
+                    <th className="py-2 px-2 w-[42%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
+                    <th className="py-2 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
+                    <th className="py-2 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Requested Qty</th>
+                    <th className="py-2 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">
                       {isIssueSlipView ? 'Issued Qty' : 'Approved Qty'}
                     </th>
-                    <th className="py-1.5 px-1.5 w-[16%] text-right font-extrabold">Received Qty</th>
+                    <th className="py-2 px-1.5 w-[16%] text-right font-extrabold">Received Qty</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black text-black bg-white/90">
@@ -555,9 +555,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     const isNotIssued =
                       isApprovedOrAccepted && (Boolean(row.willNotIssue) || row.approvedQty === 0);
                     return (
-                      <tr key={row.itemId} className={`h-7 ${isNotIssued ? 'bg-slate-50 text-slate-600' : ''}`}>
-                        <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
-                        <td className="py-1.5 px-2 text-left border-r border-black font-medium">
+                      <tr key={row.itemId} className={`h-8 ${isNotIssued ? 'bg-slate-50 text-slate-600' : ''}`}>
+                        <td className="py-2 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
+                        <td className="py-2 px-2 text-left border-r border-black font-medium">
                           <div className="flex items-center gap-2">
                             {printWithImage && itm?.imageUrl && (
                               <img
@@ -569,29 +569,29 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                             <div>
                               <span className="font-mono font-bold mr-1.5">{itm?.itemCode}</span>
                               {itm && isMachineryItem(itm) && (
-                                <span className="text-[10px] font-bold bg-slate-200 px-1 py-0.2 rounded mr-1">
+                                <span className="text-[11px] font-bold bg-slate-200 px-1.5 py-0.5 rounded mr-1">
                                   [Machinery]
                                 </span>
                               )}
                               <span>{itm?.itemName}</span>
                               {isNotIssued && (
-                                <span className="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-400">
+                                <span className="ml-1.5 text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-400">
                                   Will Not Issue
                                 </span>
                               )}
                             </div>
                           </div>
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono border-r border-black">{itm?.unit}</td>
-                        <td className="py-1.5 px-1.5 text-right font-mono border-r border-black">{formatNumber(row.requestedQty)}</td>
-                        <td className="py-1.5 px-1.5 text-right font-mono font-medium border-r border-black">
+                        <td className="py-2 px-1 text-center font-mono border-r border-black">{itm?.unit}</td>
+                        <td className="py-2 px-1.5 text-right font-mono border-r border-black">{formatNumber(row.requestedQty)}</td>
+                        <td className="py-2 px-1.5 text-right font-mono font-medium border-r border-black">
                           {isNotIssued
                             ? '0 (Not Issued)'
                             : row.approvedQty !== undefined
                             ? formatNumber(row.approvedQty)
                             : '—'}
                         </td>
-                        <td className="py-1.5 px-1.5 text-right font-mono font-bold text-slate-900">
+                        <td className="py-2 px-1.5 text-right font-mono font-bold text-slate-900">
                           {isNotIssued
                             ? '0'
                             : row.receivedQty !== undefined
@@ -608,7 +608,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             </div>
 
             {isIssueSlipView && heldItemsCount > 0 && (
-              <div className="p-2 bg-amber-50 border border-amber-300 rounded text-[11px] text-amber-950">
+              <div className="p-2.5 bg-amber-50 border border-amber-300 rounded text-xs text-amber-950">
                 <strong>Dispatch Scope Notice:</strong> {heldItemsCount} item(s) originally requested on{' '}
                 <span className="font-mono font-bold">{req.requestNoteNumber}</span> were marked{' '}
                 <strong>Will Not Issue</strong> and remain recorded on the official Request Note while excluded from this Site Dispatch / Issue Note.
@@ -616,14 +616,14 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             )}
 
             {!isIssueSlipView && heldItemsCount > 0 && (
-              <div className="p-2 bg-slate-50 border border-slate-300 rounded text-[11px] text-slate-700">
+              <div className="p-2.5 bg-slate-50 border border-slate-300 rounded text-xs text-slate-800">
                 <strong>Requisition Audit Notice:</strong> All {req.items.length} requested item(s) are preserved above.{' '}
                 {heldItemsCount} item(s) marked <strong>Will Not Issue (0)</strong> were withheld by approving store/admin and excluded from site dispatch.
               </div>
             )}
 
             {req.acceptanceNotes && (
-              <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-700">
+              <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs text-slate-800">
                 <strong className="text-slate-900">Site Receiving Remarks:</strong> {req.acceptanceNotes}
               </div>
             )}
@@ -637,9 +637,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
         const team = teams.find((t) => t.id === iss.teamId);
         return (
           <div className="space-y-4">
-            <div className="text-center my-2">
+            <div className="text-center my-2.5">
               <h2
-                className="text-sm font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
+                className="text-base font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
                 style={
                   isModernGrid
                     ? { backgroundColor: effectiveFormat.accentColor || '#0f172a', color: '#ffffff' }
@@ -650,7 +650,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3 rounded border border-slate-300 text-xs text-slate-700 mb-2">
+            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3.5 rounded border border-slate-300 text-[13px] text-slate-800 mb-2">
               <div>
                 <div className="font-bold text-slate-900">ISSUED TO FIELD TEAM:</div>
                 <div className="font-bold text-slate-900">{team?.teamName}</div>
@@ -666,23 +666,23 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             </div>
 
             <div className="border border-black">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-[13px] border-collapse">
                 <thead>
                   <tr className="font-bold text-center border-b border-black" style={tableHeaderStyle}>
-                    <th className="py-1.5 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
-                    <th className="py-1.5 px-2 w-[48%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
-                    <th className="py-1.5 px-1 w-[10%] border-r border-black/40 font-extrabold">{colUnit}</th>
-                    <th className="py-1.5 px-1.5 w-[18%] border-r border-black/40 font-extrabold text-right">{colQty}</th>
-                    <th className="py-1.5 px-2 w-[18%] text-left font-extrabold">{colRem}</th>
+                    <th className="py-2 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
+                    <th className="py-2 px-2 w-[48%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
+                    <th className="py-2 px-1 w-[10%] border-r border-black/40 font-extrabold">{colUnit}</th>
+                    <th className="py-2 px-1.5 w-[18%] border-r border-black/40 font-extrabold text-right">{colQty}</th>
+                    <th className="py-2 px-2 w-[18%] text-left font-extrabold">{colRem}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black text-black bg-white/90">
                   {iss.items.map((row, idx) => {
                     const itm = items.find((i) => i.id === row.itemId);
                     return (
-                      <tr key={row.itemId} className="h-7">
-                        <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
-                        <td className="py-1.5 px-2 text-left border-r border-black font-medium">
+                      <tr key={row.itemId} className="h-8">
+                        <td className="py-2 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
+                        <td className="py-2 px-2 text-left border-r border-black font-medium">
                           <div className="flex items-center gap-2">
                             {printWithImage && itm?.imageUrl && (
                               <img
@@ -697,11 +697,11 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                             </div>
                           </div>
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono border-r border-black">{itm?.unit}</td>
-                        <td className="py-1.5 px-1.5 text-right font-mono font-bold text-slate-900 border-r border-black">
+                        <td className="py-2 px-1 text-center font-mono border-r border-black">{itm?.unit}</td>
+                        <td className="py-2 px-1.5 text-right font-mono font-bold text-slate-900 border-r border-black">
                           {formatNumber(row.quantity)}
                         </td>
-                        <td className="py-1.5 px-2 text-left text-slate-600 text-[11px]">Issued to Crew</td>
+                        <td className="py-2 px-2 text-left text-slate-700 text-xs">Issued to Crew</td>
                       </tr>
                     );
                   })}
@@ -710,7 +710,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             </div>
 
             {iss.notes && (
-              <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-700">
+              <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs text-slate-800">
                 <strong className="text-slate-900">Dispatch Remarks:</strong> {iss.notes}
               </div>
             )}
@@ -724,9 +724,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
         const team = teams.find((t) => t.id === ret.teamId);
         return (
           <div className="space-y-4">
-            <div className="text-center my-2">
+            <div className="text-center my-2.5">
               <h2
-                className="text-sm font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
+                className="text-base font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
                 style={
                   isModernGrid
                     ? { backgroundColor: effectiveFormat.accentColor || '#0f172a', color: '#ffffff' }
@@ -737,7 +737,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3 rounded border border-slate-300 text-xs text-slate-700 mb-2">
+            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3.5 rounded border border-slate-300 text-[13px] text-slate-800 mb-2">
               <div>
                 <div className="font-bold text-slate-900">RETURNING FIELD TEAM:</div>
                 <div className="font-bold text-slate-900">{team?.teamName}</div>
@@ -751,15 +751,15 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             </div>
 
             <div className="border border-black">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-[13px] border-collapse">
                 <thead>
                   <tr className="font-bold text-center border-b border-black" style={tableHeaderStyle}>
-                    <th className="py-1.5 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
-                    <th className="py-1.5 px-2 w-[44%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
-                    <th className="py-1.5 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
-                    <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">{colQty}</th>
-                    <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-center">{colSec}</th>
-                    <th className="py-1.5 px-2 w-[14%] text-left font-extrabold">{colRem}</th>
+                    <th className="py-2 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
+                    <th className="py-2 px-2 w-[44%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
+                    <th className="py-2 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
+                    <th className="py-2 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">{colQty}</th>
+                    <th className="py-2 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-center">{colSec}</th>
+                    <th className="py-2 px-2 w-[14%] text-left font-extrabold">{colRem}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black text-black bg-white/90">
@@ -772,9 +772,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     return rowsToRender.map((row, idx) => {
                       const itm = items.find((i) => i.id === row.itemId);
                       return (
-                        <tr key={`${row.itemId}-${idx}`} className="h-7">
-                          <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
-                          <td className="py-1.5 px-2 text-left border-r border-black font-medium">
+                        <tr key={`${row.itemId}-${idx}`} className="h-8">
+                          <td className="py-2 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
+                          <td className="py-2 px-2 text-left border-r border-black font-medium">
                             <div className="flex items-center gap-2">
                               {printWithImage && itm?.imageUrl && (
                                 <img
@@ -789,14 +789,14 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                               </div>
                             </div>
                           </td>
-                          <td className="py-1.5 px-1 text-center font-mono border-r border-black">{itm?.unit || 'Nos'}</td>
-                          <td className="py-1.5 px-1.5 text-right font-mono font-bold text-slate-900 border-r border-black">
+                          <td className="py-2 px-1 text-center font-mono border-r border-black">{itm?.unit || 'Nos'}</td>
+                          <td className="py-2 px-1.5 text-right font-mono font-bold text-slate-900 border-r border-black">
                             {formatNumber(row.quantity)}
                           </td>
-                          <td className="py-1.5 px-1.5 text-center text-[11px] font-semibold border-r border-black">
+                          <td className="py-2 px-1.5 text-center text-xs font-semibold border-r border-black">
                             {row.condition}
                           </td>
-                          <td className="py-1.5 px-2 text-left text-slate-600 text-[11px]">{ret.reason}</td>
+                          <td className="py-2 px-2 text-left text-slate-700 text-xs">{ret.reason}</td>
                         </tr>
                       );
                     });
@@ -813,9 +813,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
         const prevSitesToReturn = rep.previousSitesStockToReturn || [];
         return (
           <div className="space-y-4">
-            <div className="text-center my-2">
+            <div className="text-center my-2.5">
               <h2
-                className="text-sm font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
+                className="text-base font-extrabold uppercase tracking-wide inline-block px-4 py-1 rounded"
                 style={
                   isModernGrid
                     ? { backgroundColor: effectiveFormat.accentColor || '#0f172a', color: '#ffffff' }
@@ -826,7 +826,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3 rounded border border-slate-300 text-xs text-slate-700 mb-2">
+            <div className="grid grid-cols-2 gap-4 bg-slate-50/90 p-3.5 rounded border border-slate-300 text-[13px] text-slate-800 mb-2">
               <div>
                 <div className="font-bold text-slate-900">AUDITED FIELD TEAM:</div>
                 <div className="font-bold text-slate-900">{rep.team.teamName}</div>
@@ -849,19 +849,19 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             {/* Section 1: Unreturned Stock from Previous Site(s) — Stock to Return - [Site Name] */}
             {prevSitesToReturn.map((prevGrp) => (
               <div key={prevGrp.siteId} className="border-2 border-black mb-3">
-                <div className="bg-amber-100 text-black font-extrabold text-xs px-2.5 py-1.5 border-b border-black flex items-center justify-between">
+                <div className="bg-amber-100 text-black font-extrabold text-xs px-2.5 py-2 border-b border-black flex items-center justify-between">
                   <span>STOCK TO RETURN - {prevGrp.siteName.toUpperCase()} (CANNOT BE USED AT {rep.site.name.toUpperCase()})</span>
                   <span className="font-mono">TOTAL TO RETURN: {formatNumber(prevGrp.totalUnitsHeld)} UNITS</span>
                 </div>
-                <table className="w-full text-xs border-collapse">
+                <table className="w-full text-[13px] border-collapse">
                   <thead>
                     <tr className="font-bold text-center border-b border-black" style={tableHeaderStyle}>
-                      <th className="py-1.5 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
-                      <th className="py-1.5 px-2 w-[44%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
-                      <th className="py-1.5 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
-                      <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Issued ({prevGrp.siteName})</th>
-                      <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Returned ({prevGrp.siteName})</th>
-                      <th className="py-1.5 px-1.5 w-[14%] text-right font-extrabold">Stock to Return</th>
+                      <th className="py-2 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
+                      <th className="py-2 px-2 w-[44%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
+                      <th className="py-2 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
+                      <th className="py-2 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Issued ({prevGrp.siteName})</th>
+                      <th className="py-2 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Returned ({prevGrp.siteName})</th>
+                      <th className="py-2 px-1.5 w-[14%] text-right font-extrabold">Stock to Return</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-black text-black bg-white/90">
@@ -870,9 +870,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                       .map((row, idx) => {
                         const itm = items.find((i) => i.id === row.itemId || i.itemCode === row.itemCode);
                         return (
-                          <tr key={`${prevGrp.siteId}-${row.itemId}`} className="h-7">
-                            <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
-                            <td className="py-1.5 px-2 text-left border-r border-black font-medium">
+                          <tr key={`${prevGrp.siteId}-${row.itemId}`} className="h-8">
+                            <td className="py-2 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
+                            <td className="py-2 px-2 text-left border-r border-black font-medium">
                               <div className="flex items-center gap-2">
                                 {printWithImage && itm?.imageUrl && (
                                   <img
@@ -884,7 +884,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                                 <div>
                                   <span className="font-mono font-bold mr-1.5">{row.itemCode}</span>
                                   <span>{row.itemName}</span>
-                                  <span className="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 border border-black/40">
+                                  <span className="ml-1.5 text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 border border-black/40">
                                     Stock to Return - {prevGrp.siteName}
                                   </span>
                                 </div>
@@ -904,19 +904,19 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
 
             {/* Section 2: Current Assigned Site Usable Stock */}
             <div className="border border-black">
-              <div className="bg-slate-100 text-black font-extrabold text-xs px-2.5 py-1.5 border-b border-black flex items-center justify-between">
+              <div className="bg-slate-100 text-black font-extrabold text-[13px] px-3 py-2 border-b border-black flex items-center justify-between">
                 <span>{rep.site.name.toUpperCase()} — ACTIVE SITE STOCK (USABLE ONLY AT {rep.site.name.toUpperCase()})</span>
                 <span className="font-mono">ACTIVE USABLE: {formatNumber(rep.totalUnitsHeld)} UNITS</span>
               </div>
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-[13px] border-collapse">
                 <thead>
                   <tr className="font-bold text-center border-b border-black" style={tableHeaderStyle}>
-                    <th className="py-1.5 px-1.5 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
-                    <th className="py-1.5 px-2 w-[44%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
-                    <th className="py-1.5 px-1 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
-                    <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Issued ({rep.site.name})</th>
-                    <th className="py-1.5 px-1.5 w-[14%] border-r border-black/40 font-extrabold text-right">Returned ({rep.site.name})</th>
-                    <th className="py-1.5 px-1.5 w-[14%] text-right font-extrabold">In Hand ({rep.site.name})</th>
+                    <th className="py-2 px-2 w-[6%] border-r border-black/40 font-extrabold">{colNo}</th>
+                    <th className="py-2 px-2.5 w-[44%] text-left border-r border-black/40 font-extrabold">{colDesc}</th>
+                    <th className="py-2 px-1.5 w-[8%] border-r border-black/40 font-extrabold">{colUnit}</th>
+                    <th className="py-2 px-2 w-[14%] border-r border-black/40 font-extrabold text-right">Issued ({rep.site.name})</th>
+                    <th className="py-2 px-2 w-[14%] border-r border-black/40 font-extrabold text-right">Returned ({rep.site.name})</th>
+                    <th className="py-2 px-2 w-[14%] text-right font-extrabold">In Hand ({rep.site.name})</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black text-black bg-white/90">
@@ -1310,24 +1310,24 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                           {tenantHeaderMonogram}
                         </div>
                       )}
-                      <span className="text-[8px] font-mono font-bold text-slate-600 uppercase mt-1 tracking-wider">
+                      <span className="text-[11px] font-mono font-bold text-slate-700 uppercase mt-1.5 tracking-wide">
                         ISO 9001:2015
                       </span>
                     </div>
 
                     {/* Center: Auto-Populated Tenant Company Name & Contact Details */}
-                    <div className="col-span-6 p-2.5 flex flex-col justify-center text-center">
+                    <div className="col-span-6 p-3 flex flex-col justify-center text-center">
                       <h1
-                        className="text-lg sm:text-xl font-black tracking-tight uppercase leading-tight"
+                        className="text-xl sm:text-2xl font-black tracking-tight uppercase leading-tight"
                         style={{ color: effectiveFormat.accentColor || '#000000' }}
                       >
                         {tenantHeaderCompanyName}
                       </h1>
-                      <p className="text-[9px] leading-snug text-slate-700 font-medium mt-0.5">
+                      <p className="text-xs leading-snug text-slate-700 font-medium mt-1">
                         {activeTemplate.subtitle ||
                           'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document'}
                       </p>
-                      <div className="text-[9px] text-slate-900 font-semibold mt-1 pt-1 border-t border-slate-200 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
+                      <div className="text-xs text-slate-900 font-semibold mt-1.5 pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
                         <span>{tenantHeaderAddress}</span>
                         {tenantHeaderTel && (
                           <span>
@@ -1343,27 +1343,27 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     </div>
 
                     {/* Right: ISO 9001:2015 Document Control Matrix */}
-                    <div className="col-span-4 text-[9px] font-sans divide-y divide-black">
-                      <div className="px-2 py-1 flex items-center justify-between bg-slate-100">
-                        <span className="font-bold text-slate-600 uppercase">Doc Form Code:</span>
+                    <div className="col-span-4 text-[11px] font-sans divide-y divide-black">
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 bg-slate-100">
+                        <span className="font-bold text-slate-700 uppercase">Doc Form Code:</span>
                         <span className="font-mono font-black text-black">
                           {effectiveFormat.formRefCode || 'ISO-9001-QMS-F01'}
                         </span>
                       </div>
-                      <div className="px-2 py-1 flex items-center justify-between">
-                        <span className="font-bold text-slate-600 uppercase">Issue / Rev No:</span>
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-700 uppercase">Issue / Rev No:</span>
                         <span className="font-mono font-bold text-black">
                           ISS {customIssueNo || '01'} / REV {customRevisionNo || '00'}
                         </span>
                       </div>
-                      <div className="px-2 py-1 flex items-center justify-between">
-                        <span className="font-bold text-slate-600 uppercase">Effective Date:</span>
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-700 uppercase">Effective Date:</span>
                         <span className="font-mono font-bold text-black">
                           {customDate || new Date().toISOString().split('T')[0]}
                         </span>
                       </div>
-                      <div className="px-2 py-1 flex items-center justify-between bg-emerald-50/60">
-                        <span className="font-bold text-slate-600 uppercase">QMS Status:</span>
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 bg-emerald-50/60">
+                        <span className="font-bold text-slate-700 uppercase">QMS Status:</span>
                         <span className="font-mono font-black text-emerald-900 uppercase">
                           ISO CONTROLLED
                         </span>
@@ -1376,18 +1376,18 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
 
             {/* 2. THREE-BOX METADATA BAR */}
             {effectiveFormat.showMetadataThreeBox !== false && (
-              <div className="border border-black flex items-stretch text-xs divide-x divide-black my-2 bg-slate-50/40">
-                <div className="w-1/3 p-1.5 flex items-center justify-between">
-                  <span className="font-bold text-[10.5px] uppercase">DATE OF DOCUMENT:</span>
-                  <span className="font-mono font-bold text-xs">{customDate || new Date().toISOString().split('T')[0]}</span>
+              <div className="border border-black flex items-stretch text-xs divide-x divide-black my-2.5 bg-slate-50/40">
+                <div className="w-1/3 p-2 flex items-center justify-between gap-1">
+                  <span className="font-bold text-xs uppercase">DATE OF DOCUMENT:</span>
+                  <span className="font-mono font-bold text-[13px]">{customDate || new Date().toISOString().split('T')[0]}</span>
                 </div>
-                <div className="w-1/3 p-1.5 text-center flex items-center justify-center font-bold">
-                  <span className="mr-1 text-[10.5px] uppercase">VOUCHER / DOC NO:</span>
-                  <span className="font-mono font-black text-xs underline">{customDocNumber}</span>
+                <div className="w-1/3 p-2 text-center flex items-center justify-center font-bold gap-1">
+                  <span className="text-xs uppercase">VOUCHER / DOC NO:</span>
+                  <span className="font-mono font-black text-[13px] underline">{customDocNumber}</span>
                 </div>
-                <div className="w-1/3 p-1 text-center font-bold text-[10.5px] leading-tight flex flex-col justify-center">
+                <div className="w-1/3 p-1.5 text-center font-bold text-xs leading-snug flex flex-col justify-center">
                   <div className="font-mono text-black font-extrabold">{customProjectCode || effectiveFormat.formRefCode || 'ISO-9001-QMS'}</div>
-                  <div className="text-slate-900 font-black uppercase text-[10px] tracking-wide">{customSiteLocation || 'CENTRAL WAREHOUSE'}</div>
+                  <div className="text-slate-900 font-black uppercase text-xs tracking-wide">{customSiteLocation || 'CENTRAL WAREHOUSE'}</div>
                 </div>
               </div>
             )}
@@ -1396,17 +1396,17 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             {renderTableAndBody()}
 
             {/* 4. APPROVAL & SIGN-OFF MATRIX WITH DYNAMIC NAMES & DESIGNATIONS */}
-            <div className="border border-black text-[11px] mt-4 bg-white/95">
+            <div className="border border-black text-xs mt-4 bg-white/95">
               <table className="w-full border-collapse">
                 <tbody>
                   {/* Row 1: Prepared & Checked By */}
                   <tr className="border-b border-black">
-                    <td className="w-1/4 p-1.5 font-bold border-r border-black">
-                      <div className="text-[10px] text-slate-500 font-sans">Date</div>
-                      <div className="font-mono font-bold">{customDate || new Date().toISOString().split('T')[0]}</div>
+                    <td className="w-1/4 p-2 font-bold border-r border-black">
+                      <div className="text-[11px] text-slate-600 font-sans">Date</div>
+                      <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || new Date().toISOString().split('T')[0]}</div>
                     </td>
-                    <td className="w-1/4 p-1.5 border-r border-black align-top">
-                      <div className="text-[10px] text-slate-600 font-bold">
+                    <td className="w-1/4 p-2 border-r border-black align-top">
+                      <div className="text-[11px] text-slate-700 font-bold">
                         {effectiveFormat.signPreparedLabel || 'Prepared & Checked By'}
                       </div>
                       {prepSig ? (
@@ -1419,23 +1419,23 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                         </div>
                       ) : (
                         <div className="h-14 flex flex-col justify-end my-1">
-                          <div className="border-b border-dashed border-slate-400 w-full mb-0.5" />
-                          <div className="text-[8.5px] text-slate-400 italic">Hand Signature &amp; Stamp</div>
+                          <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                          <div className="text-[11px] text-slate-500 italic">Hand Signature &amp; Stamp</div>
                         </div>
                       )}
-                      <div className="font-bold text-xs text-slate-900">
+                      <div className="font-bold text-[13px] text-slate-900">
                         {customPreparedBy || currentUser?.fullName || 'Authorized Officer'}
                       </div>
                     </td>
-                    <td className="w-1/4 p-1.5 border-r border-black align-top">
-                      <div className="text-[10px] text-slate-600 font-bold">Designee</div>
-                      <div className="font-medium text-slate-800 text-[11.5px]">
+                    <td className="w-1/4 p-2 border-r border-black align-top">
+                      <div className="text-[11px] text-slate-700 font-bold">Designee</div>
+                      <div className="font-medium text-slate-900 text-xs mt-0.5">
                         {customDesigneePrepared || activeTemplate.designeePrepared || 'Storekeeper / Site Officer'}
                       </div>
                     </td>
-                    <td className="w-1/4 p-1.5 align-top">
-                      <div className="text-[10px] text-slate-600 font-bold">Department</div>
-                      <div className="font-medium text-slate-800 text-[11.5px]">
+                    <td className="w-1/4 p-2 align-top">
+                      <div className="text-[11px] text-slate-700 font-bold">Department</div>
+                      <div className="font-medium text-slate-900 text-xs mt-0.5">
                         {customDepartmentPrepared || activeTemplate.departmentPrepared || 'Warehouse & Site Logistics'}
                       </div>
                     </td>
@@ -1443,12 +1443,12 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
 
                   {/* Row 2: Approved by */}
                   <tr className={effectiveFormat.showIsoRevisionFooter !== false ? 'border-b border-black' : ''}>
-                    <td className="w-1/4 p-1.5 font-bold border-r border-black align-top">
-                      <div className="text-[10px] text-slate-500 font-sans">Date</div>
-                      <div className="font-mono font-bold">{customDate || new Date().toISOString().split('T')[0]}</div>
+                    <td className="w-1/4 p-2 font-bold border-r border-black align-top">
+                      <div className="text-[11px] text-slate-600 font-sans">Date</div>
+                      <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || new Date().toISOString().split('T')[0]}</div>
                     </td>
-                    <td className="w-1/4 p-1.5 border-r border-black align-top">
-                      <div className="text-[10px] text-slate-600 font-bold">
+                    <td className="w-1/4 p-2 border-r border-black align-top">
+                      <div className="text-[11px] text-slate-700 font-bold">
                         {effectiveFormat.signApprovedLabel || 'Approved By'}
                       </div>
                       {apprSig ? (
@@ -1461,23 +1461,23 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                         </div>
                       ) : (
                         <div className="h-14 flex flex-col justify-end my-1">
-                          <div className="border-b border-dashed border-slate-400 w-full mb-0.5" />
-                          <div className="text-[8.5px] text-slate-400 italic">Hand Signature &amp; Stamp</div>
+                          <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                          <div className="text-[11px] text-slate-500 italic">Hand Signature &amp; Stamp</div>
                         </div>
                       )}
-                      <div className="font-bold text-xs text-slate-900">
+                      <div className="font-bold text-[13px] text-slate-900">
                         {customApprovedBy || currentUser?.fullName || 'Authorized Manager'}
                       </div>
                     </td>
-                    <td className="w-1/4 p-1.5 border-r border-black align-top">
-                      <div className="text-[10px] text-slate-600 font-bold">Designee</div>
-                      <div className="font-medium text-slate-800 text-[11.5px]">
+                    <td className="w-1/4 p-2 border-r border-black align-top">
+                      <div className="text-[11px] text-slate-700 font-bold">Designee</div>
+                      <div className="font-medium text-slate-900 text-xs mt-0.5">
                         {customDesigneeApproved || activeTemplate.designeeApproved || 'Authorized Manager / Head of Operations'}
                       </div>
                     </td>
-                    <td className="w-1/4 p-1.5 align-top">
-                      <div className="text-[10px] text-slate-600 font-bold">Department</div>
-                      <div className="font-medium text-slate-800 text-[11.5px]">
+                    <td className="w-1/4 p-2 align-top">
+                      <div className="text-[11px] text-slate-700 font-bold">Department</div>
+                      <div className="font-medium text-slate-900 text-xs mt-0.5">
                         {customDepartmentApproved || activeTemplate.departmentApproved || 'Central Operations & Quality Control'}
                       </div>
                     </td>
@@ -1486,8 +1486,8 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                   {/* Row 3: Issue No & Revision Matrix */}
                   {effectiveFormat.showIsoRevisionFooter !== false && (
                     <tr>
-                      <td colSpan={2} className="p-1.5 border-r border-black align-top">
-                        <div className="grid grid-cols-2 text-[10px] gap-x-2">
+                      <td colSpan={2} className="p-2 border-r border-black align-top">
+                        <div className="grid grid-cols-2 text-xs gap-x-2 gap-y-1">
                           <div>
                             Issue NO: <strong className="font-mono">{customIssueNo || activeTemplate.issueNo || '01'}</strong>
                           </div>
@@ -1502,8 +1502,8 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                           </div>
                         </div>
                       </td>
-                      <td className="p-1.5 border-r border-black align-top">
-                        <div className="text-[9.5px] text-slate-500">
+                      <td className="p-2 border-r border-black align-top">
+                        <div className="text-[11px] text-slate-700 font-bold">
                           {effectiveFormat.signThirdLabel || 'Reviewed By'}
                         </div>
                         {revSig ? (
@@ -1516,16 +1516,16 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                           </div>
                         ) : (
                           <div className="h-11 flex flex-col justify-end my-0.5">
-                            <div className="border-b border-dashed border-slate-400 w-full mb-0.5" />
-                            <div className="text-[8px] text-slate-400 italic">Sign &amp; Date</div>
+                            <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                            <div className="text-[11px] text-slate-500 italic">Sign &amp; Date</div>
                           </div>
                         )}
-                        <div className="font-bold text-[10.5px]">
+                        <div className="font-bold text-xs text-slate-900">
                           {customReviewedBy || activeTemplate.reviewedBy || currentUser?.fullName || 'Authorized Officer'}
                         </div>
                       </td>
-                      <td className="p-1.5 align-top">
-                        <div className="text-[9.5px] text-slate-500">
+                      <td className="p-2 align-top">
+                        <div className="text-[11px] text-slate-700 font-bold">
                           {effectiveFormat.signApprovedLabel || 'Approved BY'}
                         </div>
                         {apprSig ? (
@@ -1538,11 +1538,11 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                           </div>
                         ) : (
                           <div className="h-11 flex flex-col justify-end my-0.5">
-                            <div className="border-b border-dashed border-slate-400 w-full mb-0.5" />
-                            <div className="text-[8px] text-slate-400 italic">Sign &amp; Stamp</div>
+                            <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                            <div className="text-[11px] text-slate-500 italic">Sign &amp; Stamp</div>
                           </div>
                         )}
-                        <div className="font-bold text-[10.5px]">
+                        <div className="font-bold text-xs text-slate-900">
                           {customApprovedBy || activeTemplate.approvedBy || currentUser?.fullName || 'Authorized Manager'}
                         </div>
                       </td>
@@ -1553,7 +1553,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
             </div>
 
             {/* Bottom Form ID Print Watermark */}
-            <div className="flex justify-between items-center text-[8px] text-slate-600 font-mono mt-2 pt-1 border-t border-slate-300">
+            <div className="flex justify-between items-center text-[11px] text-slate-700 font-mono mt-2.5 pt-1.5 border-t border-slate-300">
               <span>
                 ISO 9001:2015 Controlled Form: {effectiveFormat.formRefCode || 'ISO-9001-QMS-F01'} • {customSiteLocation}
               </span>

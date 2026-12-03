@@ -1387,30 +1387,30 @@ export const LetterheadTemplatesView: React.FC = () => {
                             />
                           ) : (
                             <div
-                              className="w-11 h-9 rounded border border-black text-white flex items-center justify-center text-[10px] font-black tracking-widest uppercase"
+                              className="w-12 h-10 rounded border border-black text-white flex items-center justify-center text-xs font-black tracking-widest uppercase"
                               style={{ backgroundColor: draftFormat.accentColor || '#0f172a' }}
                             >
                               {logoText || autoTenantMonogram}
                             </div>
                           )}
-                          <span className="text-[7.5px] font-mono font-bold text-slate-600 uppercase mt-1">
+                          <span className="text-[11px] font-mono font-bold text-slate-700 uppercase mt-1.5">
                             ISO 9001:2015
                           </span>
                         </div>
 
                         {/* Center: Auto-Populated Tenant Company Name & Contact Details */}
-                        <div className="col-span-6 p-2 flex flex-col justify-center text-center">
+                        <div className="col-span-6 p-2.5 flex flex-col justify-center text-center">
                           <h2
-                            className="text-base sm:text-lg font-black tracking-tight uppercase leading-tight"
+                            className="text-lg sm:text-xl font-black tracking-tight uppercase leading-tight"
                             style={{ color: draftFormat.accentColor || '#0f172a' }}
                           >
                             {companyName || autoTenantCompanyName}
                           </h2>
-                          <p className="text-[8.5px] leading-snug text-slate-700 font-medium mt-0.5">
+                          <p className="text-xs leading-snug text-slate-700 font-medium mt-1">
                             {subtitle ||
                               'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document'}
                           </p>
-                          <div className="text-[8.5px] text-slate-900 font-semibold mt-1 pt-1 border-t border-slate-200 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+                          <div className="text-xs text-slate-900 font-semibold mt-1.5 pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
                             <span>{address || autoTenantAddress}</span>
                             {(tel || autoTenantTel) && (
                               <span>• Tel: <strong className="font-mono">{tel || autoTenantTel}</strong></span>
@@ -1422,27 +1422,27 @@ export const LetterheadTemplatesView: React.FC = () => {
                         </div>
 
                         {/* Right: ISO 9001:2015 Document Control Matrix */}
-                        <div className="col-span-4 text-[8.5px] divide-y divide-black">
-                          <div className="px-2 py-1 flex items-center justify-between bg-slate-100">
-                            <span className="font-bold text-slate-600 uppercase">Form Code:</span>
+                        <div className="col-span-4 text-[11px] divide-y divide-black">
+                          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 bg-slate-100">
+                            <span className="font-bold text-slate-700 uppercase">Form Code:</span>
                             <span className="font-mono font-black text-black">
                               {draftFormat.formRefCode || 'ISO-9001-QMS-F01'}
                             </span>
                           </div>
-                          <div className="px-2 py-1 flex items-center justify-between">
-                            <span className="font-bold text-slate-600 uppercase">Issue / Rev:</span>
+                          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1">
+                            <span className="font-bold text-slate-700 uppercase">Issue / Rev:</span>
                             <span className="font-mono font-bold text-black">
                               ISS {issueNo || '01'} / REV {revisionNo || '00'}
                             </span>
                           </div>
-                          <div className="px-2 py-1 flex items-center justify-between">
-                            <span className="font-bold text-slate-600 uppercase">Date:</span>
+                          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1">
+                            <span className="font-bold text-slate-700 uppercase">Date:</span>
                             <span className="font-mono font-bold text-black">
                               {new Date().toISOString().split('T')[0]}
                             </span>
                           </div>
-                          <div className="px-2 py-1 flex items-center justify-between bg-emerald-50/70">
-                            <span className="font-bold text-slate-600 uppercase">QMS Status:</span>
+                          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 bg-emerald-50/70">
+                            <span className="font-bold text-slate-700 uppercase">QMS Status:</span>
                             <span className="font-mono font-black text-emerald-900 uppercase">
                               ISO CONTROLLED
                             </span>
@@ -1453,27 +1453,27 @@ export const LetterheadTemplatesView: React.FC = () => {
                   )}
 
                   {/* 3-Box Metadata Bar */}
-                  <div className="border border-black flex items-stretch text-[10.5px] divide-x divide-black my-2.5 bg-slate-50/40">
-                    <div className="w-1/3 p-1.5 flex items-center justify-between">
+                  <div className="border border-black flex items-stretch text-xs divide-x divide-black my-2.5 bg-slate-50/40">
+                    <div className="w-1/3 p-2 flex items-center justify-between gap-1">
                       <span className="font-bold">DATE OF DOC:</span>
                       <span className="font-mono font-bold">{new Date().toISOString().split('T')[0]}</span>
                     </div>
-                    <div className="w-1/3 p-1.5 text-center flex items-center justify-center font-bold">
+                    <div className="w-1/3 p-2 text-center flex items-center justify-center font-bold">
                       <span>VOUCHER NO: </span>
                       <span className="font-mono font-black underline ml-1">
                         {currentEditingGroupDef.affectedSections[0]?.docCode || 'DOC-2026-0001'}
                       </span>
                     </div>
-                    <div className="w-1/3 p-1 text-center font-bold leading-tight flex flex-col justify-center">
+                    <div className="w-1/3 p-1.5 text-center font-bold leading-snug flex flex-col justify-center">
                       <div className="font-mono font-extrabold">{draftFormat.formRefCode || 'ISO-9001-QMS'}</div>
-                      <div className="text-slate-900 font-black uppercase text-[9.5px]">CENTRAL WAREHOUSE</div>
+                      <div className="text-slate-900 font-black uppercase text-xs">CENTRAL WAREHOUSE</div>
                     </div>
                   </div>
 
                   {/* Document Title */}
                   <div className="text-center my-2.5">
                     <span
-                      className="inline-block px-3.5 py-1 rounded text-xs font-extrabold uppercase tracking-wide"
+                      className="inline-block px-3.5 py-1 rounded text-sm font-extrabold uppercase tracking-wide"
                       style={
                         draftFormat.gridStyle === 'modern_corporate'
                           ? { backgroundColor: draftFormat.accentColor || '#0f172a', color: '#ffffff' }
@@ -1487,7 +1487,7 @@ export const LetterheadTemplatesView: React.FC = () => {
 
                   {/* Dynamic Items Table Structure Preview */}
                   <div className="border border-black my-2">
-                    <table className="w-full text-xs border-collapse letterhead-preview-table">
+                    <table className="w-full text-[13px] border-collapse letterhead-preview-table">
                       <thead>
                         <tr
                           className="font-bold text-center border-b border-black"
@@ -1497,53 +1497,53 @@ export const LetterheadTemplatesView: React.FC = () => {
                               : { backgroundColor: '#f1f5f9', color: '#000000' }
                           }
                         >
-                          <th className="py-1.5 px-1.5 w-[10%] border-r border-black/30">
+                          <th className="py-2 px-1.5 w-[10%] border-r border-black/30">
                             {draftFormat.colItemNoLabel || 'Item No'}
                           </th>
-                          <th className="py-1.5 px-2 w-[44%] text-left border-r border-black/30">
+                          <th className="py-2 px-2 w-[44%] text-left border-r border-black/30">
                             {draftFormat.colDescriptionLabel || 'Item Code & Material Description'}
                           </th>
-                          <th className="py-1.5 px-1 w-[12%] border-r border-black/30">
+                          <th className="py-2 px-1 w-[12%] border-r border-black/30">
                             {draftFormat.colUnitLabel || 'UOM'}
                           </th>
-                          <th className="py-1.5 px-1.5 w-[16%] border-r border-black/30 text-right">
+                          <th className="py-2 px-1.5 w-[16%] border-r border-black/30 text-right">
                             {draftFormat.colQtyLabel || 'Quantity'}
                           </th>
-                          <th className="py-1.5 px-2 w-[18%] text-left">
+                          <th className="py-2 px-2 w-[18%] text-left">
                             {draftFormat.colRemarksLabel || 'Remarks'}
                           </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-black">
                         <tr>
-                          <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">01</td>
-                          <td className="py-1.5 px-2 font-medium border-r border-black">
+                          <td className="py-2 px-1.5 text-center font-mono border-r border-black">01</td>
+                          <td className="py-2 px-2 font-medium border-r border-black">
                             <span className="font-mono font-bold mr-1">[ITM-001]</span>
                             STANDARD CONTROLLED INVENTORY ITEM ROW 01
                           </td>
-                          <td className="py-1.5 px-1 text-center font-mono border-r border-black">NOS</td>
-                          <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-black">100</td>
-                          <td className="py-1.5 px-2 text-slate-600 text-[11px]">ISO Verified</td>
+                          <td className="py-2 px-1 text-center font-mono border-r border-black">NOS</td>
+                          <td className="py-2 px-1.5 text-right font-mono font-bold border-r border-black">100</td>
+                          <td className="py-2 px-2 text-slate-700 text-xs">ISO Verified</td>
                         </tr>
                         <tr>
-                          <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">02</td>
-                          <td className="py-1.5 px-2 font-medium border-r border-black">
+                          <td className="py-2 px-1.5 text-center font-mono border-r border-black">02</td>
+                          <td className="py-2 px-2 font-medium border-r border-black">
                             <span className="font-mono font-bold mr-1">[ITM-002]</span>
                             STANDARD CONTROLLED INVENTORY ITEM ROW 02
                           </td>
-                          <td className="py-1.5 px-1 text-center font-mono border-r border-black">MTRS</td>
-                          <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-black">250</td>
-                          <td className="py-1.5 px-2 text-slate-600 text-[11px]">ISO Verified</td>
+                          <td className="py-2 px-1 text-center font-mono border-r border-black">MTRS</td>
+                          <td className="py-2 px-1.5 text-right font-mono font-bold border-r border-black">250</td>
+                          <td className="py-2 px-2 text-slate-700 text-xs">ISO Verified</td>
                         </tr>
                       </tbody>
                     </table>
                   </div>
 
                   {/* Sign-off Matrix Preview */}
-                  <div className="border border-black text-[10px] mt-3">
+                  <div className="border border-black text-xs mt-3">
                     <div className="grid grid-cols-3 divide-x divide-black">
-                      <div className="p-2">
-                        <div className="text-[9px] text-slate-500 font-bold">
+                      <div className="p-2.5">
+                        <div className="text-[11px] text-slate-700 font-bold">
                           {draftFormat.signPreparedLabel || 'Prepared & Checked By'}
                         </div>
                         {!config?.offDigitalSignature && prepSig ? (
@@ -1554,15 +1554,15 @@ export const LetterheadTemplatesView: React.FC = () => {
                           />
                         ) : (
                           <div className="h-12 flex flex-col justify-end my-1">
-                            <div className="border-b border-dashed border-slate-400 w-full mb-0.5" />
-                            <div className="text-[8px] text-slate-400 italic">Hand Signature &amp; Stamp</div>
+                            <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                            <div className="text-[11px] text-slate-500 italic">Hand Signature &amp; Stamp</div>
                           </div>
                         )}
                         <div className="font-bold text-slate-900">{preparedBy || autoTenantOfficer}</div>
-                        <div className="text-[9px] text-slate-600">{designeePrepared}</div>
+                        <div className="text-[11px] text-slate-700">{designeePrepared}</div>
                       </div>
-                      <div className="p-2">
-                        <div className="text-[9px] text-slate-500 font-bold">
+                      <div className="p-2.5">
+                        <div className="text-[11px] text-slate-700 font-bold">
                           {draftFormat.signApprovedLabel || 'Authorized & Approved By'}
                         </div>
                         {!config?.offDigitalSignature && apprSig ? (
@@ -1573,30 +1573,30 @@ export const LetterheadTemplatesView: React.FC = () => {
                           />
                         ) : (
                           <div className="h-12 flex flex-col justify-end my-1">
-                            <div className="border-b border-dashed border-slate-400 w-full mb-0.5" />
-                            <div className="text-[8px] text-slate-400 italic">Hand Signature &amp; Stamp</div>
+                            <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                            <div className="text-[11px] text-slate-500 italic">Hand Signature &amp; Stamp</div>
                           </div>
                         )}
                         <div className="font-bold text-slate-900">
                           {approvedBy || autoTenantOfficer}
                         </div>
-                        <div className="text-[9px] text-slate-600">{designeeApproved}</div>
+                        <div className="text-[11px] text-slate-700">{designeeApproved}</div>
                       </div>
-                      <div className="p-2">
-                        <div className="text-[9px] text-slate-500 font-bold">
+                      <div className="p-2.5">
+                        <div className="text-[11px] text-slate-700 font-bold">
                           {draftFormat.signThirdLabel || 'Reviewed / Received By'}
                         </div>
                         <div className="h-12 flex flex-col justify-end my-1">
-                          <div className="border-b border-dashed border-slate-400 w-full mb-0.5" />
-                          <div className="text-[8px] text-slate-400 italic">Sign &amp; Stamp</div>
+                          <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                          <div className="text-[11px] text-slate-500 italic">Sign &amp; Stamp</div>
                         </div>
                         <div className="font-bold text-slate-900">{reviewedBy || autoTenantOfficer}</div>
-                        <div className="text-[9px] text-slate-600">Issue: {issueNo} | Rev: {revisionNo}</div>
+                        <div className="text-[11px] text-slate-700">Issue: {issueNo} | Rev: {revisionNo}</div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex justify-between items-center text-[8.5px] text-slate-600 font-mono mt-2 pt-1 border-t border-slate-200">
+                  <div className="flex justify-between items-center text-[11px] text-slate-700 font-mono mt-2.5 pt-1.5 border-t border-slate-200">
                     <span>ISO 9001:2015 Controlled Form: {draftFormat.formRefCode || 'ISO-9001-QMS-F01'}</span>
                     <span>Applies to: {currentEditingGroupDef.affectedSections.map((s) => s.sectionName).join(' • ')}</span>
                   </div>
@@ -2090,40 +2090,40 @@ export const LetterheadTemplatesView: React.FC = () => {
                           {logoText || autoTenantMonogram}
                         </div>
                       )}
-                      <span className="text-[8px] font-mono font-bold text-slate-600 uppercase mt-1">
+                      <span className="text-[11px] font-mono font-bold text-slate-700 uppercase mt-1.5">
                         ISO 9001:2015
                       </span>
                     </div>
-                    <div className="col-span-6 p-2.5 flex flex-col justify-center text-center">
-                      <h2 className="text-lg sm:text-xl font-black tracking-tight uppercase text-black">
+                    <div className="col-span-6 p-3 flex flex-col justify-center text-center">
+                      <h2 className="text-xl sm:text-2xl font-black tracking-tight uppercase text-black">
                         {companyName || autoTenantCompanyName}
                       </h2>
-                      <p className="text-[9px] leading-snug text-slate-700 font-medium mt-0.5">
+                      <p className="text-xs leading-snug text-slate-700 font-medium mt-1">
                         {subtitle}
                       </p>
-                      <div className="text-[9px] font-semibold text-slate-900 mt-1 pt-1 border-t border-slate-200 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
+                      <div className="text-xs font-semibold text-slate-900 mt-1.5 pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
                         <span>{address || autoTenantAddress}</span>
                         {(tel || autoTenantTel) && <span>• Tel: <span className="font-mono">{tel || autoTenantTel}</span></span>}
                         {(email || autoTenantEmail) && <span>• Email: <span className="font-mono">{email || autoTenantEmail}</span></span>}
                       </div>
                     </div>
-                    <div className="col-span-4 text-[9px] divide-y divide-black">
-                      <div className="px-2 py-1 flex items-center justify-between bg-slate-100">
-                        <span className="font-bold text-slate-600 uppercase">Doc Form Code:</span>
+                    <div className="col-span-4 text-[11px] divide-y divide-black">
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 bg-slate-100">
+                        <span className="font-bold text-slate-700 uppercase">Doc Form Code:</span>
                         <span className="font-mono font-black text-black">ISO-9001-QMS</span>
                       </div>
-                      <div className="px-2 py-1 flex items-center justify-between">
-                        <span className="font-bold text-slate-600 uppercase">Issue / Rev:</span>
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-700 uppercase">Issue / Rev:</span>
                         <span className="font-mono font-bold text-black">
                           ISS {issueNo || '01'} / REV {revisionNo || '00'}
                         </span>
                       </div>
-                      <div className="px-2 py-1 flex items-center justify-between">
-                        <span className="font-bold text-slate-600 uppercase">Effective Date:</span>
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-700 uppercase">Effective Date:</span>
                         <span className="font-mono font-bold text-black">{new Date().toISOString().split('T')[0]}</span>
                       </div>
-                      <div className="px-2 py-1 flex items-center justify-between bg-emerald-50/70">
-                        <span className="font-bold text-slate-600 uppercase">QMS Status:</span>
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 bg-emerald-50/70">
+                        <span className="font-bold text-slate-700 uppercase">QMS Status:</span>
                         <span className="font-mono font-black text-emerald-900 uppercase">ISO CONTROLLED</span>
                       </div>
                     </div>
