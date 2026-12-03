@@ -712,16 +712,34 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               )}
 
               <div
-                className="h-8 flex items-center gap-1.5 xl:gap-2 bg-slate-950/32 border border-cyan-200/40 rounded-lg px-2.5 xl:px-3 text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] min-w-0 max-w-full whitespace-nowrap"
+                className="scope-ui-glass h-8 flex items-center gap-2 xl:gap-2.5 rounded-xl px-3 xl:px-3.5 text-white/95 min-w-0 max-w-full whitespace-nowrap"
                 title={`Scope: ${activeSiteName} · Role: ${currentUser.role}`}
               >
-                <Layers className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                <span className="truncate max-w-[145px] 2xl:max-w-[220px]">
-                  Scope: <strong className="text-white">{activeSiteName}</strong>
+                {/* Subtle technical glass accent nodes on left edge */}
+                <span
+                  aria-hidden="true"
+                  className="relative z-10 flex flex-col items-center justify-center gap-0.5 shrink-0 opacity-85"
+                >
+                  <span className="w-1 h-1 rounded-full bg-white shadow-[0_0_5px_rgba(255,255,255,0.95)]" />
+                  <span className="w-[1px] h-2 bg-gradient-to-b from-white/90 to-cyan-200/40" />
+                  <span className="w-1 h-1 rounded-full bg-cyan-200/90" />
                 </span>
-                <span aria-hidden="true" className="text-white/35 shrink-0">·</span>
-                <span className="truncate max-w-[125px] 2xl:max-w-none">
-                  Role: <strong className="text-amber-300">{currentUser.role}</strong>
+
+                <Layers className="relative z-10 w-3.5 h-3.5 text-cyan-200 drop-shadow-[0_0_6px_rgba(165,243,252,0.85)] shrink-0" />
+
+                <span className="relative z-10 truncate max-w-[145px] 2xl:max-w-[220px] text-xs tracking-wide drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]">
+                  <span className="text-sky-100/85 font-medium">Scope:</span>{' '}
+                  <strong className="text-white font-extrabold tracking-wide">{activeSiteName}</strong>
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className="relative z-10 w-px h-3.5 bg-gradient-to-b from-transparent via-white/65 to-transparent shrink-0"
+                />
+
+                <span className="relative z-10 truncate max-w-[125px] 2xl:max-w-none text-xs tracking-wide drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]">
+                  <span className="text-sky-100/85 font-medium">Role:</span>{' '}
+                  <strong className="text-amber-300 font-extrabold">{currentUser.role}</strong>
                 </span>
               </div>
 
