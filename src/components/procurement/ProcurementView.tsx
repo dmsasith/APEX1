@@ -3312,7 +3312,7 @@ Email: ${tenantEmail}`;
 
             <div className="mt-6 pt-2 border-t border-slate-200 flex items-center justify-between text-[9px] text-slate-400 font-mono">
               <span>Form Ref: {poFormat.formRefCode || 'PROC-PO-STD-001'}</span>
-              <span>Generated via {config.systemName || 'Apex Stock Management System'}</span>
+              <span>Generated via {config.systemName || 'ApexStox Stock & Site Management System'}</span>
             </div>
           </div>
         )}

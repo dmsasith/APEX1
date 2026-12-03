@@ -58,6 +58,7 @@ import {
 } from '../../types';
 import { CurrencyRateSelector } from '../subscription/CurrencyRateSelector';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 import {
   ExcelManualBrandMark,
   SortlyBrandMark,
@@ -1451,6 +1452,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                     <BookOpen className="w-4 h-4 text-sky-300 shrink-0" />
                     <span>User Guide &amp; PDF</span>
                   </button>
+
+                  <PWAInstallButton variant="landing-chip" />
                 </div>
 
                 {/* Trust Guarantees */}

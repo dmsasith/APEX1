@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import {
   Building2,
   Edit3,
   Check,
   X,
-  Bell,
   RotateCcw,
   Sliders,
   ShieldCheck,
@@ -38,8 +37,13 @@ import { EmailVerificationModal } from './auth/EmailVerificationModal';
 import { SystemConfigModal } from './common/SystemConfigModal';
 import { BarcodeScannerModal } from './common/BarcodeScannerModal';
 import { TutorialVideosModal } from './common/TutorialVideosModal';
-import { SystemUserGuideView } from './landing/SystemUserGuideView';
+import { HeaderAlertCenter } from './common/HeaderAlertCenter';
+import { PWAInstallButton } from './common/PWAInstallButton';
 import { getThemeConfig, APP_THEMES } from '../utils/themeUtils';
+
+const SystemUserGuideView = lazy(() =>
+  import('./landing/SystemUserGuideView').then((m) => ({ default: m.SystemUserGuideView }))
+);
 import {
   isCentralOrAllSiteAdmin,
   isSuperAdmin,
@@ -53,6 +57,7 @@ import {
 } from '../types';
 
 interface HeaderProps {
+  onNavigate?: (tabId: string) => void;
   onOpenPendingRequests?: () => void;
   onOpenRecycleBin?: () => void;
   onReturnToGateway?: () => void;
@@ -81,7 +86,7 @@ const MONOGRAM_COLORS = [
   { id: 'slate', bgClass: 'bg-slate-700', borderClass: 'border-slate-500', label: 'Titanium' },
 ];
 
-export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests, onOpenRecycleBin, onReturnToGateway }) => {
+export const Header: React.FC<HeaderProps> = React.memo(({ onNavigate, onOpenPendingRequests, onOpenRecycleBin, onReturnToGateway }) => {
   const {
     config,
     updateConfig,
@@ -282,7 +287,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
 
     const updatedConfig = {
       companyName: modalCompanyName.trim(),
-      systemName: modalSystemName.trim() || 'Apex Stock & Site Management System',
+      systemName: modalSystemName.trim() || 'ApexStox Stock & Site Management System',
       logoType: modalLogoType,
       logoImage: modalLogoType === 'image' ? modalLogoImage : '',
       logoIcon: modalLogoIcon,
@@ -328,7 +333,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
 
   return (
     <>
-      <div className={`sticky top-0 ${showToneMenu ? 'z-50' : 'z-30'} no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5`}>
+      <div className={`sticky top-0 ${showToneMenu ? 'z-50' : 'z-40'} no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5`}>
         <header className="glass-waterfall-shell max-w-[1680px] w-full mx-auto rounded-[22px] text-white border border-white/45 transition-all duration-150">
           {/* Main Top Frosted Glass Row — Synchronized to Active Glass Tone Waterfall */}
           <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2.5 min-h-[60px] flex items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
@@ -490,19 +495,22 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               )
             )}
 
-            {pendingRequestsCount > 0 && (
-              <RibbonButton
-                surface="header"
-                size="sm"
-                tone="orange"
-                icon={Bell}
-                badge={pendingRequestsCount}
-                onClick={onOpenPendingRequests}
-                title="Open Pending Stock Requisitions"
-              >
-                Pending
-              </RibbonButton>
-            )}
+            <HeaderAlertCenter
+              onNavigate={
+                onNavigate ||
+                (onOpenPendingRequests
+                  ? (tabId) => {
+                      if (tabId === 'requests') {
+                        onOpenPendingRequests();
+                      } else {
+                        window.dispatchEvent(new CustomEvent('app-navigate', { detail: tabId }));
+                      }
+                    }
+                  : undefined)
+              }
+            />
+
+            <PWAInstallButton variant="header-ribbon" />
 
             {recycleBinCount > 0 && (
               <RibbonButton
@@ -886,11 +894,19 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
           aria-modal="true"
           aria-label="System User Guide"
         >
-          <SystemUserGuideView
-            initialLanguage={userGuideModalLang}
-            isInsideWorkspaceModal={true}
-            onBackToOverview={() => setShowUserGuideModal(false)}
-          />
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center text-white/80 text-sm font-semibold">
+                Loading ApexStox User Guide...
+              </div>
+            }
+          >
+            <SystemUserGuideView
+              initialLanguage={userGuideModalLang}
+              isInsideWorkspaceModal={true}
+              onBackToOverview={() => setShowUserGuideModal(false)}
+            />
+          </Suspense>
         </div>
       )}
 

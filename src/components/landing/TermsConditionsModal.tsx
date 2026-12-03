@@ -73,7 +73,7 @@ export const TermsConditionsModal: React.FC<TermsConditionsModalProps> = ({
                 {currentDoc.title}
               </h2>
               <p className="text-[11px] text-slate-400">
-                Apex Stock Enterprise SaaS · Effective {currentDoc.effectiveDate} · Version {currentDoc.version}
+                ApexStox Enterprise SaaS · Effective {currentDoc.effectiveDate} · Version {currentDoc.version}
               </p>
             </div>
           </div>

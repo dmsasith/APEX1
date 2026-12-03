@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1f4b" />
+      <stop offset="52%" stop-color="#091636" />
+      <stop offset="100%" stop-color="#050c1f" />
+    </linearGradient>
+    <linearGradient id="gold" x1="120" y1="90" x2="400" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="sky" x1="120" y1="220" x2="395" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="18" y="18" width="476" height="476" rx="96" stroke="#fbbf24" stroke-opacity="0.32" stroke-width="6" />
+  <!-- Stacked Architectural Warehouse Layers + Apex Peak -->
+  <path d="M256 96L396 176L256 256L116 176L256 96Z" fill="url(#gold)" />
+  <path d="M116 252L256 332L396 252" stroke="url(#sky)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M116 332L256 412L396 332" stroke="#f8fafc" stroke-opacity="0.92" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

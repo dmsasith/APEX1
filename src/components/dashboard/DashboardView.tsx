@@ -211,7 +211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate('items')}
-          className="glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-emerald-500/94 via-emerald-600/95 to-teal-700/96 text-white rounded-2xl border border-emerald-300/45 hover:from-emerald-500 hover:to-teal-700 p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 shadow-[0_14px_30px_-10px_rgba(5,150,105,0.35)] cursor-pointer group"
+          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-emerald-500/94 via-emerald-600/95 to-teal-700/96 text-white rounded-2xl border border-emerald-300/45 hover:from-emerald-500 hover:to-teal-700 hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_14px_30px_-10px_rgba(5,150,105,0.35)] cursor-pointer group"
         >
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
@@ -248,7 +248,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate('main-stock')}
-          className="glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-indigo-500/94 via-blue-700/95 to-indigo-900/96 text-white rounded-2xl border border-indigo-300/45 hover:from-indigo-500 hover:to-indigo-800 p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 shadow-[0_14px_30px_-10px_rgba(67,56,202,0.35)] cursor-pointer group"
+          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-indigo-500/94 via-blue-700/95 to-indigo-900/96 text-white rounded-2xl border border-indigo-300/45 hover:from-indigo-500 hover:to-indigo-800 hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_14px_30px_-10px_rgba(67,56,202,0.35)] cursor-pointer group"
         >
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
@@ -267,9 +267,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           <div className="relative z-10 my-2.5">
             <div className="grid grid-cols-3 gap-1.5">
               <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-sky-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-300 shrink-0" />
-                  <span className="truncate">Meters (m)</span>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200 truncate">
+                  Meters (m)
                 </div>
                 <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
                   {formatNumber(mainMetersQty)}
@@ -277,9 +276,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               </div>
 
               <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 shrink-0" />
-                  <span className="truncate">Pieces (pcs)</span>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 truncate">
+                  Pieces (pcs)
                 </div>
                 <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
                   {formatNumber(mainPcsQty)}
@@ -287,9 +285,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               </div>
 
               <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0" />
-                  <span className="truncate">Machinery</span>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-200 truncate">
+                  Machinery
                 </div>
                 <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
                   {formatNumber(mainMachineryQty)}
@@ -318,7 +315,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate('site-stock')}
-          className="glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-sky-500/94 via-cyan-600/95 to-blue-800/96 text-white rounded-2xl border border-sky-300/45 hover:from-sky-500 hover:to-blue-700 p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 shadow-[0_14px_30px_-10px_rgba(2,132,199,0.35)] cursor-pointer group"
+          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-sky-500/94 via-cyan-600/95 to-blue-800/96 text-white rounded-2xl border border-sky-300/45 hover:from-sky-500 hover:to-blue-700 hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_14px_30px_-10px_rgba(2,132,199,0.35)] cursor-pointer group"
         >
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
@@ -365,7 +362,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               tableElem.scrollIntoView({ behavior: 'smooth' });
             }
           }}
-          className={`glass-waterfall-band relative overflow-hidden text-white rounded-2xl border p-5 flex flex-col justify-between min-h-[172px] text-left transition-colors duration-150 cursor-pointer group ${
+          className={`no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden text-white rounded-2xl border p-5 flex flex-col justify-between min-h-[172px] text-left hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group ${
             totalLowStockAlertsCount > 0
               ? 'bg-gradient-to-br from-rose-500/94 via-orange-600/95 to-amber-700/96 hover:from-rose-500 hover:to-amber-600 border-amber-300/45 shadow-[0_14px_30px_-10px_rgba(225,29,72,0.35)]'
               : 'bg-gradient-to-br from-purple-600/92 via-violet-700/94 to-slate-800/96 hover:from-purple-600 hover:to-slate-700 border-purple-300/40 shadow-[0_14px_30px_-10px_rgba(88,28,135,0.30)]'

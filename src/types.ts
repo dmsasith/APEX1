@@ -1381,7 +1381,7 @@ export const DEFAULT_LANDING_VIDEOS: LandingVideoTab[] = [
     id: 'vid-introduction',
     tabName: 'Introduction',
     youtubeUrl: 'https://www.youtube.com/watch?v=XlwzxdTIwjQ',
-    subtitle: 'Complete Walkthrough of Apex Stock & Site Operations',
+    subtitle: 'Complete Walkthrough of ApexStox & Site Operations',
   },
   {
     id: 'vid-workflow',

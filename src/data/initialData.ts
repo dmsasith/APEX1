@@ -43,7 +43,7 @@ export const INITIAL_TENANTS: Tenant[] = [DEFAULT_TENANT];
 
 export const INITIAL_CONFIG: SystemConfig = {
   companyName: 'Apex Developer',
-  systemName: 'Apex Stock & Site Management System',
+  systemName: 'ApexStox Stock & Site Management System',
   defaultLowStockThreshold: 15,
   currencySymbol: 'Rs.',
   address: 'Apex Software Engineering & Logistics Hub',

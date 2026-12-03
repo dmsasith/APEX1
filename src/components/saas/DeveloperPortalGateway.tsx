@@ -224,7 +224,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
             {/* Top pill badge */}
             <div className="absolute -top-3.5 left-7 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white text-[10px] font-black uppercase tracking-wider px-3.5 py-1 rounded-full shadow-md flex items-center gap-1.5 border border-emerald-400/50">
               <Zap className="w-3.5 h-3.5 fill-white" />
-              <span>Strictly My Apex Stock Only</span>
+              <span>Strictly My ApexStox Workspace Only</span>
             </div>
 
             <div className="space-y-4">
@@ -271,7 +271,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
                 className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black rounded-2xl text-sm transition-all flex items-center justify-center gap-2 shadow-[0_12px_28px_-6px_rgba(16,185,129,0.45),inset_0_1px_1px_rgba(255,255,255,0.4)] active:scale-98 cursor-pointer border border-emerald-400/40"
               >
                 <Zap className="w-4 h-4 fill-white shrink-0" />
-                <span>Go to My Apex Stock Manager</span>
+                <span>Go to My ApexStox Manager</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </div>

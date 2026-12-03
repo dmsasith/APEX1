@@ -830,7 +830,7 @@ export const SaasMasterAdminView: React.FC = () => {
               title="Go directly to Apex Developer Master Stock Manager"
             >
               <Zap className="w-3.5 h-3.5 fill-white" />
-              <span>Open My Apex Stock</span>
+              <span>Open My ApexStox</span>
             </button>
 
             <div className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-right">

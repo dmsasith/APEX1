@@ -454,7 +454,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
               </div>
 
               <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-800 bg-clip-text text-transparent leading-tight">
-                {config.systemName || 'Apex Stock & Site Management System'}
+                {config.systemName || 'ApexStox Stock & Site Management System'}
               </h1>
               <p className="text-xs text-slate-600 font-medium mt-1.5">
                 Secure Central Warehouse & Multi-Site Logistics Access

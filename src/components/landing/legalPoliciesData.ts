@@ -57,19 +57,19 @@ export function getLegalDocuments(
       title: 'Privacy Policy',
       shortTitle: 'Privacy Policy',
       subtitle:
-        'How Apex Stock Enterprise SaaS collects, isolates, protects, and processes workspace, inventory, project, and user information.',
+        'How ApexStox Enterprise SaaS collects, isolates, protects, and processes workspace, inventory, project, and user information.',
       effectiveDate,
       lastUpdated,
       version: '2026.1',
       summary:
-        'Apex Stock is engineered on a strict multi-tenant architecture. Your company owns 100% of its inventory catalogs, purchase orders, Client FOC balances, field team custody records, and uploaded letterheads. We never sell or share tenant operational data with third parties or rival organizations.',
+        'ApexStox is engineered on a strict multi-tenant architecture. Your company owns 100% of its inventory catalogs, purchase orders, Client FOC balances, field team custody records, and uploaded letterheads. We never sell or share tenant operational data with third parties or rival organizations.',
       sections: [
         {
           id: 'privacy-scope',
           number: '01',
           title: 'Scope, Service Provider & Definitions',
           paragraphs: [
-            `This Privacy Policy describes how Apex Developer ("we", "us", or "our"), operator of the Apex Stock & Site Management System (${OFFICIAL_SYSTEM_URL}), collects, stores, uses, and protects personal and operational business information across our web platform, cloud synchronization services, and client workspaces.`,
+            `This Privacy Policy describes how Apex Developer ("we", "us", or "our"), operator of the ApexStox Stock & Site Management System (${OFFICIAL_SYSTEM_URL}), collects, stores, uses, and protects personal and operational business information across our web platform, cloud synchronization services, and client workspaces.`,
             `When a subscribing company ("Tenant" or "Customer") creates a private workspace on ${OFFICIAL_SYSTEM_DOMAIN}, the Customer acts as the data controller for its internal employee, supplier, client, and field crew records, while Apex Developer acts as the cloud data processor providing isolated storage, authentication, reporting, and synchronization infrastructure.`,
           ],
         },
@@ -116,7 +116,7 @@ export function getLegalDocuments(
           number: '03',
           title: 'How We Use Your Information',
           paragraphs: [
-            'Information processed within Apex Stock is strictly utilized to deliver and secure the contracted SaaS platform services:',
+            'Information processed within ApexStox is strictly utilized to deliver and secure the contracted SaaS platform services:',
           ],
           bullets: [
             {
@@ -183,7 +183,7 @@ export function getLegalDocuments(
           number: '07',
           title: 'Browser Storage & Session Persistence',
           paragraphs: [
-            'Apex Stock uses essential browser localStorage and sessionStorage solely to maintain authenticated workspace context, active tenant identifiers, local offline resiliency caches, and user display preferences. We do not deploy third-party cross-site advertising trackers.',
+            'ApexStox uses essential browser localStorage and sessionStorage solely to maintain authenticated workspace context, active tenant identifiers, local offline resiliency caches, and user display preferences. We do not deploy third-party cross-site advertising trackers.',
           ],
         },
         {
@@ -214,7 +214,7 @@ export function getLegalDocuments(
           number: '01',
           title: `${pricing.trialDays}-Day Unrestricted Free Trial`,
           paragraphs: [
-            `Apex Stock provides a complimentary ${pricing.trialDays}-day free trial for every newly registered company workspace (${OFFICIAL_SYSTEM_DOMAIN}). No credit card, bank transfer, or advance payment is required to start the trial.`,
+            `ApexStox provides a complimentary ${pricing.trialDays}-day free trial for every newly registered company workspace (${OFFICIAL_SYSTEM_DOMAIN}). No credit card, bank transfer, or advance payment is required to start the trial.`,
             `During the trial, all core enterprise modules—including unlimited users, unlimited field teams, 1 Central HQ Warehouse + up to ${pricing.includedSiteBranches} regional site branches, Client FOC 5-stage reconciliation, Telecom/Water/Electrical/Solar project tracking, Purchase Orders, and ISO PDF printing—are unlocked for full evaluation before any financial commitment.`,
           ],
         },
@@ -318,7 +318,7 @@ export function getLegalDocuments(
       title: 'Terms & Conditions',
       shortTitle: 'Terms & Conditions',
       subtitle:
-        'The governing service agreement for organizations and authorized users operating on the Apex Stock Enterprise SaaS platform.',
+        'The governing service agreement for organizations and authorized users operating on the ApexStox Enterprise SaaS platform.',
       effectiveDate,
       lastUpdated,
       version: '2026.1',
@@ -329,7 +329,7 @@ export function getLegalDocuments(
           number: '01',
           title: 'Acceptance of Terms & Contracting Parties',
           paragraphs: [
-            `These Terms & Conditions ("Terms") form a binding agreement between the registering business entity ("Customer" or "Tenant") and Apex Developer ("Service Provider", "we", or "us"), provider of the Apex Stock & Site Management System (${OFFICIAL_SYSTEM_URL}).`,
+            `These Terms & Conditions ("Terms") form a binding agreement between the registering business entity ("Customer" or "Tenant") and Apex Developer ("Service Provider", "we", or "us"), provider of the ApexStox Stock & Site Management System (${OFFICIAL_SYSTEM_URL}).`,
             'The individual registering a company workspace represents and warrants that they have full authority to bind that organization to these Terms.',
           ],
         },
@@ -374,7 +374,7 @@ export function getLegalDocuments(
           number: '04',
           title: 'Inventory, Client FOC Reconciliation & Operational Responsibility',
           paragraphs: [
-            'Apex Stock provides structured digital workflows for Central Warehouse stock, Purchase Orders, Supplier Returns, Team In-Hand custody, Telecom/Water/Electrical/Solar daily project progress, Client-Supplied Free Stock (FOC) 5-stage reconciliation, and ISO 9001:2015 printable templates.',
+            'ApexStox provides structured digital workflows for Central Warehouse stock, Purchase Orders, Supplier Returns, Team In-Hand custody, Telecom/Water/Electrical/Solar daily project progress, Client-Supplied Free Stock (FOC) 5-stage reconciliation, and ISO 9001:2015 printable templates.',
             'Customer retains exclusive responsibility for verifying physical stock counts, unit prices, tax rates, wastage percentages, Client FOC returnable balances, and regulatory compliance of documents issued using your uploaded company letterheads and digital signatures. The platform is an operational management tool and does not replace certified financial auditing or legal counsel.',
           ],
         },
@@ -383,7 +383,7 @@ export function getLegalDocuments(
           number: '05',
           title: 'Intellectual Property Rights',
           paragraphs: [
-            'All software architecture, source code, database schemas, UI designs, ISO layout studio tools, comparison engines, documentation, and the "Apex Stock" / "Apex Developer" / "apexstox.com" trademarks belong exclusively to Apex Developer.',
+            'All software architecture, source code, database schemas, UI designs, ISO layout studio tools, comparison engines, documentation, and the "ApexStox" / "Apex Developer" / "apexstox.com" trademarks belong exclusively to Apex Developer.',
             'Customer retains 100% ownership and copyright over all company logos, uploaded PDF/image stationery templates, digital signatures, item photographs, and business transaction records stored inside their workspace.',
           ],
         },

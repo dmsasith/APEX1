@@ -826,7 +826,7 @@ export const OfflineBackupViewerModal: React.FC<OfflineBackupViewerModalProps> =
         {/* Footer */}
         <div className="bg-slate-100 border-t border-slate-200 px-6 py-3 flex items-center justify-between text-xs text-slate-500 shrink-0">
           <span>
-            Apex Stock & Site Management System · Emergency Disaster Recovery & Data Portability Engine
+            ApexStox Stock & Site Management System · Emergency Disaster Recovery & Data Portability Engine
           </span>
 
           <button

@@ -2486,7 +2486,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [config, setConfig] = useState<SystemConfig>(() =>
     loadTenantData(currentTenantId, 'config', isDefaultTenant ? INITIAL_CONFIG : {
       companyName: currentTenant.companyName || 'New Company Workspace',
-      systemName: 'Apex Stock & Site Management System',
+      systemName: 'ApexStox Stock & Site Management System',
       defaultLowStockThreshold: 15,
       currencySymbol: currentTenant.currencySymbol || 'Rs.',
       address: 'Central Yard & Operations Hub',
@@ -2689,7 +2689,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const loadedConfig = loadTenantData<SystemConfig>(tenantId, 'config', isDefault ? INITIAL_CONFIG : {
       companyName: tObj.companyName,
-      systemName: 'Apex Stock & Site Management System',
+      systemName: 'ApexStox Stock & Site Management System',
       defaultLowStockThreshold: 15,
       currencySymbol: tObj.currencySymbol || 'Rs.',
       address: 'Central Logistics Yard & Operations Hub',
@@ -2700,12 +2700,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       logoColor: 'sapphire',
     });
 
+    if (
+      !loadedConfig.systemName ||
+      loadedConfig.systemName === 'Apex Stock & Site Management System' ||
+      loadedConfig.systemName.toLowerCase().includes('comtec')
+    ) {
+      loadedConfig.systemName = 'ApexStox Stock & Site Management System';
+    }
+
     if (isDefault || tenantId === 'tenant-apex-main') {
       if (!loadedConfig.companyName || loadedConfig.companyName.toLowerCase().includes('glow') || loadedConfig.companyName.toLowerCase().includes('comtec')) {
         loadedConfig.companyName = 'Apex Developer';
-      }
-      if (!loadedConfig.systemName || loadedConfig.systemName.toLowerCase().includes('comtec')) {
-        loadedConfig.systemName = 'Apex Stock & Site Management System';
       }
       if (!loadedConfig.email || loadedConfig.email === 'apexdevinfo@gmail.com' || loadedConfig.email.includes('comtec')) {
         loadedConfig.email = OFFICIAL_SUPPORT_EMAIL;
@@ -3765,7 +3770,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       const tenantConfig: SystemConfig = {
         companyName: cleanName,
-        systemName: 'Apex Stock & Site Management System',
+        systemName: 'ApexStox Stock & Site Management System',
         defaultLowStockThreshold: 15,
         currencySymbol: form.currencySymbol || 'Rs.',
         address: 'Central Logistics Yard & Operations Hub',

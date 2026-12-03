@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import {
   LayoutDashboard,
   Boxes,
@@ -33,38 +33,111 @@ import { StockProvider } from './context/StockContext';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/dashboard/DashboardView';
-import { MainStockView } from './components/mainStock/MainStockView';
-import { ClientFreeIssueView } from './components/mainStock/ClientFreeIssueView';
-import { MasterRegistrationsView } from './components/registrations/MasterRegistrationsView';
-import { StockRequestsView } from './components/requests/StockRequestsView';
-import { IssueToTeamsView } from './components/dispatch/IssueToTeamsView';
-import { IssueToSubSitesView } from './components/dispatch/IssueToSubSitesView';
-import { TeamReturnsView } from './components/returns/TeamReturnsView';
-import { BranchStockReturnView } from './components/returns/BranchStockReturnView';
-import { TeamInHandDashboard } from './components/teamStock/TeamInHandDashboard';
-import { SiteInventoriesView } from './components/siteStock/SiteInventoriesView';
-import { AuditTrailReportsView } from './components/audit/AuditTrailReportsView';
-import { RecycleBinView } from './components/recycleBin/RecycleBinView';
-import { ItemsManagementView } from './components/items/ItemsManagementView';
-import { ProjectsManagementView } from './components/projects/ProjectsManagementView';
-import { ProjectMaterialUsageView } from './components/projects/ProjectMaterialUsageView';
-import { LetterheadTemplatesView } from './components/templates/LetterheadTemplatesView';
-import { ProcurementView } from './components/procurement/ProcurementView';
-import { LoginScreen } from './components/auth/LoginScreen';
-import { LandingPage } from './components/landing/LandingPage';
-import { SaasMasterAdminView } from './components/saas/SaasMasterAdminView';
 import { TrialExpiredOverlay } from './components/saas/TrialExpiredOverlay';
 import { AdminPreviewBanner } from './components/common/AdminPreviewBanner';
 import { TenantPreviewBanner } from './components/common/TenantPreviewBanner';
-import { DeveloperPortalGateway } from './components/saas/DeveloperPortalGateway';
-import { BranchDirectoryView } from './components/directory/BranchDirectoryView';
 import { AiSupportChatWidget } from './components/support/AiSupportChatWidget';
 import { FloatingTableScrollbar } from './components/common/FloatingTableScrollbar';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { RibbonButton, RibbonTone } from './components/common/RibbonButton';
 import { useStock } from './context/StockContext';
 import { getThemeConfig } from './utils/themeUtils';
 import { isSuperAdmin, isCentralOrAllSiteAdmin } from './types';
 import { verifyPaymentsLkSubscription } from './utils/paymentsLkClient';
+
+const MainStockView = lazy(() =>
+  import('./components/mainStock/MainStockView').then((m) => ({ default: m.MainStockView }))
+);
+const ClientFreeIssueView = lazy(() =>
+  import('./components/mainStock/ClientFreeIssueView').then((m) => ({ default: m.ClientFreeIssueView }))
+);
+const MasterRegistrationsView = lazy(() =>
+  import('./components/registrations/MasterRegistrationsView').then((m) => ({ default: m.MasterRegistrationsView }))
+);
+const StockRequestsView = lazy(() =>
+  import('./components/requests/StockRequestsView').then((m) => ({ default: m.StockRequestsView }))
+);
+const IssueToTeamsView = lazy(() =>
+  import('./components/dispatch/IssueToTeamsView').then((m) => ({ default: m.IssueToTeamsView }))
+);
+const IssueToSubSitesView = lazy(() =>
+  import('./components/dispatch/IssueToSubSitesView').then((m) => ({ default: m.IssueToSubSitesView }))
+);
+const TeamReturnsView = lazy(() =>
+  import('./components/returns/TeamReturnsView').then((m) => ({ default: m.TeamReturnsView }))
+);
+const BranchStockReturnView = lazy(() =>
+  import('./components/returns/BranchStockReturnView').then((m) => ({ default: m.BranchStockReturnView }))
+);
+const TeamInHandDashboard = lazy(() =>
+  import('./components/teamStock/TeamInHandDashboard').then((m) => ({ default: m.TeamInHandDashboard }))
+);
+const SiteInventoriesView = lazy(() =>
+  import('./components/siteStock/SiteInventoriesView').then((m) => ({ default: m.SiteInventoriesView }))
+);
+const AuditTrailReportsView = lazy(() =>
+  import('./components/audit/AuditTrailReportsView').then((m) => ({ default: m.AuditTrailReportsView }))
+);
+const RecycleBinView = lazy(() =>
+  import('./components/recycleBin/RecycleBinView').then((m) => ({ default: m.RecycleBinView }))
+);
+const ItemsManagementView = lazy(() =>
+  import('./components/items/ItemsManagementView').then((m) => ({ default: m.ItemsManagementView }))
+);
+const ProjectsManagementView = lazy(() =>
+  import('./components/projects/ProjectsManagementView').then((m) => ({ default: m.ProjectsManagementView }))
+);
+const ProjectMaterialUsageView = lazy(() =>
+  import('./components/projects/ProjectMaterialUsageView').then((m) => ({ default: m.ProjectMaterialUsageView }))
+);
+const LetterheadTemplatesView = lazy(() =>
+  import('./components/templates/LetterheadTemplatesView').then((m) => ({ default: m.LetterheadTemplatesView }))
+);
+const ProcurementView = lazy(() =>
+  import('./components/procurement/ProcurementView').then((m) => ({ default: m.ProcurementView }))
+);
+const LoginScreen = lazy(() =>
+  import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen }))
+);
+const LandingPage = lazy(() =>
+  import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const SaasMasterAdminView = lazy(() =>
+  import('./components/saas/SaasMasterAdminView').then((m) => ({ default: m.SaasMasterAdminView }))
+);
+const DeveloperPortalGateway = lazy(() =>
+  import('./components/saas/DeveloperPortalGateway').then((m) => ({ default: m.DeveloperPortalGateway }))
+);
+const BranchDirectoryView = lazy(() =>
+  import('./components/directory/BranchDirectoryView').then((m) => ({ default: m.BranchDirectoryView }))
+);
+
+function WorkspaceLoadingFallback({ fullScreen = false }: { fullScreen?: boolean }) {
+  return (
+    <div
+      className={
+        fullScreen
+          ? 'min-h-screen flex items-center justify-center bg-[#060f26] text-white'
+          : 'min-h-[340px] flex items-center justify-center rounded-2xl bg-white/75 backdrop-blur-md border border-slate-200/80 shadow-xs'
+      }
+    >
+      <div className="flex flex-col items-center gap-3 px-6 py-8">
+        <div
+          className={`w-8 h-8 rounded-full border-2 border-t-transparent animate-spin ${
+            fullScreen ? 'border-amber-300' : 'border-blue-600'
+          }`}
+        />
+        <span
+          className={`text-xs font-bold tracking-wide ${
+            fullScreen ? 'text-slate-200' : 'text-slate-600'
+          }`}
+        >
+          Loading ApexStox module...
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void } = {}) {
   const [currentTab, setCurrentTab] = useState('dashboard');
@@ -368,6 +441,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
 
       {/* Top Layout Header with Dynamic Company & System Name */}
       <Header
+        onNavigate={handleSelectTab}
         onOpenPendingRequests={handleOpenPendingRequests}
         onOpenRecycleBin={handleOpenRecycleBin}
         onReturnToGateway={onReturnToGateway}
@@ -402,7 +476,9 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
 
         {/* Viewport Content */}
         <main className="flex-1 pb-28 lg:pb-10 min-w-0">
-          {renderActiveView()}
+          <Suspense fallback={<WorkspaceLoadingFallback />}>
+            {renderActiveView()}
+          </Suspense>
         </main>
       </div>
 
@@ -573,25 +649,35 @@ function AppRoot() {
 
   if (!isAuthenticated) {
     if (unauthView === 'landing') {
-      return <LandingPage onOpenLogin={() => setUnauthView('login')} />;
+      return (
+        <Suspense fallback={<WorkspaceLoadingFallback fullScreen />}>
+          <LandingPage onOpenLogin={() => setUnauthView('login')} />
+        </Suspense>
+      );
     }
-    return <LoginScreen onBackToLanding={() => setUnauthView('landing')} />;
+    return (
+      <Suspense fallback={<WorkspaceLoadingFallback fullScreen />}>
+        <LoginScreen onBackToLanding={() => setUnauthView('landing')} />
+      </Suspense>
+    );
   }
 
   // Developer Portal Gateway: Strictly for choosing between SaaS Owner and Apex Developer Stock
   if (isMasterDeveloper && developerPortalChoice === 'pending') {
     return (
-      <DeveloperPortalGateway
-        onSelectSaasOwner={() => {
-          exitTenantPreview();
-          exitViewAsMode();
-          setDeveloperPortalChoice('saas');
-        }}
-        onSelectStockManager={() => {
-          switchToMasterStock();
-          setDeveloperPortalChoice('stock');
-        }}
-      />
+      <Suspense fallback={<WorkspaceLoadingFallback fullScreen />}>
+        <DeveloperPortalGateway
+          onSelectSaasOwner={() => {
+            exitTenantPreview();
+            exitViewAsMode();
+            setDeveloperPortalChoice('saas');
+          }}
+          onSelectStockManager={() => {
+            switchToMasterStock();
+            setDeveloperPortalChoice('stock');
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -611,7 +697,9 @@ function AppRoot() {
           </button>
         </div>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <SaasMasterAdminView />
+          <Suspense fallback={<WorkspaceLoadingFallback />}>
+            <SaasMasterAdminView />
+          </Suspense>
         </main>
       </div>
     );
@@ -627,6 +715,7 @@ function AppRoot() {
 export default function App() {
   return (
     <StockProvider>
+      <OfflineIndicator />
       <AppRoot />
     </StockProvider>
   );

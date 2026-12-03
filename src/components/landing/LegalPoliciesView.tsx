@@ -144,7 +144,7 @@ export const LegalPoliciesView: React.FC<LegalPoliciesViewProps> = ({
               Legal &amp; Billing Inquiries
             </div>
             <p className="leading-relaxed text-slate-300">
-              Official operator for Apex Stock Enterprise SaaS workspaces, multi-tenant cloud storage, and billing settlements:
+              Official operator for ApexStox Enterprise SaaS workspaces, multi-tenant cloud storage, and billing settlements:
             </p>
             <div className="pt-2 border-t border-white/15 space-y-2">
               <div className="flex items-center gap-2 text-slate-100 font-semibold">
@@ -176,7 +176,7 @@ export const LegalPoliciesView: React.FC<LegalPoliciesViewProps> = ({
           {/* Document Header */}
           <header className="pb-6 mb-8 border-b border-slate-200">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-medium mb-3">
-              <span>Apex Stock Enterprise SaaS</span>
+              <span>ApexStox Enterprise SaaS</span>
               <span aria-hidden="true">·</span>
               <span>Effective {currentDoc.effectiveDate}</span>
               <span aria-hidden="true">·</span>
