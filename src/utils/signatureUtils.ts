@@ -32,3 +32,43 @@ export function matchDigitalSignature(
   }
   return signatures[1] || signatures[0];
 }
+
+export interface ResolvedSignerInfo {
+  signature?: DigitalSignature;
+  displayName: string;
+  designation?: string;
+}
+
+const stripAdminSuffix = (value?: string): string =>
+  (value || '').replace(/\s*\(?\s*as\s+super\s+admin\s*\)?/gi, '').trim();
+
+export function resolveSignerInfo(
+  signatures: DigitalSignature[] | undefined,
+  preferredName: string | undefined,
+  rolePreference: 'prepared' | 'approved' | 'reviewed',
+  offDigitalSignature: boolean,
+  fallbackName?: string,
+  explicitId?: string
+): ResolvedSignerInfo {
+  const matched = matchDigitalSignature(signatures, preferredName, rolePreference, explicitId);
+  const cleanPreferred = stripAdminSuffix(preferredName);
+  const cleanFallback = stripAdminSuffix(fallbackName);
+
+  // When a digital signature image is rendered, always show the exact owner's name
+  // from that signature so the handwritten signature and printed name match.
+  // When in hand-sign mode (offDigitalSignature) or no signature exists, use the
+  // configured officer/user name, falling back to the matched registry name or fallback.
+  const displayName =
+    (!offDigitalSignature && matched?.name?.trim()) ||
+    cleanPreferred ||
+    matched?.name?.trim() ||
+    cleanFallback ||
+    '';
+
+  return {
+    signature: !offDigitalSignature ? matched : undefined,
+    displayName,
+    designation: matched?.role?.trim() || undefined,
+  };
+}
+

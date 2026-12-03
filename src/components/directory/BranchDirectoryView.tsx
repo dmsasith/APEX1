@@ -32,7 +32,7 @@ import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow'
 import { useStock } from '../../context/StockContext';
 import { formatNumber, exportToCsv, formatDateTime } from '../../utils/exportUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
-import { matchDigitalSignature } from '../../utils/signatureUtils';
+import { resolveSignerInfo } from '../../utils/signatureUtils';
 import { SplitActionButton } from '../common/SplitActionButton';
 import {
   Site,
@@ -1507,76 +1507,98 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
       })()}
 
       {/* Official Sign-Off Section (Printed on Report Bottom) */}
-      <div className="hidden print:block mt-12 pt-8 border-t-2 border-slate-300 break-inside-avoid">
-        <div className="grid grid-cols-3 gap-8 text-center text-xs">
-          <div>
-            {!offDigitalSignature &&
-            matchDigitalSignature(digitalSignatures, activeTemplate?.preparedBy || currentUser?.fullName, 'prepared') ? (
-              <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
-                <img
-                  src={
-                    matchDigitalSignature(digitalSignatures, activeTemplate?.preparedBy || currentUser?.fullName, 'prepared')!
-                      .signatureDataUrl
-                  }
-                  alt="Prepared Signature"
-                  className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                />
+      {(() => {
+        const prepSigner = resolveSignerInfo(
+          digitalSignatures,
+          activeTemplate?.preparedBy || currentUser?.fullName,
+          'prepared',
+          offDigitalSignature,
+          currentUser?.fullName
+        );
+        const revSigner = resolveSignerInfo(
+          digitalSignatures,
+          activeTemplate?.reviewedBy || selectedSite?.supervisorName || currentUser?.fullName,
+          'reviewed',
+          offDigitalSignature,
+          selectedSite?.supervisorName || currentUser?.fullName
+        );
+        const apprSigner = resolveSignerInfo(
+          digitalSignatures,
+          activeTemplate?.approvedBy || currentUser?.fullName,
+          'approved',
+          offDigitalSignature,
+          currentUser?.fullName
+        );
+        return (
+          <div className="hidden print:block mt-12 pt-8 border-t-2 border-slate-300 break-inside-avoid">
+            <div className="grid grid-cols-3 gap-8 text-center text-xs">
+              <div>
+                {prepSigner.signature ? (
+                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                    <img
+                      src={prepSigner.signature.signatureDataUrl}
+                      alt="Prepared Signature"
+                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                    Hand Signature
+                  </div>
+                )}
+                {prepSigner.displayName && (
+                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{prepSigner.displayName}</div>
+                )}
+                <div className="font-bold text-slate-800 mt-0.5">Prepared By</div>
+                <div className="text-[11px] text-slate-500">Branch Operations Officer</div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
               </div>
-            ) : (
-              <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[10px] text-slate-400 italic">
-                Hand Signature
+              <div>
+                {revSigner.signature ? (
+                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                    <img
+                      src={revSigner.signature.signatureDataUrl}
+                      alt="Verified Signature"
+                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                    Hand Signature
+                  </div>
+                )}
+                {revSigner.displayName && (
+                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{revSigner.displayName}</div>
+                )}
+                <div className="font-bold text-slate-800 mt-0.5">Branch Manager / Supervisor</div>
+                <div className="text-[11px] text-slate-500">Site Branch Verification</div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
               </div>
-            )}
-            <div className="font-bold text-slate-900 mt-2">Prepared By</div>
-            <div className="text-[11px] text-slate-500">Branch Operations Officer</div>
-            <div className="text-[10px] text-slate-400 font-mono mt-0.5">Date: ________________</div>
+              <div>
+                {apprSigner.signature ? (
+                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                    <img
+                      src={apprSigner.signature.signatureDataUrl}
+                      alt="Approved Signature"
+                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                    Hand Signature &amp; Stamp
+                  </div>
+                )}
+                {apprSigner.displayName && (
+                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{apprSigner.displayName}</div>
+                )}
+                <div className="font-bold text-slate-800 mt-0.5">Central Operations Super Admin</div>
+                <div className="text-[11px] text-slate-500">Headquarters Audit Approval</div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
+              </div>
+            </div>
           </div>
-          <div>
-            {!offDigitalSignature &&
-            matchDigitalSignature(digitalSignatures, activeTemplate?.reviewedBy || currentUser?.fullName, 'reviewed') ? (
-              <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
-                <img
-                  src={
-                    matchDigitalSignature(digitalSignatures, activeTemplate?.reviewedBy || currentUser?.fullName, 'reviewed')!
-                      .signatureDataUrl
-                  }
-                  alt="Verified Signature"
-                  className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                />
-              </div>
-            ) : (
-              <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[10px] text-slate-400 italic">
-                Hand Signature
-              </div>
-            )}
-            <div className="font-bold text-slate-900 mt-2">Branch Manager / Supervisor</div>
-            <div className="text-[11px] text-slate-500">Site Branch Verification</div>
-            <div className="text-[10px] text-slate-400 font-mono mt-0.5">Date: ________________</div>
-          </div>
-          <div>
-            {!offDigitalSignature &&
-            matchDigitalSignature(digitalSignatures, activeTemplate?.approvedBy || currentUser?.fullName, 'approved') ? (
-              <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
-                <img
-                  src={
-                    matchDigitalSignature(digitalSignatures, activeTemplate?.approvedBy || currentUser?.fullName, 'approved')!
-                      .signatureDataUrl
-                  }
-                  alt="Approved Signature"
-                  className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                />
-              </div>
-            ) : (
-              <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[10px] text-slate-400 italic">
-                Hand Signature &amp; Stamp
-              </div>
-            )}
-            <div className="font-bold text-slate-900 mt-2">Central Operations Super Admin</div>
-            <div className="text-[11px] text-slate-500">Headquarters Audit Approval</div>
-            <div className="text-[10px] text-slate-400 font-mono mt-0.5">Date: ________________</div>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Toast Notification */}
       {toastMsg && (

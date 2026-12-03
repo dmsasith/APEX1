@@ -56,7 +56,7 @@ import {
   resolveTimestampForDateInput,
 } from '../../utils/countryTimezoneUtils';
 import { exportElementToPdf, printHtmlElement } from '../../utils/printUtils';
-import { matchDigitalSignature } from '../../utils/signatureUtils';
+import { resolveSignerInfo } from '../../utils/signatureUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
@@ -3242,73 +3242,72 @@ Email: ${tenantEmail}`;
             </div>
 
             {/* Signatures */}
-            <div className="grid grid-cols-3 gap-6 pt-6 border-t border-slate-300 text-center text-[13px]">
-              <div>
-                {!offDigitalSignature &&
-                matchDigitalSignature(digitalSignatures, printingOrder.preparedBy || activeTemplate?.preparedBy, 'prepared') ? (
-                  <div className="h-14 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1">
-                    <img
-                      src={
-                        matchDigitalSignature(
-                          digitalSignatures,
-                          printingOrder.preparedBy || activeTemplate?.preparedBy,
-                          'prepared'
-                        )!.signatureDataUrl
-                      }
-                      alt="Prepared Signature"
-                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                    />
+            {(() => {
+              const prepSigner = resolveSignerInfo(
+                digitalSignatures,
+                printingOrder.preparedBy || activeTemplate?.preparedBy,
+                'prepared',
+                offDigitalSignature,
+                'Storekeeper'
+              );
+              const apprSigner = resolveSignerInfo(
+                digitalSignatures,
+                printingOrder.approvedBy || activeTemplate?.approvedBy,
+                'approved',
+                offDigitalSignature,
+                'Authorized Manager'
+              );
+              return (
+                <div className="grid grid-cols-3 gap-6 pt-6 border-t border-slate-300 text-center text-[13px]">
+                  <div>
+                    {prepSigner.signature ? (
+                      <div className="h-14 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1">
+                        <img
+                          src={prepSigner.signature.signatureDataUrl}
+                          alt="Prepared Signature"
+                          className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
+                        Hand Signature &amp; Date
+                      </div>
+                    )}
+                    <div className="font-bold text-slate-900">{prepSigner.displayName || printingOrder.preparedBy}</div>
+                    <div className="font-bold text-slate-800 text-xs">{poFormat.signPreparedLabel || 'Prepared By'}</div>
+                    <div className="text-xs text-slate-600">Central Warehouse Store</div>
                   </div>
-                ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
-                    Hand Signature &amp; Date
-                  </div>
-                )}
-                <div className="font-bold text-slate-900">{printingOrder.preparedBy}</div>
-                <div className="font-bold text-slate-800 text-xs">{poFormat.signPreparedLabel || 'Prepared By'}</div>
-                <div className="text-xs text-slate-600">Central Warehouse Store</div>
-              </div>
 
-              <div>
-                {!offDigitalSignature &&
-                matchDigitalSignature(
-                  digitalSignatures,
-                  printingOrder.approvedBy || activeTemplate?.approvedBy,
-                  'approved'
-                ) ? (
-                  <div className="h-14 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1">
-                    <img
-                      src={
-                        matchDigitalSignature(
-                          digitalSignatures,
-                          printingOrder.approvedBy || activeTemplate?.approvedBy,
-                          'approved'
-                        )!.signatureDataUrl
-                      }
-                      alt="Approved Signature"
-                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                    />
+                  <div>
+                    {apprSigner.signature ? (
+                      <div className="h-14 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1">
+                        <img
+                          src={apprSigner.signature.signatureDataUrl}
+                          alt="Approved Signature"
+                          className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
+                        Hand Signature &amp; Stamp
+                      </div>
+                    )}
+                    <div className="font-bold text-slate-900">{apprSigner.displayName || 'Authorized Manager'}</div>
+                    <div className="font-bold text-slate-800 text-xs">{poFormat.signApprovedLabel || 'Approved By'}</div>
+                    <div className="text-xs text-slate-600">Procurement / Project Director</div>
                   </div>
-                ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
-                    Hand Signature &amp; Stamp
-                  </div>
-                )}
-                <div className="font-bold text-slate-900">
-                  {printingOrder.approvedBy || activeTemplate?.approvedBy || 'Authorized Manager'}
-                </div>
-                <div className="font-bold text-slate-800 text-xs">{poFormat.signApprovedLabel || 'Approved By'}</div>
-                <div className="text-xs text-slate-600">Procurement / Project Director</div>
-              </div>
 
-              <div>
-                <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
-                  Sign &amp; Date
+                  <div>
+                    <div className="h-16 border-b border-dashed border-slate-400 mb-2 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
+                      Sign &amp; Date
+                    </div>
+                    <div className="text-xs font-medium text-slate-700 mb-0.5">Name: _______________________</div>
+                    <div className="font-bold text-slate-800 text-xs">{poFormat.signThirdLabel || 'Supplier Acknowledgment'}</div>
+                    <div className="text-xs text-slate-600">Stamp &amp; Delivery Acceptance</div>
+                  </div>
                 </div>
-                <div className="font-bold text-slate-800 text-xs">{poFormat.signThirdLabel || 'Supplier Acknowledgment'}</div>
-                <div className="text-xs text-slate-600">Stamp &amp; Delivery Acceptance</div>
-              </div>
-            </div>
+              );
+            })()}
 
             <div className="mt-6 pt-2.5 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-600 font-mono">
               <span>Form Ref: {poFormat.formRefCode || 'PROC-PO-STD-001'}</span>

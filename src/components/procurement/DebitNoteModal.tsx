@@ -21,7 +21,7 @@ import { SupplierReturn } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDate, formatDateTime } from '../../utils/exportUtils';
 import { exportElementToPdf, printHtmlElement } from '../../utils/printUtils';
-import { matchDigitalSignature } from '../../utils/signatureUtils';
+import { resolveSignerInfo } from '../../utils/signatureUtils';
 
 interface DebitNoteModalProps {
   supplierReturn: SupplierReturn | null;
@@ -469,73 +469,72 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
             )}
 
             {/* Official Signature Blocks */}
-            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-300 mt-8 text-center text-[13px]">
-              <div>
-                {!offDigitalSignature &&
-                matchDigitalSignature(digitalSignatures, supplierReturn.preparedBy || activeTemplate?.preparedBy, 'prepared') ? (
-                  <div className="h-14 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1">
-                    <img
-                      src={
-                        matchDigitalSignature(
-                          digitalSignatures,
-                          supplierReturn.preparedBy || activeTemplate?.preparedBy,
-                          'prepared'
-                        )!.signatureDataUrl
-                      }
-                      alt="Prepared Signature"
-                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                    />
+            {(() => {
+              const prepSigner = resolveSignerInfo(
+                digitalSignatures,
+                supplierReturn.preparedBy || activeTemplate?.preparedBy,
+                'prepared',
+                offDigitalSignature,
+                'Storekeeper'
+              );
+              const apprSigner = resolveSignerInfo(
+                digitalSignatures,
+                supplierReturn.approvedBy || activeTemplate?.approvedBy,
+                'approved',
+                offDigitalSignature,
+                'Operations Head'
+              );
+              return (
+                <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-300 mt-8 text-center text-[13px]">
+                  <div>
+                    {prepSigner.signature ? (
+                      <div className="h-14 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1">
+                        <img
+                          src={prepSigner.signature.signatureDataUrl}
+                          alt="Prepared Signature"
+                          className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
+                        Hand Signature &amp; Date
+                      </div>
+                    )}
+                    <div className="font-bold text-slate-900">{prepSigner.displayName || 'Storekeeper'}</div>
+                    <div className="font-semibold text-slate-700 text-xs">{rtvFormat.signPreparedLabel || 'Prepared By'}</div>
+                    <div className="text-xs text-slate-600">Storekeeper / Yard In-Charge</div>
                   </div>
-                ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
-                    Hand Signature &amp; Date
-                  </div>
-                )}
-                <div className="font-bold text-slate-900">{supplierReturn.preparedBy || 'Storekeeper'}</div>
-                <div className="font-semibold text-slate-700 text-xs">{rtvFormat.signPreparedLabel || 'Prepared By'}</div>
-                <div className="text-xs text-slate-600">Storekeeper / Yard In-Charge</div>
-              </div>
 
-              <div>
-                {!offDigitalSignature &&
-                matchDigitalSignature(
-                  digitalSignatures,
-                  supplierReturn.approvedBy || activeTemplate?.approvedBy,
-                  'approved'
-                ) ? (
-                  <div className="h-14 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1">
-                    <img
-                      src={
-                        matchDigitalSignature(
-                          digitalSignatures,
-                          supplierReturn.approvedBy || activeTemplate?.approvedBy,
-                          'approved'
-                        )!.signatureDataUrl
-                      }
-                      alt="Approved Signature"
-                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                    />
+                  <div>
+                    {apprSigner.signature ? (
+                      <div className="h-14 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1">
+                        <img
+                          src={apprSigner.signature.signatureDataUrl}
+                          alt="Approved Signature"
+                          className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
+                        Hand Signature &amp; Stamp
+                      </div>
+                    )}
+                    <div className="font-bold text-slate-900">{apprSigner.displayName || 'Operations Head'}</div>
+                    <div className="font-semibold text-slate-700 text-xs">{rtvFormat.signApprovedLabel || 'Authorized By'}</div>
+                    <div className="text-xs text-slate-600">Procurement / Logistics Manager</div>
                   </div>
-                ) : (
-                  <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
-                    Hand Signature &amp; Stamp
-                  </div>
-                )}
-                <div className="font-bold text-slate-900">
-                  {supplierReturn.approvedBy || activeTemplate?.approvedBy || 'Operations Head'}
-                </div>
-                <div className="font-semibold text-slate-700 text-xs">{rtvFormat.signApprovedLabel || 'Authorized By'}</div>
-                <div className="text-xs text-slate-600">Procurement / Logistics Manager</div>
-              </div>
 
-              <div>
-                <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
-                  Signature &amp; Company Rubber Stamp
+                  <div>
+                    <div className="h-16 border-b border-dashed border-slate-400 mb-1 flex items-end justify-center pb-1 text-slate-500 text-xs italic">
+                      Signature &amp; Company Rubber Stamp
+                    </div>
+                    <div className="text-xs font-medium text-slate-700 mb-0.5">Name: _______________________</div>
+                    <div className="font-bold text-slate-800">{rtvFormat.signThirdLabel || 'Supplier Acknowledgment'}</div>
+                    <div className="text-xs text-slate-600">Receiver Name, Date &amp; Seal</div>
+                  </div>
                 </div>
-                <div className="font-bold text-slate-800">{rtvFormat.signThirdLabel || 'Supplier Acknowledgment'}</div>
-                <div className="text-xs text-slate-600">Receiver Name, Date &amp; Seal</div>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Footer Disclaimer */}
             <div className="mt-8 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-600 gap-2">
