@@ -441,7 +441,6 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
 
       {/* Top Layout Header with Dynamic Company & System Name */}
       <Header
-        onNavigate={handleSelectTab}
         onOpenPendingRequests={handleOpenPendingRequests}
         onOpenRecycleBin={handleOpenRecycleBin}
         onReturnToGateway={onReturnToGateway}

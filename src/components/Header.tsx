@@ -4,6 +4,7 @@ import {
   Edit3,
   Check,
   X,
+  Bell,
   RotateCcw,
   Sliders,
   ShieldCheck,
@@ -37,7 +38,6 @@ import { EmailVerificationModal } from './auth/EmailVerificationModal';
 import { SystemConfigModal } from './common/SystemConfigModal';
 import { BarcodeScannerModal } from './common/BarcodeScannerModal';
 import { TutorialVideosModal } from './common/TutorialVideosModal';
-import { HeaderAlertCenter } from './common/HeaderAlertCenter';
 import { PWAInstallButton } from './common/PWAInstallButton';
 import { getThemeConfig, APP_THEMES } from '../utils/themeUtils';
 
@@ -57,7 +57,6 @@ import {
 } from '../types';
 
 interface HeaderProps {
-  onNavigate?: (tabId: string) => void;
   onOpenPendingRequests?: () => void;
   onOpenRecycleBin?: () => void;
   onReturnToGateway?: () => void;
@@ -86,7 +85,7 @@ const MONOGRAM_COLORS = [
   { id: 'slate', bgClass: 'bg-slate-700', borderClass: 'border-slate-500', label: 'Titanium' },
 ];
 
-export const Header: React.FC<HeaderProps> = React.memo(({ onNavigate, onOpenPendingRequests, onOpenRecycleBin, onReturnToGateway }) => {
+export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests, onOpenRecycleBin, onReturnToGateway }) => {
   const {
     config,
     updateConfig,
@@ -495,20 +494,19 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onNavigate, onOpenPen
               )
             )}
 
-            <HeaderAlertCenter
-              onNavigate={
-                onNavigate ||
-                (onOpenPendingRequests
-                  ? (tabId) => {
-                      if (tabId === 'requests') {
-                        onOpenPendingRequests();
-                      } else {
-                        window.dispatchEvent(new CustomEvent('app-navigate', { detail: tabId }));
-                      }
-                    }
-                  : undefined)
-              }
-            />
+            {pendingRequestsCount > 0 && (
+              <RibbonButton
+                surface="header"
+                size="sm"
+                tone="orange"
+                icon={Bell}
+                badge={pendingRequestsCount}
+                onClick={onOpenPendingRequests}
+                title="Open Pending Stock Requisitions"
+              >
+                Pending
+              </RibbonButton>
+            )}
 
             <PWAInstallButton variant="header-ribbon" />
 
