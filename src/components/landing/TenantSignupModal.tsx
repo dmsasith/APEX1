@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Building2,
   Mail,
@@ -12,10 +12,12 @@ import {
   X,
   ArrowRight,
   AlertCircle,
+  Crown,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
   TenantRegistrationForm,
+  SubscriptionPaymentCurrency,
   computePlatformPricingMetrics,
   isGenericSuperAdminName,
   stripSuperAdminSuffix,
@@ -31,16 +33,31 @@ import { ALL_WORLD_COUNTRIES } from '../../utils/worldCountriesData';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { SearchableCountrySelect } from '../common/SearchableCountrySelect';
 
+export type LandingSelectedPlan = 'trial' | 'monthly' | 'annual';
+
 interface TenantSignupModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccessLogin?: () => void;
+  selectedPlan?: LandingSelectedPlan;
+  previewCurrency?: SubscriptionPaymentCurrency;
 }
+
+const PREVIEW_CURRENCY_TO_SYMBOL: Record<SubscriptionPaymentCurrency, string> = {
+  USD: '$',
+  LKR: 'Rs.',
+  EUR: '€',
+  GBP: '£',
+  AUD: 'A$',
+  SGD: 'S$',
+};
 
 export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
   isOpen,
   onClose,
   onSuccessLogin,
+  selectedPlan = 'trial',
+  previewCurrency,
 }) => {
   const { registerTenant, platformPricing } = useStock();
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
@@ -65,6 +82,20 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [legalDocTab, setLegalDocTab] = useState<LegalDocId>('terms');
+
+  useEffect(() => {
+    if (isOpen) {
+      setErrorMsg(null);
+      setSuccessMsg(null);
+      setIsSubmitting(false);
+      if (previewCurrency && PREVIEW_CURRENCY_TO_SYMBOL[previewCurrency]) {
+        const mappedSymbol = PREVIEW_CURRENCY_TO_SYMBOL[previewCurrency];
+        setFormData((prev) =>
+          prev.companyName.trim() ? prev : { ...prev, currencySymbol: mappedSymbol }
+        );
+      }
+    }
+  }, [isOpen, previewCurrency]);
 
   if (!isOpen) return null;
 
@@ -158,8 +189,10 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
         {/* Top Header */}
         <div className="relative px-6 pt-6 pb-5 border-b border-slate-800/80 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900">
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            aria-label="Close registration modal"
+            className="absolute top-5 right-5 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -169,9 +202,22 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
               <ShieldCheck className="w-3 h-3" />
               <span>{pricingMetrics.trialDays}-Day Free Trial · $0 Today</span>
             </span>
-            <span className="text-xs text-slate-400">
-              Then ${pricingMetrics.monthlyPriceFormatted}/mo or ${pricingMetrics.annualPriceClean}/yr (Save {pricingMetrics.annualSavingsPercent}%)
-            </span>
+            {selectedPlan === 'annual' ? (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/35 flex items-center gap-1">
+                <Crown className="w-3 h-3" />
+                <span>
+                  Selected: Pro Annual (${pricingMetrics.annualPriceClean}/yr · Save {pricingMetrics.annualSavingsPercent}%)
+                </span>
+              </span>
+            ) : selectedPlan === 'monthly' ? (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-300 border border-sky-400/35">
+                Selected: Pro Monthly (${pricingMetrics.monthlyPriceFormatted}/mo after trial)
+              </span>
+            ) : (
+              <span className="text-xs text-slate-400">
+                Then ${pricingMetrics.monthlyPriceFormatted}/mo or ${pricingMetrics.annualPriceClean}/yr (Save {pricingMetrics.annualSavingsPercent}%)
+              </span>
+            )}
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">

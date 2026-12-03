@@ -12,22 +12,21 @@ import {
   Gift,
   FolderKanban,
   ShieldCheck,
-  FileSpreadsheet,
   CheckCircle2,
   ArrowRight,
   Search,
-  ShoppingCart,
   RotateCcw,
   FileText,
   HardHat,
   Layers,
   UserCheck,
   Lock,
-  Upload,
   Award,
   Globe,
 } from 'lucide-react';
 import { printHtmlElement } from '../../utils/printUtils';
+import { useStock } from '../../context/StockContext';
+import { computePlatformPricingMetrics } from '../../types';
 
 interface SystemUserGuideViewProps {
   onBackToOverview: () => void;
@@ -38,12 +37,14 @@ interface SystemUserGuideViewProps {
 }
 
 type GuideLanguage = 'en' | 'si';
+type GuideCategory = 'setup' | 'inbound' | 'operations' | 'reports';
 
 interface GuideChapter {
   id: string;
   number: string;
-  category: 'setup' | 'warehouse' | 'operations' | 'projects' | 'formats' | 'admin';
-  categoryLabel: string;
+  category: GuideCategory;
+  roleBadge: string;
+  screenPath: string;
   title: string;
   summary: string;
   icon: React.ElementType;
@@ -51,723 +52,601 @@ interface GuideChapter {
     stepTitle: string;
     detail: string;
   }>;
-  keyOutputs: string[];
+  keyRules: string[];
 }
 
 interface FormatSlotGuide {
   code: string;
   title: string;
-  structure: string;
   affectsTo: string[];
 }
 
-interface FeatureSummaryGroup {
-  group: string;
-  items: string[];
+interface RolePermissionGuide {
+  role: string;
+  scope: string;
+  canDo: string[];
+  cannotDo: string[];
 }
 
-// ==================== ENGLISH GUIDE CONTENT (12 CHRONOLOGICAL CHAPTERS) ====================
+// ==================== ENGLISH OPERATIONAL USER GUIDE (10 CLEAR CHAPTERS) ====================
 const GUIDE_CHAPTERS_EN: GuideChapter[] = [
   {
     id: 'ch-01',
     number: 'Chapter 01',
     category: 'setup',
-    categoryLabel: 'Step 01 · Workspace Registration',
-    title: 'Create Your Company Workspace (Auto View-Only Slug & All-Countries Setup)',
+    roleBadge: 'Main Admin Only',
+    screenPath: 'Master Registrations · Item Catalog',
+    title: 'Register Master Items, Suppliers & Clients',
     summary:
-      'Launch an isolated cloud workspace for your company in under 60 seconds with automatic non-editable workspace identification, global country support, and verified Super Admin identity.',
-    icon: Globe,
+      'Start here before moving any stock. Head Office registers all materials, tools, machinery, suppliers, and clients so every branch uses uniform codes.',
+    icon: Boxes,
     steps: [
       {
-        stepTitle: '1. Auto-Generated View-Only Workspace Slug & Searchable All-Countries Picker',
+        stepTitle: '1. Add Materials, Tools & Machinery',
         detail:
-          'Click "Start 7-Day Free Trial" and enter your Company Name — the Workspace Slug / Identifier (app/...) is generated automatically as strictly View-Only so workspace IDs never break or conflict. Search and select your Operating Country from all ~197 countries of the world (by name, ISO code, or +dialCode), automatically matching default currency and phone number rules.',
+          'Open "Master Registrations -> Add Items" (or bulk upload via Excel/CSV in "Item Catalog"). Pick the item type (Consumable Material or Returnable Machinery/Tool), select a contracting category or add a custom category, set the unit (pcs, m, kg, sets), and optionally attach an item photo and barcode.',
       },
       {
-        stepTitle: '2. Mandatory Super Admin Real Name, Included Capacity & First-Name Login Check',
+        stepTitle: '2. Add Suppliers & Clients',
         detail:
-          'Enter the Super Admin\'s real Personal Full Name (generic names like "Admin" are rejected), Email, and Password. Every plan includes Unlimited Users, Unlimited Field Teams, 1 Central HQ Warehouse, and 20 Site Branches (+$10/mo per extra site). At login, Super Admin credentials verify the person\'s First Name and stamp Audit Trail & Vouchers as "[Name] (as Super Admin)".',
+          'Register approved Suppliers with contact details and Payment Terms (e.g., Net 30, Cash on Delivery) for Purchase Orders. Add your Clients under "New Client Register" so projects and Client-Supplied Free Stock (FOC) link cleanly to the right client.',
       },
     ],
-    keyOutputs: [
-      'Auto-Generated View-Only Workspace Slug (app/...)',
-      'Searchable All-Countries Picker (~197 Countries) + Currency Sync',
-      '1 Central HQ + 20 Branches + Unlimited Users & Field Teams',
+    keyRules: [
+      'Only Head Office (Main Admin) can add, edit, or delete Master Items, Suppliers, and Clients.',
+      'Item codes generate automatically in sequence (e.g., ITM-0001) to prevent duplicate SKUs.',
     ],
   },
   {
     id: 'ch-02',
     number: 'Chapter 02',
     category: 'setup',
-    categoryLabel: 'Step 02 · Head Office Master Registry',
-    title: 'Head Office Registers Items, Suppliers (Payment Terms) & Clients',
+    roleBadge: 'Main Admin Only',
+    screenPath: 'Master Registrations -> Add Site Branches',
+    title: 'Set Up Central Warehouse, Regional Branches & Sub-Sites',
     summary:
-      'Master catalog registration is strictly controlled by Head Office (Main Admin) to keep codes, prices, photos, vendor terms, and client lists clean and uniform.',
-    icon: Boxes,
+      'Build your 2-tier (HQ -> Site) or 3-tier (HQ -> Regional Site -> Sub-Site) branch structure before dispatching stock.',
+    icon: Building2,
     steps: [
       {
-        stepTitle: '1. Head Office Adds Materials, Plant & Tools (11 Contracting Categories + "+ Add New Category...")',
+        stepTitle: '1. Create Regional Site Branches',
         detail:
-          'Only Head Office (Main Admin) creates and manages "Master Registrations" using glossy split-pill tabs (Add Items, Add Site Branches, Add System Users, Add Field Working Teams, New Client Register) or imports via Excel/CSV. The Item Form & Catalog include all 11 core contracting industries (Electrical & Power, Telecom/FTTH, Solar PV, Water Supply, Joinery/Cupboards, Ceilings, Landscaping, Aluminum & Glazing, HVAC, CCTV/Fire, Civil/Road) plus "+ Add New Category..." for custom categories. Attach an optional Item Photo (<200KB auto-compressed) shown across PO, Requisition & Return dropdowns ("Print with Image"), plus Single-Shot Barcode Scanner.',
+          'Go to "Master Registrations -> Add Site Branches". Your Central Main Warehouse is created automatically. Add each Regional Site Yard with its branch name, location, and assigned supervisor.',
       },
       {
-        stepTitle: '2. Register Approved Suppliers (With Payment Terms) & New Client Register',
+        stepTitle: '2. Add Optional Sub-Site Branches Under a Regional Site',
         detail:
-          'Add Suppliers with Contact, Email, Tax/BRN, and Payment Terms (Net 15, Net 30, Net 60, Advance 50% / Balance on Delivery, Cash on Delivery, or Immediate Bank Transfer) for Purchase Orders & Debit Notes. Register Clients / Principals under "New Client Register" so every project and Client Free Stock (FOC) batch traces back cleanly.',
+          'If a regional yard supplies smaller local depots, create them as Sub-Site Branches and link them to their Parent Regional Branch. Sub-Sites automatically request stock from and return stock to their Parent Regional Branch.',
       },
     ],
-    keyOutputs: [
-      '11 Contracting Industry Item Categories + "+ Add New Category..." & Glossy Split-Pill Tabs',
-      '<200KB Auto-Compressed Item Photos & Single-Shot Barcode Scanner',
-      'Approved Supplier Terms Directory & Client Register',
+    keyRules: [
+      'Protection Lock: Once a Sub-Site receives stock, Client FOC, or team issues, it cannot be deleted or moved to a different Parent Branch.',
     ],
   },
   {
     id: 'ch-03',
     number: 'Chapter 03',
     category: 'setup',
-    categoryLabel: 'Step 03 · 3-Tier Branches, 11 Trade Templates & Projects',
-    title: 'Set Up Regional Branches, Sub-Sites (With Lock) & Assign Projects (Select Section First)',
+    roleBadge: 'Main Admin & Branch Staff',
+    screenPath: 'Project & New Section Registry / Project Registry',
+    title: 'Create Project Sections & Register Projects',
     summary:
-      'Build your 3-Tier warehouse hierarchy (Main HQ -> Regional Branches -> Optional Sub-Sites), load 1-click templates across 11 contracting trades, and bind every Project cleanly to its Section & Site Branch.',
+      'Organize work by trade section (Telecom, Water, Electrical, Solar, Civil, etc.) and bind every project to a Site Branch or ALL AREAS.',
     icon: FolderKanban,
     steps: [
       {
-        stepTitle: '1. 3-Tier Branches (Main HQ -> Regional -> Optional Sub-Site) & Sub-Site Protection Lock',
+        stepTitle: '1. Main Admin Sets Up Project Sections & Main Projects',
         detail:
-          'Under "Master Registrations -> Add Site Branches", Head Office creates Regional Branches under Central Main Warehouse, plus optional child Sub-Site Branches nested beneath a Regional Branch. PROTECTION RULE: Once any stock dispatch, Client FOC allocation, team issue, usage, or return exists on a Sub-Site, deleting that Sub-Site OR changing its Parent Regional Branch is permanently LOCKED.',
+          'Only Main Admin creates, edits, or deletes Project Sections (using built-in trade templates or custom fields) and registers parent "Main Projects" that hold shared Client FOC pools.',
       },
       {
-        stepTitle: '2. 11 Contracting Trade Templates, "-- Select Section --" First Guard & Branch Assignment',
+        stepTitle: '2. Register a Project Inside an Existing Section',
         detail:
-          'In "Project & New Section Registry", uniform template cards cover all 11 Utility & Specialty Contracting Trades (Telecom, Water, Electrical, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) with "+ Add Field". When clicking "Register Project", the "-- Select Section --" prompt highlights at the very top and unlocks Project details only after choosing a Section, then binds the Project to its Site Branch (or "ALL AREAS").',
+          'Click "Register Project", choose the target Section first ("-- Select Section --"), then fill in the Project Name, Client, and assigned Site Branch (or "ALL AREAS" for island-wide contracts). Branch Admins and authorized staff can register projects inside existing sections without altering section settings.',
       },
     ],
-    keyOutputs: [
-      '3-Tier Branch Hierarchy (HQ -> Regional -> Optional Sub-Site) + Sub-Site Stock/FOC Lock',
-      '11 Contracting Trade Section Templates + "-- Select Section --" First Project Rule',
-      'Branch-Locked Project Assignment + "ALL AREAS" Multi-Site Support',
+    keyRules: [
+      'Only Main Admin can create, modify, or delete Project Sections and Main Projects.',
+      'Staff users can register new Projects into existing sections for their assigned branch.',
     ],
   },
   {
     id: 'ch-04',
     number: 'Chapter 04',
     category: 'setup',
-    categoryLabel: 'Step 04 · Teams Governance & Locks',
-    title: 'Head Office Registers Teams (Mandatory Section), Staff View-Only & Delete/Rename Lock',
+    roleBadge: 'Main Admin Only',
+    screenPath: 'Master Registrations · User Management',
+    title: 'Register Field Teams & Staff User Accounts',
     summary:
-      'Field Teams can ONLY be created, edited, or deleted by Head Office — ensuring every team belongs to a verified Project Section and cannot be deleted once stock is issued.',
-    icon: Lock,
+      'Assign every field crew to a Project Section and create branch-locked login accounts for storekeepers, supervisors, and admins.',
+    icon: UserCheck,
     steps: [
       {
-        stepTitle: '1. Staff Users Cannot Register Teams (View-Only Except Main Admin) & Mandatory Section Selection',
+        stepTitle: '1. Register Field Working Teams (Mandatory Project Section)',
         detail:
-          'Creating, editing, or deleting Field Teams is exclusive to Head Office (Main Admin). Regional and Sub-Site Staff Users CANNOT register or alter teams — they see Teams as View-Only. When registering ANY Field Team, Head Office MUST select its Assigned Project Section (New Connection, Cable, Civil, Water, Electrical, Solar). A crew working across two sections must be registered separately with distinct names (e.g., "Alex NC Team 1" & "Alex Civil Team 1").',
+          'Head Office creates Field Teams under "Master Registrations -> Add Field Working Teams" and selects both the Site Branch and the Team\'s Project Section (e.g., New Connection, Cable, Civil, Water, Electrical, Solar). If one crew works in two sections, register them separately with distinct names (e.g., "Team A - NC" and "Team A - Civil").',
       },
       {
-        stepTitle: '2. Non-Deletable After Stock Issue, Name Lock & 0 In-Hand Balance Section Switch Lock',
+        stepTitle: '2. Create Staff Logins & Track Site Assignment History',
         detail:
-          'CRITICAL PROTECTION RULE: Once stock or tools are issued to a Field Team (or the team has any stock ledger activity), that Team CANNOT be deleted or renamed — preserving full audit custody forever. Furthermore, a team\'s Project Section is LOCKED while it holds any In-Hand Stock (> 0 units); once balanced to 0 via Material Usage or Team Returns, section switching unlocks automatically.',
+          'Open "User Management" to create accounts ("Super Admin Central", "All Site Branch Admin", "Branch Admin", or "Branch System User") and lock each officer to their assigned branch(es). Whenever a user or supervisor is reassigned to a new branch, their Previous Sites, Start Dates, and End Dates are logged automatically.',
       },
     ],
-    keyOutputs: [
-      'Head Office-Only Team Registration (View-Only for All Staff Users)',
-      'Mandatory Project Section Selection + Separate Multi-Section Team Naming',
-      'Delete & Rename Blocked After Stock Issue + 0-Balance Section Switch Lock',
+    keyRules: [
+      'Staff users see Field Teams as View-Only and cannot create, rename, or delete teams.',
+      'Once stock is issued to a Team, it cannot be deleted or renamed. Its Section can only be changed when Team In-Hand balance is 0.',
     ],
   },
   {
     id: 'ch-05',
     number: 'Chapter 05',
-    category: 'setup',
-    categoryLabel: 'Step 05 · User / Manager Branch Assignment',
-    title: 'Assign Staff Users & Site Managers to Branches + Full Site Assignment History',
+    category: 'inbound',
+    roleBadge: 'Main Admin Only',
+    screenPath: 'Supplier Orders (PO) · Client Free Stock (FOC)',
+    title: 'Purchase Orders (PO), GRN Receipts & Client Free Stock (FOC)',
     summary:
-      'Create unlimited user logins across HQ, Regional, and Sub-Site tiers while automatically maintaining a complete assignment timeline whenever staff move between sites.',
-    icon: UserCheck,
+      'Bring stock into your Central Main Warehouse either by purchasing from suppliers or receiving client-supplied free materials.',
+    icon: Gift,
     steps: [
       {
-        stepTitle: '1. Create Staff & Site Manager Logins Across Single, Multi-Site or All-Site Access',
+        stepTitle: '1. Issue Purchase Orders (PO) & Receive Goods (GRN)',
         detail:
-          'In "User Management", Head Office creates unlimited accounts ("Super Admin Central", "All Site Branch Admin", "Branch Admin" with authority over child Sub-Sites, and "Branch System User") and assigns them to specific Regional or Sub-Site branches. Includes 1-click "Send Verification Email" via apexstox.com.',
+          'Open "Supplier Orders (PO)" to create and print an official PO with supplier payment terms and tax/discounts. When goods arrive at HQ, click Receive (GRN) to confirm full or partial quantities—stock immediately enters "Main Central Stock" and generates a printable GRN voucher.',
       },
       {
-        stepTitle: '2. Automatic User & Supervisor Site Assignment History (Previous Sites, Start & End Dates)',
+        stepTitle: '2. Log Client-Supplied Free Stock (FOC)',
         detail:
-          'Whenever any Staff User or Site Supervisor/Manager is transferred or reassigned to a different Site Branch, the system automatically logs a permanent Assigned Sites History record showing every Previous Site, exact Start Date, and End Date — making staff custody audits effortless.',
+          'Open "Client Free Stock (FOC) -> + Log Client Free Stock" and select the Client and Target Project. The system automatically detects and locks the Project\'s assigned Site Branch (unless the project is set to "ALL AREAS"). FOC stock stays clearly separated from purchased stock across all 5 reconciliation stages.',
       },
     ],
-    keyOutputs: [
-      'Unlimited Role-Based User & Site Manager Accounts (Single / Multi / All Sites)',
-      'Assigned Sites History Tracking Previous Sites, Start Dates & End Dates',
-      '1-Click Email Verification via apexstox.com',
+    keyRules: [
+      'Purchased stock and Client Free Stock (FOC) are tracked separately so client audits never mix.',
+      'Selecting a Project on FOC intake automatically locks the matching Site Branch.',
     ],
   },
   {
     id: 'ch-06',
     number: 'Chapter 06',
-    category: 'warehouse',
-    categoryLabel: 'Step 06 · PO, GRN & Client FOC Auto-Detect',
-    title: 'Send Purchase Orders (PO), Receive GRN into Main HQ & Log Client FOC (Auto Branch Lock)',
+    category: 'operations',
+    roleBadge: 'HQ & Branch Officers',
+    screenPath: 'Stock Requisitions · Issue to Sub-Sites · Site Branch Stock',
+    title: 'Request Stock (RN), Dispatch to Branches & Issue to Sub-Sites',
     summary:
-      'Order vendor materials into Central Main Warehouse, or receive client-supplied free materials with automatic project-to-branch detection and locking.',
-    icon: Gift,
+      'Move stock cleanly from Central HQ to Regional Branches, and from Regional Branches down to their linked Sub-Sites.',
+    icon: Send,
     steps: [
       {
-        stepTitle: '1. Issue Official Supplier Purchase Orders (PO) & Receive Multi-Item GRNs into Main Stock',
+        stepTitle: '1. Submit a Stock Requisition (RN)',
         detail:
-          'In "Supplier Orders (PO)", generate sequential 0001-numbered Purchase Orders showing Item Images, agreed Supplier Payment Terms, taxes, and 3 approval signature blocks. When deliveries arrive at Main Warehouse, confirm full or partial Goods Received Notes (GRN) to add all items into Main Central Stock and print the official GRN voucher.',
+          'Open "Stock Requisitions -> + New Stock Requirement Form", choose your Requesting Branch, and select Tab 1 ("Normal Stock Request") or Tab 2 ("Client Free Stock Request"). Regional Branch requests route to Central HQ; Sub-Site requests automatically route to their Parent Regional Branch showing live parent stock.',
       },
       {
-        stepTitle: '2. Client Free Stock (FOC) — Auto-Detected & Locked Site Branch + 5-Stage Tracking',
+        stepTitle: '2. Approve Dispatch, Issue to Sub-Sites & Confirm Receipt (GRN)',
         detail:
-          'Open "Client Free Stock (FOC)" -> "+ Log Client Free Stock" and select the Target Project ("Main Project", "Under Main Project", or "Individual Project"). The system AUTOMATICALLY DETECTS the Project\'s assigned Branch and LOCKS "Allocated Site Branch" to it (unless "ALL AREAS", which allows any branch). Generate A4/PDF reports per individual FOC item or as one Full Consolidated Project Report.',
+          'HQ or Parent Regional Admins approve and dispatch requisitions. Regional Branches can also push stock directly to child Sub-Sites using the "Issue to Sub-Sites" sidebar tab (with barcode scanning and Transfer Notes). Once goods physically arrive, the receiving site clicks "Confirm Receipt (GRN)" to add them into "Site Branch Stock".',
       },
     ],
-    keyOutputs: [
-      'Sequential Purchase Orders (PO) with Item Photos & Multi-Item Atomic GRNs',
-      'Automatic Project-to-Branch Detection & Lock When Logging Client FOC',
-      '5-Stage Client FOC Tracking (Individual Item & Full Project Reports)',
+    keyRules: [
+      'Stock enters a branch balance only after the receiving yard clicks "Confirm Receipt (GRN)" (unless dispatched with Immediate Receive).',
+      'Client FOC items display a "Central FOC" badge inside Site Branch Stock.',
     ],
   },
   {
     id: 'ch-07',
     number: 'Chapter 07',
     category: 'operations',
-    categoryLabel: 'Step 07 · Branch & Sub-Site Stock Requests',
-    title: 'Branches & Sub-Sites Request Stock (2-Tab Requisitions & Auto Parent-Site Routing)',
+    roleBadge: 'Branch Officers',
+    screenPath: 'Issue to Teams · Team In-Hand Stock · Branch Staff & Teams',
+    title: 'Issue Stock to Teams (IN) & Transfer Teams Between Sites',
     summary:
-      'Site branches request both normal purchased stock and branch-matched Client FOC stock cleanly through a smart 2-tab Stock Requisition workflow.',
-    icon: Send,
+      'Hand over daily materials and tools to field crews, monitor live Team In-Hand custody, and transfer teams cleanly between branches.',
+    icon: Users2,
     steps: [
       {
-        stepTitle: '1. "-- Select Request Branch --" Guard + Tab 1 (Normal) & Tab 2 (Branch/ALL AREAS FOC)',
+        stepTitle: '1. Issue Materials & Tools to Field Teams (IN)',
         detail:
-          'Open "Stock Requisitions -> + New Stock Requirement Form". For multi-site & admin users, Requesting Site Branch safely defaults to "-- Select Request Branch --" so you consciously pick the right yard before submitting! Then choose Tab 1 ("Normal Stock Request", auto-sorting "Site Low" items on top) or Tab 2 ("Client Free Stock for Assigned Project Request", filtered to that branch plus "ALL AREAS" projects).',
+          'Open "Issue to Teams", pick your Site Branch and Field Team, add materials or returnable machinery (via search or barcode scanner), and save. Print the signed Issue Note (IN) / Gate Pass—balances appear immediately under "Team In-Hand Stock".',
       },
       {
-        stepTitle: '2. Automatic Routing: Regional Requests Go to Main HQ; Sub-Site Requests Go to Parent Regional',
+        stepTitle: '2. Transfer a Team to Another Site Safely',
         detail:
-          'When a Regional Site Branch submits a requisition, it routes to Central Main Warehouse (showing "Main:" available qty). When a child Sub-Site Branch submits a requisition, the system AUTOMATICALLY routes it upstream to its Parent Regional Site Branch and displays live "Parent Avl:" yard balance alongside "Site Avl:".',
+          'Officers can transfer teams stationed at their own site from "Branch Staff & Teams". If the team still holds old-site stock, it moves as "Temporary Assigned" and old items stay isolated under "Stock to Return - [Previous Site]" (cannot be used on the new site). Once old stock returns to 0, the team becomes Permanent and the officer\'s name is recorded in Team History.',
       },
     ],
-    keyOutputs: [
-      '"-- Select Request Branch --" Safety Default + 2-Tab Stock Requisitions (Normal & FOC)',
-      'Regional Requisitions Route to Main HQ; Sub-Site Requisitions Auto-Route to Parent Regional Branch',
+    keyRules: [
+      'Both Regional Branches and Sub-Sites can issue stock directly to their assigned Field Teams.',
+      'Old-site stock held by a transferred team is strictly isolated until returned to the previous branch.',
     ],
   },
   {
     id: 'ch-08',
     number: 'Chapter 08',
     category: 'operations',
-    categoryLabel: 'Step 08 · Dispatch, "Issue to Sub-Sites" Tab & Site Stock',
-    title: 'Dedicated "Issue to Sub-Sites" Navigation Tab, Direct Redirect & "Central FOC" Site Stock',
+    roleBadge: 'Branch Officers',
+    screenPath: 'Material Usage / Daily Progress Entry',
+    title: 'Record Daily Material Usage & Project Progress (PU)',
     summary:
-      'Fulfill site requisitions or push Regional yard stock directly down to linked Sub-Sites through the dedicated "Issue to Sub-Sites" workflow right under Site Branch Stock.',
-    icon: CheckCircle2,
+      'Log actual installed quantities, wastage, and pole/serial remarks daily so Team In-Hand balances and Client FOC pools update automatically.',
+    icon: HardHat,
     steps: [
       {
-        stepTitle: '1. Dedicated "Issue to Sub-Sites" Tab & Direct Redirect from Site Branch Stock',
+        stepTitle: '1. Select Section, Team & Project',
         detail:
-          'Under Site Operations right below Site Branch Stock sits the dedicated "Issue to Sub-Sites" tab (matching the two-step Issue to Teams layout). Pick a Regional Branch, choose a linked Child Sub-Site, set Priority (Normal / Urgent / Emergency) & Immediate Receive or In-Transit dispatch, assemble items via Barcode Scan or +, and print Transfer Notes. Clicking "Issue Stock to Sub-Site" inside Site Branch Stock redirects straight into this view with your Regional Branch pre-loaded!',
+          'Open "Material Usage / Daily Progress Entry" and choose the Project Section. The "Executing Field Team" list automatically filters to show ONLY teams registered under that section. Select the Project (or New Connection under a Main Project) and the work date.',
       },
       {
-        stepTitle: '2. SELECT SITE Color-Matched Multi-Chevron Clusters, "Central FOC" & 5-Stage Summary',
+        stepTitle: '2. Enter Qty Used, Wastage & Optional Pole No. / Remark',
         detail:
-          'Once HQ approves Regional requisitions or Regional dispatches to Sub-Sites and the yard clicks "Confirm Receipt (GRN)", stock enters "Site Branch Stock". In SELECT SITE, Regional sites link to child Sub-Sites using color-matched gradient multi-chevron flow arrows (horizontal Regional -> Sub 1 and vertical Sub 1 -> Sub 2). Client FOC items display a bright "Central FOC" badge, and clicking any item opens its theme-synced 5-Stage Forward Traceability Summary (with zero Wastage shown in calm gray so real wastage > 0 stands out in red).',
+          'For each item consumed from the team\'s In-Hand balance, enter Installed Qty Used, Wastage Qty (if any), and an optional "Item Remark / Pole No. / Serial". Saving automatically deducts from Team In-Hand and Client FOC pools, and lets you print PU Vouchers, Full Site Reports, or export Excel/CSV.',
       },
     ],
-    keyOutputs: [
-      'Dedicated "Issue to Sub-Sites" Sidebar Tab + Direct Redirect from Site Branch Stock',
-      'Color-Matched SELECT SITE Clusters with Multi-Chevron Gradient Flow Arrows',
-      '"Central FOC" Badge Highlights & Printable Theme-Synced Forward Summaries',
+    keyRules: [
+      'You cannot record usage higher than the Team\'s available In-Hand balance.',
+      'Remarks / Pole Numbers are searchable in history and appear on printed vouchers, full site reports, and Excel exports.',
     ],
   },
   {
     id: 'ch-09',
     number: 'Chapter 09',
     category: 'operations',
-    categoryLabel: 'Step 09 · Team Issue, Transfers & Team History',
-    title: 'Issue Stock to Teams (IN), Own-Site Team Transfers, Separated Old Stock & Team History',
+    roleBadge: 'Branch Officers & HQ',
+    screenPath: 'Team Returns · Branch Returns · Supplier Orders (RTV)',
+    title: 'Handle Team Returns (RV), Damaged Stock, Branch Returns & Vendor RTV',
     summary:
-      'Equip Field Teams across Regional and Sub-Site branches, execute controlled own-site team transfers, keep old-site balances strictly separated, and track full officer history.',
-    icon: Users2,
+      'Return surplus or damaged materials step-by-step up the chain from Field Teams to Site Yards, Central HQ, and Suppliers.',
+    icon: RotateCcw,
     steps: [
       {
-        stepTitle: '1. Issue Materials & Tools to Teams (IN) in Both Regional and Sub-Site Branches',
+        stepTitle: '1. Team Returns (RV) & Site "Damaged Returns" Tab',
         detail:
-          'Both Regional Site Branches and Sub-Site Branches issue materials & machinery directly to their assigned Field Teams via "Issue to Teams", printing official Issue Notes (IN) / Gate Passes. Team balances update live in "Team In-Hand Stock".',
+          'Open "Team Returns", pick the Team, and add one or multiple held items ("+ Add Item" or "+ Add All Held"). Mark each line as Good or Damaged/Scrap. Good items return immediately to usable Site Branch Stock; Damaged items stay isolated in the "Damaged Returns" tab inside Site Branch Stock.',
       },
       {
-        stepTitle: '2. Own-Site Team Transfers, "Stock to Return" Separation, Permanent Promotion & Officer History',
+        stepTitle: '2. Upstream Branch Returns (BRM) & Return to Vendor (RTV)',
         detail:
-          'While Teams setup is View-Only for staff, Site Officers can Transfer ONLY teams stationed at their own assigned site(s): (a) If the team still holds old-site stock, it moves as "Temporary Assigned to - [New Site]", and old-site items isolate strictly inside an amber "Stock to Return - [Previous Site]" section (never mixed or usable on the new site). (b) Once old-site stock clears to 0 (or Admin confirms zero stock), the team promotes to Permanent "[Team Name] (Ref: [Previous Site])". (c) Team History permanently logs all Previous Sites, Dates, AND the exact acting Officer\'s Name, Role & Site ("Transferred By").',
+          'Use "Branch Returns" to send surplus or damaged goods upstream: Sub-Sites automatically return to their Parent Regional Branch, and Regional Branches return to Central HQ. At HQ, defective supplier items can be sent back via "Return to Vendor (RTV)" with a Debit Note and Outward Gate Pass.',
       },
     ],
-    keyOutputs: [
-      'Signable Issue to Teams Notes (IN) & Gate Passes on Both Regional & Sub-Site Tiers',
-      'Own-Site-Only Transfer Permission with "Temporary" -> "Permanent" Promotion',
-      'Strict "Stock to Return - [Previous Site]" Isolation & Permanent Officer History Log',
+    keyRules: [
+      'Damaged/Scrap returns never mix into usable branch stock.',
+      'Sub-Site Branch Returns always route upstream to their Parent Regional Branch first.',
     ],
   },
   {
     id: 'ch-10',
     number: 'Chapter 10',
-    category: 'projects',
-    categoryLabel: 'Step 10 · Usage, Auto FOC Reduction & Reconciliation',
-    title: 'Daily Usage (PU), Section-Filtered Teams, Automatic FOC Detect/Reduction & Reconciliation',
+    category: 'reports',
+    roleBadge: 'All Staff / Main Admin',
+    screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
+    title: 'Stock Traceability Reports, Document Formats, Signatures & Backups',
     summary:
-      'Record installed + wastage quantities using strictly section-filtered teams while the system automatically detects and deducts matching Main Project Client FOC stock.',
-    icon: HardHat,
-    steps: [
-      {
-        stepTitle: '1. Strict Section-Filtered Teams, 1-2-3 Connection Flow & Per-Item Remark / Pole No.',
-        detail:
-          'In "Material Usage / Daily Progress Entry", selecting any Project Section strictly filters "Executing Field Team *" to ONLY teams registered under that section — preventing cross-section mistakes! Utility New Connection sections run in 3 clear steps: (1) Lock Site, Section-Filtered Team & Area -> (2) Pick/Register Connection -> (3) Enter Qty Used, Wastage Qty, plus an optional "Item Remark / Pole No. / Serial (Optional)" field on every individual material line (ideal for pole numbers, span IDs, or serial notes).',
-      },
-      {
-        stepTitle: '2. Automatic FOC Reduction, Searchable Remarks, Excel/CSV & Full Site Reports',
-        detail:
-          'When logging usage under a Main Project, Client FOC pools auto-detect and reduce (Used + Wastage) in real time. Every item\'s "Remark / Pole No." is searchable in Usage History & Site Branch Usage Vouchers, editable in the Edit Voucher modal, printed clearly on PU Vouchers & "Full Report for This Site (Project)" tables, and exported inside Excel/CSV sheets alongside 5-Stage Reconciliation.',
-      },
-    ],
-    keyOutputs: [
-      'Strict Section-to-Team Filtering + Per-Item "Remark / Pole No. / Serial" Field',
-      'Automatic Client FOC Detection & Real-Time Pool Reduction on Usage Entry',
-      'Printable PU Vouchers, Full Consolidated Site Reports & Excel/CSV with Pole No. / Remarks',
-    ],
-  },
-  {
-    id: 'ch-11',
-    number: 'Chapter 11',
-    category: 'projects',
-    categoryLabel: 'Step 11 · Batch Returns, Damaged Tab & RTV',
-    title: 'Multi-Item Team Returns (RV), "Damaged Returns" Tab, Upstream BRM & Vendor RTV',
-    summary:
-      'Return surplus and damaged items effortlessly in multi-item batches while keeping usable yard stock cleanly isolated from damaged scrap returns.',
-    icon: RotateCcw,
-    steps: [
-      {
-        stepTitle: '1. Multi-Item Team Returns (RV) & Site "Damaged Returns" Quarantine Tab',
-        detail:
-          'In "Team Returns (RV)", select multiple held items at once ("+ Add Item" / "+ Add All Held", with item thumbnails shown in dropdowns), mark each line Good or Damaged/Scrap, and submit on one voucher. Good returns restore usable branch stock immediately, whereas ALL Damaged/Scrap returns from Teams and child Sub-Sites isolate inside the dedicated "Damaged Returns" tab in Site Branch Stock.',
-      },
-      {
-        stepTitle: '2. Upstream Branch Returns (Sub-Site BRM -> Parent Regional -> Main HQ) & Vendor RTV Debit Notes',
-        detail:
-          'When a Sub-Site submits a "Branch Return (BRM)" (or dispatches directly from the Damaged Returns tab), items automatically route upstream to its Parent Regional Site Branch; Regional Sites return upstream to Central Main Warehouse. At Main HQ, defective vendor deliveries can be returned via "Return to Vendor (RTV)" with outward Gate Passes & official Debit Notes, or repaired via the Damaged Stock ledger.',
-      },
-    ],
-    keyOutputs: [
-      'Multi-Item Batch Team Returns (RV) & Branch Returns (BRM) with Item Thumbnails',
-      'Isolated Site "Damaged Returns" Tab + Automatic Sub-Site -> Parent -> HQ Routing',
-      'Return to Vendor (RTV) Official Debit Notes & Outward Gate Passes',
-    ],
-  },
-  {
-    id: 'ch-12',
-    number: 'Chapter 12',
-    category: 'formats',
-    categoryLabel: 'Step 12 · 3-Tier Summaries, Formats & Security',
-    title: 'Adaptive 3-Tier Summaries, ISO/Company Formats, Hand/Digital Sign, Themes & Backups',
-    summary:
-      'Inspect complete 3-tier item movement trails, customize ISO 9001:2015 or uploaded PDF/Image formats with Hand-Sign options, switch Glass Tone themes, and protect data.',
+      'Audit any item from purchase to project usage, configure official print templates & signatures, and safeguard company records.',
     icon: FileText,
     steps: [
       {
-        stepTitle: '1. Theme-Synced 3-Tier Item Lifecycle Summary (Gray Zero-Wastage) + Print A4 / PDF',
+        stepTitle: '1. Check End-to-End Item Traceability & Print Reports',
         detail:
-          'In "Main Central Stock", clicking any item row (or "Summary") expands a frosted glass summary panel synced to your active Glass Tone theme — numbered dynamically: (1) Main Central -> (2) Regional -> (3) Sub-Site (shown when Regional stock moved to Sub-Sites) -> (4) Team -> (5) Usage & Waste -> (6) Total Balance. Zero ("0") Wastage/Scrap stays clean muted gray while non-zero wastage (> 0) highlights in red, ready for single-click Print A4 Item Report & Download PDF.',
+          'Click any item row in "Main Central Stock" or "Site Branch Stock" to view its full flow (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Balance) and print/download A4 PDF reports. Use "Client Free Stock (FOC)" for individual item or full consolidated project reconciliation PDFs.',
       },
       {
-        stepTitle: '2. ISO 9001:2015 / Custom Company Formats, Signers & "Off Digital Signature" Hand-Sign Mode',
+        stepTitle: '2. Configure Document Formats, Signatures & System Safety',
         detail:
-          'Under "Document Templates": Tab 1 provides ISO 9001:2015 Controlled Formats (FORMAT-01 to 04) with Auto Tenant Header or custom PDF/Image upload (max 1MB); Tab 2 manages Logo & Signer Names/Designations (Prepared / Approved / Reviewed); Tab 3 stores Digital Signatures (Draw/Upload) plus an "Off Digital Signature" global/per-print toggle leaving generous blank dashed boxes for wet-ink pen signatures & stamps across all vouchers and reports.',
-      },
-      {
-        stepTitle: '3. 10 Eye-Calm "Glass Tone" Waterfall Themes, Mobile Uniform Toolbars & Backups',
-        detail:
-          'Enjoy a fast 60fps Liquid Glass Waterfall navigation menu with 10 live "Glass Tone" themes in the Header dropdown ("Sapphire & Gold" default, plus eye-calm dark matte tones: Midnight Obsidian, Deep Forest Moss, Deep Velvet Plum, Dark Espresso Bronze, Deep Emerald, Abyssal Teal, Deep Indigo, Deep Burgundy & Liquid Titanium). Action button toolbars automatically align full-width on mobile phones and 2-column grids on tablets. Manage Multi-Currency Subscriptions (LKR, USD, EUR, GBP, AUD, SGD with real-time FX), Admin Password Delete Locks, Audit Trail, Recycle Bin & 1-click JSON Offline Backups.',
+          'In "Document Templates", Main Admin sets up ISO 9001:2015 formats (or uploads custom company PDF/Image letterheads under 1MB), sets Prepared/Approved/Reviewed signer names, and saves Digital Signatures—or enables "Off Digital Signature" to leave clean blank boxes for wet-ink pen signatures & stamps. All deletions require Admin Password verification, go to "Recycle Bin", log in "Audit Trail", and can be backed up via 1-Click JSON Backup in the header.',
       },
     ],
-    keyOutputs: [
-      'Theme-Synced 3-Tier Item Summary (Muted Gray "0" Wastage) + A4 / PDF Export',
-      'ISO 9001:2015 Formats, Custom Upload (<=1MB), Digital Signatures & "Off Digital Signature" Hand-Sign',
-      '10 Eye-Calm Glass Tone Waterfall Themes, Mobile Uniform Toolbars, Multi-Currency FX & Backups',
+    keyRules: [
+      'Every voucher and report supports both Digital Signatures and Hand-Sign ("Off Digital Signature") print mode.',
+      'Deleted records move safely to the Recycle Bin and are tracked permanently in the Audit Trail.',
     ],
   },
 ];
 
-// ==================== SINHALA GUIDE CONTENT (පිළිවෙළ පරිච්ඡේද 12 - සිංහල අත්පොත) ====================
+// ==================== SINHALA OPERATIONAL USER GUIDE (පරිච්ඡේද 10 - පැහැදිලි සිංහල අත්පොත) ====================
 const GUIDE_CHAPTERS_SI: GuideChapter[] = [
   {
     id: 'ch-01',
     number: '01 වන පරිච්ඡේදය',
     category: 'setup',
-    categoryLabel: 'පියවර 01 · ආයතනය ලියාපදිංචිය',
-    title: 'ආයතන ගිණුම සෑදීම (View-Only Auto Slug සහ ලෝකයේ සියලුම රටවල් Search කිරීම)',
+    roleBadge: 'Main Admin පමණයි',
+    screenPath: 'Master Registrations · Item Catalog',
+    title: 'භාණ්ඩ (Items), සැපයුම්කරුවන් (Suppliers) සහ Clients ලියාපදිංචි කිරීම',
     summary:
-      'විනාඩියක් ඇතුළත ඔබේ ආයතනයටම වෙන් වූ Cloud ගිණුම සාදාගෙන, රට, මුදල් වර්ගය සහ පරිපාලකගේ සැබෑ නම සමඟ ආරක්ෂිතව වැඩ ආරම්භ කරන ආකාරය.',
-    icon: Globe,
+      'බඩු ගනුදෙනු ආරම්භ කිරීමට පෙර ප්‍රධාන කාර්යාලය (Head Office) විසින් සියලුම භාණ්ඩ, යන්ත්‍රෝපකරණ, සැපයුම්කරුවන් සහ සේවාදායකයින් පද්ධතියට ඇතුළත් කළ යුතුය.',
+    icon: Boxes,
     steps: [
       {
-        stepTitle: '1. ස්වයංක්‍රීය View-Only Workspace Slug සහ ලෝකයේ සියලුම රටවල් Search & Select කිරීම',
+        stepTitle: '1. භාණ්ඩ, මෙවලම් සහ යන්ත්‍රෝපකරණ ඇතුළත් කිරීම',
         detail:
-          '"Start 7-Day Free Trial" මත ක්ලික් කර Company Name ඇතුළත් කළ සැණින් ඔබේ Workspace Slug / Identifier (app/...) ඉබේම සෑදෙන අතර එය Edit කළ නොහැකි ලෙස View-Only කර ඇත. Operating Country තුළ ලෝකයේ සියලුම රටවල් (~197) නම හෝ +dialCode අනුව Search කර තෝරාගත හැකි අතර Currency හා දුරකථන නීති ස්වයංක්‍රීයව සැකසේ.',
+          '"Master Registrations -> Add Items" වෙත යන්න (නැතිනම් "Item Catalog" වෙතින් Excel/CSV මගින් භාණ්ඩ විශාල ප්‍රමාණයක් එකවර Import කරන්න). භාණ්ඩ වර්ගය (Consumable Material හෝ Returnable Machinery/Tool), කාණ්ඩය (Category) සහ මිනුම් ඒකකය (pcs, m, kg) තෝරා අවශ්‍ය නම් Photo සහ Barcode එක් කරන්න.',
       },
       {
-        stepTitle: '2. අනිවාර්ය Super Admin නම, ලැබෙන පහසුකම් සහ First-Name පරීක්ෂාව',
+        stepTitle: '2. සැපයුම්කරුවන් (Suppliers) සහ Clients ලියාපදිංචි කිරීම',
         detail:
-          'ප්‍රධාන Super Admin ගේ සැබෑ Full Name ඇතුළත් කිරීම අනිවාර්ය වේ ("Admin" වැනි පොදු නම් භාර නොගනී). සෑම පැකේජයකටම Unlimited Users, Unlimited Field Teams, 1 Central HQ සහ Site Branches 20ක් (+$10/mo අමතර Site) ඇතුළත්ය. Login වීමේදී First Name පරීක්ෂා කර Audit Trail හි "[නම] (as Super Admin)" ලෙස සටහන් කෙරේ.',
+          'Purchase Orders දැමීම සඳහා Suppliers ලාගේ විස්තර සහ ගෙවීමේ කොන්දේසි (Net 30, Cash on Delivery ආදිය) ඇතුළත් කරන්න. ව්‍යාපෘති සහ Client නොමිලේ දෙන භාණ්ඩ (FOC) නිවැරදිව සම්බන්ධ කිරීමට "New Client Register" යටතේ Clients ලියාපදිංචි කරන්න.',
       },
     ],
-    keyOutputs: [
-      'Company Name අනුව ස්වයංක්‍රීය View-Only Workspace Slug (app/...)',
-      'ලෝකයේ සියලුම රටවල් (~197) Search & Select + මුදල් වර්ග සමමුහුර්ත වීම',
-      '1 Central HQ + Site Branches 20ක් + Unlimited Users සහ Teams',
+    keyRules: [
+      'Master Items, Suppliers සහ Clients ඇතුළත් කිරීම, වෙනස් කිරීම හෝ මැකීම කළ හැක්කේ Head Office (Main Admin) හට පමණි.',
+      'භාණ්ඩ අංක (උදා: ITM-0001) පිළිවෙළට ස්වයංක්‍රීයව සෑදෙන නිසා එකම භාණ්ඩය දෙවරක් ඇතුළත් වීම වැළකේ.',
     ],
   },
   {
     id: 'ch-02',
     number: '02 වන පරිච්ඡේදය',
     category: 'setup',
-    categoryLabel: 'පියවර 02 · Head Office Master දත්ත',
-    title: 'Head Office මගින් භාණ්ඩ (Items), Suppliers (Payment Terms) සහ Clients ලියාපදිංචිය',
+    roleBadge: 'Main Admin පමණයි',
+    screenPath: 'Master Registrations -> Add Site Branches',
+    title: 'ප්‍රධාන ගබඩාව, ප්‍රාදේශීය ශාඛා (Regional) සහ Sub-Sites සැකසීම',
     summary:
-      'සියලුම මූලික Master දත්ත පාලනය Head Office (Main Admin) හරහා සිදු කෙරෙන අතර අනුක්‍රමික 0001 අංකනය, Item Images සහ Payment Terms සකස් කෙරේ.',
-    icon: Boxes,
+      'ඔබේ ආයතනයේ ගබඩා ව්‍යුහය (HQ -> Regional Site හෝ HQ -> Regional -> Sub-Site) පිහිටුවා ගන්නා ආකාරය.',
+    icon: Building2,
     steps: [
       {
-        stepTitle: '1. Head Office මගින් භාණ්ඩ හා යන්ත්‍රෝපකරණ දැමීම (කර්මාන්ත 11 + Add New Category)',
+        stepTitle: '1. ප්‍රාදේශීය ශාඛා ගබඩා (Regional Site Branches) සෑදීම',
         detail:
-          'Master Registrations හි අලුත් Split-Pill බටන් (Add Items, Add Site Branches, Add System Users, Add Field Working Teams, New Client Register) භාවිතයෙන් Head Office පමණක් භාණ්ඩ ඇතුළත් කරයි. Item Form සහ Catalog හි ප්‍රධාන කර්මාන්ත 11ම (Electrical & Power, Telecom/FTTH, Solar PV, Water Supply, Joinery/Cupboards, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) මෙන්ම "+ Add New Category..." මගින් අලුත් කාණ්ඩ සෑදීමටද පුළුවන (<200KB Photos සහ Single-Shot Scanner සමඟ).',
+          '"Master Registrations -> Add Site Branches" විවෘත කරන්න. Central Main Warehouse එක ස්වයංක්‍රීයවම සෑදී ඇත. ඔබේ සෑම ප්‍රාදේශීය වැඩබිම් ගබඩාවක්ම නම, ස්ථානය සහ භාර පරීක්ෂක (Supervisor) සමඟ ලියාපදිංචි කරන්න.',
       },
       {
-        stepTitle: '2. Suppliers (Payment Terms සමඟ) සහ New Client Register ලියාපදිංචි කිරීම',
+        stepTitle: '2. අවශ්‍ය නම් Regional ශාඛාවක් යටතේ Sub-Site Branches සෑදීම',
         detail:
-          'සැපයුම්කරුවන් (Suppliers) ලියාපදිංචි කිරීමේදී ගෙවීමේ කොන්දේසි (Net 15, Net 30, Net 60, Advance 50%, Cash on Delivery, Immediate Bank Transfer) තෝරාගත හැක. ව්‍යාපෘති සහ Client Free Stock (FOC) සඳහා "New Client Register" යටතේ Clients ලියාපදිංචි කෙරේ.',
+          'ප්‍රාදේශීය ශාඛාවකින් කුඩා උප වැඩබිම් වෙත බඩු බෙදා හරින්නේ නම්, ඒවා Sub-Site Branch ලෙස සාදා අදාළ Parent Regional Branch එකට සම්බන්ධ කරන්න. එවිට Sub-Site ඉල්ලුම්පත් සහ ආපසු භාරදීම් ඉබේම එම Parent Regional ශාඛාවට යොමු වේ.',
       },
     ],
-    keyOutputs: [
-      'කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." සහ ලස්සන Split-Pill බටන්',
-      '200KB ට අඩුවෙන් Compress වන Item Photos + Single-Shot Barcode Scanner',
-      'Payment Terms සහිත Suppliers සහ New Client Register නාමාවලිය',
+    keyRules: [
+      'ආරක්ෂණ නීතිය: Sub-Site එකකට භාණ්ඩ, Client FOC හෝ Team නිකුත් කිරීම් සිදු කළ පසු එම Sub-Site එක Delete කිරීම හෝ Parent ශාඛාව මාරු කිරීම Lock වේ.',
     ],
   },
   {
     id: 'ch-03',
     number: '03 වන පරිච්ඡේදය',
     category: 'setup',
-    categoryLabel: 'පියවර 03 · ශාඛා, කර්මාන්ත 11 Templates සහ Branch Projects',
-    title: '3-Tier ශාඛා (Sub-Site Lock), කර්මාන්ත 11 Templates සහ "-- Select Section --" මුලින් තේරීම',
+    roleBadge: 'Main Admin සහ ශාඛා නිලධාරීන්',
+    screenPath: 'Project & New Section Registry / Project Registry',
+    title: 'Project Sections සැකසීම සහ ව්‍යාපෘති (Projects) ලියාපදිංචි කිරීම',
     summary:
-      'Regional ශාඛා හා Sub-Sites සාදා, කර්මාන්ත 11ක Uniform Template Cards වලින් Section සාදා, සෑම Project එකක්ම මුලින්ම Section එක තෝරා Branch එකට Assign කරන ආකාරය.',
+      'වැඩ ක්ෂේත්‍ර අනුව (Telecom, Water, Electrical, Solar, Civil ආදිය) Sections පාලනය කිරීම සහ එක් එක් ව්‍යාපෘතිය අදාළ ශාඛාවට සම්බන්ධ කිරීම.',
     icon: FolderKanban,
     steps: [
       {
-        stepTitle: '1. 3-Tier ශාඛා ව්‍යුහය (HQ -> Regional -> Sub-Site) සහ Sub-Site ආරක්ෂණ Lock එක',
+        stepTitle: '1. Main Admin මගින් Project Sections සහ Main Projects සෑදීම',
         detail:
-          '"Master Registrations -> Add Site Branches" තුළ Main HQ යටතේ Regional Site Branches ද, අවශ්‍ය නම් Regional Branch එකක් යටතේ Sub-Site Branches ද Head Office මගින් සාදයි. වැදගත් නීතිය: Sub-Site එකකට බඩු හෝ Client FOC ලබාදුන් පසු එම Sub-Site එක Delete කිරීම හෝ Parent Regional Branch එක මාරු කිරීම සම්පූර්ණයෙන්ම LOCK වේ.',
+          'නව Project Sections සෑදීම, වෙනස් කිරීම, මැකීම සහ ප්‍රධාන "Main Projects" ලියාපදිංචි කිරීම සිදු කළ හැක්කේ Main Admin හට පමණි. කර්මාන්ත අනුව සූදානම් කළ Templates භාවිතයෙන් ඉක්මනින් Sections සෑදිය හැක.',
       },
       {
-        stepTitle: '2. කර්මාන්ත 11 Section Templates සහ Project හදද්දී "-- Select Section --" මුලින් තේරීම',
+        stepTitle: '2. පවතින Section එකක් යටතේ Project එකක් Register කිරීම',
         detail:
-          '"Project & New Section Registry" හි ප්‍රධාන කර්මාන්ත 11 (Telecom, Water, Electrical, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) සඳහාම Uniform Template Cards සහ "+ Add Field" ඇත. "Register Project" ක්ලික් කළ විට මුලින්ම "-- Select Section --" කැපී පෙනෙන අතර අදාළ Section එක තේරූ පසුවම ඉතිරි Project විස්තර Unlock වී Site Branch (හෝ "ALL AREAS") වෙත Assign කෙරේ.',
+          '"Register Project" ක්ලික් කර මුලින්ම අදාළ Section එක ("-- Select Section --") තෝරන්න. ඉන්පසු Project නම, Client සහ අදාළ Site Branch එක (නැතිනම් රටපුරා ව්‍යාපෘති සඳහා "ALL AREAS") තෝරා සුරකින්න. ශාඛා නිලධාරීන්ටද පවතින Section එකකට අලුත් Project එකක් Register කළ හැක.',
       },
     ],
-    keyOutputs: [
-      'HQ -> Regional -> Sub-Site 3-Tier ව්‍යුහය + බඩු/FOC ඇති Sub-Site Delete/Move Lock',
-      'කර්මාන්ත 11 Uniform Section Templates + මුලින්ම "-- Select Section --" තේරීමේ නීතිය',
-      'සෑම Project එකක්ම අදාළ Site Branch එකට Assign වීම (හෝ ALL AREAS)',
+    keyRules: [
+      'Project Sections සහ Main Projects සෑදීම/වෙනස් කිරීම/මැකීම Main Admin හට පමණක් සීමා වේ.',
+      'අනෙකුත් අවසර ලත් නිලධාරීන්ට පවතින Section එකකට අදාළ Project එකක් Register කරගත හැක.',
     ],
   },
   {
     id: 'ch-04',
     number: '04 වන පරිච්ඡේදය',
     category: 'setup',
-    categoryLabel: 'පියවර 04 · Teams සෑදීම, Section හා Delete Lock',
-    title: 'Head Office මගින් Teams (Section සමඟ) සෑදීම, Users View-Only සහ බඩු දුන් පසු Delete Lock',
+    roleBadge: 'Main Admin පමණයි',
+    screenPath: 'Master Registrations · User Management',
+    title: 'වැඩ කණ්ඩායම් (Field Teams) සහ නිලධාරී ගිණුම් (Users) සෑදීම',
     summary:
-      'සාමාන්‍ය Users ලට Teams සෑදිය නොහැකි අතර Head Office විසින් අදාළ Project Section එක තෝරා Teams ලියාපදිංචි කිරීම සහ බඩු Issue කළ Teams ආරක්ෂා වන ආකාරය.',
-    icon: Lock,
+      'සෑම වැඩ කණ්ඩායමක්ම අදාළ Project Section එකට වෙන් කිරීම සහ ගබඩා භාරකරුවන්ට/පරීක්ෂකවරුන්ට ශාඛා මට්ටමින් Login ගිණුම් සෑදීම.',
+    icon: UserCheck,
     steps: [
       {
-        stepTitle: '1. සාමාන්‍ය Users ලට Teams Register කළ නොහැක (View-Only) — Head Office පමණක් Section තෝරා Teams සෑදීම',
+        stepTitle: '1. Field Teams ලියාපදිංචි කිරීම (Project Section තේරීම අනිවාර්යයි)',
         detail:
-          'Field Teams අලුතින් සෑදීම, Edit කිරීම හෝ Delete කිරීම කළ හැක්කේ Head Office (Main Admin) හට පමණි. Regional හා Sub-Site Users ලට Teams පෙනෙන්නේ View-Only ලෙසයි. Head Office විසින් Team එකක් Register කරන විට අදාළ Project Section එක (New Connection, Cable, Civil, Water, Electrical, Solar) තේරීම අනිවාර්ය වේ. එකම කණ්ඩායම Sections දෙකක වැඩ කරන්නේ නම් වෙනම නම්වලින් ("Alex NC Team 1", "Alex Civil Team 1") Register කළ යුතුය.',
+          '"Master Registrations -> Add Field Working Teams" තුළ Head Office විසින් Team එකක් සාදන විට Site Branch එක සහ Project Section එක (උදා: New Connection, Cable, Civil, Water, Electrical, Solar) තේරීම අනිවාර්ය වේ. එකම කණ්ඩායම Sections දෙකක වැඩ කරන්නේ නම් වෙනම නම්වලින් ("Team A - NC", "Team A - Civil") ලියාපදිංචි කරන්න.',
       },
       {
-        stepTitle: '2. Team එකට බඩු Issue කර ඇත්නම් Delete හෝ Rename කළ නොහැකි වීම + 0-Balance Section Lock',
+        stepTitle: '2. නිලධාරී ගිණුම් සෑදීම සහ Site Assignment History',
         detail:
-          'වැදගත් ආරක්ෂාව: Team එකකට භාණ්ඩ හෝ ටූල්ස් Issue කර ඇත්නම් (හෝ ගනුදෙනු ඉතිහාසයක් ඇත්නම්) එම Team එක කිසිසේත් Delete කිරීමට හෝ නම වෙනස් කිරීමට නොහැක (Locked). තවද Team එක අතේ බඩු (> 0) තිබෙන තාක් එහි Project Section එක වෙනස් කළ නොහැකි අතර, Usage හෝ Return මගින් අත ඇති බඩු 0 වූ පසු පමණක් Section මාරු කිරීම Unlock වේ.',
+          '"User Management" තුළ Super Admin, All Site Branch Admin, Branch Admin හෝ Branch System User ලෙස ගිණුම් සාදා අදාළ ශාඛාවලට Assign කරන්න. නිලධාරියෙකු හෝ Supervisor කෙනෙකු වෙනත් ශාඛාවකට මාරු කළ සෑම විටම පෙර සේවය කළ ශාඛා සහ ආරම්භක/අවසන් දිනයන් ස්වයංක්‍රීයව සුරැකේ.',
       },
     ],
-    keyOutputs: [
-      'Teams ලියාපදිංචිය Head Office සතු වීම (අනිත් Users ලට View-Only)',
-      'Team Register කිරීමේදී අනිවාර්ය Project Section තේරීම',
-      'බඩු Issue කළ Team Delete/Rename තහනම් වීම + 0 Balance වූ පසු Section Unlock',
+    keyRules: [
+      'සාමාන්‍ය Users ලට Field Teams සෑදීම, Edit කිරීම හෝ Delete කිරීම කළ නොහැක (View-Only).',
+      'Team එකකට බඩු නිකුත් කළ පසු එය Delete හෝ Rename කළ නොහැක. අත ඇති බඩු 0 වූ පසු පමණක් Section එක මාරු කළ හැක.',
     ],
   },
   {
     id: 'ch-05',
     number: '05 වන පරිච්ඡේදය',
-    category: 'setup',
-    categoryLabel: 'පියවර 05 · Users/Managers Assign සහ History',
-    title: 'Branch වලට Users හා Managers ලා Assign කිරීම සහ Site Assignment History පවත්වාගැනීම',
+    category: 'inbound',
+    roleBadge: 'Main Admin පමණයි',
+    screenPath: 'Supplier Orders (PO) · Client Free Stock (FOC)',
+    title: 'සැපයුම්කරු ඇණවුම් (PO), භාණ්ඩ භාරගැනීම (GRN) සහ Client Free Stock (FOC)',
     summary:
-      'ප්‍රධාන කාර්යාලයේ සිට ප්‍රාදේශීය ශාඛා හා Sub-Sites දක්වා නිලධාරීන්ට ගිණුම් සාදා Assign කිරීම සහ මාරු වීම්වල සම්පූර්ණ දින වකවානු ඉතිහාසය.',
-    icon: UserCheck,
+      'සැපයුම්කරුවන්ගෙන් මිලදී ගන්නා භාණ්ඩ හෝ සේවාදායකයින් නොමිලේ සපයන භාණ්ඩ (FOC) ප්‍රධාන ගබඩාවට නිවැරදිව ඇතුළත් කරන ආකාරය.',
+    icon: Gift,
     steps: [
       {
-        stepTitle: '1. Staff Users හා Site Managers ලා සාදා Regional හෝ Sub-Site ශාඛාවලට Assign කිරීම',
+        stepTitle: '1. Purchase Order (PO) නිකුත් කිරීම සහ GRN මගින් ගබඩාවට ගැනීම',
         detail:
-          '"User Management" තුළ Head Office විසින් සීමා රහිත නිලධාරී ගිණුම් (Super Admin Central, All Site Branch Admin, Sub-Sites පාලනය සහිත Branch Admin, සහ Branch System User) සාදා තනි ශාඛාවකට හෝ ශාඛා කිහිපයකට Assign කරයි. "Send Verification Email" මගින් Email තහවුරු කළ හැක.',
+          '"Supplier Orders (PO)" වෙතින් ගෙවීම් කොන්දේසි සහ බදු/වට්ටම් සහිත නිල PO එකක් සාදා මුද්‍රණය කරන්න. භාණ්ඩ ප්‍රධාන ගබඩාවට ආ පසු Receive (GRN) ක්ලික් කර සම්පූර්ණ හෝ කොටස් ප්‍රමාණ තහවුරු කරන්න — එවිට භාණ්ඩ "Main Central Stock" වෙත එකතු වී GRN වවුචරය සෑදේ.',
       },
       {
-        stepTitle: '2. User / Supervisor කෙනෙකු වෙනත් Site එකකට Assign කරද්දී Site History (Start / End Dates) සටහන් වීම',
+        stepTitle: '2. Client නොමිලේ සපයන භාණ්ඩ (Client FOC) සටහන් කිරීම',
         detail:
-          'ඕනෑම User කෙනෙකු හෝ Site Supervisor/Manager කෙනෙකු වෙනත් Site Branch එකකට Assign හෝ මාරු කරන සෑම විටම, කලින් සේවය කළ Sites (Previous Sites), ආරම්භ කළ දිනය (Start Date) සහ අවසන් කළ දිනය (End Date) සමඟ සම්පූර්ණ Assigned Sites History වාර්තාවක් පද්ධතිය තුළ ස්වයංක්‍රීයව සුරැකේ.',
+          '"Client Free Stock (FOC) -> + Log Client Free Stock" විවෘත කර Client සහ Project එක තෝරන්න. එම Project එකට අදාළ Site Branch එක පද්ධතියෙන් ස්වයංක්‍රීයව හඳුනාගෙන Lock කරයි ("ALL AREAS" හැර). මෙම FOC තොගය මිලදී ගත් තොගයෙන් වෙන්ව අදියර 5ක් යටතේ නිරීක්ෂණය වේ.',
       },
     ],
-    keyOutputs: [
-      'HQ, Regional සහ Sub-Site නිලධාරීන් සඳහා Role-Based ගිණුම්',
-      'Previous Sites, Start Dates සහ End Dates පෙන්වන Site Assignment History',
-      'apexstox.com හරහා 1-Click Email Verification',
+    keyRules: [
+      'මිලදී ගත් භාණ්ඩ සහ Client FOC භාණ්ඩ වෙන් වෙන්ව ගණනය වන නිසා Client ගණන් පියවීම් නිවැරදිව කළ හැක.',
+      'Client FOC ඇතුළත් කිරීමේදී Project එකේ ශාඛාව ඉබේම Auto-Detect වී Lock වේ.',
     ],
   },
   {
     id: 'ch-06',
     number: '06 වන පරිච්ඡේදය',
-    category: 'warehouse',
-    categoryLabel: 'පියවර 06 · PO, GRN සහ FOC Auto-Branch Detect',
-    title: 'PO නිකුත් කිරීම, GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client FOC (Auto Branch Lock)',
+    category: 'operations',
+    roleBadge: 'HQ සහ ශාඛා නිලධාරීන්',
+    screenPath: 'Stock Requisitions · Issue to Sub-Sites · Site Branch Stock',
+    title: 'බඩු ඉල්ලුම් කිරීම (RN), ශාඛා වෙත යැවීම සහ Sub-Sites වෙත නිකුත් කිරීම',
     summary:
-      'සැපයුම්කරුවන්ගෙන් මිලදී ගන්නා බඩු ප්‍රධාන ගබඩාවට ලබාගැනීම සහ Client නොමිලේ දෙන බඩු (FOC) අදාළ Project එකේ Branch එකට ඉබේම Lock වී සටහන් වීම.',
-    icon: Gift,
+      'ප්‍රධාන ගබඩාවෙන් ප්‍රාදේශීය ශාඛාවලටත්, ප්‍රාදේශීය ශාඛාවෙන් Sub-Sites වෙතටත් ආරක්ෂිතව බඩු බෙදා හැරීමේ ක්‍රියාවලිය.',
+    icon: Send,
     steps: [
       {
-        stepTitle: '1. සැපයුම්කරු Purchase Orders (PO) දැමීම සහ GRN මගින් Main Central Stock වෙත භාරගැනීම',
+        stepTitle: '1. Stock Requisition (RN) මගින් බඩු ඉල්ලුම් කිරීම',
         detail:
-          '"Supplier Orders (PO)" තුළ Item Images, Payment Terms, Tax සහ අනුමත අත්සන් 3 සහිතව 0001-අංකිත PO නිකුත් කරන්න. භාණ්ඩ ප්‍රධාන ගබඩාවට ආ පසු සම්පූර්ණයෙන් හෝ කොටස් වශයෙන් (Partial GRN) තහවුරු කර Main Central Stock වෙත ගෙන නිල GRN වවුචරය Print කරගන්න.',
+          '"Stock Requisitions -> + New Stock Requirement Form" විවෘත කර ඔබේ ශාඛාව තෝරා Tab 1 ("Normal Stock Request") හෝ Tab 2 ("Client Free Stock Request") මගින් බඩු ඉල්ලුම් කරන්න. Regional ශාඛා ඉල්ලුම්පත් ප්‍රධාන ගබඩාවටත්, Sub-Site ඉල්ලුම්පත් ඉබේම එහි Parent Regional ශාඛාවටත් යොමු වේ.',
       },
       {
-        stepTitle: '2. Client Free Stock (FOC) — Project එක අනුව Branch එක ස්වයංක්‍රීයව Auto-Detect වී Lock වීම',
+        stepTitle: '2. බඩු අනුමත කර යැවීම, Issue to Sub-Sites සහ Confirm Receipt (GRN)',
         detail:
-          '"Client Free Stock -> + Log Client Free Stock" විවෘත කර Target Project එක ("Main Project", "Under Main Project", හෝ "Individual Project") තේරූ සැණින් එම Project එක Assign කර ඇති Site Branch එක ස්වයංක්‍රීයව Auto-Detect වී "Allocated Site Branch" ක්ෂේත්‍රයට Lock වේ ("ALL AREAS" Project හැර). Central FOC වෙතින් එක් එක් Item හෝ මුළු Project A4/PDF Report ලෙස ලබාගත හැක.',
+          'HQ හෝ Parent Regional නිලධාරීන් ඉල්ලුම්පත් Approve කර භාණ්ඩ නිකුත් කරයි. Regional ශාඛාවකින් තම Sub-Sites වෙත කෙලින්ම බඩු යැවීමට වම් මෙනුවේ "Issue to Sub-Sites" ටැබ් එක භාවිත කරන්න. භාණ්ඩ ශාඛාවට ලැබුණු පසු "Confirm Receipt (GRN)" ක්ලික් කළ සැණින් "Site Branch Stock" වෙත එකතු වේ.',
       },
     ],
-    keyOutputs: [
-      'Item Photos සහිත Purchase Orders (PO) සහ Multi-Item Atomic GRN වවුචර',
-      'Client FOC දැමීමේදී Project එකේ Branch එක ඉබේම Auto-Detect වී Lock වීම',
-      'එක් එක් Issued Item හා මුළු Project FOC Reconciliation A4/PDF වාර්තා',
+    keyRules: [
+      'භාණ්ඩ ශාඛා තොගයට එකතු වන්නේ ලබාගන්නා ශාඛාව "Confirm Receipt (GRN)" තහවුරු කළ පසුවය (Immediate Receive තේරූ අවස්ථා හැර).',
+      'Client FOC භාණ්ඩ Site Branch Stock තුළ "Central FOC" සලකුණින් පැහැදිලිව වෙන් කර පෙන්වයි.',
     ],
   },
   {
     id: 'ch-07',
     number: '07 වන පරිච්ඡේදය',
     category: 'operations',
-    categoryLabel: 'පියවර 07 · ශාඛා හා Sub-Site Stock Requests',
-    title: 'Regional සහ Sub-Site ශාඛා සඳහා බඩු ඉල්ලුම් කිරීම (2-Tab Stock Requisitions - RN)',
+    roleBadge: 'ශාඛා නිලධාරීන්',
+    screenPath: 'Issue to Teams · Team In-Hand Stock · Branch Staff & Teams',
+    title: 'වැඩ කණ්ඩායම් වෙත බඩු නිකුත් කිරීම (IN) සහ Team Transfer කිරීම',
     summary:
-      'සාමාන්‍ය තොග හා අදාළ ශාඛාවට වෙන් කළ Client FOC තොග ඉල්ලුම් කිරීම සහ Sub-Site ඉල්ලුම්පත් ස්වයංක්‍රීයව තම Parent Regional ශාඛාවට යොමු වීම.',
-    icon: Send,
+      'දෛනික වැඩ සඳහා Field Teams වෙත භාණ්ඩ/මෙවලම් නිකුත් කිරීම, Team අත ඇති තොග බැලීම සහ කණ්ඩායම් වෙනත් ශාඛාවකට මාරු කිරීම.',
+    icon: Users2,
     steps: [
       {
-        stepTitle: '1. "-- Select Request Branch --" ආරක්ෂාව + Tab 1 (Normal) සහ Tab 2 (Client FOC)',
+        stepTitle: '1. Field Teams වෙත බඩු සහ මෙවලම් නිකුත් කිරීම (IN)',
         detail:
-          '"Stock Requisitions -> + New Stock Requirement Form" විවෘත කළ විට (ශාඛා කිහිපයක්/Admin සඳහා) වැරදී වෙන ශාඛාවකින් ඉල්ලුම් වීම වැළැක්වීමට Default ලෙස "-- Select Request Branch --" පෙන්වන අතර, ඔබේ නිවැරදි ශාඛාව තෝරා Tab 1 ("Normal Stock Request") හෝ Tab 2 ("Client Free Stock for Assigned Project Request") වෙතින් බඩු ඉල්ලුම් කළ හැක.',
+          '"Issue to Teams" විවෘත කර ඔබේ ශාඛාව සහ අදාළ Field Team එක තෝරා භාණ්ඩ/යන්ත්‍රෝපකරණ එක් කර සුරකින්න. අත්සන් සහිත Issue Note (IN) / Gate Pass මුද්‍රණය කරගත හැකි අතර සජීවී ශේෂය "Team In-Hand Stock" හි පෙන්වයි.',
       },
       {
-        stepTitle: '2. ස්වයංක්‍රීය යොමු වීම: Regional ඉල්ලුම් HQ වෙතත්, Sub-Site ඉල්ලුම් Parent Regional වෙතත්',
+        stepTitle: '2. Team එකක් වෙනත් ශාඛාවකට ආරක්ෂිතව Transfer කිරීම',
         detail:
-          'Regional Site Branch එකක් බඩු ඉල්ලුම් කරන විට එය ප්‍රධාන ගබඩාවට (Central HQ — "Main:" ශේෂය සමඟ) යොමු වේ. නමුත් Sub-Site Branch එකක් Requisition එකක් දැමූ විට එය ස්වයංක්‍රීයව එහි Parent Regional Site Branch එකට යොමු වී සජීවී "Parent Avl:" තොග ප්‍රමාණය පෙන්වයි.',
+          'ශාඛා නිලධාරීන්ට "Branch Staff & Teams" වෙතින් තම ශාඛාවේ සිටින Team එකක් වෙනත් ශාඛාවකට Transfer කළ හැක. Team එක අතේ පරණ ශාඛාවේ බඩු තිබේ නම් එය "Temporary Assigned" ලෙස මාරු වන අතර පරණ බඩු "Stock to Return - [පෙර ශාඛාව]" ලෙස වෙන්ව පෙන්වයි (අලුත් ශාඛාවේ භාවිත කළ නොහැක). පරණ බඩු 0 වූ පසු Permanent වන අතර Transfer කළ නිලධාරියාගේ නම Team History හි සටහන් වේ.',
       },
     ],
-    keyOutputs: [
-      '"-- Select Request Branch --" ආරක්ෂිත Default + ටැබ් 2ක Stock Requisitions (RN)',
-      'Regional -> HQ හා Sub-Site -> Parent Regional Branch ස්වයංක්‍රීය යොමු වීම',
+    keyRules: [
+      'Regional සහ Sub-Site ශාඛා දෙකටම තම Field Teams වෙත කෙලින්ම බඩු නිකුත් කළ හැක.',
+      'Transfer කළ Team එකක පරණ ශාඛාවේ බඩු, ආපසු භාරදෙන තුරු අලුත් ශාඛාවේ තොග සමඟ කිසිවිටෙක මිශ්‍ර නොවේ.',
     ],
   },
   {
     id: 'ch-08',
     number: '08 වන පරිච්ඡේදය',
     category: 'operations',
-    categoryLabel: 'පියවර 08 · වෙනම "Issue to Sub-Sites" ටැබ් සහ ශාඛා තොග',
-    title: 'වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක, Direct Redirect සහ "Central FOC"',
+    roleBadge: 'ශාඛා නිලධාරීන්',
+    screenPath: 'Material Usage / Daily Progress Entry',
+    title: 'දෛනික භාණ්ඩ භාවිතය සහ වැඩ ප්‍රගතිය සටහන් කිරීම (PU)',
     summary:
-      'Site Branch Stock වලට යටින් ඇති වෙනම "Issue to Sub-Sites" ටැබ් එක මගින් Regional ශාඛාවෙන් Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම සහ ශාඛා තොග ලබාගැනීම.',
-    icon: CheckCircle2,
+      'වැඩබිමේ භාවිත කළ ප්‍රමාණය (Used), අපතේ ගිය ප්‍රමාණය (Wastage) සහ කණු අංක/සටහන් (Pole No. / Remark) නිවැරදිව සටහන් කිරීම.',
+    icon: HardHat,
     steps: [
       {
-        stepTitle: '1. වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක සහ Site Branch Stock Direct Redirect',
+        stepTitle: '1. Project Section, Team සහ Project එක තේරීම',
         detail:
-          'වම් මෙනුවේ Site Operations යටතේ Site Branch Stock ට පහළින්ම "Issue to Sub-Sites" ටැබ් එක ඇත (Issue to Teams ආකෘතියටම). Regional ශාඛාව සහ Child Sub-Site තෝරා, Barcode Scan හෝ + මගින් භාණ්ඩ එකතු කර Priority හා Immediate Receive සමඟ Transfer Note Print කළ හැක. "Site Branch Stock" ඇතුළත "Issue Stock to Sub-Site" බටන් එක එබූ විටත් වෙන Window එකක් Open නොවී කෙලින්ම එම ශාඛාව තෝරාගෙන මෙම ටැබ් එකටම පිවිසේ!',
+          '"Material Usage / Daily Progress Entry" විවෘත කර Project Section එක තෝරන්න. එවිට "Executing Field Team" ලැයිස්තුවේ පෙන්වන්නේ එම Section එකට ලියාපදිංචි කළ Teams පමණි. ඉන්පසු අදාළ Project එක (හෝ Main Project යටතේ ඇති New Connection එක) සහ දිනය තෝරන්න.',
       },
       {
-        stepTitle: '2. SELECT SITE Multi-Chevron Arrows, "Central FOC" Badge සහ 5-Stage Forward Summary',
+        stepTitle: '2. භාවිත ප්‍රමාණය, Wastage සහ Remark / Pole No. ඇතුළත් කිරීම',
         detail:
-          'HQ හෝ Regional ශාඛාවෙන් Approve වී ලැබෙන බඩු "Confirm Receipt (GRN)" කළ සැණින් "Site Branch Stock" වෙත එකතු වේ. SELECT SITE කොටසේ Regional ශාඛා සහ Sub-Sites ඒ ඒ cluster පාටට ගැළපෙන multi-chevron gradient arrows (Regional ➔ Sub 1 සහ පහළට Sub 2) මගින් පැහැදිලිව සම්බන්ධ කර ඇත. Client FOC භාණ්ඩ "Central FOC" Badge එකෙන් පෙන්වන අතර භාණ්ඩයක් මත ක්ලික් කර Theme-synced 5-Stage Forward Summary (Wastage 0 අළු පැහැයෙන්) හා PDF ගත හැක.',
+          'Team එක අතේ ඇති භාණ්ඩ වලින් භාවිත කළ ප්‍රමාණය (Qty Used), අපතේ ගිය ප්‍රමාණය (Wastage Qty) සහ අවශ්‍ය නම් සෑම භාණ්ඩයකටම "Item Remark / Pole No. / Serial" ඇතුළත් කර සුරකින්න. Team ශේෂය සහ Client FOC තොගය ඉබේම අඩු වන අතර PU වවුචර්, Full Site Reports සහ Excel/CSV ලබාගත හැක.',
       },
     ],
-    keyOutputs: [
-      'වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක + Site Stock සිට Direct Redirect',
-      'SELECT SITE පාටට ගැළපෙන Multi-Chevron Gradient Flow Arrows (Regional ➔ Sub-Sites)',
-      '"Central FOC" Badge Highlight සහ Theme-Synced Printable 5-Stage Forward Summary',
+    keyRules: [
+      'Team එක අතේ ඇති ශේෂයට (Team In-Hand) වඩා වැඩි ප්‍රමාණයක් භාවිතය ලෙස සටහන් කළ නොහැක.',
+      'දමන Pole No. / Remark විස්තර History Search, මුද්‍රිත වවුචර්, Full Site Reports සහ Excel වල පෙන්වයි.',
     ],
   },
   {
     id: 'ch-09',
     number: '09 වන පරිච්ඡේදය',
     category: 'operations',
-    categoryLabel: 'පියවර 09 · Teams නිකුත් කිරීම්, Transfer සහ History',
-    title: 'Teams වෙත බඩු නිකුත් කිරීම (IN), Own-Site Team Transfer, වෙන් කළ තොග සහ Team History',
+    roleBadge: 'ශාඛා නිලධාරීන් සහ HQ',
+    screenPath: 'Team Returns · Branch Returns · Supplier Orders (RTV)',
+    title: 'බඩු ආපසු භාරදීම (RV), කැඩුණු භාණ්ඩ, ශාඛා Return (BRM) සහ Vendor RTV',
     summary:
-      'Regional හා Sub-Site ශාඛා දෙකේම Teams වෙත බඩු නිකුත් කිරීම, Site නිලධාරීන් තම Site එකේ Team පමණක් Transfer කිරීම, පරණ බඩු මිශ්‍ර නොවීම සහ සම්පූර්ණ History.',
-    icon: Users2,
+      'වැඩ අවසන් වූ පසු ඉතිරි වන හෝ කැඩුණු භාණ්ඩ Team වලින් ශාඛාවටත්, ශාඛාවෙන් ප්‍රධාන ගබඩාවටත්, දෝෂ සහිත භාණ්ඩ සැපයුම්කරුටත් ආපසු යවන ආකාරය.',
+    icon: RotateCcw,
     steps: [
       {
-        stepTitle: '1. Regional සහ Sub-Site දෙකේම Field Teams වෙත භාණ්ඩ නිකුත් කිරීම (IN / Gate Pass)',
+        stepTitle: '1. Team Returns (RV) සහ "Damaged Returns" වෙනම කළමනාකරණය',
         detail:
-          'Regional Site Branches මෙන්ම Sub-Site Branches ඇතුළතද "Issue to Teams" හරහා තම ශාඛාවේ Field Teams වෙත භාණ්ඩ හා යන්ත්‍රෝපකරණ නිකුත් කර අත්සන් සහිත Issue Note (IN) / Gate Pass මුද්‍රණය කළ හැක. සජීවී ශේෂය "Team In-Hand Stock" හි පෙන්වයි.',
+          '"Team Returns" වෙත ගොස් Team එක තෝරා භාණ්ඩ එකක් හෝ කිහිපයක් ("+ Add Item" / "+ Add All Held") තෝරන්න. එක් එක් භාණ්ඩය Good හෝ Damaged/Scrap ලෙස සලකුණු කර සුරකින්න. හොඳ තත්ත්වයේ භාණ්ඩ ශාඛා තොගයට එකතු වන අතර කැඩුණු භාණ්ඩ Site Branch Stock හි "Damaged Returns" ටැබ් එකේ වෙනම තැන්පත් වේ.',
       },
       {
-        stepTitle: '2. තම Site එකේ Team Transfer කිරීම, "Stock to Return" වෙන් කිරීම, Permanent වීම සහ Officer History',
+        stepTitle: '2. ශාඛා ආපසු යැවීම් (BRM) සහ සැපයුම්කරු වෙත ආපසු යැවීම (RTV)',
         detail:
-          'Teams සෑදීම Users ලට View-Only වුවත්, Site නිලධාරීන්ට තමන්ගේ Site එකේ සිටින Team එකක් පමණක් වෙනත් Site එකකට Transfer කළ හැක: (අ) Team එක අතේ පරණ Site එකේ බඩු තිබේ නම් "Temporary Assigned to - [New Site]" ලෙස මාරු වන අතර පරණ බඩු "Stock to Return - [Previous Site]" යටතේ වෙනම පෙන්වයි (අලුත් Site බඩු සමඟ එකතු නොවේ, භාවිත කළද නොහැක). (ආ) පරණ බඩු 0 වූ පසු Permanent "[Team Name] (Ref: [Previous Site])" බවට පත්වේ. (ඇ) Team History හි පරණ Sites, දිනයන් සහ Transfer කළ නිලධාරියාගේ නම, තනතුර හා Site වගකීම ("Transferred By") ස්ථිරව සටහන් වේ.',
+          '"Branch Returns" මගින් අතිරික්ත හෝ කැඩුණු භාණ්ඩ ඉහළට යැවිය හැක: Sub-Sites වලින් Parent Regional ශාඛාවටත්, Regional ශාඛාවලින් ප්‍රධාන ගබඩාවටත් ඉබේම යොමු වේ. ප්‍රධාන ගබඩාවෙන් දෝෂ සහිත භාණ්ඩ Debit Note සහ Gate Pass සහිතව "Return to Vendor (RTV)" මගින් සැපයුම්කරුට යැවිය හැක.',
       },
     ],
-    keyOutputs: [
-      'Regional & Sub-Site ශාඛා දෙකේම Field Teams නිකුත් කිරීම් (IN / Gate Pass)',
-      'තම Site එකේ Team Transfer පමණක් කළ හැකි වීම + Temporary -> Permanent ක්‍රමය',
-      'පරණ බඩු "Stock to Return" වෙන් කිරීම + නිලධාරී වගකීම සහිත Team History',
+    keyRules: [
+      'කැඩුණු/අබලන් (Damaged) භාණ්ඩ කිසිවිටෙක භාවිතයට ගත හැකි ශාඛා තොගය සමඟ මිශ්‍ර නොවේ.',
+      'Sub-Site Branch Returns සැමවිටම මුලින්ම එහි Parent Regional ශාඛාවට යොමු වේ.',
     ],
   },
   {
     id: 'ch-10',
     number: '10 වන පරිච්ඡේදය',
-    category: 'projects',
-    categoryLabel: 'පියවර 10 · Usage, FOC ස්වයංක්‍රීය අඩුවීම සහ Reconciliation',
-    title: 'දෛනික Usage (PU), Section-Filtered Teams, FOC Auto-Detect / Reduction සහ Reconciliation',
+    category: 'reports',
+    roleBadge: 'සියලුම නිලධාරීන් / Main Admin',
+    screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
+    title: 'තොග වාර්තා, Document Formats, අත්සන් (Signatures) සහ ආරක්ෂිත Backups',
     summary:
-      'අදාළ Section එකේ Teams පමණක් පෙන්වන Usage ක්‍රමවේදය, භාවිතය දමද්දී Main Project FOC තොගය ස්වයංක්‍රීයව හඳුනාගෙන අඩු වීම (Auto Reduction) සහ Full Site Reports.',
-    icon: HardHat,
-    steps: [
-      {
-        stepTitle: '1. Section-Filtered Teams, 1-2-3 Connection ක්‍රමය සහ සෑම Item එකටම Remark / Pole No.',
-        detail:
-          '"Material Usage / Daily Progress Entry" හි අදාළ Project Section එක තේරූ සැණින් "Executing Field Team *" Dropdown එකේ පෙන්වන්නේ එම Section එකට Register කළ Teams පමණි. Qty Used සහ Wastage Qty සමඟ සෑම භාණ්ඩයකටම "Item Remark / Pole No. / Serial (Optional)" ඇතුළත් කිරීමට වෙනම තීරුවක් ඇත — කණු අංක (Pole Numbers), Span ID හෝ විශේෂ සටහන් ඒ ඒ භාණ්ඩය ඉදිරියෙන්ම සටහන් කළ හැක!',
-      },
-      {
-        stepTitle: '2. Auto FOC අඩුවීම + Reports, Vouchers හා Excel/CSV තුළ Pole No. / Remark පෙන්වීම',
-        detail:
-          'Main Project FOC තොග ඇත්නම් ස්වයංක්‍රීයව Auto-Detect වී භාවිත හා අපතේ ප්‍රමාණ ඉබේම අඩු වේ. සෑම Item එකකටම දමන "Remark / Pole No." විස්තරය Usage History Search, Edit Voucher, Site Branch Usage Vouchers, Printable PU වවුචර්, "Full Report for This Site (Project)" සහ Excel/CSV වාර්තා සියල්ලෙහිම පැහැදිලිව සටහන් වේ.',
-      },
-    ],
-    keyOutputs: [
-      'Section Teams පමණක් පෙන්වීම + සෑම Item එකටම "Remark / Pole No. / Serial" ඇතුළත් කිරීම',
-      'Usage දමද්දී Client FOC ස්වයංක්‍රීයව Auto-Detect වී ශේෂයෙන් ඉබේම අඩු වීම',
-      'Pole No. / Remarks සහිත Print Vouchers, Full Site A4/PDF Reports සහ Excel/CSV',
-    ],
-  },
-  {
-    id: 'ch-11',
-    number: '11 වන පරිච්ඡේදය',
-    category: 'projects',
-    categoryLabel: 'පියවර 11 · Batch Returns, Damaged Tab සහ RTV',
-    title: 'Multi-Item Team Returns (RV), "Damaged Returns" ටැබ් එක, Upstream BRM සහ Vendor RTV',
-    summary:
-      'ඉතිරි හා කැඩුණු භාණ්ඩ බොහොමයක් එකවර ආපසු භාරදීම, කැඩුණු බඩු වෙනම Damaged Returns ටැබ් එකේ තබා Upstream ආපසු යැවීම සහ සැපයුම්කරු RTV.',
-    icon: RotateCcw,
-    steps: [
-      {
-        stepTitle: '1. Multi-Item Team Returns (RV) සහ Site Branch Stock හි වෙනම "Damaged Returns" ටැබ් එක',
-        detail:
-          '"Team Returns (RV)" හි භාණ්ඩවල Photo පෙන්වන Dropdown වලින් "+ Add Item" හෝ "+ Add All Held" මගින් Items ගණනාවක් එකවර තෝරා Good හෝ Damaged ලෙස Return කළ හැක. Good බඩු ශාඛා තොගයට එකතු වන අතර, Field Teams සහ Sub-Sites වෙතින් ආපසු එන සියලුම Damaged / Scrap බඩු Site Branch Stock හි "Damaged Returns" ටැබ් එක තුළ වෙනම ආරක්ෂිතව තබයි.',
-      },
-      {
-        stepTitle: '2. Upstream Branch Returns (Sub-Site BRM -> Parent Regional -> Main HQ) සහ Vendor RTV Debit Notes',
-        detail:
-          'Sub-Site Branch එකක් "Branch Return (BRM)" එකක් (හෝ Damaged Returns ටැබ් එකෙන් Return එකක්) දැමූ විට එය ඉබේම එහි Parent Regional Site Branch එකටත්, Regional Site Return ඉබේම Central Main Warehouse වෙතත් යොමු වේ. Main HQ වෙතින් දෝෂ සහිත භාණ්ඩ Gate Pass හා නිල Debit Note සහිතව "Return to Vendor (RTV)" මගින් සැපයුම්කරුට යැවිය හැක.',
-      },
-    ],
-    keyOutputs: [
-      'Item Photos සමඟ Multi-Item Batch Returns (RV & BRM)',
-      'වෙනම "Damaged Returns" ටැබ් එක + Sub-Site -> Parent Regional -> Main HQ Routing',
-      'Return to Vendor (RTV) Debit Notes සහ Outward Gate Passes',
-    ],
-  },
-  {
-    id: 'ch-12',
-    number: '12 වන පරිච්ඡේදය',
-    category: 'formats',
-    categoryLabel: 'පියවර 12 · 3-Tier වාර්තා, Formats සහ ආරක්ෂාව',
-    title: 'Adaptive 3-Tier Item Summary, ISO/Company Formats, Hand/Digital Sign, Themes සහ Backups',
-    summary:
-      'Main Stock හි සම්පූර්ණ 3-Tier බෙදාහැරීමේ පිළිවෙළ බැලීම, ISO 9001:2015 හෝ Company Formats සහ අත්සන් සැකසීම, Theme මාරු කිරීම, Multi-Currency ගෙවීම් සහ ආරක්ෂිත Backups.',
+      'ඕනෑම භාණ්ඩයක සම්පූර්ණ ගමන් මග පරීක්ෂා කිරීම, ආයතනයේ ලිපි ශීර්ෂ සහ අත්සන් සැකසීම, සහ දත්ත ආරක්ෂා කරගැනීම.',
     icon: FileText,
     steps: [
       {
-        stepTitle: '1. Theme-Synced 3-Tier Item Lifecycle Summary (Gray 0-Wastage) සහ Print A4 / PDF',
+        stepTitle: '1. සම්පූර්ණ තොග පරීක්ෂණ වාර්තා (A4 / PDF) ලබාගැනීම',
         detail:
-          '"Main Central Stock" හි ඕනෑම Item පේළියක් ක්ලික් කළ විට ඔබේ active Glass Tone theme එකට ගැළපෙන frosted glass summary පැනලය විවෘත වේ: Regional සිට Sub-Site වෙත බඩු දී ඇත්නම් (1) Main Central -> (2) Regional -> (3) Sub-Site -> (4) Team -> (5) Usage & Waste -> (6) Total Balance ලෙස පෙන්වයි. Wastage / Scrap අගය 0 නම් ඇසට පහසු අළු (gray) පැහැයෙන්ද, 0 ට වැඩි නම් පමණක් රතු පැහැයෙන්ද පෙන්වන අතර A4 Report / PDF ගත හැක.',
+          '"Main Central Stock" හෝ "Site Branch Stock" හි ඕනෑම භාණ්ඩ පේළියක් මත ක්ලික් කළ විට එහි සම්පූර්ණ ප්‍රවාහය (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Balance) පෙන්වන අතර A4/PDF ලෙස Print හෝ Download කළ හැක. Client FOC වාර්තා එක් එක් භාණ්ඩයට හෝ මුළු Project එකටම ගත හැක.',
       },
       {
-        stepTitle: '2. ISO 9001:2015 / Company Formats (Upload PDF/Image), Signers සහ "Off Digital Signature"',
+        stepTitle: '2. Document Formats, Digital/Hand අත්සන් සහ System ආරක්ෂාව',
         detail:
-          '"Document Templates" හි: Tab 1 තුළ ISO 9001:2015 Formats (FORMAT-01 සිට 04) හෝ ඔබේ PDF/Image Upload (උපරිම 1MB) සැකසිය හැක; Tab 2 හි Logo හා Signers (Prepared / Approved / Reviewed) නම් කරන්න; Tab 3 හි Digital Signatures (Draw/Upload) සුරැකීම හෝ පෑනෙන් අත්සන් (Hand Sign & Stamp) තැබීමට ඉඩ තබන "Off Digital Signature" ක්‍රමය Global ලෙස හෝ Print මොහොතේදී On කළ හැක.',
-      },
-      {
-        stepTitle: '3. ඇසට පහසු "Glass Tone" Theme 10, Liquid Glass Waterfall Menu, Mobile UI සහ Backups',
-        detail:
-          'ඉහළ Header Dropdown එකෙන් 60fps Liquid Glass Waterfall Menu එක සමඟ ඇසට පහසු Dark Matte ඇතුළු "Glass Tone" Theme 10ක් ("Sapphire & Gold" Default, Midnight Obsidian, Deep Forest Moss, Deep Velvet Plum, Dark Espresso Bronze, Deep Emerald, Abyssal Teal, Deep Indigo, Deep Burgundy, Liquid Titanium) අතර සජීවීව මාරු වන්න. Mobile දුරකථන වලදී Hero Action Buttons එකම ප්‍රමාණයට full-width align වේ. LKR, USD, EUR, GBP, AUD, SGD FX Subscriptions, Admin Delete Lock, Audit Trail, Recycle Bin සහ 1-Click JSON Backups ඇතුළත්ය.',
+          '"Document Templates" තුළ Main Admin හට ISO 9001:2015 ආකෘති හෝ ආයතනයේ PDF/Image Letterhead (උපරිම 1MB) Upload කිරීමටත්, Prepared/Approved/Reviewed නම් සහ Digital Signatures සුරැකීමටත් හැක. පෑනෙන් අත්සන් කිරීමට අවශ්‍ය නම් "Off Digital Signature" ක්‍රියාත්මක කරන්න. සෑම Delete කිරීමක්ම Admin Password පරීක්ෂාවෙන් පසු "Recycle Bin" වෙත යන අතර "Audit Trail" හි සටහන් වේ; Header වෙතින් 1-Click JSON Backup ගත හැක.',
       },
     ],
-    keyOutputs: [
-      'Theme-Synced 3-Tier Item Summary (Wastage 0 අළු පැහැයෙන්) + A4 / PDF',
-      'ISO 9001:2015 Formats, Custom Upload (<=1MB), Digital Signatures & "Off Digital Signature"',
-      '10 Eye-Calm Glass Tone Waterfall Themes, Mobile Uniform Buttons, Multi-Currency FX & Backups',
+    keyRules: [
+      'ඕනෑම වවුචරයක් Digital Signature සමඟ හෝ පෑනෙන් අත්සන් කිරීමට ("Off Digital Signature") මුද්‍රණය කළ හැක.',
+      'මකන ලද දත්ත Recycle Bin වෙත යන අතර සෑම ක්‍රියාවක්ම Audit Trail හි සටහන් වේ.',
     ],
   },
 ];
 
+// ==================== 4 DOCUMENT FORMAT SLOTS (CONCISE & PRACTICAL) ====================
 const FORMAT_GROUPS_MATRIX_EN: FormatSlotGuide[] = [
   {
     code: 'FORMAT-01',
-    title: 'ISO 9001:2015 Material Requisition, Team Issue & Site Usage Format (ISO-9001-QMS-F01)',
-    structure: 'ISO Controlled Header (Auto Tenant Details) + Item Movement Table + 3 Approval Signatures & Digital Sign-Off',
+    title: 'Requisition, Team Issue & Daily Usage Format',
     affectsTo: [
-      'RN - Stock Requisitions (Branch to Central HQ Request)',
-      'IN - Issue to Teams (Daily Field Crew Dispatch & Gate Pass)',
-      'PU - Material Usage / Daily Progress Entry Vouchers (Used + Wastage)',
-      'TSR - Team In-Hand Stock Balance Audit Report',
+      'RN — Stock Requisitions',
+      'IN — Issue to Teams & Gate Pass',
+      'PU — Material Usage / Daily Progress Vouchers',
+      'TSR — Team In-Hand Stock Balance Report',
     ],
   },
   {
     code: 'FORMAT-02',
-    title: 'ISO 9001:2015 Goods Receipt (GRN), Client FOC & Stock Returns Format (ISO-9001-QMS-F02)',
-    structure: 'ISO Controlled Header + Inbound / Return Table + Storekeeper Inspection Sign-Off (Can be unified with FORMAT-01 in 1 click)',
+    title: 'Goods Receipt (GRN), Client FOC & Returns Format',
     affectsTo: [
-      'GRN - Goods Receipt Notes (Supplier PO Delivery & Main Stock Inbound)',
-      'FOC - Client Free-Issue Material Receipt Vouchers',
-      'RV - Team Stock Return Vouchers (Field Crew to Branch Yard)',
-      'BRM - Branch Return to Main Stock (Site Yard to Central HQ)',
+      'GRN — Goods Receipt Notes (Supplier & Site)',
+      'FOC — Client Free-Issue Material Receipt Vouchers',
+      'RV — Team Stock Return Vouchers',
+      'BRM — Branch Return Vouchers',
     ],
   },
   {
     code: 'FORMAT-03',
-    title: 'ISO 9001:2015 Official Supplier Purchase Order Format (ISO-9001-QMS-F03)',
-    structure: 'ISO Controlled Header + 5-Column Priced Commercial Schedule + Tax/Discount + Commercial Terms & Digital Signatures',
-    affectsTo: [
-      'PO - Official Commercial Purchase Order (Procurement & PO Management)',
-    ],
+    title: 'Official Supplier Purchase Order Format',
+    affectsTo: ['PO — Supplier Purchase Orders (Commercial Pricing & Terms)'],
   },
   {
     code: 'FORMAT-04',
-    title: 'ISO 9001:2015 Return to Vendor (RTV) & Official Debit Note Format (ISO-9001-QMS-F04)',
-    structure: 'ISO Controlled Header + 5-Column Return Valuation Table + Claim Reason + Outward Gate Pass & Digital Sign-Off',
+    title: 'Return to Vendor (RTV) & Debit Note Format',
     affectsTo: [
-      'RTV - Supplier Return / Official Debit Note Voucher',
-      'GATE-PASS - Supplier Outward Return Dispatch Gate Pass',
+      'RTV — Supplier Return / Official Debit Note',
+      'GATE-PASS — Outward Supplier Return Gate Pass',
     ],
   },
 ];
@@ -775,175 +654,124 @@ const FORMAT_GROUPS_MATRIX_EN: FormatSlotGuide[] = [
 const FORMAT_GROUPS_MATRIX_SI: FormatSlotGuide[] = [
   {
     code: 'FORMAT-01',
-    title: 'ISO 9001:2015 අභ්‍යන්තර බඩු ඉල්ලුම්පත්, නිකුත් කිරීම් සහ වැඩබිම් භාවිත ආකෘතිය (ISO-9001-QMS-F01)',
-    structure: 'ISO Controlled Header (Auto Tenant විස්තර) + භාණ්ඩ වගුව + Prepared / Approved / Received Digital Signatures තීරු 3',
+    title: 'බඩු ඉල්ලුම්පත්, Team නිකුත් කිරීම් සහ භාවිත වවුචර් ආකෘතිය',
     affectsTo: [
-      'RN - Stock Requisitions (ශාඛා මගින් ප්‍රධාන ගබඩාවෙන් බඩු ඉල්ලුම් කරන පත්‍රිකාව)',
-      'IN - Issue to Teams (වැඩ කණ්ඩායම් වෙත බඩු නිකුත් කිරීමේ පත්‍රිකාව / Gate Pass)',
-      'PU - Material Usage / Daily Progress Entry (ව්‍යාපෘති භාවිත හා Wastage වවුචරය)',
-      'TSR - Team In-Hand Stock (කණ්ඩායම් සතු තොග පරීක්ෂණ වාර්තාව)',
+      'RN — Stock Requisitions (ශාඛා බඩු ඉල්ලුම්පත්)',
+      'IN — Issue to Teams සහ Gate Pass',
+      'PU — Material Usage / Daily Progress වවුචර්',
+      'TSR — Team In-Hand Stock ශේෂ වාර්තාව',
     ],
   },
   {
     code: 'FORMAT-02',
-    title: 'ISO 9001:2015 භාණ්ඩ භාරගැනීම් (GRN), සේවාදායක නොමිලේ තොග (FOC) සහ ආපසු භාරදීමේ ආකෘතිය (ISO-9001-QMS-F02)',
-    structure: 'ISO Controlled Header + ලැබීම් / ආපසු භාරදීම් වගුව + ගබඩා පරීක්ෂණ අත්සන් තීරු (1-Click එකෙන් FORMAT-01 සමඟ ඒකාබද්ධ කළ හැක)',
+    title: 'භාණ්ඩ භාරගැනීම් (GRN), Client FOC සහ ආපසු භාරදීමේ ආකෘතිය',
     affectsTo: [
-      'GRN - Goods Receipt Notes (සැපයුම්කරු PO භාණ්ඩ ලැබීම් සහ ප්‍රධාන ගබඩා GRN පත්‍රිකාව)',
-      'FOC - Client Free Stock (සේවාදායකයා නොමිලේ සපයන භාණ්ඩ භාරගැනීමේ වවුචරය)',
-      'RV - Team Returns (වැඩ කණ්ඩායම් මගින් ගබඩාවට භාණ්ඩ ආපසු භාරදීමේ වවුචරය)',
-      'BRM - Branch Returns (ශාඛා ගබඩාවෙන් ප්‍රධාන ගබඩාවට භාණ්ඩ ආපසු යැවීමේ පත්‍රිකාව)',
+      'GRN — Goods Receipt Notes (ප්‍රධාන සහ ශාඛා භාරගැනීම්)',
+      'FOC — Client නොමිලේ භාණ්ඩ භාරගැනීමේ වවුචර්',
+      'RV — Team Returns (කණ්ඩායම් ආපසු භාරදීම්)',
+      'BRM — Branch Returns (ශාඛා ආපසු යැවීම්)',
     ],
   },
   {
     code: 'FORMAT-03',
-    title: 'ISO 9001:2015 සැපයුම්කරු භාණ්ඩ ඇණවුම් කිරීමේ නිල ආකෘතිය (Official Purchase Order - ISO-9001-QMS-F03)',
-    structure: 'ISO Controlled Header + මිල ගණන් සහිත තීරු 5ක වගුව + බදු/වට්ටම් + වාණිජ කොන්දේසි සහ Digital Signatures',
-    affectsTo: [
-      'PO - Supplier Orders (සැපයුම්කරුවන් වෙත නිකුත් කරන නිල Purchase Order පත්‍රිකාව)',
-    ],
+    title: 'නිල සැපයුම්කරු ඇණවුම් ආකෘතිය (Purchase Order)',
+    affectsTo: ['PO — Supplier Purchase Orders (මිල ගණන් සහ කොන්දේසි සහිත)'],
   },
   {
     code: 'FORMAT-04',
-    title: 'ISO 9001:2015 සැපයුම්කරු වෙත භාණ්ඩ ආපසු යැවීමේ සහ හර සටහන් ආකෘතිය (RTV / Debit Note - ISO-9001-QMS-F04)',
-    structure: 'ISO Controlled Header + තීරු 5ක ආපසු යැවීමේ වටිනාකම් වගුව + හේතුව + Outward Gate Pass සහ Digital Signatures',
+    title: 'සැපයුම්කරු ආපසු යැවීම් (RTV) සහ Debit Note ආකෘතිය',
     affectsTo: [
-      'RTV - Supplier Return / Debit Note (ප්‍රමිතියෙන් තොර/වැඩිපුර භාණ්ඩ සැපයුම්කරුට ආපසු යැවීමේ වවුචරය)',
-      'GATE-PASS - Supplier Outward Return Gate Pass (භාණ්ඩ පිටතට යැවීමේ අවසර පත්‍රය)',
+      'RTV — Supplier Return / නිල Debit Note වවුචරය',
+      'GATE-PASS — භාණ්ඩ පිටතට යැවීමේ Gate Pass පත්‍රිකාව',
     ],
   },
 ];
 
-const FEATURE_SUMMARY_LIST_EN: FeatureSummaryGroup[] = [
+// ==================== CLEAR ROLE PERMISSIONS MATRIX (WHO CAN DO WHAT) ====================
+const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
   {
-    group: '3-Tier Company Hierarchy, Governance, Site History & All-Countries Registration',
-    items: [
-      'New Tenant Registry: Auto-Generated View-Only Workspace Slug + Searchable Selector Covering All ~197 World Countries',
-      '3-Tier Hierarchy: Central HQ -> Regional Site Branches -> Optional Nested Sub-Site Branches -> Field Teams (Supported in BOTH tiers)',
-      'Teams Registered Exclusively by Head Office (Main Admin) — Staff Users View-Only & Cannot Delete Teams After Stock Issue',
-      'Mandatory Team Project Section Selection + 0 In-Hand Balance Unlock & Team Name Integrity Lock',
-      'Own-Site Team Site Transfer (Temporary -> Stock to Return Isolated -> Permanent) + Officer Responsibility in Team History',
-      'User / Supervisor Site Assignment History: Logs Previous Sites with Exact Start Dates & End Dates on Every Reassignment',
-      'Branch-Assigned Projects & Auto-Detected Client FOC Branch Lock + Automatic FOC Pool Reduction on Daily Usage',
-      'Included Capacity: Unlimited Users, Unlimited Field Teams & 1 Central HQ + 20 Regional/Sub-Site Branches (+$10/mo extra site)',
-      '11 Core Contracting Item Categories + "+ Add New Category..." Custom Category Builder',
-      'Glossy Split-Pill Master Registry Tabs ("Add Items", "Add Site Branches", "Add System Users", "Add Field Working Teams", "New Client Register")',
-      'Super Admin Personal Accountability: Mandatory Full Name on signup + First-Name check on login stamped as "[Name] (as Super Admin)"',
-      'Adaptive 3-Tier Item Summary Flow: Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance',
+    role: 'Main Admin (Head Office / Super Admin)',
+    scope: 'Full Company Access — Central HQ + All Regional & Sub-Site Branches',
+    canDo: [
+      'Register/edit/delete Master Items, Suppliers, Clients, Branches, Sub-Sites & Field Teams',
+      'Create/edit/delete Project Sections, Templates & Main Projects',
+      'Create/manage Staff User accounts, Document Templates, Signatures, Backups & Recycle Bin',
+      'Create Supplier POs, receive Main GRNs, log Client FOC, approve Regional Requisitions & run Vendor RTV',
+    ],
+    cannotDo: [
+      'Cannot delete/rename a Field Team after stock has been issued (audit protection)',
+      'Cannot delete/reparent a Sub-Site after stock or Client FOC activity exists',
     ],
   },
   {
-    group: 'Warehouse, Issue to Sub-Sites Tab, 5-Stage Client FOC & Traceability',
-    items: [
-      'Dedicated "Issue to Sub-Sites" Navigation Tab Under Site Branch Stock + Direct Redirect with Pre-Selected Regional Branch',
-      '5-Stage Standard Client FOC Reconciliation Flow: Initial Central Receipt -> Site Issue -> Team Issue -> Usage & Wastage -> Completion Returnable Balance',
-      'Color-Coded Main Project Cards + Sub-Project Individual Flow (KT-RGL-0505, KT-ABK-0506) & Full Consolidated Balance Report',
-      'Central FOC A4/PDF Reports: Generate Separate Reports per Issued Item OR One Full Consolidated Report for the Entire Project',
-      'Site Branch Stock: Color-Matched SELECT SITE Multi-Chevron Arrows, "Central FOC" Badge & Theme-Synced 5-Stage Forward Summary',
-      'Theme-Synced Central Stock Item Summary (Frosted 6-Step Cards, Gray Zero-Wastage, Single-Line Row Pills & A4/PDF Export)',
-      'Sequential 0001-Based Codes, IDs & Voucher References (ITM-0001, PO-2026-0001, RN-2026-0001)',
-      'Single-Shot Camera & USB Gun Barcode Scanner with Auto-Hide & "Scan Now" Button',
-      'Supplier Purchase Orders (PO), Multi-Item Atomic GRN Vouchers & Return to Vendor (RTV) Debit Notes',
-      'Item Photos (<200KB Auto-Compressed) Displayed in Item Catalog, Requisitions, POs & Return Dropdowns + "Print with Image" Toggle',
-      'Excel / CSV Bulk Import, Multi-Sheet Export & Low-Stock Alerts',
+    role: 'Branch Admin / Regional Site Supervisor',
+    scope: 'Assigned Regional Site(s) + Linked Child Sub-Sites',
+    canDo: [
+      'Request Normal & Client FOC stock from Central HQ (RN) and confirm Site Receipts (GRN)',
+      'Issue stock directly to linked Sub-Sites ("Issue to Sub-Sites") & approve Sub-Site Requisitions',
+      'Register new Projects under existing Project Sections for their assigned site(s)',
+      'Issue stock to Teams (IN), log Daily Material Usage (PU), process Team/Branch Returns (RV/BRM) & transfer own-site Teams',
+    ],
+    cannotDo: [
+      'Cannot create/edit/delete Project Sections, Main Projects, Master Items, Branches, or Field Teams (View-Only)',
+      'Cannot view or modify stock belonging to other unassigned branches',
     ],
   },
   {
-    group: 'Field Operations, Per-Item Pole No./Remarks, Section Templates & Batch Returns',
-    items: [
-      'Per-Item "Item Remark / Pole No. / Serial (Optional)" Field on Every Material Row in Daily Usage, Edit Voucher, Usage Reports, Excel/CSV & Printouts',
-      '11 Uniform Contracting Trade Section Templates + "-- Select Section --" First Guard Inside Register Project',
-      'Mandatory Project Section on Field Teams + Multi-Section Separate Naming ("Alex NC Team 1" / "Alex Civil Team 1") & 0 In-Hand Section Lock',
-      'Strict Usage Section-to-Team Filter: Choosing a Project Section in Material Usage filters "Executing Field Team *" strictly to that section\'s teams',
-      '"ALL AREAS (All Site Branches)" Universal Branch Option: Register Island-Wide Projects/FOC Accessible by Any Site Branch',
-      'Main Project -> Under New Connections Hierarchy Across All 4 Utility Sections (Telecom, Water, Electrical, Solar)',
-      'Section-Filtered Client FOC Visibility: Only Shows FOC Main Projects Belonging to the Active NC Section When FOC Exists',
-      '2-Tab Stock Requisitions (RN) with Default "-- Select Request Branch --" Guard (Normal Stock vs. Assigned/ALL AREAS Client FOC)',
-      'Field Team Site Transfer Workflow: "Temporary Assigned to - [New Site]" -> Permanent "[Team Name] (Ref: [Previous Site])" & Assigned Sites History',
-      'Site-Separated Team In-Hand Stock: Unreturned Old-Site Stock Under "Stock to Return - [Site Name]" (Never Combined with New Site Stock)',
-      'Team Name Integrity Lock After Stock Issue + Active-Site Material Usage Enforcement',
-      'Multi-Item Batch Returns in Both Team Returns (RV) & Branch Returns (BRM) ("+ Add Item" / "+ Add All Held or Available")',
-      '3-Step Connection Daily Progress (Telecom, Water, Electric, Solar): Step 1 Team & Area (Locked Until Refresh) -> Step 2 Connection -> Step 3 Usage',
-      'Installed Qty + Wastage Qty + Item Remark / Pole No. Tracking with Live Team In-Hand Validation & Full Site Reports',
+    role: 'Branch System User / Sub-Site Officer',
+    scope: 'Strictly Locked to Assigned Site or Sub-Site Branch',
+    canDo: [
+      'Request stock upstream (Sub-Site requests route automatically to Parent Regional Branch)',
+      'Confirm incoming stock receipts (GRN) and manage daily Site Branch Stock',
+      'Register Projects under existing Sections, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV/BRM)',
     ],
-  },
-  {
-    group: 'ISO 9001:2015 Format Settings, Off Digital Signature, Glass Tone Themes & Multi-Currency Billing',
-    items: [
-      'Default ISO 9001:2015 Controlled Formats (FORMAT-01 to 04) with Auto-Synced Tenant Company Header',
-      'Tab 2 Signer Governance: Prepared By, Approved By & Reviewed By Names, Designations & Departments',
-      'Tab 3 Digital Signatures Library (Draw/Upload) + "Off Digital Signature (Default for Printing)" Global Toggle',
-      '"Off Digital Signature" Per-Print Hand-Sign Mode Across All Vouchers & Reports (Generous Dashed Ink-Sign & Stamp Space)',
-      '60fps Liquid Glass Waterfall Sidebar + 10 Eye-Calm "Glass Tone" Themes (Default "Sapphire & Gold" + Dark Matte Obsidian, Forest Moss, Velvet Plum & Espresso)',
-      'Mobile & Tablet Uniform Full-Width / 2-Column Split-Pill Toolbars + Muted Gray Zero-Wastage Tables',
-      'Multi-Currency Subscription Checkout (LKR, USD, EUR, GBP, AUD, SGD) with Real-Time FX Rates + Payments.lk / Stripe Auto-Renewal',
-      'Optional PDF / Image Company Format Upload (Max 1MB Limit), Live A4 Format Studio & Isolated PDF Export',
-      'Admin Password Verification Required for All Deletions, Audit Trail, Recycle Bin & 1-Click JSON Backup',
+    cannotDo: [
+      'Cannot create/edit/delete Project Sections, Master Data, Field Teams, Users, or Company Templates',
+      'Cannot access Central Warehouse PO/GRN/RTV, Admin Backups, or other branches',
     ],
   },
 ];
 
-const FEATURE_SUMMARY_LIST_SI: FeatureSummaryGroup[] = [
+const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
   {
-    group: '3-Tier ආයතනික ව්‍යුහය, කර්මාන්ත 11, Split-Pill බටන් සහ සියලුම රටවල් ලියාපදිංචිය',
-    items: [
-      'නව Tenant Registry: View-Only Auto-Generated Workspace Slug + ලෝකයේ සියලුම රටවල් (~197) Search & Select කිරීම',
-      'Master Registrations නව Split-Pill බටන් ("Add Items", "Add Site Branches", "Add System Users", "Add Field Working Teams", "New Client Register")',
-      'Item Form හා Catalog හි කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." මගින් අලුත් කාණ්ඩ එක් කිරීම',
-      '3-Tier ගබඩා ව්‍යුහය: Central HQ -> Regional Site Branches -> Optional Sub-Site Branches -> Field Teams (Tiers දෙකේම Teams ක්‍රියාත්මක වේ)',
-      'Teams ලියාපදිංචිය Head Office (Main Admin) සතු වීම — සාමාන්‍ය Users ලට View-Only වන අතර බඩු දුන් Teams Delete/Rename කළ නොහැක',
-      'Team Register කිරීමේදී අනිවාර්ය Project Section තේරීම + අත ඇති බඩු 0 වූ පසු Section මාරු කිරීමේ ආරක්ෂාව',
-      'තම Site එකේ Team Transfer කිරීම (Temporary -> පරණ බඩු "Stock to Return" වෙන් කිරීම -> Permanent) සහ Officer වගකීම Team History හි පෙන්වීම',
-      'User/Supervisor Site Assignment History: වෙනත් Site එකකට Assign කළ විට Previous Sites, Start Dates සහ End Dates ඉතිහාසය සටහන් කිරීම',
-      'මූලික පැකේජයටම: Unlimited Users, Unlimited Teams & 1 Central HQ + Site Branches 20ක් ඇතුළත් (අමතර Site +$10/mo)',
-      'Item Summary පැහැදිලි 3-Tier Flow පිළිවෙළ: Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance',
+    role: 'Main Admin (ප්‍රධාන කාර්යාලය / Super Admin)',
+    scope: 'සම්පූර්ණ පද්ධති බලතල — ප්‍රධාන ගබඩාව සහ සියලුම ශාඛා/Sub-Sites',
+    canDo: [
+      'Master Items, Suppliers, Clients, ශාඛා, Sub-Sites සහ Field Teams ලියාපදිංචි කිරීම හා පාලනය',
+      'Project Sections, Templates සහ Main Projects සෑදීම, වෙනස් කිරීම හා මැකීම',
+      'නිලධාරී ගිණුම් (Users), Document Formats, Digital Signatures, Backups සහ Recycle Bin පාලනය',
+      'Supplier PO දැමීම, Main GRN භාරගැනීම, Client FOC දැමීම, ශාඛා ඉල්ලුම්පත් Approve කිරීම සහ RTV යැවීම',
+    ],
+    cannotDo: [
+      'බඩු නිකුත් කළ Field Team එකක් Delete හෝ Rename කළ නොහැක (Audit ආරක්ෂාව)',
+      'බඩු හෝ FOC ගනුදෙනු ඇති Sub-Site එකක් Delete හෝ වෙනත් Parent ශාඛාවකට මාරු කළ නොහැක',
     ],
   },
   {
-    group: 'ගබඩා, වෙනම "Issue to Sub-Sites" ටැබ්, පියවර 5 Free Stock Reconciliation සහ Item Summary',
-    items: [
-      'Site Branch Stock ට යටින් වෙනම "Issue to Sub-Sites" Navigation ටැබ් එක + Site Stock සිට Direct Redirect වීම (Transfer Note Print සමඟ)',
-      'පියවර 5 Client FOC Reconciliation Flow: Central Receipt -> Site Issue -> Team Issue -> Usage & Wastage -> Project Completion Returnable Balance',
-      'වර්ණ ගැන්වූ Main Project Cards + එක් එක් Sub-Project Flow (KT-RGL-0505, KT-ABK-0506) සහ අවසන් Full Usage & Balance Report',
-      'Central Stock වෙතින් එක් එක් Issued Item එක වෙන වෙනමත්, Project එකේ සියලු Items එකටත් A4/PDF Report ලබාගැනීම',
-      'Site Branch Stock: පාටට ගැළපෙන SELECT SITE Multi-Chevron Arrows, "Central FOC" Badge සහ Theme-Synced 5-Stage Summary',
-      'Theme-Synced Central Stock Item Summary: Frosted 6-Step Cards, Wastage 0 අළු පැහැයෙන් පෙන්වීම සහ A4 / PDF මුද්‍රණය',
-      '0001 සිට පිළිවෙළට ජනනය වන Item Codes, Project IDs සහ PO / Requisition / Return Dropdown වල Item Images පෙන්වීම',
-      'Detect වූ සැණින් නතර වී Camera ඉවත් වන Single-Shot Scanner සහ "Scan Now" බටන් එක',
-      'නිල Purchase Orders (PO), Multi-Item GRN සහ Return to Vendor (RTV) Debit Notes / Gate Pass',
-      '200KB ට අඩුවෙන් Auto-Compress වන Item Image Upload සහ වවුචර් Print කිරීමේදී "Print with Image" තේරීම',
-      'Excel / CSV Bulk Import, Multi-Sheet Export සහ අවම තොග අනතුරු ඇඟවීම්',
+    role: 'Branch Admin / Regional ශාඛා පරීක්ෂක',
+    scope: 'තමන්ට Assign කළ Regional ශාඛාව(න්) සහ ඒ යටතේ ඇති Sub-Sites',
+    canDo: [
+      'ප්‍රධාන ගබඩාවෙන් Normal හා FOC බඩු ඉල්ලුම් කිරීම (RN) සහ භාණ්ඩ භාරගැනීම (GRN)',
+      'තම Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම ("Issue to Sub-Sites") සහ Sub-Site ඉල්ලුම්පත් Approve කිරීම',
+      'පවතින Project Section එකක් යටතේ තම ශාඛාවට අලුත් Project එකක් Register කිරීම',
+      'Teams වෙත බඩු දීම (IN), දෛනික Usage (PU), Returns (RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
+    ],
+    cannotDo: [
+      'Project Sections, Main Projects, Master Items, ශාඛා හෝ Field Teams සෑදීම/වෙනස් කිරීම/මැකීම කළ නොහැක',
+      'තමන්ට අයත් නොවන වෙනත් ශාඛාවල තොග බැලීමට හෝ වෙනස් කිරීමට නොහැක',
     ],
   },
   {
-    group: 'වැඩබිම් Usage Remarks (Pole No.), කර්මාන්ත 11 Templates, "-- Select Request Branch --" සහ Returns',
-    items: [
-      'Material Usage, Edit Voucher, Usage Vouchers, Full Site Reports, Excel/CSV හා Print වල සෑම Item එකටම "Remark / Pole No. / Serial" තීරුව',
-      'කර්මාන්ත 11 Uniform Section Templates + Project හදද්දී මුලින්ම "-- Select Section --" තේරීමේ නීතිය',
-      'Stock Requisitions (RN) හි Default "-- Select Request Branch --" ආරක්ෂාව (Normal Stock සහ Assigned/ALL AREAS FOC ටැබ් 2)',
-      'Team ලියාපදිංචියේදී Project Section අනිවාර්ය කිරීම + වෙනම නම් ("Alex NC Team 1", "Alex Civil Team 1") සහ 0 Balance වූ පසු Section මාරු කිරීම',
-      'Usage හි Strict Section Filter: Material Usage දමද්දී අදාළ Section එක යටතේ Register කළ Teams පමණක් පෙන්වීම',
-      '"ALL AREAS (All Site Branches)" විකල්පය: Island-wide Projects/FOC ලියාපදිංචි කර ඕනෑම Site Branch එකකට Request හා Usage දැමීමට ඇති පහසුකම',
-      'Telecom, Water, Electrical සහ Solar යන සියලුම New Connection Section 4 සඳහාම Main Project -> Under New Connections ව්‍යුහය',
-      'Team Site Transfer ක්‍රියාවලිය: "Temporary Assigned to - [New Site]" -> Permanent "[Team Name] (Ref: [Previous Site])" සහ Sites History',
-      'Site අනුව වෙන් වූ Team In-Hand Stock: කලින් Site එකේ භාර නොදුන් බඩු "Stock to Return - [Site Name]" යටතේ වෙනම පෙන්වීම',
-      'Team Returns (RV) සහ Branch Returns (BRM) දෙකේම Items ගණනාවක් ("+ Add Item" / "+ Add All") එක සැරේ Return කිරීම',
-      'Connection Sections 1-2-3 Daily Progress: පියවර 1 Team & Area (Refresh කරන තුරු Lock වේ) -> පියවර 2 Connection -> පියවර 3 Usage & Pole No.',
-      'Material Usage / Daily Progress Entry හි Installed Qty, Wastage Qty සහ Item Remark / Pole No. සටහන් කිරීම + Full Site Report',
+    role: 'Branch System User / Sub-Site නිලධාරියා',
+    scope: 'තමන්ට Assign කළ ශාඛාවට හෝ Sub-Site එකට පමණක් සීමා වේ',
+    canDo: [
+      'බඩු ඉල්ලුම්පත් යැවීම (Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට යොමු වේ)',
+      'ලැබෙන භාණ්ඩ භාරගැනීම (GRN) සහ දෛනික ශාඛා තොග පවත්වාගැනීම',
+      'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns (RV/BRM)',
     ],
-  },
-  {
-    group: 'ISO Formats, Off Digital Signature, Glass Tone Themes, Multi-Currency Subscriptions සහ ආරක්ෂාව',
-    items: [
-      'Default ISO 9001:2015 Controlled Formats (FORMAT-01 සිට 04) සහ ස්වයංක්‍රීය Tenant Company Header',
-      'Tab 2 Signer Governance: Prepared By, Approved By සහ Reviewed By නිලධාරීන්ගේ නම්, තනතුරු සහ අංශ',
-      'Tab 3 Digital Signatures (Draw / Upload) සහ ස්ථිර "Off Digital Signature (Default for Printing)" විකල්පය',
-      'සෑම වවුචරයකම සහ වාර්තාවකම පෑනෙන් අත්සන් (Hand Sign & Stamp) තැබීමට ඉඩ තබන "Off Digital Signature" ක්‍රමය',
-      '60fps Liquid Glass Waterfall Menu + ඇසට පහසු Dark Matte ඇතුළු "Glass Tone" Theme 10 ("Sapphire & Gold" Default, Obsidian, Forest Moss, Velvet Plum, Espresso)',
-      'Mobile හා Tablet වල එකම ප්‍රමාණයට Align වන Action Buttons + 0 Wastage අළු (Gray) පැහැයෙන් පෙන්වීම',
-      'LKR සහ ප්‍රධාන මුදල් ඒකක 5 (USD, EUR, GBP, AUD, SGD) සජීවී Real-Time FX අනුපාත සමඟ Subscriptions (Payments.lk / Stripe)',
-      'PDF හෝ Image මගින් ආයතනයේ Format එක Upload කිරීම (උපරිම 1MB), Live A4 Format Studio සහ Isolated PDF',
-      'Delete කිරීමේදී Admin Password අනිවාර්ය වීම, Audit Trail, Recycle Bin සහ 1-Click JSON Offline Backup',
+    cannotDo: [
+      'Project Sections, Master දත්ත, Field Teams, Users හෝ Document Templates සැකසිය නොහැක',
+      'ප්‍රධාන ගබඩා PO/GRN/RTV, Backups හෝ වෙනත් ශාඛාවල දත්ත වෙත පිවිසිය නොහැක',
     ],
   },
 ];
@@ -955,17 +783,21 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
   initialLanguage = 'en',
   isInsideWorkspaceModal = false,
 }) => {
+  const { platformPricing } = useStock();
+  const pricingMetrics = computePlatformPricingMetrics(platformPricing);
+
   const [guideLang, setGuideLang] = useState<GuideLanguage>(initialLanguage);
 
   useEffect(() => {
     setGuideLang(initialLanguage);
   }, [initialLanguage]);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+
+  const [selectedCategory, setSelectedCategory] = useState<'all' | GuideCategory>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [pdfSuccessMessage, setPdfSuccessMessage] = useState<string | null>(null);
 
-  // Load Noto Sans Sinhala from Google Fonts so Sinhala text on screen & canvas PDF looks super crisp
+  // Load Noto Sans Sinhala from Google Fonts so Sinhala text on screen & canvas PDF looks crisp
   useEffect(() => {
     const fontId = 'apex-noto-sans-sinhala-font';
     if (!document.getElementById(fontId)) {
@@ -981,17 +813,21 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
 
   const activeChapters = guideLang === 'si' ? GUIDE_CHAPTERS_SI : GUIDE_CHAPTERS_EN;
   const activeFormatMatrix = guideLang === 'si' ? FORMAT_GROUPS_MATRIX_SI : FORMAT_GROUPS_MATRIX_EN;
-  const activeFeatureList = guideLang === 'si' ? FEATURE_SUMMARY_LIST_SI : FEATURE_SUMMARY_LIST_EN;
+  const activeRoles = guideLang === 'si' ? ROLE_PERMISSIONS_SI : ROLE_PERMISSIONS_EN;
 
   const filteredChapters = activeChapters.filter((ch) => {
     const matchesCat = selectedCategory === 'all' || ch.category === selectedCategory;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return matchesCat;
-    const inTitle = ch.title.toLowerCase().includes(q) || ch.summary.toLowerCase().includes(q);
+    const inTitle =
+      ch.title.toLowerCase().includes(q) ||
+      ch.summary.toLowerCase().includes(q) ||
+      ch.screenPath.toLowerCase().includes(q);
     const inSteps = ch.steps.some(
       (s) => s.stepTitle.toLowerCase().includes(q) || s.detail.toLowerCase().includes(q)
     );
-    return matchesCat && (inTitle || inSteps);
+    const inRules = ch.keyRules.some((r) => r.toLowerCase().includes(q));
+    return matchesCat && (inTitle || inSteps || inRules);
   });
 
   // ==================== ENGLISH VECTOR A4 PDF GENERATOR ====================
@@ -1015,23 +851,23 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       compress: true,
     });
 
-    const pageW = doc.internal.pageSize.getWidth(); // 210mm
-    const pageH = doc.internal.pageSize.getHeight(); // 297mm
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
     const marginX = 14;
-    const contentW = pageW - marginX * 2; // 182mm
+    const contentW = pageW - marginX * 2;
     const innerPadX = 4.5;
-    const innerTextW = contentW - innerPadX * 2 - 2; // 171mm
+    const innerTextW = contentW - innerPadX * 2 - 2;
     let y = 14;
 
     const ensureSpace = (neededMm: number) => {
       if (y + neededMm > pageH - 18) {
         doc.addPage();
-        doc.setFillColor(30, 38, 64);
+        doc.setFillColor(12, 24, 54);
         doc.rect(marginX, 10, contentW, 6.5, 'F');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
-        doc.setTextColor(220, 151, 80);
-        doc.text('APEX STOCK - OFFICIAL SYSTEM USER GUIDE & FEATURE HANDBOOK (ENGLISH)', marginX + 3, 14.5);
+        doc.setTextColor(245, 185, 66);
+        doc.text('APEXSTOX - OFFICIAL SYSTEM USER GUIDE (ENGLISH)', marginX + 3, 14.5);
         doc.setTextColor(255, 255, 255);
         doc.text(`Edition ${new Date().getFullYear()}`, pageW - marginX - 3, 14.5, { align: 'right' });
         y = 22;
@@ -1039,97 +875,85 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
     };
 
     // Cover Banner
-    doc.setFillColor(30, 38, 64);
-    doc.roundedRect(marginX, y, contentW, 28, 3, 3, 'F');
-    doc.setFillColor(220, 151, 80);
-    doc.rect(marginX, y + 26, contentW, 2, 'F');
+    doc.setFillColor(12, 24, 54);
+    doc.roundedRect(marginX, y, contentW, 27, 3, 3, 'F');
+    doc.setFillColor(245, 185, 66);
+    doc.rect(marginX, y + 25, contentW, 2, 'F');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
-    doc.setTextColor(220, 151, 80);
-    doc.text('COMPLETE SYSTEM DOCUMENTATION & CLIENT HANDBOOK (ENGLISH EDITION)', marginX + 6, y + 7.5);
+    doc.setTextColor(245, 185, 66);
+    doc.text('PRACTICAL STEP-BY-STEP OPERATIONS HANDBOOK (ENGLISH EDITION)', marginX + 6, y + 7.5);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
     doc.setTextColor(255, 255, 255);
-    doc.text('APEX STOCK - SYSTEM USER GUIDE & FEATURE HANDBOOK', marginX + 6, y + 15.5);
+    doc.text('APEXSTOX - SYSTEM USER GUIDE', marginX + 6, y + 15.5);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.2);
     doc.setTextColor(226, 232, 240);
     doc.text(
-      'Multi-Site Warehouse Inventory, Field Crew Dispatch, Client FOC Stock & Company PDF/Image Format Studio',
+      'How to Operate Central Warehouse, Site Branches, Sub-Sites, Field Teams, Client FOC & Reports',
       marginX + 6,
-      y + 22
+      y + 21.5
     );
-    y += 34;
+    y += 33;
 
-    // 12-Step Complete Chronological Guide
+    // 4-Phase Quick Overview
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(30, 38, 64);
-    doc.text('COMPLETE END-TO-END WORKSPACE FLOW & SYSTEM RULES (12 CLEAR STEPS)', marginX, y);
+    doc.setFontSize(9.5);
+    doc.setTextColor(12, 24, 54);
+    doc.text('DAILY OPERATIONS QUICK FLOW (4 PHASES)', marginX, y);
     y += 4;
 
-    const stages = [
-      'Step 01: Create Workspace - Sign up with Company Name, All-Countries Search, Currency, and real Admin Name (Workspace Slug app/... is auto-generated & View-Only).',
-      'Step 02: Head Office Registers Master Data - Only Head Office (Main Admin) adds Items across 11 Contracting Categories + "+ Add New Category..." (with optional <200KB photo), Suppliers (with Payment Terms), and Clients (New Client Register) using glossy split-pill tabs.',
-      'Step 03: Branches, Sub-Sites & 11-Trade Projects - Create Regional & Sub-Sites (locked after stock/FOC), load uniform Templates across 11 contracting trades, pick "-- Select Section --" first in Register Project, and bind to Branch or "ALL AREAS".',
-      'Step 04: Head Office Registers Teams (With Section & Locks) - Main Admin registers Teams with mandatory Project Section (Staff Users see Teams View-Only and cannot create/edit/delete). Once stock is issued, Teams cannot be deleted or renamed, and Section unlocks only at 0 balance.',
-      'Step 05: Assign Users & Managers to Branches + Site History - Head Office creates Staff/Manager accounts and assigns them to Regional or Sub-Site branches; every move logs Previous Sites, Start Dates & End Dates.',
-      'Step 06: Send PO, Receive GRN & Client FOC Auto-Detect - Issue Supplier POs, confirm GRN deliveries into Main Stock, or log Client Free Stock (selecting a Project auto-detects and locks its assigned Branch).',
-      'Step 07: Request Stock for Branches & Sub-Sites (RN) - Form safely defaults to "-- Select Request Branch --" before requesting Normal or Branch FOC stock (Regional -> HQ; Sub-Site -> Parent Regional "Parent Avl:").',
-      'Step 08: Dedicated "Issue to Sub-Sites" Tab & Receive - Use the dedicated "Issue to Sub-Sites" sidebar tab (or click "Issue Stock to Sub-Site" in Site Branch Stock to redirect straight there), approve requisitions, and receive into Site Branch Stock.',
-      'Step 09: Issue to Teams (IN) & Team Site Transfer + History - Issue stock to Teams (IN). Staff can transfer ONLY their own site\'s teams: old-site stock stays isolated under "Stock to Return - [Previous Site]" until cleared to 0, logging Team History + Officer Name.',
-      'Step 10: Daily Usage (PU), Pole No./Remarks & Auto FOC Reduce - Choosing a Section filters Teams; log Qty Used + Wastage + optional "Item Remark / Pole No. / Serial" per material row (visible in Reports/Excel/Print) while Main Project FOC auto-deducts.',
-      'Step 11: Multi-Item Returns (RV / BRM), Damaged Tab & RTV - Teams return unused/damaged items (RV); damaged goods isolate in the Damaged Returns tab for upstream BRM dispatch (Sub-Site -> Parent Regional -> Main HQ -> Vendor RTV).',
-      'Step 12: Theme-Synced Item Summary, 10 Glass Tone Waterfall Themes & Reports - Expand any Main/Site/FOC item for a theme-synced frosted summary (zero wastage in muted gray), color-matched SELECT SITE multi-chevron arrows, uniform mobile buttons, 10 eye-calm themes, and A4/PDF reports with Hand/Digital sign modes.',
+    const phases = [
+      'Phase 1 - Initial Setup (Ch. 01-04): Register Items/Suppliers/Clients, Regional & Sub-Site Branches, Project Sections/Projects, Field Teams & Staff Accounts.',
+      'Phase 2 - Inbound Stock (Ch. 05): Issue Supplier POs, confirm GRN receipts into Central Warehouse & log Client Free Stock (FOC).',
+      'Phase 3 - Daily Site Operations (Ch. 06-09): Submit Requisitions (RN), Issue to Sub-Sites, Issue to Teams (IN), log Daily Usage (PU) & handle Returns (RV/BRM/RTV).',
+      'Phase 4 - Reports & Controls (Ch. 10): View End-to-End Item Traceability PDFs, set Document Formats & Signatures, check Audit Trail & export Backups.',
     ];
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    const wrappedStages: string[][] = stages.map((stLine) =>
-      doc.splitTextToSize(`- ${pdfSafeText(stLine)}`, innerTextW)
-    );
-    const totalStageLines = wrappedStages.reduce((acc, lines) => acc + lines.length, 0);
-    const stagesBoxH = 5 + totalStageLines * 3.8 + (stages.length - 1) * 1.2;
+    const wrappedPhases = phases.map((p) => doc.splitTextToSize(`- ${pdfSafeText(p)}`, innerTextW));
+    const phaseLinesCount = wrappedPhases.reduce((acc, lines) => acc + lines.length, 0);
+    const phaseBoxH = 5 + phaseLinesCount * 3.8 + (phases.length - 1) * 1.4;
 
-    doc.setFillColor(250, 244, 236);
-    doc.setDrawColor(220, 151, 80);
-    doc.roundedRect(marginX, y, contentW, stagesBoxH, 2, 2, 'FD');
+    doc.setFillColor(250, 246, 238);
+    doc.setDrawColor(220, 165, 70);
+    doc.roundedRect(marginX, y, contentW, phaseBoxH, 2, 2, 'FD');
 
-    let stageY = y + 5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(30, 38, 64);
-    wrappedStages.forEach((lines) => {
-      doc.text(lines, marginX + innerPadX, stageY);
-      stageY += lines.length * 3.8 + 1.2;
+    let py = y + 5;
+    doc.setTextColor(15, 23, 42);
+    wrappedPhases.forEach((lines) => {
+      doc.text(lines, marginX + innerPadX, py);
+      py += lines.length * 3.8 + 1.4;
     });
-    y += stagesBoxH + 6;
+    y += phaseBoxH + 6;
 
-    // Chapters
+    // Chapters 01 to 10
     GUIDE_CHAPTERS_EN.forEach((ch) => {
-      ensureSpace(48);
+      ensureSpace(46);
 
-      doc.setFillColor(30, 38, 64);
-      doc.roundedRect(marginX, y, contentW, 8.5, 1.5, 1.5, 'F');
+      doc.setFillColor(12, 24, 54);
+      doc.roundedRect(marginX, y, contentW, 8.2, 1.5, 1.5, 'F');
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.setTextColor(220, 151, 80);
+      doc.setFontSize(8.5);
+      doc.setTextColor(245, 185, 66);
       doc.text(
-        pdfSafeText(`${ch.number.toUpperCase()} | ${ch.categoryLabel.toUpperCase()}`),
+        pdfSafeText(`${ch.number.toUpperCase()} | ${ch.roleBadge.toUpperCase()} | ${ch.screenPath}`),
         marginX + innerPadX,
-        y + 5.7
+        y + 5.5
       );
-      y += 12;
+      y += 11.5;
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
+      doc.setFontSize(10.8);
       doc.setTextColor(15, 23, 42);
       const titleLines = doc.splitTextToSize(pdfSafeText(ch.title), contentW);
       doc.text(titleLines, marginX, y);
-      y += titleLines.length * 4.5 + 0.5;
+      y += titleLines.length * 4.4 + 0.5;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.2);
@@ -1140,148 +964,124 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
 
       ch.steps.forEach((st) => {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.6);
+        doc.setFontSize(8.5);
         const stepTitleLines = doc.splitTextToSize(pdfSafeText(st.stepTitle), innerTextW);
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
         const detailLines = doc.splitTextToSize(pdfSafeText(st.detail), innerTextW);
 
-        const titleBlockH = stepTitleLines.length * 4;
-        const detailBlockH = detailLines.length * 3.8;
-        const boxH = 4 + titleBlockH + 1.5 + detailBlockH + 3;
+        const titleH = stepTitleLines.length * 4;
+        const detailH = detailLines.length * 3.8;
+        const boxH = 4 + titleH + 1.5 + detailH + 3;
         ensureSpace(boxH + 3);
 
         doc.setFillColor(253, 250, 245);
-        doc.setDrawColor(220, 151, 80);
+        doc.setDrawColor(220, 165, 70);
         doc.roundedRect(marginX, y, contentW, boxH, 1.5, 1.5, 'FD');
 
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.6);
-        doc.setTextColor(30, 38, 64);
+        doc.setFontSize(8.5);
+        doc.setTextColor(12, 24, 54);
         doc.text(stepTitleLines, marginX + innerPadX, y + 4.8);
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
         doc.setTextColor(51, 65, 85);
-        doc.text(detailLines, marginX + innerPadX, y + 4.8 + titleBlockH + 1.2);
+        doc.text(detailLines, marginX + innerPadX, y + 4.8 + titleH + 1.2);
 
         y += boxH + 2.2;
       });
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.8);
-      const outputsText = pdfSafeText(`Key Outputs: ${ch.keyOutputs.join('  |  ')}`);
-      const outLines = doc.splitTextToSize(outputsText, contentW);
-      ensureSpace(outLines.length * 3.8 + 5);
+      const rulesText = pdfSafeText(`Key Rules: ${ch.keyRules.join('  |  ')}`);
+      const ruleLines = doc.splitTextToSize(rulesText, contentW);
+      ensureSpace(ruleLines.length * 3.8 + 5);
       doc.setTextColor(158, 92, 25);
-      doc.text(outLines, marginX, y + 2.2);
-      y += outLines.length * 3.8 + 5.5;
+      doc.text(ruleLines, marginX, y + 2);
+      y += ruleLines.length * 3.8 + 5;
     });
 
-    // Format Studio Matrix
-    ensureSpace(65);
-    doc.setFillColor(30, 38, 64);
-    doc.roundedRect(marginX, y, contentW, 8.5, 1.5, 1.5, 'F');
+    // Document Formats Section
+    ensureSpace(55);
+    doc.setFillColor(12, 24, 54);
+    doc.roundedRect(marginX, y, contentW, 8.2, 1.5, 1.5, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(220, 151, 80);
-    doc.text(
-      'COMPANY DOCUMENT FORMAT STUDIO - 4 STANDARD FORMAT SLOTS & AFFECTED SECTIONS',
-      marginX + innerPadX,
-      y + 5.7
-    );
-    y += 12;
+    doc.setFontSize(8.8);
+    doc.setTextColor(245, 185, 66);
+    doc.text('DOCUMENT FORMATS REFERENCE (FORMAT-01 TO FORMAT-04)', marginX + innerPadX, y + 5.5);
+    y += 11.5;
 
     FORMAT_GROUPS_MATRIX_EN.forEach((slot) => {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.8);
-      const slotTitleLines = doc.splitTextToSize(
-        pdfSafeText(`${slot.code}: ${slot.title}`),
-        innerTextW
-      );
-
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(7.8);
-      const structLines = doc.splitTextToSize(
-        pdfSafeText(`Structure: ${slot.structure}`),
-        innerTextW
-      );
-
+      doc.setFontSize(8.6);
+      const slotTitleLines = doc.splitTextToSize(pdfSafeText(`${slot.code}: ${slot.title}`), innerTextW);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.8);
       const affectsLines: string[] = [];
       slot.affectsTo.forEach((a) => {
-        const wrapped = doc.splitTextToSize(pdfSafeText(`- ${a}`), innerTextW - 3);
-        affectsLines.push(...wrapped);
+        affectsLines.push(...doc.splitTextToSize(pdfSafeText(`- ${a}`), innerTextW - 3));
       });
-
-      const titleH = slotTitleLines.length * 4;
-      const structH = structLines.length * 3.6;
-      const affectsH = affectsLines.length * 3.6;
-      const slotH = 5 + titleH + structH + 4.5 + affectsH + 3.5;
-      ensureSpace(slotH + 3);
+      const slotH = 5 + slotTitleLines.length * 4 + affectsLines.length * 3.6 + 4;
+      ensureSpace(slotH + 2.5);
 
       doc.setFillColor(255, 255, 255);
       doc.setDrawColor(203, 213, 225);
       doc.roundedRect(marginX, y, contentW, slotH, 1.5, 1.5, 'FD');
 
-      let curY = y + 4.8;
+      let sy = y + 4.8;
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.8);
-      doc.setTextColor(30, 38, 64);
-      doc.text(slotTitleLines, marginX + innerPadX, curY);
-      curY += titleH + 0.5;
-
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(7.8);
-      doc.setTextColor(100, 116, 139);
-      doc.text(structLines, marginX + innerPadX, curY);
-      curY += structH + 1;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.8);
-      doc.setTextColor(158, 92, 25);
-      doc.text('This Format Affects To (Printed Sections):', marginX + innerPadX, curY);
-      curY += 3.8;
+      doc.setFontSize(8.6);
+      doc.setTextColor(12, 24, 54);
+      doc.text(slotTitleLines, marginX + innerPadX, sy);
+      sy += slotTitleLines.length * 4 + 1;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.8);
-      doc.setTextColor(15, 23, 42);
-      doc.text(affectsLines, marginX + innerPadX + 2, curY);
+      doc.setTextColor(51, 65, 85);
+      doc.text(affectsLines, marginX + innerPadX + 2, sy);
 
-      y += slotH + 2.5;
+      y += slotH + 2.2;
     });
 
-    // Checklist
+    // Role Permissions Matrix
     ensureSpace(55);
     y += 2;
-    doc.setFillColor(30, 38, 64);
-    doc.roundedRect(marginX, y, contentW, 8.5, 1.5, 1.5, 'F');
+    doc.setFillColor(12, 24, 54);
+    doc.roundedRect(marginX, y, contentW, 8.2, 1.5, 1.5, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(220, 151, 80);
-    doc.text('COMPLETE PLATFORM MODULE & FEATURE CHECKLIST', marginX + innerPadX, y + 5.7);
-    y += 12;
+    doc.setFontSize(8.8);
+    doc.setTextColor(245, 185, 66);
+    doc.text('WHO CAN DO WHAT - USER ROLE PERMISSIONS GUIDE', marginX + innerPadX, y + 5.5);
+    y += 11.5;
 
-    FEATURE_SUMMARY_LIST_EN.forEach((group) => {
-      ensureSpace(24);
+    ROLE_PERMISSIONS_EN.forEach((r) => {
+      ensureSpace(32);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.8);
-      doc.setTextColor(30, 38, 64);
-      doc.text(pdfSafeText(group.group), marginX, y);
+      doc.setTextColor(12, 24, 54);
+      doc.text(pdfSafeText(`${r.role} (${r.scope})`), marginX, y);
       y += 4.5;
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(51, 65, 85);
-      group.items.forEach((item) => {
-        const itemLines = doc.splitTextToSize(pdfSafeText(`[x]  ${item}`), contentW - 6);
-        ensureSpace(itemLines.length * 3.8 + 1);
-        doc.text(itemLines, marginX + 3, y);
-        y += itemLines.length * 3.8 + 0.6;
+      doc.setFontSize(7.9);
+      doc.setTextColor(22, 101, 52);
+      r.canDo.forEach((c) => {
+        const lines = doc.splitTextToSize(pdfSafeText(`[CAN] ${c}`), contentW - 5);
+        ensureSpace(lines.length * 3.7 + 1);
+        doc.text(lines, marginX + 2.5, y);
+        y += lines.length * 3.7 + 0.6;
       });
-      y += 2.5;
+
+      doc.setTextColor(153, 27, 27);
+      r.cannotDo.forEach((c) => {
+        const lines = doc.splitTextToSize(pdfSafeText(`[LOCKED] ${c}`), contentW - 5);
+        ensureSpace(lines.length * 3.7 + 1);
+        doc.text(lines, marginX + 2.5, y);
+        y += lines.length * 3.7 + 0.6;
+      });
+      y += 3;
     });
 
     const totalPages = doc.getNumberOfPages();
@@ -1293,7 +1093,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        'Apex Stock Enterprise SaaS | Official Client User Guide & Feature Handbook | apexstox.com | support@apexstox.com',
+        'ApexStox Enterprise SaaS | Official System User Guide | apexstox.com | support@apexstox.com',
         marginX,
         pageH - 7.5
       );
@@ -1301,13 +1101,10 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       doc.text(`Page ${p} of ${totalPages}`, pageW - marginX, pageH - 7.5, { align: 'right' });
     }
 
-    doc.save('Apex_Stock_English_User_Guide_Handbook.pdf');
+    doc.save('ApexStox_User_Guide_English.pdf');
   };
 
   // ==================== SINHALA NATIVE HARFBUZZ CANVAS A4 PDF GENERATOR ====================
-  // Uses the browser's native 2D Canvas text shaper ("Noto Sans Sinhala", "Iskoola Pota", sans-serif)
-  // so every Sinhala vowel sign (කොම්බුව, ඇලපිල්ල, ඉස්පිල්ල, පාපිල්ල) renders with 100% accuracy
-  // and ctx.measureText wraps every line strictly inside its box with zero overflow!
   const generateSinhalaCanvasPdf = async () => {
     try {
       if ((document as any).fonts && (document as any).fonts.ready) {
@@ -1315,18 +1112,20 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       }
     } catch {}
 
-    const PAGE_W = 1240; // A4 Portrait at ~150 DPI
+    const PAGE_W = 1240;
     const PAGE_H = 1754;
     const MARGIN_X = 76;
-    const CONTENT_W = PAGE_W - MARGIN_X * 2; // 1088px
+    const CONTENT_W = PAGE_W - MARGIN_X * 2;
     const INNER_PAD_X = 28;
-    const INNER_TEXT_W = CONTENT_W - INNER_PAD_X * 2 - 8; // 1024px safe text width inside boxes
+    const INNER_TEXT_W = CONTENT_W - INNER_PAD_X * 2 - 8;
     const BOTTOM_LIMIT = PAGE_H - 95;
 
     const fontStack = '"Noto Sans Sinhala", "Iskoola Pota", "Nirmala UI", system-ui, sans-serif';
     const pages: HTMLCanvasElement[] = [];
 
-    const createPage = (isFirstPage: boolean): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; y: number } => {
+    const createPage = (
+      isFirstPage: boolean
+    ): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; y: number } => {
       const canvas = document.createElement('canvas');
       canvas.width = PAGE_W;
       canvas.height = PAGE_H;
@@ -1336,12 +1135,11 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       ctx.textBaseline = 'top';
 
       if (!isFirstPage) {
-        // Continuation header bar
-        ctx.fillStyle = '#1e2640';
+        ctx.fillStyle = '#0c1836';
         ctx.fillRect(MARGIN_X, 52, CONTENT_W, 38);
         ctx.font = `700 15px ${fontStack}`;
-        ctx.fillStyle = '#dc9750';
-        ctx.fillText('APEX STOCK — නිල සිංහල පරිශීලක උපදෙස් සහ විශේෂාංග අත්පොත', MARGIN_X + 16, 62);
+        ctx.fillStyle = '#f5b942';
+        ctx.fillText('APEXSTOX — නිල සිංහල පරිශීලක අත්පොත (USER GUIDE)', MARGIN_X + 16, 62);
         return { canvas, ctx, y: 112 };
       }
       return { canvas, ctx, y: 68 };
@@ -1415,118 +1213,101 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       }
     };
 
-    // ==================== 1. COVER HEADER BANNER ====================
-    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 165, 16, '#1e2640');
-    current.ctx.fillStyle = '#dc9750';
-    current.ctx.fillRect(MARGIN_X, current.y + 153, CONTENT_W, 12);
+    // Cover Banner
+    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 160, 16, '#0c1836');
+    current.ctx.fillStyle = '#f5b942';
+    current.ctx.fillRect(MARGIN_X, current.y + 148, CONTENT_W, 12);
 
     current.ctx.font = `700 17px ${fontStack}`;
-    current.ctx.fillStyle = '#dc9750';
-    current.ctx.fillText('සම්පූර්ණ පද්ධති උපදෙස් සහ විශේෂාංග අත්පොත (SINHALA USER GUIDE)', MARGIN_X + 30, current.y + 24);
+    current.ctx.fillStyle = '#f5b942';
+    current.ctx.fillText('පද්ධතිය ක්‍රියාත්මක කරන ආකාරය පිළිබඳ ප්‍රායෝගික අත්පොත (SINHALA USER GUIDE)', MARGIN_X + 30, current.y + 24);
 
     current.ctx.font = `800 30px ${fontStack}`;
     current.ctx.fillStyle = '#ffffff';
-    current.ctx.fillText('APEX STOCK — නිල සිංහල පරිශීලක අත්පොත', MARGIN_X + 30, current.y + 58);
+    current.ctx.fillText('APEXSTOX — නිල සිංහල පරිශීලක අත්පොත', MARGIN_X + 30, current.y + 56);
 
     current.ctx.font = `500 17px ${fontStack}`;
     current.ctx.fillStyle = '#e2e8f0';
     current.ctx.fillText(
-      'ප්‍රධාන ගබඩාව, ශාඛා ගබඩා, වැඩ කණ්ඩායම්, ව්‍යාපෘති සහ Company Document Formats සකස් කරන ආකාරය',
+      'ප්‍රධාන ගබඩාව, ප්‍රාදේශීය ශාඛා, Sub-Sites, වැඩ කණ්ඩායම්, ව්‍යාපෘති සහ වාර්තා භාවිතය',
       MARGIN_X + 30,
-      current.y + 106
+      current.y + 104
     );
-    current.y += 195;
+    current.y += 188;
 
-    // ==================== 2. 12-STEP CHRONOLOGICAL GUIDE & RULES ====================
-    current.ctx.font = `800 21px ${fontStack}`;
-    current.ctx.fillStyle = '#1e2640';
-    current.ctx.fillText('ආරම්භයේ සිට අවසානය දක්වා පද්ධතිය සහ විශේෂ නීති (පියවර 12)', MARGIN_X, current.y);
-    current.y += 32;
+    // 4-Phase Quick Flow
+    current.ctx.font = `800 20px ${fontStack}`;
+    current.ctx.fillStyle = '#0c1836';
+    current.ctx.fillText('පද්ධතියේ දෛනික ක්‍රියාපටිපාටිය (ප්‍රධාන අදියර 4)', MARGIN_X, current.y);
+    current.y += 30;
 
-    const siStages = [
-      'පියවර 01 (ආයතනය ලියාපදිංචි කරන්න): Company Name, ලෝකයේ ඕනෑම රටක්, මුදල් වර්ගය සහ පරිපාලකගේ නම දී ගිණුම සාදන්න (Workspace Slug ඉබේම සෑදෙන අතර View-Only වේ).',
-      'පියවර 02 (Head Office Master දත්ත සහ කර්මාන්ත 11): Split-Pill බටන් ("Add Items", "Add Site Branches", "New Client Register") මගින් කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." සමඟ Items, Suppliers සහ Clients දමන්න.',
-      'පියවර 03 (ශාඛා, කර්මාන්ත 11 Templates හා Select Section මුලින් තේරීම): Regional/Sub-Sites සාදා, කර්මාන්ත 11 Templates භාවිත කර, Project හදද්දී මුලින්ම "-- Select Section --" තෝරා Branch (හෝ "ALL AREAS") වෙත Assign කරන්න.',
-      'පියවර 04 (Head Office මගින් Section සමඟ Teams සෑදීම): සාමාන්‍ය Users ලට Teams Register කළ නොහැක (View-Only). Team සෑදීමේදී Project Section අනිවාර්ය වන අතර බඩු Issue කළ Team Delete හෝ Rename කළ නොහැක.',
-      'පියවර 05 (Users හා Managers ලා Branch වලට Assign + History): නිලධාරීන් ශාඛාවලට Assign කරන අතර, වෙනත් ශාඛාවකට මාරු කරද්දී Previous Sites, Start/End Dates ඉතිහාසය සටහන් වේ.',
-      'පියවර 06 (PO දැමීම, GRN හා FOC Auto-Detect): Supplier වෙත PO දමා GRN මගින් ප්‍රධාන ගබඩාවට ගන්න. Client FOC දමද්දී Project එක තේරූ සැණින් අදාළ Branch එක Auto-Detect වී Lock වේ.',
-      'පියවර 07 ("-- Select Request Branch --" සමඟ Stock Request): මුලින්ම නිවැරදි Branch එක තෝරා Normal හෝ FOC ඉල්ලන්න (Regional -> HQ; Sub-Site -> Parent Regional "Parent Avl:").',
-      'පියවර 08 (වෙනම "Issue to Sub-Sites" ටැබ් සහ ශාඛා Receive): Site Branch Stock යටතේ ඇති වෙනම "Issue to Sub-Sites" ටැබ් එකෙන් (හෝ Site Stock බටන් එකෙන් Direct Redirect වී) Sub-Sites වෙත බඩු යවා Receive කරන්න.',
-      'පියවර 09 (Teams වලට බඩු දීම, Team Transfer සහ History): ශාඛාවෙන් Teams වෙත බඩු දේ (IN). නිලධාරීන්ට තම Site එකේ Team පමණක් Transfer කළ හැක: පරණ බඩු "Stock to Return" ලෙස වෙන්ව පෙන්වා 0 වූ පසු Permanent වන අතර Transfer කළ නිලධාරියාගේ නම Team History හි සටහන් වේ.',
-      'පියවර 10 (Usage, Item Remark / Pole No. හා FOC අඩුවීම): Section Teams Filter, Qty Used + Wastage සමඟ සෑම Item එකටම Remark / Pole No. දමන්න (Print, Excel, Full Report හි පෙන්වයි); Main Project FOC ඉබේම අඩු වේ.',
-      'පියවර 11 (ආපසු භාරදීම - RV/BRM, Damaged Tab සහ RTV): Teams ඉතිරි/කැඩුණු බඩු ශාඛාවට දේ (RV). Damaged ඒවා වෙනම Damaged Returns ටැබ් එකෙන් Sub-Site -> Regional -> HQ -> Supplier (RTV) ලෙස යැවේ.',
-      'පියවර 12 (Theme-Synced Item Summary, Glass Tone 10, SELECT SITE Arrows සහ Mobile UI): Active theme එකට ගැළපෙන Item Summary (Wastage 0 අළු පැහැයෙන්), Multi-Chevron SELECT SITE arrows, Mobile uniform buttons, ඇසට පහසු Dark Matte ඇතුළු Theme 10 සහ A4/PDF වාර්තා.',
+    const siPhases = [
+      'අදියර 01 — මූලික සැකසුම් (01–04): Items/Suppliers/Clients, ශාඛා හා Sub-Sites, Project Sections/Projects, Field Teams සහ Users සැකසීම.',
+      'අදියර 02 — ගබඩාවට භාණ්ඩ ගැනීම (05): සැපයුම්කරු PO යවා GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client Free Stock (FOC) සටහන් කිරීම.',
+      'අදියර 03 — දෛනික වැඩබිම් මෙහෙයුම් (06–09): බඩු ඉල්ලුම් (RN), Sub-Sites/Teams වෙත බඩු නිකුත් කිරීම (IN), දෛනික Usage (PU) සහ Returns (RV/BRM/RTV).',
+      'අදියර 04 — වාර්තා සහ පාලනය (10): සම්පූර්ණ භාණ්ඩ වාර්තා (A4/PDF), Document Formats/අත්සන්, Audit Trail සහ 1-Click JSON Backups.',
     ];
 
     current.ctx.font = `600 16.5px ${fontStack}`;
-    const wrappedSiStages = siStages.map((s) => wrapTextLines(current.ctx, `• ${s}`, INNER_TEXT_W));
-    const totalStageLineCount = wrappedSiStages.reduce((acc, l) => acc + l.length, 0);
-    const stageBoxH = 28 + totalStageLineCount * 25 + (siStages.length - 1) * 8;
+    const wrappedPhases = siPhases.map((s) => wrapTextLines(current.ctx, `• ${s}`, INNER_TEXT_W));
+    const totalPhaseLines = wrappedPhases.reduce((acc, l) => acc + l.length, 0);
+    const phaseBoxH = 26 + totalPhaseLines * 25 + (siPhases.length - 1) * 8;
 
-    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, stageBoxH, 12, '#faf4ec', '#dc9750', 2);
-    let stY = current.y + 16;
-    current.ctx.fillStyle = '#1e2640';
-    wrappedSiStages.forEach((lines) => {
+    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, phaseBoxH, 12, '#faf6ee', '#dca546', 2);
+    let stY = current.y + 15;
+    current.ctx.fillStyle = '#0f172a';
+    wrappedPhases.forEach((lines) => {
       lines.forEach((line) => {
         current.ctx.fillText(line, MARGIN_X + INNER_PAD_X, stY);
         stY += 25;
       });
       stY += 8;
     });
-    current.y += stageBoxH + 34;
+    current.y += phaseBoxH + 30;
 
-    // ==================== 3. CHAPTERS 01 TO 12 ====================
+    // Chapters 01 to 10
     GUIDE_CHAPTERS_SI.forEach((ch) => {
-      ensureSpace(240);
+      ensureSpace(220);
 
-      // Chapter Banner
-      drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 46, 10, '#1e2640');
-      current.ctx.font = `700 17px ${fontStack}`;
-      current.ctx.fillStyle = '#dc9750';
-      current.ctx.fillText(`${ch.number}  |  ${ch.categoryLabel}`, MARGIN_X + INNER_PAD_X, current.y + 13);
-      current.y += 60;
+      drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 44, 10, '#0c1836');
+      current.ctx.font = `700 16px ${fontStack}`;
+      current.ctx.fillStyle = '#f5b942';
+      current.ctx.fillText(`${ch.number}  |  ${ch.roleBadge}  |  ${ch.screenPath}`, MARGIN_X + INNER_PAD_X, current.y + 12);
+      current.y += 56;
 
-      // Chapter Title
-      current.ctx.font = `800 23px ${fontStack}`;
+      current.ctx.font = `800 22px ${fontStack}`;
       current.ctx.fillStyle = '#0f172a';
-      const chTitleLines = wrapTextLines(current.ctx, ch.title, CONTENT_W);
-      chTitleLines.forEach((l) => {
+      wrapTextLines(current.ctx, ch.title, CONTENT_W).forEach((l) => {
         current.ctx.fillText(l, MARGIN_X, current.y);
-        current.y += 31;
+        current.y += 30;
       });
       current.y += 4;
 
-      // Chapter Summary
-      current.ctx.font = `500 17px ${fontStack}`;
+      current.ctx.font = `500 16.5px ${fontStack}`;
       current.ctx.fillStyle = '#334155';
-      const chSumLines = wrapTextLines(current.ctx, ch.summary, CONTENT_W);
-      chSumLines.forEach((l) => {
+      wrapTextLines(current.ctx, ch.summary, CONTENT_W).forEach((l) => {
         current.ctx.fillText(l, MARGIN_X, current.y);
-        current.y += 25;
+        current.y += 24;
       });
-      current.y += 14;
+      current.y += 12;
 
-      // Steps
       ch.steps.forEach((st) => {
-        current.ctx.font = `700 18px ${fontStack}`;
+        current.ctx.font = `700 17.5px ${fontStack}`;
         const stepTitleLines = wrapTextLines(current.ctx, st.stepTitle, INNER_TEXT_W);
 
         current.ctx.font = `500 16.5px ${fontStack}`;
         const stepDetailLines = wrapTextLines(current.ctx, st.detail, INNER_TEXT_W);
 
-        const titleH = stepTitleLines.length * 26;
-        const detailH = stepDetailLines.length * 24;
-        const boxH = 22 + titleH + 8 + detailH + 18;
-
-        ensureSpace(boxH + 16);
-        drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, boxH, 10, '#fdfaf5', '#dc9750', 1.8);
+        const boxH = 22 + stepTitleLines.length * 25 + 8 + stepDetailLines.length * 24 + 16;
+        ensureSpace(boxH + 14);
+        drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, boxH, 10, '#fdfaf5', '#dca546', 1.8);
 
         let curStepY = current.y + 14;
-        current.ctx.font = `700 18px ${fontStack}`;
-        current.ctx.fillStyle = '#1e2640';
+        current.ctx.font = `700 17.5px ${fontStack}`;
+        current.ctx.fillStyle = '#0c1836';
         stepTitleLines.forEach((l) => {
           current.ctx.fillText(l, MARGIN_X + INNER_PAD_X, curStepY);
-          curStepY += 26;
+          curStepY += 25;
         });
 
         curStepY += 6;
@@ -1537,43 +1318,31 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
           curStepY += 24;
         });
 
-        current.y += boxH + 14;
+        current.y += boxH + 12;
       });
 
-      // Key Outputs
-      current.ctx.font = `700 16px ${fontStack}`;
-      const outLines = wrapTextLines(
-        current.ctx,
-        `ප්‍රධාන ප්‍රතිඵල (Key Outputs): ${ch.keyOutputs.join('   |   ')}`,
-        CONTENT_W
-      );
-      ensureSpace(outLines.length * 24 + 28);
+      current.ctx.font = `700 15.5px ${fontStack}`;
+      const ruleLines = wrapTextLines(current.ctx, `වැදගත් නීති: ${ch.keyRules.join('   |   ')}`, CONTENT_W);
+      ensureSpace(ruleLines.length * 24 + 24);
       current.ctx.fillStyle = '#9e5c19';
-      outLines.forEach((l) => {
+      ruleLines.forEach((l) => {
         current.ctx.fillText(l, MARGIN_X, current.y + 4);
         current.y += 24;
       });
-      current.y += 28;
+      current.y += 24;
     });
 
-    // ==================== 4. COMPANY FORMAT SLOTS MATRIX ====================
-    ensureSpace(320);
-    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 46, 10, '#1e2640');
-    current.ctx.font = `700 17px ${fontStack}`;
-    current.ctx.fillStyle = '#dc9750';
-    current.ctx.fillText(
-      'COMPANY DOCUMENT FORMAT STUDIO — ආකෘති කාණ්ඩ 4 සහ අදාළ වන Sections (This Format Affects To)',
-      MARGIN_X + INNER_PAD_X,
-      current.y + 13
-    );
-    current.y += 62;
+    // Document Formats Section
+    ensureSpace(260);
+    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 44, 10, '#0c1836');
+    current.ctx.font = `700 16.5px ${fontStack}`;
+    current.ctx.fillStyle = '#f5b942';
+    current.ctx.fillText('මුද්‍රිත ලේඛන ආකෘති කාණ්ඩ 4 (FORMAT-01 සිට FORMAT-04)', MARGIN_X + INNER_PAD_X, current.y + 12);
+    current.y += 58;
 
     FORMAT_GROUPS_MATRIX_SI.forEach((slot) => {
-      current.ctx.font = `700 18px ${fontStack}`;
+      current.ctx.font = `700 17.5px ${fontStack}`;
       const titleLines = wrapTextLines(current.ctx, `${slot.code}: ${slot.title}`, INNER_TEXT_W);
-
-      current.ctx.font = `600 16px ${fontStack}`;
-      const structLines = wrapTextLines(current.ctx, `ව්‍යුහය: ${slot.structure}`, INNER_TEXT_W);
 
       current.ctx.font = `500 16px ${fontStack}`;
       const affectsLines: string[] = [];
@@ -1581,80 +1350,70 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
         affectsLines.push(...wrapTextLines(current.ctx, `✓  ${a}`, INNER_TEXT_W - 12));
       });
 
-      const boxH =
-        24 +
-        titleLines.length * 26 +
-        structLines.length * 24 +
-        30 +
-        affectsLines.length * 24 +
-        18;
-      ensureSpace(boxH + 16);
-
+      const boxH = 24 + titleLines.length * 25 + 8 + affectsLines.length * 24 + 16;
+      ensureSpace(boxH + 14);
       drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, boxH, 10, '#ffffff', '#cbd5e1', 2);
 
       let sy = current.y + 14;
-      current.ctx.font = `700 18px ${fontStack}`;
-      current.ctx.fillStyle = '#1e2640';
+      current.ctx.font = `700 17.5px ${fontStack}`;
+      current.ctx.fillStyle = '#0c1836';
       titleLines.forEach((l) => {
         current.ctx.fillText(l, MARGIN_X + INNER_PAD_X, sy);
-        sy += 26;
-      });
-
-      sy += 4;
-      current.ctx.font = `600 16px ${fontStack}`;
-      current.ctx.fillStyle = '#475569';
-      structLines.forEach((l) => {
-        current.ctx.fillText(l, MARGIN_X + INNER_PAD_X, sy);
-        sy += 24;
+        sy += 25;
       });
 
       sy += 6;
-      current.ctx.font = `700 16px ${fontStack}`;
-      current.ctx.fillStyle = '#9e5c19';
-      current.ctx.fillText('මෙම Format එක අදාළ වන Sections (This Format Affects To):', MARGIN_X + INNER_PAD_X, sy);
-      sy += 25;
-
       current.ctx.font = `500 16px ${fontStack}`;
       current.ctx.fillStyle = '#0f172a';
       affectsLines.forEach((l) => {
-        current.ctx.fillText(l, MARGIN_X + INNER_PAD_X + 10, sy);
+        current.ctx.fillText(l, MARGIN_X + INNER_PAD_X + 8, sy);
         sy += 24;
       });
 
-      current.y += boxH + 16;
+      current.y += boxH + 14;
     });
 
-    // ==================== 5. FEATURE CHECKLIST ====================
-    ensureSpace(260);
+    // Role Permissions Matrix
+    ensureSpace(240);
     current.y += 10;
-    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 46, 10, '#1e2640');
-    current.ctx.font = `700 17px ${fontStack}`;
-    current.ctx.fillStyle = '#dc9750';
-    current.ctx.fillText('සම්පූර්ණ පද්ධති විශේෂාංග ලැයිස්තුව (Complete Feature Checklist)', MARGIN_X + INNER_PAD_X, current.y + 13);
-    current.y += 62;
+    drawRoundedRect(current.ctx, MARGIN_X, current.y, CONTENT_W, 44, 10, '#0c1836');
+    current.ctx.font = `700 16.5px ${fontStack}`;
+    current.ctx.fillStyle = '#f5b942';
+    current.ctx.fillText('එක් එක් නිලධාරියාට කළ හැකි සහ කළ නොහැකි දේ (Role Permissions)', MARGIN_X + INNER_PAD_X, current.y + 12);
+    current.y += 58;
 
-    FEATURE_SUMMARY_LIST_SI.forEach((grp) => {
-      ensureSpace(140);
+    ROLE_PERMISSIONS_SI.forEach((r) => {
+      ensureSpace(160);
       current.ctx.font = `700 18px ${fontStack}`;
-      current.ctx.fillStyle = '#1e2640';
-      current.ctx.fillText(grp.group, MARGIN_X, current.y);
-      current.y += 30;
+      current.ctx.fillStyle = '#0c1836';
+      current.ctx.fillText(`${r.role} — ${r.scope}`, MARGIN_X, current.y);
+      current.y += 28;
 
-      current.ctx.font = `500 16.5px ${fontStack}`;
-      current.ctx.fillStyle = '#1e293b';
-      grp.items.forEach((itm) => {
-        const lines = wrapTextLines(current.ctx, `✓  ${itm}`, CONTENT_W - 20);
-        ensureSpace(lines.length * 24 + 8);
+      current.ctx.font = `500 16px ${fontStack}`;
+      current.ctx.fillStyle = '#166534';
+      r.canDo.forEach((c) => {
+        const lines = wrapTextLines(current.ctx, `✓  ${c}`, CONTENT_W - 20);
+        ensureSpace(lines.length * 24 + 6);
         lines.forEach((l) => {
-          current.ctx.fillText(l, MARGIN_X + 14, current.y);
+          current.ctx.fillText(l, MARGIN_X + 12, current.y);
           current.y += 24;
         });
-        current.y += 4;
+        current.y += 3;
       });
-      current.y += 16;
+
+      current.ctx.fillStyle = '#991b1b';
+      r.cannotDo.forEach((c) => {
+        const lines = wrapTextLines(current.ctx, `✕  ${c}`, CONTENT_W - 20);
+        ensureSpace(lines.length * 24 + 6);
+        lines.forEach((l) => {
+          current.ctx.fillText(l, MARGIN_X + 12, current.y);
+          current.y += 24;
+        });
+        current.y += 3;
+      });
+      current.y += 18;
     });
 
-    // ==================== 6. FOOTER & PAGE NUMBERS ON ALL PAGES ====================
     const totalPages = pages.length;
     pages.forEach((canvas, idx) => {
       const ctx = canvas.getContext('2d')!;
@@ -1668,7 +1427,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       ctx.font = `500 14px ${fontStack}`;
       ctx.fillStyle = '#64748b';
       ctx.fillText(
-        'Apex Stock Enterprise SaaS · නිල සිංහල පරිශීලක උපදෙස් අත්පොත · apexstox.com · support@apexstox.com',
+        'ApexStox Enterprise SaaS · නිල සිංහල පරිශීලක අත්පොත · apexstox.com · support@apexstox.com',
         MARGIN_X,
         PAGE_H - 48
       );
@@ -1678,7 +1437,6 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       ctx.fillText(pageLabel, PAGE_W - MARGIN_X - labelW, PAGE_H - 48);
     });
 
-    // Pack all rendered A4 pages into a multi-page jsPDF document
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
@@ -1692,7 +1450,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
       pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     });
 
-    pdf.save('Apex_Stock_Sinhala_User_Guide_Handbook.pdf');
+    pdf.save('ApexStox_User_Guide_Sinhala.pdf');
   };
 
   const handlePrintPdfManual = async () => {
@@ -1709,16 +1467,85 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
     } catch (err) {
       console.error('Failed to generate User Guide PDF:', err);
       try {
-        await printHtmlElement('user-guide-printable-area', 'Apex_Stock_User_Guide');
+        await printHtmlElement('user-guide-printable-area', 'ApexStox_User_Guide');
       } catch {}
     } finally {
       setIsDownloadingPdf(false);
     }
   };
 
+  const quickPhases: Array<{
+    phase: string;
+    category: GuideCategory;
+    title: string;
+    desc: string;
+    icon: React.ElementType;
+  }> =
+    guideLang === 'si'
+      ? [
+          {
+            phase: 'අදියර 01 · පරිච්ඡේද 01–04',
+            category: 'setup',
+            title: 'මූලික සැකසුම් (Head Office)',
+            desc: 'Items, Suppliers, Clients, ශාඛා/Sub-Sites, Project Sections/Projects, Field Teams සහ Staff Users ලියාපදිංචිය.',
+            icon: Building2,
+          },
+          {
+            phase: 'අදියර 02 · පරිච්ඡේදය 05',
+            category: 'inbound',
+            title: 'ගබඩාවට භාණ්ඩ ගැනීම',
+            desc: 'සැපයුම්කරු PO යවා GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client Free Stock (FOC) ඇතුළත් කිරීම.',
+            icon: Gift,
+          },
+          {
+            phase: 'අදියර 03 · පරිච්ඡේද 06–09',
+            category: 'operations',
+            title: 'දෛනික වැඩබිම් මෙහෙයුම්',
+            desc: 'බඩු ඉල්ලුම් (RN), Sub-Sites හා Teams නිකුත් කිරීම් (IN), දෛනික Usage (PU) සහ Returns (RV/BRM/RTV).',
+            icon: Truck,
+          },
+          {
+            phase: 'අදියර 04 · පරිච්ඡේදය 10',
+            category: 'reports',
+            title: 'වාර්තා, Formats සහ ආරක්ෂාව',
+            desc: 'සම්පූර්ණ භාණ්ඩ වාර්තා (A4/PDF), Letterhead Formats, Digital/Hand අත්සන්, Audit Trail සහ Backups.',
+            icon: FileText,
+          },
+        ]
+      : [
+          {
+            phase: 'Phase 01 · Chapters 01–04',
+            category: 'setup',
+            title: 'Initial Setup (Head Office)',
+            desc: 'Register Master Items, Suppliers, Clients, Regional & Sub-Sites, Project Sections/Projects, Field Teams & Staff Users.',
+            icon: Building2,
+          },
+          {
+            phase: 'Phase 02 · Chapter 05',
+            category: 'inbound',
+            title: 'Inbound Stock (HQ)',
+            desc: 'Send Supplier Purchase Orders (PO), confirm GRN deliveries into Main Stock & log Client Free Stock (FOC).',
+            icon: Gift,
+          },
+          {
+            phase: 'Phase 03 · Chapters 06–09',
+            category: 'operations',
+            title: 'Daily Site Operations',
+            desc: 'Submit Stock Requisitions (RN), Issue to Sub-Sites & Teams (IN), log Daily Usage (PU) & handle Returns (RV/BRM/RTV).',
+            icon: Truck,
+          },
+          {
+            phase: 'Phase 04 · Chapter 10',
+            category: 'reports',
+            title: 'Reports, Formats & Safety',
+            desc: 'Export End-to-End Traceability A4/PDFs, set Company Formats & Signatures, review Audit Trail & take JSON Backups.',
+            icon: FileText,
+          },
+        ];
+
   return (
     <div
-      className="py-6 sm:py-12 relative z-10"
+      className="py-6 sm:py-10 relative z-10"
       style={
         guideLang === 'si'
           ? { fontFamily: '"Noto Sans Sinhala", "Iskoola Pota", system-ui, sans-serif' }
@@ -1742,11 +1569,11 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                     : 'Close User Guide'
                   : guideLang === 'si'
                   ? 'ප්‍රධාන පිටුවට (Overview)'
-                  : 'Back to Platform Overview'}
+                  : 'Back to Overview'}
               </span>
             </button>
 
-            {/* 2-TAB LANGUAGE SWITCHER: ENGLISH GUIDE vs SINHALA GUIDE */}
+            {/* 2-TAB LANGUAGE SWITCHER: ENGLISH vs SINHALA */}
             <div className="bg-[#08122b]/75 backdrop-blur-xl p-1 rounded-xl border border-white/15 flex items-center gap-1 shadow-md">
               <button
                 type="button"
@@ -1771,7 +1598,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>Sinhala Guide (සිංහල අත්පොත)</span>
+                <span>සිංහල අත්පොත (Sinhala)</span>
               </button>
             </div>
           </div>
@@ -1792,8 +1619,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                   : pdfSuccessMessage
                   ? pdfSuccessMessage
                   : guideLang === 'si'
-                  ? 'සිංහල Guide එක බාගන්න (PDF)'
-                  : 'Download English Guide (PDF)'}
+                  ? 'සිංහල PDF අත්පොත බාගන්න'
+                  : 'Download English PDF'}
               </span>
             </button>
 
@@ -1804,7 +1631,9 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 className="w-full sm:w-auto px-3.5 sm:px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] backdrop-blur-xl text-white border border-white/18 font-bold text-xs flex items-center justify-center gap-1.5 sm:gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer transition whitespace-nowrap"
               >
                 <span className="text-amber-300 font-black">
-                  {guideLang === 'si' ? 'දින 7ක නොමිලේ ගිණුම අරඹන්න' : 'Start 7-Day Free Trial'}
+                  {guideLang === 'si'
+                    ? `දින ${pricingMetrics.trialDays}ක නොමිලේ ගිණුම අරඹන්න`
+                    : `Start ${pricingMetrics.trialDays}-Day Free Trial`}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
               </button>
@@ -1813,20 +1642,20 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
         </div>
 
         {/* ==================== PRINTABLE & INTERACTIVE MANUAL CONTAINER ==================== */}
-        <div id="user-guide-printable-area" className="printable-document space-y-6 sm:space-y-8">
+        <div id="user-guide-printable-area" className="printable-document space-y-6">
           {/* Official Print-Only Cover Header */}
           <div className="print-only border-b-2 border-slate-900 pb-4 mb-6">
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-2xl font-bold text-slate-950">
                   {guideLang === 'si'
-                    ? 'APEX STOCK — නිල සිංහල පරිශීලක උපදෙස් සහ විශේෂාංග අත්පොත'
-                    : 'APEX STOCK — OFFICIAL SYSTEM USER GUIDE & FEATURE HANDBOOK'}
+                    ? 'APEXSTOX — නිල සිංහල පරිශීලක අත්පොත'
+                    : 'APEXSTOX — OFFICIAL SYSTEM USER GUIDE'}
                 </h1>
                 <p className="text-xs text-slate-700 mt-1">
                   {guideLang === 'si'
-                    ? 'ප්‍රධාන ගබඩාව, ශාඛා ගබඩා, වැඩ කණ්ඩායම්, ව්‍යාපෘති සහ Company PDF/Image Format Studio උපදෙස් මාලාව'
-                    : 'Enterprise Cloud Inventory, Multi-Site Yard Operations, Company PDF/Image Format Studio & Field Crew Dispatch'}
+                    ? 'ප්‍රධාන ගබඩාව, ප්‍රාදේශීය ශාඛා, Sub-Sites, වැඩ කණ්ඩායම්, ව්‍යාපෘති සහ වාර්තා භාවිතය'
+                    : 'Step-by-Step Operations Manual for Central Warehouse, Site Branches, Field Teams & Projects'}
                 </p>
               </div>
               <div className="text-right text-xs text-slate-600 font-mono">
@@ -1836,252 +1665,134 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             </div>
           </div>
 
-          {/* Hero Banner of the User Guide Tab */}
-          <div className="rounded-2xl sm:rounded-[28px] landing-glass-card-light p-4 sm:p-10 relative overflow-hidden">
+          {/* Hero Banner + Clickable 4-Phase Operations Map */}
+          <div className="rounded-2xl sm:rounded-[28px] landing-glass-card-light p-5 sm:p-8 relative overflow-hidden">
             <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#09132c] via-amber-400 to-[#09132c] no-print" />
 
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               <div className="max-w-3xl">
                 <div className="flex items-center gap-2 text-xs font-extrabold text-amber-700 mb-2">
                   <BookOpen className="w-4 h-4 text-amber-600" />
                   <span>
                     {guideLang === 'si'
-                      ? 'සම්පූර්ණ පද්ධති ක්‍රියාවලිය පැහැදිලි කරන සරල සිංහල අත්පොත'
-                      : 'Complete System Documentation & Client Handbook'}
+                      ? 'ප්‍රායෝගික පරිශීලක මාර්ගෝපදේශය · පරිච්ඡේද 10'
+                      : 'Practical Operations Manual · 10 Step-by-Step Chapters'}
                   </span>
                 </div>
                 <h1 className="text-2xl sm:text-4xl font-bold text-[#081024] leading-tight text-balance">
                   {guideLang === 'si'
-                    ? 'Apex Stock ක්‍රියාත්මක වන ආකාරය: පියවරෙන් පියවර සරල සිංහල උපදෙස් මාලාව'
-                    : 'How Apex Stock Works: Step-by-Step User Guide, Document Format Studio & Features'}
+                    ? 'ApexStox පද්ධතිය නිවැරදිව ක්‍රියාත්මක කරන ආකාරය'
+                    : 'How to Operate ApexStox — Step-by-Step User Guide'}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-600 mt-3 leading-relaxed font-medium">
+                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed font-medium">
                   {guideLang === 'si'
-                    ? 'ඔබේ ප්‍රධාන ගබඩාව (Central Warehouse), ප්‍රාදේශීය ශාඛා ගබඩා (Site Branches), වැඩ කණ්ඩායම් (Field Teams), සේවාදායකයින් නොමිලේ සපයන තොග (Client FOC), යන්ත්‍රෝපකරණ සහ ඔබේ ආයතනයේ PDF/Image Document Formats පද්ධතියට ඇතුළත් කර මුද්‍රණය කරගන්නා ආකාරය මෙහි සරල සිංහලෙන් විස්තර කර ඇත.'
-                    : 'Everything you need to understand how materials, client-supplied stock, heavy machinery, daily crew dispatches, and custom PDF/Image company document formats work across your headquarters, regional site yards, and active projects. Read online below or save this handbook as an A4 PDF.'}
+                    ? 'ප්‍රධාන ගබඩාව සැකසීමේ සිට ශාඛා හා Sub-Sites වෙත බඩු බෙදාහැරීම, වැඩ කණ්ඩායම් වෙත බඩු නිකුත් කිරීම, දෛනික භාවිතය (Usage), ආපසු භාරදීම් (Returns) සහ වාර්තා මුද්‍රණය දක්වා සරලව හා පැහැදිලිව මෙහි විස්තර කර ඇත.'
+                    : 'A clear, practical handbook covering everything from Head Office setup and supplier POs to branch requisitions, sub-site transfers, field team dispatches, daily project usage, returns, and role permissions.'}
                 </p>
               </div>
 
-              {/* Quick PDF & Language Switch Box */}
-              <div className="no-print shrink-0 landing-glass-card text-white rounded-2xl p-5 lg:w-80 shadow-xl">
+              {/* Compact PDF Download Card */}
+              <div className="no-print shrink-0 landing-glass-card text-white rounded-2xl p-4 sm:p-5 lg:w-76 shadow-xl">
                 <div className="text-xs font-bold text-amber-300">
-                  {guideLang === 'si' ? 'PDF අත්පොතක් ලෙස බාගත කරගන්න' : 'Share with Your Team or Management'}
+                  {guideLang === 'si' ? 'Offline කියවීමට PDF බාගන්න' : 'Save as Printable A4 PDF'}
                 </div>
                 <p className="text-[11px] text-slate-200 mt-1 leading-relaxed">
                   {guideLang === 'si'
-                    ? 'මෙම සම්පූර්ණ සිංහල උපදෙස් මාලාව A4 PDF ගොනුවක් ලෙස ඔබේ දුරකථනයට හෝ පරිගණකයට බාගත කර කාර්ය මණ්ඩලය සමඟ බෙදාගන්න.'
-                    : 'Save this complete guide as a clean A4 PDF document to review offline with project managers, engineers, or storekeepers.'}
+                    ? 'සම්පූර්ණ සිංහල අත්පොත PDF ගොනුවක් ලෙස බාගත කර ඔබේ කාර්ය මණ්ඩලය සමඟ බෙදාගන්න.'
+                    : 'Download this complete manual as a clean A4 PDF to train storekeepers, supervisors, and admins.'}
                 </p>
                 <button
                   type="button"
                   onClick={handlePrintPdfManual}
                   disabled={isDownloadingPdf}
-                  className="mt-3.5 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-300 hover:to-yellow-300 text-[#071026] font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition whitespace-nowrap disabled:opacity-60 shadow-md shadow-amber-500/20"
+                  className="mt-3 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-300 hover:to-yellow-300 text-[#071026] font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition whitespace-nowrap disabled:opacity-60 shadow-md shadow-amber-500/20"
                 >
                   <Download className="w-4 h-4" />
                   <span>
                     {isDownloadingPdf
                       ? guideLang === 'si'
-                        ? 'සිංහල PDF සකසමින්...'
+                        ? 'PDF සකසමින්...'
                         : 'Generating PDF...'
                       : pdfSuccessMessage
                       ? pdfSuccessMessage
                       : guideLang === 'si'
-                      ? 'සිංහල PDF අත්පොත බාගන්න'
-                      : 'Download English PDF Handbook'}
+                      ? 'සිංහල PDF බාගන්න'
+                      : 'Download English PDF'}
                   </span>
                 </button>
               </div>
             </div>
 
-            {/* ==================== 12-STEP COMPLETE CHRONOLOGICAL FLOW & SYSTEM RULES ==================== */}
-            <div className="mt-8 pt-7 border-t border-slate-200/80">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            {/* Clean 4-Phase Clickable Operations Map (Replaces Redundant 12-Card Wall) */}
+            <div className="mt-6 pt-5 border-t border-slate-200/80">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-3">
                 <div className="text-xs sm:text-sm font-extrabold text-[#081024] flex items-center gap-2">
                   <Layers className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>
                     {guideLang === 'si'
-                      ? 'ආරම්භයේ සිට අවසානය දක්වා පද්ධතිය සහ විශේෂ පාලන නීති (පියවර 12)'
-                      : 'Complete End-to-End Flow & Smart System Rules (12 Clear Steps)'}
+                      ? 'පද්ධතියේ ක්‍රියාපටිපාටිය — අදියර 4 (අවශ්‍ය අදියර ක්ලික් කරන්න)'
+                      : 'End-to-End Operations Flow — 4 Phases (Click any phase to filter)'}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-slate-500">
-                  {guideLang === 'si'
-                    ? 'Head Office සැකසුම් සිට බඩු ඉල්ලුම්, FOC ස්වයංක්‍රීය අඩුවීම් හා Team Transfers දක්වා'
-                    : 'From Head Office setup to branch projects, team locks, auto FOC reduction & reports'}
-                </span>
+                {selectedCategory !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('all')}
+                    className="text-[11px] font-bold text-amber-700 hover:underline self-start sm:self-auto cursor-pointer"
+                  >
+                    {guideLang === 'si' ? 'සියලුම පරිච්ඡේද පෙන්වන්න' : 'Show all 10 chapters'}
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {(guideLang === 'si'
-                  ? [
-                      {
-                        stage: 'පියවර 01',
-                        title: 'ආයතනය ලියාපදිංචි කරන්න',
-                        desc: 'Company Name, ලෝකයේ ඕනෑම රටක් (Search), මුදල් වර්ගය සහ පරිපාලක නම දී ගිණුම සාදන්න. Workspace Slug ඉබේම සෑදෙන අතර View-Only වේ.',
-                        icon: Globe,
-                      },
-                      {
-                        stage: 'පියවර 02',
-                        title: 'Master දත්ත (කර්මාන්ත 11 + Split-Pill)',
-                        desc: 'Add Items, Add Site Branches, New Client Register බටන් මගින් කර්මාන්ත කාණ්ඩ 11 + "+ Add New Category..." සමඟ Items, Suppliers සහ Clients දමන්න.',
-                        icon: Boxes,
-                      },
-                      {
-                        stage: 'පියවර 03',
-                        title: 'ශාඛා, 11 Templates හා Select Section',
-                        desc: 'Regional/Sub-Sites සාදා, කර්මාන්ත 11 Uniform Templates භාවිත කර, Project හදද්දී මුලින්ම "-- Select Section --" තෝරා Branch (හෝ ALL AREAS) දමන්න.',
-                        icon: FolderKanban,
-                      },
-                      {
-                        stage: 'පියවර 04',
-                        title: 'Teams (Section සමඟ) හා Delete Lock',
-                        desc: 'Users ලට Teams සෑදිය නොහැක (View-Only) — Head Office පමණක් Section එක තෝරා Teams සාදයි. බඩු දුන් Team එකක් Delete හෝ Rename කළ නොහැක.',
-                        icon: Lock,
-                      },
-                      {
-                        stage: 'පියවර 05',
-                        title: 'Users / Managers Assign + Site History',
-                        desc: 'Head Office විසින් Staff Users හා Site Managers ලා ශාඛාවලට Assign කරයි. වෙනත් Site එකකට මාරු කළ විට Previous Sites, Start/End Dates ඉතිහාසය සටහන් වේ.',
-                        icon: UserCheck,
-                      },
-                      {
-                        stage: 'පියවර 06',
-                        title: 'PO, GRN සහ FOC Auto-Branch Detect',
-                        desc: 'Supplier වෙත PO යවා GRN මගින් ප්‍රධාන ගබඩාවට ගන්න. Client FOC දමද්දී Project එක තේරූ සැණින් අදාළ Branch එක Auto-Detect වී Lock වේ.',
-                        icon: Gift,
-                      },
-                      {
-                        stage: 'පියවර 07',
-                        title: 'Select Request Branch & Request (RN)',
-                        desc: 'මුලින්ම "-- Select Request Branch --" වෙතින් ශාඛාව තෝරා Normal හෝ FOC ඉල්ලන්න (Sub-Sites ඉබේම Parent Regional වෙත යොමු වේ).',
-                        icon: Send,
-                      },
-                      {
-                        stage: 'පියවර 08',
-                        title: '"Issue to Sub-Sites" ටැබ් හා Receive',
-                        desc: 'Site Branch Stock යටතේ වෙනම "Issue to Sub-Sites" ටැබ් එකෙන් (හෝ Direct Redirect වී) Sub-Sites වෙත බඩු යවා Site Stock වෙත Receive කරන්න.',
-                        icon: CheckCircle2,
-                      },
-                      {
-                        stage: 'පියවර 09',
-                        title: 'Teams නිකුත් කිරීම, Transfer & History',
-                        desc: 'Teams වෙත බඩු දේ (IN). නිලධාරීන්ට තම Site එකේ Team පමණක් Transfer කළ හැක: පරණ බඩු "Stock to Return" වෙන්ව තබා 0 වූ පසු Permanent වී Officer නම සටහන් වේ.',
-                        icon: Users2,
-                      },
-                      {
-                        stage: 'පියවර 10',
-                        title: 'Usage, Pole No./Remark & Auto FOC',
-                        desc: 'Section Teams Filter, Used + Wastage සමඟ සෑම Item එකටම Remark / Pole No. දමන්න (Print, Excel, Full Report හි පෙන්වයි); Main FOC ඉබේම අඩු වේ.',
-                        icon: HardHat,
-                      },
-                      {
-                        stage: 'පියවර 11',
-                        title: 'Returns (RV/BRM), Damaged Tab & RTV',
-                        desc: 'Teams ඉතිරි/කැඩුණු බඩු ශාඛාවට දේ (RV). Damaged ඒවා Damaged Returns ටැබ් හරහා Sub-Site -> Regional -> HQ -> Supplier (RTV) ලෙස ආපසු යැවේ.',
-                        icon: RotateCcw,
-                      },
-                      {
-                        stage: 'පියවර 12',
-                        title: '3-Tier Summary, Formats & Final Reports',
-                        desc: 'Main Stock Item ක්ලික් කර 3-Tier Flow බලන්න (Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance), Formats/Signatures සකසා A4/PDF Print කරන්න.',
-                        icon: FileText,
-                      },
-                    ]
-                  : [
-                      {
-                        stage: 'Step 01',
-                        title: 'Create Company Workspace',
-                        desc: 'Sign up with Company Name, Searchable All-Countries picker, Currency & Admin Name. Workspace Slug (app/...) is auto-generated as View-Only.',
-                        icon: Globe,
-                      },
-                      {
-                        stage: 'Step 02',
-                        title: 'Master Data (11 Categories + Split-Pill)',
-                        desc: 'Using Add Items, Add Site Branches & New Client Register split-pill tabs, HQ adds Items across 11 Contracting Categories + "+ Add New Category...", Suppliers & Clients.',
-                        icon: Boxes,
-                      },
-                      {
-                        stage: 'Step 03',
-                        title: 'Branches, 11 Trades & Select Section First',
-                        desc: 'Set up Regional & Sub-Sites (locked after stock/FOC), load any of 11 trade templates, pick "-- Select Section --" first in Register Project & assign Branch/ALL AREAS.',
-                        icon: FolderKanban,
-                      },
-                      {
-                        stage: 'Step 04',
-                        title: 'Teams (With Section) & Delete Lock',
-                        desc: 'Staff Users cannot add/edit Teams (View-Only) — Head Office creates Teams with a mandatory Project Section. Stock-issued Teams cannot be deleted or renamed.',
-                        icon: Lock,
-                      },
-                      {
-                        stage: 'Step 05',
-                        title: 'Assign Users & Managers + Site History',
-                        desc: 'Head Office assigns Staff & Site Managers to Branches. Moving any User/Supervisor records Previous Sites, Start Dates & End Dates automatically.',
-                        icon: UserCheck,
-                      },
-                      {
-                        stage: 'Step 06',
-                        title: 'PO, GRN & Client FOC Auto-Detect',
-                        desc: 'Send Supplier POs and receive goods via GRN into Main Stock. When logging Client FOC, picking a Project auto-detects and locks its assigned Branch.',
-                        icon: Gift,
-                      },
-                      {
-                        stage: 'Step 07',
-                        title: 'Select Request Branch & Requisition',
-                        desc: 'Pick your branch from the safe "-- Select Request Branch --" default to request Normal or FOC stock (Sub-Sites auto-route to their Parent Regional Branch).',
-                        icon: Send,
-                      },
-                      {
-                        stage: 'Step 08',
-                        title: '"Issue to Sub-Sites" Tab & Receive',
-                        desc: 'Use the dedicated "Issue to Sub-Sites" sidebar tab (or click "Issue Stock to Sub-Site" in Site Branch Stock to redirect straight there), dispatch & receive into Site Stock.',
-                        icon: CheckCircle2,
-                      },
-                      {
-                        stage: 'Step 09',
-                        title: 'Issue to Teams, Transfer & History',
-                        desc: 'Issue stock to Teams (IN). Officers can transfer ONLY own-site teams: old-site stock isolates under "Stock to Return" until cleared to 0, logging Officer Name in Team History.',
-                        icon: Users2,
-                      },
-                      {
-                        stage: 'Step 10',
-                        title: 'Usage, Pole No./Remark & FOC Reduce',
-                        desc: 'Filter Teams by Section, enter Used + Wastage + optional "Item Remark / Pole No." per item (shown in Reports, Excel & Print) while Main FOC auto-deducts.',
-                        icon: HardHat,
-                      },
-                      {
-                        stage: 'Step 11',
-                        title: 'Returns (RV/BRM), Damaged Tab & RTV',
-                        desc: 'Teams return extra/damaged items (RV); damaged stock isolates in the Damaged Returns tab for upstream BRM (Sub-Site -> Regional -> HQ -> Vendor RTV).',
-                        icon: RotateCcw,
-                      },
-                      {
-                        stage: 'Step 12',
-                        title: '3-Tier Summary, Formats & Final Reports',
-                        desc: 'Click any Main Stock item for clean 3-Tier Flow (Main -> Regional -> [Sub-Site ->] Team -> Usage -> Balance), set Formats/Signatures & print A4/PDF.',
-                        icon: FileText,
-                      },
-                    ]
-                ).map((item) => {
+                {quickPhases.map((item) => {
                   const StageIcon = item.icon;
+                  const isActive = selectedCategory === item.category;
                   return (
-                    <div
-                      key={item.stage}
-                      className="rounded-2xl bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 flex flex-col justify-between shadow-2xs"
+                    <button
+                      key={item.category}
+                      type="button"
+                      onClick={() =>
+                        setSelectedCategory(isActive ? 'all' : item.category)
+                      }
+                      className={`text-left rounded-2xl p-4 border transition cursor-pointer flex flex-col justify-between ${
+                        isActive
+                          ? 'bg-[#081024] text-white border-amber-400 shadow-md'
+                          : 'bg-white/95 hover:bg-white text-[#081024] border-slate-200/90 hover:border-amber-400/70 shadow-2xs'
+                      }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-[11px] font-mono font-extrabold text-amber-700">
-                            {item.stage}
+                          <span
+                            className={`text-[11px] font-mono font-extrabold ${
+                              isActive ? 'text-amber-300' : 'text-amber-700'
+                            }`}
+                          >
+                            {item.phase}
                           </span>
-                          <StageIcon className="w-4 h-4 text-[#081024] shrink-0" />
+                          <StageIcon
+                            className={`w-4 h-4 shrink-0 ${
+                              isActive ? 'text-amber-300' : 'text-[#081024]'
+                            }`}
+                          />
                         </div>
-                        <h3 className="text-xs sm:text-sm font-semibold text-[#081024]">{item.title}</h3>
-                        <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed font-medium">
+                        <h3
+                          className={`text-xs sm:text-sm font-bold ${
+                            isActive ? 'text-white' : 'text-[#081024]'
+                          }`}
+                        >
+                          {item.title}
+                        </h3>
+                        <p
+                          className={`text-[11.5px] mt-1.5 leading-relaxed font-medium ${
+                            isActive ? 'text-slate-200' : 'text-slate-600'
+                          }`}
+                        >
                           {item.desc}
                         </p>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -2090,30 +1801,27 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
 
           {/* ==================== INTERACTIVE FILTER & SEARCH BAR (WEB ONLY) ==================== */}
           <div className="no-print rounded-2xl landing-glass-card-light p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            {/* Category Filter Buttons */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
               {(guideLang === 'si'
                 ? [
-                    { id: 'all', label: 'සියලුම පරිච්ඡේද (12)' },
-                    { id: 'setup', label: '01–05. සැකසුම්, Teams සහ Users' },
-                    { id: 'warehouse', label: '06. PO, GRN සහ Client FOC' },
-                    { id: 'operations', label: '07–09. ශාඛා තොග සහ Team Transfers' },
-                    { id: 'projects', label: '10–11. Usage, Auto FOC සහ Returns' },
-                    { id: 'formats', label: '12. 3-Tier වාර්තා, Formats සහ ආරක්ෂාව' },
+                    { id: 'all', label: 'සියලුම පරිච්ඡේද (10)' },
+                    { id: 'setup', label: '01–04. මූලික සැකසුම්' },
+                    { id: 'inbound', label: '05. PO, GRN සහ FOC' },
+                    { id: 'operations', label: '06–09. ශාඛා, Teams, Usage & Returns' },
+                    { id: 'reports', label: '10. වාර්තා, Formats & Backups' },
                   ]
                 : [
-                    { id: 'all', label: 'All Chapters (12)' },
-                    { id: 'setup', label: '01–05. Setup, Teams & Users' },
-                    { id: 'warehouse', label: '06. PO, GRN & Client FOC' },
-                    { id: 'operations', label: '07–09. Site Stock & Team Transfers' },
-                    { id: 'projects', label: '10–11. Usage, Auto FOC & Returns' },
-                    { id: 'formats', label: '12. 3-Tier Reports, Formats & Security' },
+                    { id: 'all', label: 'All Chapters (10)' },
+                    { id: 'setup', label: '01–04. Initial Setup' },
+                    { id: 'inbound', label: '05. PO, GRN & FOC' },
+                    { id: 'operations', label: '06–09. Branches, Teams, Usage & Returns' },
+                    { id: 'reports', label: '10. Reports, Formats & Backups' },
                   ]
               ).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setSelectedCategory(tab.id)}
+                  onClick={() => setSelectedCategory(tab.id as 'all' | GuideCategory)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                     selectedCategory === tab.id
                       ? 'bg-[#081024] text-amber-300 shadow-xs'
@@ -2125,8 +1833,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
               ))}
             </div>
 
-            {/* Quick Keyword Search */}
-            <div className="relative md:w-68 shrink-0">
+            <div className="relative md:w-72 shrink-0">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -2134,16 +1841,16 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   guideLang === 'si'
-                    ? 'උපදෙස් සොයන්න (උදා: Format, GRN, Team)...'
-                    : 'Search guide (e.g. Format, GRN, Team, RTV)...'
+                    ? 'උපදෙස් සොයන්න (උදා: GRN, Team, FOC, Return)...'
+                    : 'Search guide (e.g. GRN, Team, FOC, Return)...'
                 }
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/85 border border-slate-200 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
           </div>
 
-          {/* ==================== STEP-BY-STEP CHAPTERS ==================== */}
-          <div className="space-y-6">
+          {/* ==================== STEP-BY-STEP OPERATIONAL CHAPTERS ==================== */}
+          <div className="space-y-5">
             {filteredChapters.length === 0 ? (
               <div className="rounded-2xl landing-glass-card-light p-10 text-center">
                 <p className="text-sm font-bold text-slate-800">
@@ -2159,7 +1866,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                   }}
                   className="mt-3 px-4 py-2 rounded-xl bg-[#081024] text-white text-xs font-bold cursor-pointer"
                 >
-                  {guideLang === 'si' ? 'සියලුම පරිච්ඡේද පෙන්වන්න' : 'Show All Guide Chapters'}
+                  {guideLang === 'si' ? 'සියලුම පරිච්ඡේද පෙන්වන්න' : 'Show All Chapters'}
                 </button>
               </div>
             ) : (
@@ -2168,61 +1875,63 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 return (
                   <div
                     key={chapter.id}
-                    className="rounded-[24px] landing-glass-card-light p-6 sm:p-8 break-inside-avoid"
+                    className="rounded-[24px] landing-glass-card-light p-5 sm:p-7 break-inside-avoid"
                   >
                     {/* Chapter Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-slate-200/80">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-slate-200/80">
                       <div className="flex items-start gap-3.5">
-                        <div className="w-11 h-11 rounded-xl bg-[#081024] text-amber-400 flex items-center justify-center shrink-0 shadow-xs no-print">
+                        <div className="w-10 h-10 rounded-xl bg-[#081024] text-amber-400 flex items-center justify-center shrink-0 shadow-xs no-print">
                           <ChapterIcon className="w-5 h-5" />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2 text-xs font-bold">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold">
                             <span className="font-mono font-extrabold text-amber-700">
                               {chapter.number}
                             </span>
                             <span aria-hidden="true" className="text-slate-300">·</span>
-                            <span className="text-slate-500">{chapter.categoryLabel}</span>
+                            <span className="px-2 py-0.5 rounded-md bg-slate-900/10 text-[#081024] text-[11px] font-extrabold">
+                              {chapter.roleBadge}
+                            </span>
+                            <span aria-hidden="true" className="text-slate-300">·</span>
+                            <span className="text-slate-600 font-semibold">{chapter.screenPath}</span>
                           </div>
-                          <h2 className="text-lg sm:text-2xl font-bold text-[#081024] mt-1">
+                          <h2 className="text-lg sm:text-xl font-bold text-[#081024] mt-1">
                             {chapter.title}
                           </h2>
-                          <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium max-w-3xl">
+                          <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed font-medium max-w-3xl">
                             {chapter.summary}
                           </p>
                         </div>
                       </div>
                     </div>
 
-                    {/* 4 Practical Steps Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+                    {/* Practical Steps Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                       {chapter.steps.map((st) => (
                         <div
                           key={st.stepTitle}
-                          className="rounded-2xl bg-white/90 border border-slate-200/80 p-4 shadow-2xs"
+                          className="rounded-2xl bg-white/95 border border-slate-200/80 p-4 shadow-2xs"
                         >
-                          <h3 className="text-xs sm:text-sm font-semibold text-[#081024]">
+                          <h3 className="text-xs sm:text-sm font-bold text-[#081024]">
                             {st.stepTitle}
                           </h3>
-                          <p className="text-xs text-slate-600 mt-1.5 leading-relaxed font-medium">
+                          <p className="text-xs text-slate-700 mt-1.5 leading-relaxed font-medium">
                             {st.detail}
                           </p>
                         </div>
                       ))}
                     </div>
 
-                    {/* Key Documents / Outputs Footer */}
-                    <div className="mt-5 pt-4 border-t border-slate-200/80 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-                      <span className="font-extrabold text-[#081024] flex items-center gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-amber-600" />
-                        <span>
-                          {guideLang === 'si' ? 'ප්‍රධාන ප්‍රතිඵල සහ පාලනයන්:' : 'Key Outputs & Controls:'}
-                        </span>
+                    {/* Important Operational Rules */}
+                    <div className="mt-4 pt-3.5 border-t border-slate-200/80 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-5 gap-y-1.5 text-xs">
+                      <span className="font-extrabold text-[#081024] flex items-center gap-1.5 shrink-0">
+                        <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                        <span>{guideLang === 'si' ? 'වැදගත් නීති:' : 'Key Rules:'}</span>
                       </span>
-                      {chapter.keyOutputs.map((out) => (
-                        <span key={out} className="flex items-center gap-1.5 font-bold text-slate-700">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          <span>{out}</span>
+                      {chapter.keyRules.map((rule) => (
+                        <span key={rule} className="flex items-start gap-1.5 font-semibold text-slate-700">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{rule}</span>
                         </span>
                       ))}
                     </div>
@@ -2232,74 +1941,114 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             )}
           </div>
 
-          {/* ==================== DEDICATED COMPANY FORMAT UPLOAD & AFFECTED SECTIONS GUIDE ==================== */}
-          <div className="rounded-[24px] landing-glass-card-light p-6 sm:p-8 break-inside-avoid">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
+          {/* ==================== WHO CAN DO WHAT: CLEAR ROLE PERMISSIONS GUIDE ==================== */}
+          <div className="rounded-[24px] landing-glass-card-light p-5 sm:p-7 break-inside-avoid">
+            <div className="pb-4 border-b border-slate-200/80">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-700 mb-1">
+                <Lock className="w-4 h-4 text-amber-600" />
+                <span>
+                  {guideLang === 'si'
+                    ? 'නිලධාරී බලතල සාරාංශය (Role Permissions)'
+                    : 'Staff Access & Permissions Summary'}
+                </span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#081024]">
+                {guideLang === 'si'
+                  ? 'එක් එක් නිලධාරියාට කළ හැකි සහ කළ නොහැකි දේ'
+                  : 'Who Can Do What in ApexStox'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1 font-medium">
+                {guideLang === 'si'
+                  ? 'ප්‍රධාන පරිපාලක (Main Admin) සහ ශාඛා නිලධාරීන් අතර වැඩ කටයුතු පැහැදිලිව බෙදා ඇති ආකාරය.'
+                  : 'Clear boundary between Head Office controls and daily Regional / Sub-Site branch operations.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-5">
+              {activeRoles.map((item) => (
+                <div
+                  key={item.role}
+                  className="rounded-2xl bg-white/95 border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between shadow-2xs"
+                >
+                  <div>
+                    <h3 className="text-sm font-bold text-[#081024]">{item.role}</h3>
+                    <p className="text-[11px] font-bold text-amber-700 mt-0.5">{item.scope}</p>
+
+                    <div className="mt-3.5 space-y-1.5">
+                      <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-700">
+                        {guideLang === 'si' ? 'කළ හැකි දේ (Allowed)' : 'Can Do'}
+                      </div>
+                      {item.canDo.map((point) => (
+                        <div key={point} className="flex items-start gap-1.5 text-xs text-slate-700 font-medium leading-snug">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{point}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-3.5 pt-3 border-t border-slate-200/80 space-y-1.5">
+                      <div className="text-[10.5px] font-black uppercase tracking-wider text-rose-700">
+                        {guideLang === 'si' ? 'සීමා / ආරක්ෂණ (Restricted)' : 'Restricted / Protected'}
+                      </div>
+                      {item.cannotDo.map((point) => (
+                        <div key={point} className="flex items-start gap-1.5 text-xs text-slate-600 font-medium leading-snug">
+                          <Lock className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                          <span>{point}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* ==================== CONCISE DOCUMENT FORMATS REFERENCE (FORMAT-01 TO 04) ==================== */}
+          <div className="rounded-[24px] landing-glass-card-light p-5 sm:p-7 break-inside-avoid">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
               <div>
-                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-700 mb-1.5">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-700 mb-1">
                   <Award className="w-4 h-4 text-amber-600" />
                   <span>
                     {guideLang === 'si'
-                      ? 'ආයතනයේ Document Formats (PDF / Image) Upload කරන ආකාරය පිළිබඳ විශේෂ මාර්ගෝපදේශය'
-                      : 'Standard Document Format Reference Guide (PDF / Image Upload)'}
+                      ? 'Document Templates — මුද්‍රිත වවුචර් ආකෘති කාණ්ඩ 4'
+                      : 'Document Templates — 4 Printable Voucher Format Groups'}
                   </span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-bold text-[#081024]">
                   {guideLang === 'si'
-                    ? 'Company Format Upload කිරීම සහ "This Format Affects To" ක්‍රියාත්මක වන ආකාරය'
-                    : 'How Company Document Format Upload & "This Format Affects To" Works'}
+                    ? 'එක් එක් Format එක බලපාන ලේඛන මොනවාද?'
+                    : 'Which Vouchers Each Format Controls'}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1 font-medium max-w-4xl">
-                  {guideLang === 'si' ? (
-                    <>
-                      <strong>Document Templates -&gt; Section Formats (Upload PDF / Image)</strong> තුළදී ඔබේ ආයතනයේ සමාන ව්‍යුහයක් ඇති ආකෘති පත්‍ර ප්‍රධාන කාණ්ඩ 4කට ගොනු කර ඇත. ඔබ PDF එකක් හෝ Image එකක් Upload කළ විට ඊට යටින් ඇති{' '}
-                      <strong>&ldquo;This Format Affects To&rdquo;</strong> කොටසේ පෙන්වන සියලුම Sections වලින් මුද්‍රණය කරන විට එම Format එක ස්වයංක්‍රීයව භාවිත වේ.
-                    </>
-                  ) : (
-                    <>
-                      In <strong>Document Templates -&gt; Section Formats (Upload PDF / Image)</strong>, company forms sharing the same structure are grouped into 4 standard slots. Uploading a PDF or Image automatically adapts your company format for printing across every linked section listed under <strong>&ldquo;This Format Affects To&rdquo;</strong>.
-                    </>
-                  )}
+                <p className="text-xs sm:text-sm text-slate-600 mt-1 font-medium max-w-3xl">
+                  {guideLang === 'si'
+                    ? '"Document Templates" තුළ Default ISO 9001:2015 ආකෘති භාවිත කිරීමට හෝ ඔබේ ආයතනයේ PDF/Image Letterhead (උපරිම 1MB) Upload කිරීමට හැක. Digital Signature හෝ පෑනෙන් අත්සන් කිරීම ("Off Digital Signature") තෝරාගත හැක.'
+                    : 'Use built-in ISO 9001:2015 layouts with your company header automatically, or upload your own PDF/Image letterhead (max 1MB) in "Document Templates". Toggle between Digital Signatures and blank wet-ink signature boxes anytime.'}
                 </p>
               </div>
-              <div className="shrink-0 bg-[#081024] text-amber-300 px-4 py-2.5 rounded-xl text-xs font-extrabold border border-amber-400/35">
+              <div className="shrink-0 bg-[#081024] text-amber-300 px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-400/35 self-start lg:self-center">
                 {guideLang === 'si'
-                  ? 'PDF (.pdf) සහ Images (.png, .jpg, .webp) සඳහා සහය දක්වයි'
-                  : 'Supports PDF (.pdf) & Images (.png, .jpg, .webp)'}
+                  ? 'PDF / PNG / JPG (උපරිම 1MB)'
+                  : 'PDF / PNG / JPG (Max 1MB)'}
               </div>
             </div>
 
-            {/* 4 Format Groups Matrix */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
               {activeFormatMatrix.map((slot) => (
                 <div
                   key={slot.code}
-                  className="rounded-2xl bg-white/90 border border-slate-200/80 p-4 flex flex-col justify-between shadow-2xs"
+                  className="rounded-2xl bg-white/95 border border-slate-200/80 p-4 flex flex-col justify-between shadow-2xs"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="px-2.5 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[11px] font-black">
-                        {slot.code}
-                      </span>
-                      <span className="text-[11px] font-bold text-amber-700">
-                        {guideLang === 'si' ? 'PDF / Image Upload කාණ්ඩය' : 'PDF / Image Upload Slot'}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-semibold text-[#081024]">{slot.title}</h3>
-                    <p className="text-[11px] text-slate-600 mt-1 font-medium">
-                      {slot.structure}
-                    </p>
-                  </div>
-
-                  <div className="mt-3.5 pt-3 border-t border-slate-200/80">
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 mb-1.5">
-                      {guideLang === 'si'
-                        ? 'මෙම Format එක බලපාන Sections (This Format Affects To):'
-                        : 'This Format Affects To (Printed Sections):'}
-                    </div>
-                    <div className="space-y-1">
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[11px] font-black mb-2">
+                      {slot.code}
+                    </span>
+                    <h3 className="text-xs sm:text-sm font-bold text-[#081024] leading-snug">
+                      {slot.title}
+                    </h3>
+                    <div className="mt-3 pt-2.5 border-t border-slate-200/80 space-y-1.5">
                       {slot.affectsTo.map((sec) => (
-                        <div key={sec} className="flex items-start gap-1.5 text-xs text-[#081024] font-semibold">
+                        <div key={sec} className="flex items-start gap-1.5 text-xs text-slate-700 font-medium leading-snug">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>{sec}</span>
                         </div>
@@ -2310,168 +2059,46 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
               ))}
             </div>
 
-            {/* 3 Render Modes Explanation */}
-            <div className="mt-5 pt-4 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div className="rounded-xl bg-white/90 border border-slate-200/80 p-3.5">
-                <div className="font-extrabold text-[#081024]">
+            {/* Bottom CTA (ONLY shown on public Landing Page, NEVER inside logged-in Workspace Modal) */}
+            {!isInsideWorkspaceModal && (onOpenSignup || onOpenLogin) && (
+              <div className="no-print mt-6 pt-5 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="text-xs font-semibold text-slate-700 text-center sm:text-left">
                   {guideLang === 'si'
-                    ? 'ක්‍රමය A: Extracted Header Banner + System Table'
-                    : 'Mode A: Extracted Header Banner + System Table'}
+                    ? `දින ${pricingMetrics.trialDays}ක නොමිලේ අත්හදා බැලීම සමඟ ශාඛා ${pricingMetrics.includedSiteBranches}ක්, Unlimited Users සහ Teams ඇතුළත්ය.`
+                    : `Includes ${pricingMetrics.trialDays}-day free trial, 1 Central HQ + ${pricingMetrics.includedSiteBranches} Site Branches, Unlimited Users & Teams.`}
                 </div>
-                <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                  {guideLang === 'si'
-                    ? 'ඔබ Upload කළ PDF/Image එකේ උඩ Letterhead/Header කොටස (10%–45% දක්වා උස සීරුමාරු කළ හැක) ලබාගෙන, ඊට යටින් පද්ධතියේ පැහැදිලි වගුව සහ අත්සන් තීරු 3 මුද්‍රණය කරයි.'
-                    : 'Crops your uploaded PDF/Image letterhead banner at the top (adjustable 10%–45% crop height) and renders a crisp, brand-colored system table and 3-column signature block below.'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-white/90 border border-slate-200/80 p-3.5">
-                <div className="font-extrabold text-[#081024]">
-                  {guideLang === 'si'
-                    ? 'ක්‍රමය B: Full Uploaded Form Background Watermark'
-                    : 'Mode B: Full Uploaded Form Background Watermark'}
-                </div>
-                <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                  {guideLang === 'si'
-                    ? 'ඔබ Upload කළ සම්පූර්ණ A4 පත්‍රිකාව පසුබිම් ලිපි ශීර්ෂය (Background Stationery) ලෙස තබාගෙන ඒ මත පද්ධතියේ දත්ත සහ වගුව පැහැදිලිව මුද්‍රණය කරයි.'
-                    : 'Uses your entire uploaded A4 page as the background stationery/watermark and overlays live system data, tables, and signature blocks cleanly on top.'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-white/90 border border-slate-200/80 p-3.5">
-                <div className="font-extrabold text-[#081024]">
-                  {guideLang === 'si'
-                    ? 'ක්‍රමය C: Smart Reconstructed Digital Grid'
-                    : 'Mode C: Smart Reconstructed Digital Grid'}
-                </div>
-                <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                  {guideLang === 'si'
-                    ? 'ඔබේ ආකෘති පත්‍රයේ Brand Color එක, ISO Form Reference අංකය, වගුවේ තීරු නාමයන් (Column Headers) සහ අත්සන් තීරු ඩිජිටල් ලෙස ප්‍රතිනිර්මාණය කර මුද්‍රණය කරයි.'
-                    : 'Reconstructs your form digitally using the extracted brand color, ISO form reference code, custom table column headers, and custom bottom sign-off titles.'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* ==================== COMPLETE FEATURE CHECKLIST & USER ROLE PERMISSIONS ==================== */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 break-inside-avoid">
-            {/* Complete Platform Features Overview */}
-            <div className="lg:col-span-7 rounded-[24px] landing-glass-card-light p-6 sm:p-8">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-700 mb-2">
-                <FileSpreadsheet className="w-4 h-4 text-amber-600" />
-                <span>
-                  {guideLang === 'si'
-                    ? 'සම්පූර්ණ පද්ධති විශේෂාංග ලැයිස්තුව'
-                    : 'Complete Module & Feature Checklist'}
-                </span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-[#081024]">
-                {guideLang === 'si'
-                  ? 'සෑම ආයතන ගිණුමකටම ඇතුළත් සියලුම පහසුකම්'
-                  : 'Everything Included in Every Workspace'}
-              </h2>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
-                {guideLang === 'si'
-                  ? 'දින 7ක නොමිලේ කාලසීමාව (Free Trial) තුළ මෙන්ම Pro Monthly සහ Pro Annual සැලසුම් යටතේද පහත සියලුම පහසුකම් සම්පූර්ණයෙන්ම විවෘතය.'
-                  : 'All modules below are unlocked during your 7-Day Free Trial as well as Pro Monthly and Pro Annual plans.'}
-              </p>
-
-              <div className="mt-5 space-y-5">
-                {activeFeatureList.map((sec) => (
-                  <div key={sec.group} className="pt-4 first:pt-0 border-t first:border-t-0 border-slate-200/80">
-                    <h3 className="text-xs font-semibold text-[#081024] mb-2.5">{sec.group}</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {sec.items.map((item) => (
-                        <div key={item} className="flex items-start gap-2 text-xs text-slate-700 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Staff Role & Branch-Lock Guide */}
-            <div className="lg:col-span-5 rounded-[24px] landing-glass-card-light p-6 sm:p-8 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-700 mb-2">
-                  <Lock className="w-4 h-4 text-amber-600" />
-                  <span>
-                    {guideLang === 'si' ? 'නිලධාරී බලතල සහ ආරක්ෂාව' : 'Staff Access Control Guide'}
-                  </span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-[#081024]">
-                  {guideLang === 'si' ? 'නිලධාරී ගිණුම් ක්‍රියාත්මක වන ආකාරය' : 'How Staff Roles Work'}
-                </h2>
-                <p className="text-xs text-slate-600 mt-1 font-medium">
-                  {guideLang === 'si'
-                    ? 'ප්‍රධාන කාර්යාලයේ කළමනාකරුවන්ට සහ ප්‍රාදේශීය වැඩබිම් ගබඩා භාරකරුවන්ට වෙන් වෙන් වශයෙන් බලතල ලබාදිය හැක.'
-                    : 'Assign tailored access to headquarters executives and regional site storekeepers.'}
-                </p>
-
-                <div className="mt-5 space-y-4">
-                  <div className="rounded-2xl bg-white/90 border border-slate-200/80 p-4 shadow-2xs">
-                    <div className="flex items-center gap-2 text-xs font-black text-[#081024]">
-                      <UserCheck className="w-4 h-4 text-amber-600" />
+                <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
+                  {onOpenSignup && (
+                    <button
+                      type="button"
+                      onClick={onOpenSignup}
+                      className="py-2.5 px-4 rounded-xl bg-[#081024] hover:bg-[#0f1d3d] text-amber-300 font-black text-xs flex items-center gap-2 cursor-pointer transition whitespace-nowrap shadow-sm"
+                    >
                       <span>
                         {guideLang === 'si'
-                          ? 'Super Admin (First-Name Verified පුද්ගලික වගකීම සහිතයි)'
-                          : 'Central HQ Super Admin (First-Name Verified Accountability)'}
+                          ? `දින ${pricingMetrics.trialDays}ක නොමිලේ ගිණුම අරඹන්න`
+                          : `Start ${pricingMetrics.trialDays}-Day Free Trial`}
                       </span>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed font-medium">
-                      {guideLang === 'si'
-                        ? 'ප්‍රධාන ගබඩාව, PO/GRN/RTV, Regional & Sub-Site ශාඛා 20+, Unlimited Users/Teams සහ Audit Trail පූර්ණ බලතල හිමිවේ. Super Admin Password ගසා පිවිසෙන විට First Name පරීක්ෂා කර සෑම ක්‍රියාවක්ම "[නම] (as Super Admin)" ලෙස සටහන් කෙරේ.'
-                        : 'Full control across Central HQ, 20+ Regional & Sub-Site branches, Unlimited Users/Teams, PO/GRN/RTV, Format Studio & Backups. Requires mandatory real Full Name on signup and verifies First Name on login, stamping every audit & voucher as "[Name] (as Super Admin)".'}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl bg-white/90 border border-slate-200/80 p-4 shadow-2xs">
-                    <div className="flex items-center gap-2 text-xs font-black text-[#081024]">
-                      <Truck className="w-4 h-4 text-sky-700" />
-                      <span>
-                        {guideLang === 'si'
-                          ? 'Regional & Sub-Site ශාඛා පරීක්ෂක / ගබඩා භාරකරු (Site Branch Admin / User)'
-                          : 'Regional & Sub-Site Branch Supervisor / Yard Admin'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed font-medium">
-                      {guideLang === 'si'
-                        ? 'Regional Site Branch Admin කෙනෙකුට තම ශාඛාවට අමතරව ඒ යටතේ ඇති Sub-Site Branches වලට බඩු නිකුත් කිරීමටත් ("Issue Stock to Sub-Site"), Sub-Site Requisitions Approve කිරීමටත් බලතල ඇත. Sub-Site Supervisor හට තම Sub-Site Teams, Usage (PU) හා Parent Site වෙත Returns (BRM) කළමනාකරණය කළ හැක.'
-                        : 'Can be locked to a Regional Site, Sub-Site, or Multi-Site assignment. Parent Regional Branch Admins hold direct authority to supply stock ("Issue Stock to Sub-Site") and approve/reject Requisitions from their child Sub-Sites, while both tiers run Field Teams (IN), Project Usage (PU) & upstream Returns (RV/BRM).'}
-                    </p>
-                  </div>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {onOpenLogin && (
+                    <button
+                      type="button"
+                      onClick={onOpenLogin}
+                      className="py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-[#081024] border border-slate-300 font-bold text-xs cursor-pointer transition whitespace-nowrap"
+                    >
+                      {guideLang === 'si' ? 'පද්ධතියට පිවිසෙන්න (Login)' : 'Client Login'}
+                    </button>
+                  )}
                 </div>
               </div>
-
-              {/* Bottom CTA Card (Hidden when printing) */}
-              <div className="no-print mt-6 pt-5 border-t border-slate-200/80">
-                <div className="flex flex-col sm:flex-row items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onOpenSignup}
-                    className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-[#081024] hover:bg-[#0f1d3d] text-amber-300 font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition whitespace-nowrap shadow-sm"
-                  >
-                    <span>
-                      {guideLang === 'si' ? 'දින 7ක නොමිලේ ගිණුම අරඹන්න' : 'Start 7-Day Free Trial'}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenLogin}
-                    className="w-full sm:w-auto py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-[#081024] border border-slate-300 font-bold text-xs cursor-pointer transition whitespace-nowrap"
-                  >
-                    {guideLang === 'si' ? 'පද්ධතියට පිවිසෙන්න (Login)' : 'Client Login'}
-                  </button>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Print-Only Footer Attribution */}
           <div className="print-only pt-6 border-t border-slate-300 text-center text-xs text-slate-600">
-            Apex Stock Enterprise SaaS · Official Client User Guide & Feature Handbook · Apex Developer | System Developed By Sasith Dissanayake
+            ApexStox Enterprise SaaS · Official System User Guide · Apex Developer | System Developed By Sasith Dissanayake
           </div>
         </div>
       </div>

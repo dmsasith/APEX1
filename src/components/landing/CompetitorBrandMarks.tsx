@@ -188,101 +188,115 @@ export const InFlowCin7BrandMark: React.FC<BrandMarkProps> = ({ compact = false 
   );
 };
 
-export const LegacyErpBrandMark: React.FC = () => (
-  <div className="bg-white rounded-xl px-2.5 py-1.5 border border-white/90 shadow-sm flex flex-col gap-1.5 mt-1.5">
-    {/* PROCORE Geometric Wordmark with Orange Hex Dot inside C */}
-    <div className="flex items-center justify-center py-0.5">
-      <svg viewBox="0 0 174 28" className="w-full max-w-[148px] h-[20px]" aria-label="PROCORE">
-        {/* P */}
-        <path
-          fillRule="evenodd"
-          d="M2 3 H19 L22 6 V13 L19 16 H6.5 V25 H2 Z M6.5 7 H17.5 V12 H6.5 Z"
-          fill="#0D0F12"
-        />
-        {/* R */}
-        <path
-          fillRule="evenodd"
-          d="M27 3 H44 L47 6 V12.5 L44 15.5 H31.5 V25 H27 Z M31.5 7 H42.5 V11.5 H31.5 Z"
-          fill="#0D0F12"
-        />
-        <path d="M39 15 L47 25 H41.5 L34 15 Z" fill="#0D0F12" />
-        {/* Hexagonal O */}
-        <path
-          fillRule="evenodd"
-          d="M62 3 L72 8.5 V19.5 L62 25 L52 19.5 V8.5 Z M62 7.8 L67.5 10.8 V17.2 L62 20.2 L56.5 17.2 V10.8 Z"
-          fill="#0D0F12"
-        />
-        {/* Hexagonal C + Procore Orange Center Dot */}
-        <path
-          d="M87 3 L97 8.5 L92.5 11 L87 7.8 L81.5 10.8 V17.2 L87 20.2 L92.5 17 L97 19.5 L87 25 L77 19.5 V8.5 Z"
-          fill="#0D0F12"
-        />
-        <path
-          d="M87 10.2 L90.4 12.1 V15.9 L87 17.8 L83.6 15.9 V12.1 Z"
-          fill="#F4581B"
-        />
-        {/* Hexagonal O */}
-        <path
-          fillRule="evenodd"
-          d="M112 3 L122 8.5 V19.5 L112 25 L102 19.5 V8.5 Z M112 7.8 L117.5 10.8 V17.2 L112 20.2 L106.5 17.2 V10.8 Z"
-          fill="#0D0F12"
-        />
-        {/* R */}
-        <path
-          fillRule="evenodd"
-          d="M127 3 H144 L147 6 V12.5 L144 15.5 H131.5 V25 H127 Z M131.5 7 H142.5 V11.5 H131.5 Z"
-          fill="#0D0F12"
-        />
-        <path d="M139 15 L147 25 H141.5 L134 15 Z" fill="#0D0F12" />
-        {/* E */}
-        <path
-          d="M152 3 H170 V7.2 H156.5 V11.8 H168 V16 H156.5 V20.8 H170 V25 H152 Z"
-          fill="#0D0F12"
-        />
-      </svg>
-    </div>
-
-    <div className="h-px bg-slate-200/80" />
-
-    {/* SAP Trapezoid & NetSuite Row */}
-    <div className="flex items-center justify-between gap-1.5">
-      {/* SAP Classic Royal-Blue Angled Ribbon */}
-      <svg viewBox="0 0 54 22" className="w-[46px] h-[18px] shrink-0" aria-label="SAP">
-        <defs>
-          <linearGradient id="sapRibbonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#009CE0" />
-            <stop offset="100%" stopColor="#00529B" />
-          </linearGradient>
-        </defs>
-        <polygon points="0,1 54,1 42,21 0,21" fill="url(#sapRibbonGrad)" />
-        <text
-          x="21"
-          y="15.5"
-          textAnchor="middle"
-          fill="#FFFFFF"
-          fontSize="12.5"
-          fontWeight="900"
-          fontFamily="'Outfit', sans-serif"
-          letterSpacing="0.5"
-        >
-          SAP
-        </text>
-      </svg>
-
-      <span className="text-slate-300 text-xs font-light">/</span>
-
-      {/* NetSuite Corporate Wordmark */}
-      <div className="flex flex-col items-end leading-none">
-        <span className="text-[7px] font-black tracking-wider text-[#C74634] uppercase">
-          Oracle
+export const LegacyErpBrandMark: React.FC<BrandMarkProps> = ({ compact = false }) => {
+  if (compact) {
+    return (
+      <span className="inline-flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-md shadow-xs">
+        <span className="text-[10.5px] font-black tracking-tight text-[#0D0F12]">
+          PRO<span className="text-[#F4581B]">C</span>ORE
         </span>
-        <span
-          className="text-[11px] font-extrabold tracking-tight text-[#1B365D]"
-          style={{ fontFamily: "'Outfit', sans-serif" }}
-        >
-          NETSUITE
-        </span>
+        <span className="text-slate-300 text-[10px] font-bold">/</span>
+        <span className="text-[10.5px] font-black text-[#00529B]">SAP</span>
+      </span>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-xl px-2.5 py-1.5 border border-white/90 shadow-sm flex flex-col gap-1.5 mt-1.5">
+      {/* PROCORE Geometric Wordmark with Orange Hex Dot inside C */}
+      <div className="flex items-center justify-center py-0.5">
+        <svg viewBox="0 0 174 28" className="w-full max-w-[148px] h-[20px]" aria-label="PROCORE">
+          {/* P */}
+          <path
+            fillRule="evenodd"
+            d="M2 3 H19 L22 6 V13 L19 16 H6.5 V25 H2 Z M6.5 7 H17.5 V12 H6.5 Z"
+            fill="#0D0F12"
+          />
+          {/* R */}
+          <path
+            fillRule="evenodd"
+            d="M27 3 H44 L47 6 V12.5 L44 15.5 H31.5 V25 H27 Z M31.5 7 H42.5 V11.5 H31.5 Z"
+            fill="#0D0F12"
+          />
+          <path d="M39 15 L47 25 H41.5 L34 15 Z" fill="#0D0F12" />
+          {/* Hexagonal O */}
+          <path
+            fillRule="evenodd"
+            d="M62 3 L72 8.5 V19.5 L62 25 L52 19.5 V8.5 Z M62 7.8 L67.5 10.8 V17.2 L62 20.2 L56.5 17.2 V10.8 Z"
+            fill="#0D0F12"
+          />
+          {/* Hexagonal C + Procore Orange Center Dot */}
+          <path
+            d="M87 3 L97 8.5 L92.5 11 L87 7.8 L81.5 10.8 V17.2 L87 20.2 L92.5 17 L97 19.5 L87 25 L77 19.5 V8.5 Z"
+            fill="#0D0F12"
+          />
+          <path
+            d="M87 10.2 L90.4 12.1 V15.9 L87 17.8 L83.6 15.9 V12.1 Z"
+            fill="#F4581B"
+          />
+          {/* Hexagonal O */}
+          <path
+            fillRule="evenodd"
+            d="M112 3 L122 8.5 V19.5 L112 25 L102 19.5 V8.5 Z M112 7.8 L117.5 10.8 V17.2 L112 20.2 L106.5 17.2 V10.8 Z"
+            fill="#0D0F12"
+          />
+          {/* R */}
+          <path
+            fillRule="evenodd"
+            d="M127 3 H144 L147 6 V12.5 L144 15.5 H131.5 V25 H127 Z M131.5 7 H142.5 V11.5 H131.5 Z"
+            fill="#0D0F12"
+          />
+          <path d="M139 15 L147 25 H141.5 L134 15 Z" fill="#0D0F12" />
+          {/* E */}
+          <path
+            d="M152 3 H170 V7.2 H156.5 V11.8 H168 V16 H156.5 V20.8 H170 V25 H152 Z"
+            fill="#0D0F12"
+          />
+        </svg>
+      </div>
+
+      <div className="h-px bg-slate-200/80" />
+
+      {/* SAP Trapezoid & NetSuite Row */}
+      <div className="flex items-center justify-between gap-1.5">
+        {/* SAP Classic Royal-Blue Angled Ribbon */}
+        <svg viewBox="0 0 54 22" className="w-[46px] h-[18px] shrink-0" aria-label="SAP">
+          <defs>
+            <linearGradient id="sapRibbonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#009CE0" />
+              <stop offset="100%" stopColor="#00529B" />
+            </linearGradient>
+          </defs>
+          <polygon points="0,1 54,1 42,21 0,21" fill="url(#sapRibbonGrad)" />
+          <text
+            x="21"
+            y="15.5"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontSize="12.5"
+            fontWeight="900"
+            fontFamily="'Outfit', sans-serif"
+            letterSpacing="0.5"
+          >
+            SAP
+          </text>
+        </svg>
+
+        <span className="text-slate-300 text-xs font-light">/</span>
+
+        {/* NetSuite Corporate Wordmark */}
+        <div className="flex flex-col items-end leading-none">
+          <span className="text-[7px] font-black tracking-wider text-[#C74634] uppercase">
+            Oracle
+          </span>
+          <span
+            className="text-[11px] font-extrabold tracking-tight text-[#1B365D]"
+            style={{ fontFamily: "'Outfit', sans-serif" }}
+          >
+            NETSUITE
+          </span>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};

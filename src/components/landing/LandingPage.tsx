@@ -44,7 +44,7 @@ import {
   ClipboardCheck,
   ShieldAlert,
 } from 'lucide-react';
-import { TenantSignupModal } from './TenantSignupModal';
+import { TenantSignupModal, LandingSelectedPlan } from './TenantSignupModal';
 import { SystemUserGuideView } from './SystemUserGuideView';
 import { LegalPoliciesView } from './LegalPoliciesView';
 import { LegalDocId } from './legalPoliciesData';
@@ -79,16 +79,28 @@ interface LandingPageProps {
   onOpenSignup?: () => void;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSignup }) => {
   const { platformPricing } = useStock();
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
 
   const [isSignupOpen, setIsSignupOpen] = useState(false);
+  const [selectedSignupPlan, setSelectedSignupPlan] = useState<LandingSelectedPlan>('trial');
+  const [activeOverviewSection, setActiveOverviewSection] = useState<string>('');
+  const [videoThumbFailedId, setVideoThumbFailedId] = useState<string | null>(null);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState<SubscriptionPaymentCurrency>('USD');
   const [fxRates, setFxRates] = useState<FxRatesMap>(() => readCachedFxSnapshot().rates);
   const [isLiveFx, setIsLiveFx] = useState<boolean>(() => readCachedFxSnapshot().isLive);
   const [isRefreshingFx, setIsRefreshingFx] = useState<boolean>(false);
+
+  const openSignupWithPlan = (plan: LandingSelectedPlan = 'trial') => {
+    setSelectedSignupPlan(plan);
+    if (onOpenSignup) {
+      onOpenSignup();
+      return;
+    }
+    setIsSignupOpen(true);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -130,6 +142,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
     convertUsdToCurrency(pricingMetrics.annualSavingsAmount, displayCurrency, fxRates),
     displayCurrency
   );
+  const displayZeroPrice = displayCurrency === 'LKR' ? 'Rs. 0' : `${displayCurrencyMeta.symbol}0`;
   const displayExtraSiteMonthly = formatConvertedCurrency(
     convertUsdToCurrency(pricingMetrics.extraSiteMonthlyPrice, displayCurrency, fxRates),
     displayCurrency
@@ -196,6 +209,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
 
   const handleOpenGuideTab = () => {
     setActiveLandingTab('guide');
+    setActiveOverviewSection('');
     syncPageParamInUrl('user-guide');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -207,18 +221,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
       terms: 'terms-and-conditions',
     };
     setActiveLandingTab(policy);
+    setActiveOverviewSection('');
     syncPageParamInUrl(slugMap[policy]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSwitchToOverviewSection = (sectionId?: string) => {
     setActiveLandingTab('overview');
+    setActiveOverviewSection(sectionId || '');
     syncPageParamInUrl(null);
     if (sectionId) {
       setTimeout(() => {
         const el = document.getElementById(sectionId);
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth' });
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       }, 40);
     } else {
@@ -378,7 +394,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
     },
     {
       q: `What happens after the ${pricingMetrics.trialDays}-day free trial?`,
-      a: `After ${pricingMetrics.trialDays} days, you can choose between our Pro Monthly plan ($${pricingMetrics.monthlyPriceFormatted}/mo) or our cost-saving Pro Annual VIP plan ($${pricingMetrics.annualPriceClean}/yr — Save ${pricingMetrics.annualSavingsPercent}%). Every plan includes Unlimited Users, Unlimited Field Teams, 1 Central HQ + ${pricingMetrics.includedSiteBranches} Site Branches, and you can add extra Site Branches anytime for +$${pricingMetrics.extraSiteMonthlyPriceClean}/mo per site.`,
+      a: `After ${pricingMetrics.trialDays} days, you can choose between our Pro Monthly plan (${displayMonthlyPrice}/mo) or our cost-saving Pro Annual VIP plan (${displayAnnualPrice}/yr — Save ${pricingMetrics.annualSavingsPercent}%). Every plan includes Unlimited Users, Unlimited Field Teams, 1 Central HQ + ${pricingMetrics.includedSiteBranches} Site Branches, and you can add extra Site Branches anytime for +${displayExtraSiteMonthly}/mo per site.`,
     },
     {
       q: 'How does Client-Supplied Free Stock (FOC) & 5-Stage Reconciliation work?',
@@ -430,7 +446,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
       feature: 'Monthly Subscription Price (All Modules Unlocked)',
       detail: 'Complete multi-site warehouse, project, procurement & field crew ERP with zero hidden add-on fees.',
       isSpecialHighlight: true,
-      apex: `$${pricingMetrics.monthlyPriceFormatted} / mo ($${pricingMetrics.annualMonthlyEquivalentFormatted}/mo Annual)`,
+      apex: `${displayMonthlyPrice} / mo (${displayAnnualMonthlyEqv}/mo Annual)`,
       manual: '✕ Hidden stock loss, rework & admin hours',
       sortly: '$149 – $299+ / mo',
       zoho: '$99 – $249+ / mo',
@@ -441,13 +457,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
       category: 'pricing',
       categoryLabel: 'Pricing & Scale',
       feature: `Annual Total Cost (Unlimited Users, Unlimited Teams & ${pricingMetrics.includedSiteBranches} Site Branches)`,
-      detail: `Flat yearly rate for your entire company with Unlimited Users, Unlimited Field Teams & 1 Central HQ + ${pricingMetrics.includedSiteBranches} Regional Site Branches (expandable at +$${pricingMetrics.extraSiteMonthlyPriceClean}/mo per extra site) — vs. spreadsheet errors & competitor user/branch caps.`,
+      detail: `Flat yearly rate for your entire company with Unlimited Users, Unlimited Field Teams & 1 Central HQ + ${pricingMetrics.includedSiteBranches} Regional Site Branches (expandable at +${displayExtraSiteMonthly}/mo per extra site) — vs. spreadsheet errors & competitor user/branch caps.`,
       isSpecialHighlight: true,
-      apex: `✓ $${pricingMetrics.annualPriceClean} / year Flat (Unlimited Users & Teams · ${pricingMetrics.includedSiteBranches} Sites Included)`,
+      apex: `✓ ${displayAnnualPrice} / year Flat (Unlimited Users & Teams · ${pricingMetrics.includedSiteBranches} Sites Included)`,
       manual: '✕ Lost stock, unbilled wastage & hours of manual reconciliation',
       sortly: '✕ $1,788 – $3,588+ / year (Capped at 5–8 users; +$240/yr per extra user)',
-      zoho: '✕ $1,548 – $2,988+ / year (Capped at 2–5 users & limited warehouses)',
-      inflowCin7: '✕ $2,148 – $4,788+ / year (Capped at 2–5 users; paid per-location add-ons)',
+      zoho: '✕ $1,188 – $2,988+ / year (Capped at 2–5 users & limited warehouses)',
+      inflowCin7: '✕ $1,788 – $4,788+ / year (Capped at 2–5 users; paid per-location add-ons)',
       legacyErp: '✕ $10,000+ / year (+$900–$1,800/yr per user + paid branch licenses)',
     },
     {
@@ -455,7 +471,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
       categoryLabel: 'Pricing & Scale',
       feature: 'Unlimited System Users & Staff Logins',
       detail: 'Create accounts for all HQ Storekeepers, Branch Admins, and Site Supervisors without paying per-seat fees.',
-      apex: '✓ Unlimited Users ($0 extra)',
+      apex: `✓ Unlimited Users (${displayZeroPrice} extra)`,
       manual: '✕ Broken Excel file copies & WhatsApp chats',
       sortly: '✕ 5–8 Users max (Extra seats $20+/mo each)',
       zoho: '✕ 2–5 Users max (Extra seats charged per user)',
@@ -465,10 +481,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
     {
       category: 'pricing',
       categoryLabel: 'Pricing & Scale',
-      feature: `2-Tier or 3-Tier Branches (${pricingMetrics.includedSiteBranches} Sites + HQ Included + $${pricingMetrics.extraSiteMonthlyPriceClean}/mo Extra)`,
-      detail: `Choose 2-Tier (Store -> Site/Crew) or 3-Tier (Central HQ -> Regional -> Sub-Site -> Crew) with 1 HQ + ${pricingMetrics.includedSiteBranches} Sites included and expandable at +$${pricingMetrics.extraSiteMonthlyPriceClean}/mo per extra site.`,
+      feature: `2-Tier or 3-Tier Branches (${pricingMetrics.includedSiteBranches} Sites + HQ Included + ${displayExtraSiteMonthly}/mo Extra)`,
+      detail: `Choose 2-Tier (Store -> Site/Crew) or 3-Tier (Central HQ -> Regional -> Sub-Site -> Crew) with 1 HQ + ${pricingMetrics.includedSiteBranches} Sites included and expandable at +${displayExtraSiteMonthly}/mo per extra site.`,
       isSpecialHighlight: true,
-      apex: `✓ 2-Tier & 3-Tier (${pricingMetrics.includedSiteBranches} Sites + HQ · +$${pricingMetrics.extraSiteMonthlyPriceClean}/mo extra)`,
+      apex: `✓ 2-Tier & 3-Tier (${pricingMetrics.includedSiteBranches} Sites + HQ · +${displayExtraSiteMonthly}/mo extra)`,
       manual: '✕ Separate confusing tabs per site & zero custody chain',
       sortly: '✕ Folder-based only (No branch RBAC)',
       zoho: '✕ Limited warehouses per tier (Extra locations paid)',
@@ -1054,7 +1070,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               type="button"
               onClick={() => handleSwitchToOverviewSection()}
               className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1 ${
-                activeLandingTab === 'overview'
+                activeLandingTab === 'overview' && !activeOverviewSection
                   ? 'text-amber-300 border-b-2 border-amber-400 font-extrabold'
                   : 'hover:text-amber-300'
               }`}
@@ -1072,13 +1088,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               }`}
             >
               <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-              <span>User Guide & Features</span>
+              <span>User Guide</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleSwitchToOverviewSection('intro-video')}
-              className="flex items-center gap-1.5 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1"
+              className={`flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1 ${
+                activeLandingTab === 'overview' && activeOverviewSection === 'intro-video'
+                  ? 'text-amber-300 border-b-2 border-amber-400 font-extrabold'
+                  : 'hover:text-amber-300'
+              }`}
             >
               <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
               <span>Intro Video</span>
@@ -1087,7 +1107,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
             <button
               type="button"
               onClick={() => handleSwitchToOverviewSection('industries')}
-              className="hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1"
+              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1 ${
+                activeLandingTab === 'overview' && activeOverviewSection === 'industries'
+                  ? 'text-amber-300 border-b-2 border-amber-400 font-extrabold'
+                  : 'hover:text-amber-300'
+              }`}
             >
               Industries
             </button>
@@ -1095,7 +1119,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
             <button
               type="button"
               onClick={() => handleSwitchToOverviewSection('features')}
-              className="hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1"
+              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1 ${
+                activeLandingTab === 'overview' && activeOverviewSection === 'features'
+                  ? 'text-amber-300 border-b-2 border-amber-400 font-extrabold'
+                  : 'hover:text-amber-300'
+              }`}
             >
               Capabilities
             </button>
@@ -1103,7 +1131,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
             <button
               type="button"
               onClick={() => handleSwitchToOverviewSection('pricing')}
-              className="hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1"
+              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1 ${
+                activeLandingTab === 'overview' && activeOverviewSection === 'pricing'
+                  ? 'text-amber-300 border-b-2 border-amber-400 font-extrabold'
+                  : 'hover:text-amber-300'
+              }`}
             >
               Pricing
             </button>
@@ -1125,6 +1157,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           {/* Zone 3: Workspace Access & Trial Action */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
+              type="button"
               onClick={onOpenLogin}
               className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold text-white bg-white/[0.08] hover:bg-white/[0.15] backdrop-blur-xl border border-white/20 rounded-xl transition flex items-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
               title="Client Login"
@@ -1135,7 +1168,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
             </button>
 
             <button
-              onClick={() => setIsSignupOpen(true)}
+              type="button"
+              onClick={() => openSignupWithPlan('trial')}
               className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#071026] font-black rounded-xl text-xs flex items-center gap-1 sm:gap-1.5 shadow-lg shadow-amber-500/25 ring-1 ring-white/45 transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
             >
               <span className="hidden sm:inline">Start {pricingMetrics.trialDays}-Day </span>
@@ -1146,8 +1180,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
         </div>
       </header>
 
-      {/* Mobile / Tablet Quick Top Tab Switcher (Visible below lg breakpoint) */}
-      <div className="lg:hidden relative z-30 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-2 sm:pt-3 no-print">
+      {/* Mobile / Tablet Quick Top Tab Switcher + Section Jump Strip (Visible below lg breakpoint) */}
+      <div className="lg:hidden relative z-30 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-2 sm:pt-3 space-y-2 no-print">
         <div className="grid grid-cols-3 gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-[#08122b]/75 backdrop-blur-2xl border border-white/15 shadow-lg">
           <button
             type="button"
@@ -1185,6 +1219,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
             <span>Our Policies</span>
           </button>
         </div>
+
+        {activeLandingTab === 'overview' && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-thin">
+            {[
+              { id: 'intro-video', label: 'Intro Video' },
+              { id: 'industries', label: 'Industries' },
+              { id: 'features', label: 'Capabilities' },
+              { id: 'pricing', label: 'Pricing' },
+              { id: 'global-comparison', label: 'Compare' },
+              { id: 'faq', label: 'FAQ' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSwitchToOverviewSection(item.id)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 border transition cursor-pointer ${
+                  activeOverviewSection === item.id
+                    ? 'bg-amber-400/20 border-amber-300/60 text-amber-200'
+                    : 'bg-[#08122b]/65 border-white/12 text-slate-200 hover:border-amber-300/40 hover:text-amber-200'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ==================== CONDITIONAL VIEW: LEGAL POLICIES, USER GUIDE TAB OR MAIN OVERVIEW ==================== */}
@@ -1193,12 +1253,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           activePolicy={activeLandingTab}
           onSelectPolicy={handleOpenPolicyTab}
           onBackToOverview={() => handleSwitchToOverviewSection()}
-          onOpenSignup={() => setIsSignupOpen(true)}
+          onOpenSignup={() => openSignupWithPlan('trial')}
         />
       ) : activeLandingTab === 'guide' ? (
         <SystemUserGuideView
           onBackToOverview={() => handleSwitchToOverviewSection()}
-          onOpenSignup={() => setIsSignupOpen(true)}
+          onOpenSignup={() => openSignupWithPlan('trial')}
           onOpenLogin={onOpenLogin}
         />
       ) : (
@@ -1281,7 +1341,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
-                          Regional &amp; Sub-Site hierarchy (+${pricingMetrics.extraSiteMonthlyPriceClean}/mo extra)
+                          Regional &amp; Sub-Site hierarchy (+{displayExtraSiteMonthly}/mo extra)
                         </p>
                       </div>
                     </div>
@@ -1329,37 +1389,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   </span>
                 </div>
 
-                {/* Hero CTAs */}
-                <div className="relative z-10 mt-6 sm:mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-4 max-w-md sm:max-w-none mx-auto">
+                {/* Hero CTAs (Clear Primary Focal CTA + Sleek Glass Secondary Actions) */}
+                <div className="relative z-10 mt-6 sm:mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
                   <SplitActionButton
                     tone="amber"
                     size="lg"
                     icon={ArrowRight}
-                    onClick={() => setIsSignupOpen(true)}
+                    onClick={() => openSignupWithPlan('trial')}
                     className="w-full sm:w-auto"
                   >
-                    Start {pricingMetrics.trialDays}-Day Free Trial ($0 Today)
+                    Start {pricingMetrics.trialDays}-Day Free Trial ({displayZeroPrice} Today)
                   </SplitActionButton>
 
-                  <SplitActionButton
-                    tone="emerald"
-                    size="lg"
-                    icon={LogIn}
+                  <button
+                    type="button"
                     onClick={onOpenLogin}
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto px-5 py-3 rounded-full bg-white/[0.10] hover:bg-white/[0.18] text-white font-bold text-xs sm:text-[13px] border border-white/25 backdrop-blur-xl flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
                   >
-                    Client Sign In / Workspace Login
-                  </SplitActionButton>
+                    <LogIn className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span>Client Sign In</span>
+                  </button>
 
-                  <SplitActionButton
-                    tone="sky"
-                    size="lg"
-                    icon={BookOpen}
+                  <button
+                    type="button"
                     onClick={handleOpenGuideTab}
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto px-5 py-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-slate-100 font-bold text-xs sm:text-[13px] border border-white/18 backdrop-blur-xl flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
                   >
-                    Read Full User Guide &amp; PDF
-                  </SplitActionButton>
+                    <BookOpen className="w-4 h-4 text-sky-300 shrink-0" />
+                    <span>User Guide &amp; PDF</span>
+                  </button>
                 </div>
 
                 {/* Trust Guarantees */}
@@ -1375,7 +1433,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   </span>
                   <span aria-hidden="true" className="text-slate-500">·</span>
                   <span className="tabular-nums">
-                    ${pricingMetrics.monthlyPriceFormatted}/mo or ${pricingMetrics.annualPriceClean}/yr (Save {pricingMetrics.annualSavingsPercent}%)
+                    {displayMonthlyPrice}/mo or {displayAnnualPrice}/yr (Save {pricingMetrics.annualSavingsPercent}%)
                   </span>
                   <span aria-hidden="true" className="text-slate-500">·</span>
                   <span>100% Isolated Tenant Cloud</span>
@@ -1451,7 +1509,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                         </div>
                       </div>
                       <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300 shrink-0">
-                        {activeYoutubeInfo ? 'YouTube HD · 16:9' : 'Pending Video Link'}
+                        {activeYoutubeInfo ? 'YouTube HD · 16:9' : 'Walkthrough Coming Soon'}
                       </span>
                     </div>
 
@@ -1463,12 +1521,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                             <Video className="w-8 h-8" />
                           </div>
                           <h3 className="text-base sm:text-lg font-semibold text-white">
-                            {activeVideoTab?.tabName} Video Coming Soon
+                            {activeVideoTab?.tabName} Walkthrough Coming Soon
                           </h3>
                           <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-md leading-relaxed">
                             {activeVideoTab?.subtitle ||
-                              'Add or paste a YouTube video link for this tab inside SaaS Master Panel → Landing Page Videos.'}
+                              'Our narrated walkthrough for this module is being prepared. Explore the interactive User Guide or launch your free trial to test it live.'}
                           </p>
+                          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={handleOpenGuideTab}
+                              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#071026] font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              <span>Open User Guide</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openSignupWithPlan('trial')}
+                              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <span>Start Free Trial</span>
+                              <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                            </button>
+                          </div>
                         </div>
                       ) : !isIntroVideoPlaying ? (
                         <button
@@ -1477,17 +1553,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           className="group relative w-full h-full block cursor-pointer text-left focus:outline-none"
                           aria-label={`Play ${activeVideoTab?.tabName || 'System'} Video`}
                         >
-                          <img
-                            src={activeYoutubeInfo.thumbnailUrl}
-                            onError={(e) => {
-                              const target = e.currentTarget;
-                              if (!target.src.includes('hqdefault.jpg')) {
-                                target.src = activeYoutubeInfo.fallbackThumbnailUrl;
-                              }
-                            }}
-                            alt={`Apex Stock ${activeVideoTab?.tabName || 'Introduction'} Video`}
-                            className="w-full h-full object-cover opacity-85 group-hover:scale-[1.02] group-hover:opacity-95 transition-all duration-300"
-                          />
+                          {videoThumbFailedId === activeYoutubeInfo.videoId ? (
+                            <div className="w-full h-full bg-gradient-to-br from-[#071433] via-[#0e2252] to-[#060d22] flex items-center justify-center" />
+                          ) : (
+                            <img
+                              src={activeYoutubeInfo.thumbnailUrl}
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                const target = e.currentTarget;
+                                if (!target.src.includes('hqdefault.jpg')) {
+                                  target.src = activeYoutubeInfo.fallbackThumbnailUrl;
+                                } else {
+                                  setVideoThumbFailedId(activeYoutubeInfo.videoId);
+                                }
+                              }}
+                              alt={`ApexStox ${activeVideoTab?.tabName || 'Introduction'} Video`}
+                              className="w-full h-full object-cover opacity-85 group-hover:scale-[1.02] group-hover:opacity-95 transition-all duration-300"
+                            />
+                          )}
 
                           <div className="absolute inset-0 bg-gradient-to-t from-[#040814]/85 via-[#09132c]/35 to-[#040814]/40 transition-opacity group-hover:opacity-75" />
 
@@ -1505,7 +1588,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                           key={`${activeVideoTab.id}-${activeYoutubeInfo.videoId}`}
                           className="w-full h-full border-0"
                           src={activeYoutubeInfo.embedUrl}
-                          title={`Apex Stock ${activeVideoTab?.tabName || 'Introduction'} Video`}
+                          title={`ApexStox ${activeVideoTab?.tabName || 'Introduction'} Video`}
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                           referrerPolicy="strict-origin-when-cross-origin"
                           allowFullScreen
@@ -1526,7 +1609,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                         <div className="w-2.5 h-2.5 rounded-full bg-sky-300/60" />
                         <div className="w-2.5 h-2.5 rounded-full bg-amber-400/85" />
                         <span className="text-[11px] sm:text-xs text-slate-300 font-mono ml-1.5 sm:ml-2 truncate max-w-[200px] sm:max-w-none">
-                          apex-stock-cloud / site-operations-control
+                          apexstox-cloud / site-operations-control
                         </span>
                       </div>
                       <div className="flex items-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] font-semibold text-slate-300">
@@ -1583,7 +1666,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           </section>
 
           {/* ==================== PAIN POINTS WE SOLVE ("SOUND FAMILIAR?") — FROSTED SAPPHIRE & GOLD ==================== */}
-          <section id="challenges" className="py-10 sm:py-16 relative z-10">
+          <section id="challenges" className="py-10 sm:py-16 relative z-10 scroll-mt-20">
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
               <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-10">
                 <div className="inline-flex items-center gap-2 text-xs font-extrabold text-amber-300 tracking-wide mb-2">
@@ -1650,7 +1733,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           {/* ==================== SECTION 1: PRIORITIZED INDUSTRIES (#industries — CRISP PEARL PORCELAIN GLASS BAND) ==================== */}
           <section
             id="industries"
-            className="py-12 sm:py-20 relative z-10 bg-gradient-to-b from-[#f3f6fc] via-[#ffffff] to-[#eff4fb] text-slate-900 border-y border-white/80"
+            className="py-12 sm:py-20 relative z-10 bg-gradient-to-b from-[#f3f6fc] via-[#ffffff] to-[#eff4fb] text-slate-900 border-y border-white/80 scroll-mt-20"
           >
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
               {/* Section Header */}
@@ -1818,7 +1901,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           {/* ==================== SECTION 2: SYSTEM CAPABILITIES & 4-STEP WORKFLOW (#features — FROSTED ROYAL SAPPHIRE GLASS) ==================== */}
           <section
             id="features"
-            className="py-12 sm:py-22 relative z-10"
+            className="py-12 sm:py-22 relative z-10 scroll-mt-20"
           >
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
               <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
@@ -1826,7 +1909,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   End-to-End Site & Warehouse Capabilities
                 </div>
                 <h2 className="text-2xl sm:text-4xl font-bold text-white text-balance">
-                  How Apex Stock Controls Your Daily Site Operations
+                  How ApexStox Controls Your Daily Site Operations
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300 mt-2 font-medium">
                   From Central Warehouse procurement and Client-Supplied Free Materials to regional yard transfers, field crew dispatches, and project reconciliation.
@@ -1979,7 +2062,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           </section>
 
           {/* ==================== SECTION 3: MULTI-TENANT CLOUD ARCHITECTURE (#architecture) ==================== */}
-          <section id="architecture" className="py-12 sm:py-20 relative z-10">
+          <section id="architecture" className="py-12 sm:py-20 relative z-10 scroll-mt-20">
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
               <div className="landing-glass-card rounded-2xl sm:rounded-[28px] p-4 sm:p-10 lg:p-12 text-white relative overflow-hidden">
                 <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400/75 to-transparent" />
@@ -2089,7 +2172,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           {/* ==================== SECTION 4: PRICING PLANS (#pricing — CRISP PEARL PORCELAIN GLASS BAND + SAPPHIRE VIP CARD) ==================== */}
           <section
             id="pricing"
-            className="py-12 sm:py-24 relative z-10 bg-gradient-to-b from-[#f3f6fc] via-[#ffffff] to-[#eff4fb] text-slate-900 border-y border-white/80"
+            className="py-12 sm:py-24 relative z-10 bg-gradient-to-b from-[#f3f6fc] via-[#ffffff] to-[#eff4fb] text-slate-900 border-y border-white/80 scroll-mt-20"
           >
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 relative z-10">
               <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-10">
@@ -2100,7 +2183,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   Choose the Plan That Fits Your Operations
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-2.5 sm:mt-3 max-w-xl mx-auto font-semibold">
-                  Start with our unrestricted {pricingMetrics.trialDays}-day free trial ($0 today). Continue seamlessly with flexible monthly billing or our discounted annual VIP plan.
+                  Start with our unrestricted {pricingMetrics.trialDays}-day free trial ({displayZeroPrice} today). Continue seamlessly with flexible monthly billing or our discounted annual VIP plan.
                 </p>
               </div>
 
@@ -2203,7 +2286,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   </div>
 
                   <button
-                    onClick={() => setIsSignupOpen(true)}
+                    type="button"
+                    onClick={() => openSignupWithPlan('trial')}
                     className="w-full py-3.5 bg-[#081024] hover:bg-[#0f1d3d] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer active:scale-95 shadow-sm whitespace-nowrap"
                   >
                     <span>Start {pricingMetrics.trialDays}-Day Free Trial</span>
@@ -2262,7 +2346,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   </div>
 
                   <button
-                    onClick={() => setIsSignupOpen(true)}
+                    type="button"
+                    onClick={() => openSignupWithPlan('monthly')}
                     className="w-full py-3.5 bg-[#081024] hover:bg-[#0f1d3d] text-amber-300 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#081024]/15 transition cursor-pointer active:scale-95 whitespace-nowrap"
                   >
                     <span>Select Pro Monthly ({displayMonthlyPrice}/mo)</span>
@@ -2339,7 +2424,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     </div>
 
                     <button
-                      onClick={() => setIsSignupOpen(true)}
+                      type="button"
+                      onClick={() => openSignupWithPlan('annual')}
                       className="w-full py-4 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#071026] font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-xl shadow-amber-500/25 ring-1 ring-white/45 transition-all duration-200 cursor-pointer active:scale-95 relative z-10 whitespace-nowrap"
                     >
                       <Crown className="w-4 h-4 fill-[#071026]" />
@@ -2446,7 +2532,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               {/* ==================== GLOBAL COMPETITOR & ALL-FEATURES COMPARISON MATRIX ==================== */}
               <div
                 id="global-comparison"
-                className="mt-10 sm:mt-14 rounded-2xl sm:rounded-[30px] bg-gradient-to-br from-[#060c1d] via-[#0b1736] to-[#071026] text-white border border-white/18 shadow-[0_32px_80px_-20px_rgba(3,7,18,0.8)] p-5 sm:p-8 lg:p-10 relative overflow-hidden"
+                className="mt-10 sm:mt-14 rounded-2xl sm:rounded-[30px] bg-gradient-to-br from-[#060c1d] via-[#0b1736] to-[#071026] text-white border border-white/18 shadow-[0_32px_80px_-20px_rgba(3,7,18,0.8)] p-5 sm:p-8 lg:p-10 relative overflow-hidden scroll-mt-20"
               >
                 <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400/80 to-transparent" />
 
@@ -2464,7 +2550,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     When{' '}
                     <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
                       ApexStox Is Only{' '}
-                      <span className="font-mono tabular-nums">${pricingMetrics.monthlyPriceFormatted}/mo</span>
+                      <span className="font-mono tabular-nums">{displayMonthlyPrice}/mo</span>
                     </span>
                     ?
                   </h3>
@@ -2474,13 +2560,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   </p>
                   <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl bg-amber-400/15 border border-amber-400/40 px-4 sm:px-6 py-2.5 text-xs sm:text-base font-extrabold text-amber-300 shadow-sm">
                     <span>
-                      ApexStox VIP: <span className="text-white font-mono tabular-nums">${pricingMetrics.monthlyPriceFormatted}/mo</span>{' '}
-                      <span className="text-amber-200 font-mono tabular-nums">(${pricingMetrics.annualPriceClean}/yr)</span>
+                      ApexStox VIP: <span className="text-white font-mono tabular-nums">{displayMonthlyPrice}/mo</span>{' '}
+                      <span className="text-amber-200 font-mono tabular-nums">({displayAnnualPrice}/yr)</span>
                     </span>
                     <span className="text-amber-400/60" aria-hidden="true">·</span>
                     <span>
                       {pricingMetrics.includedSiteBranches} Sites + HQ{' '}
-                      <span className="text-amber-200 font-semibold">(+${pricingMetrics.extraSiteMonthlyPriceClean}/mo extra site)</span>
+                      <span className="text-amber-200 font-semibold">(+{displayExtraSiteMonthly}/mo extra site)</span>
                     </span>
                     <span className="text-amber-400/60" aria-hidden="true">·</span>
                     <span className="text-emerald-300">Unlimited Users &amp; Field Teams</span>
@@ -2497,15 +2583,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                       </div>
                       <div className="text-base font-black text-[#071026] mt-1">ApexStox VIP</div>
                       <div className="text-2xl font-black font-mono tabular-nums text-[#071026] mt-2">
-                        ${pricingMetrics.annualPriceClean}<span className="text-xs font-extrabold">/yr</span>
+                        {displayAnnualPrice}<span className="text-xs font-extrabold">/yr</span>
                       </div>
                       <div className="text-xs font-extrabold text-[#071026]/90 font-mono tabular-nums mt-0.5">
-                        (~${pricingMetrics.annualMonthlyEquivalentFormatted}/mo · ${pricingMetrics.monthlyPriceFormatted}/mo)
+                        (~{displayAnnualMonthlyEqv}/mo · {displayMonthlyPrice}/mo)
                       </div>
                     </div>
                     <div className="mt-3 pt-3 border-t border-[#071026]/20 text-[11.5px] font-bold text-[#071026] space-y-1 leading-snug">
                       <div>✓ Unlimited Users &amp; Teams</div>
-                      <div>✓ {pricingMetrics.includedSiteBranches} Sites + HQ (+${pricingMetrics.extraSiteMonthlyPriceClean}/mo extra)</div>
+                      <div>✓ {pricingMetrics.includedSiteBranches} Sites + HQ (+{displayExtraSiteMonthly}/mo extra)</div>
                       <div>✓ ISO 9001:2015 PDF · {pricingMetrics.trialDays}-Day Free Trial</div>
                     </div>
                   </div>
@@ -2550,9 +2636,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                       <div className="text-[11px] font-bold text-slate-300">Retail / E-Commerce App</div>
                       <ZohoInventoryBrandMark />
                       <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2.5">
-                        ~$1,548+<span className="text-xs font-semibold text-slate-300">/yr</span>
+                        ~$1,188+<span className="text-xs font-semibold text-slate-300">/yr</span>
                       </div>
-                      <div className="text-[11.5px] text-slate-200 font-mono tabular-nums mt-0.5">($129 – $249+ / month)</div>
+                      <div className="text-[11.5px] text-slate-200 font-mono tabular-nums mt-0.5">($99 – $249+ / month)</div>
                     </div>
                     <div className="mt-3 pt-3 border-t border-white/10 text-[11.5px] text-slate-200 space-y-1 leading-snug">
                       <div className="flex items-start gap-1.5"><span className="text-rose-400 font-black">✗</span><span>Capped at 2–5 users &amp; branches</span></div>
@@ -2567,9 +2653,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                       <div className="text-[11px] font-bold text-slate-300">Wholesale Warehouse</div>
                       <InFlowCin7BrandMark />
                       <div className="text-xl font-black font-mono tabular-nums text-rose-400 mt-2">
-                        ~$2,388+<span className="text-xs font-semibold text-slate-300">/yr</span>
+                        ~$1,788+<span className="text-xs font-semibold text-slate-300">/yr</span>
                       </div>
-                      <div className="text-[11.5px] text-slate-200 font-mono tabular-nums mt-0.5">($199 – $399+ / month)</div>
+                      <div className="text-[11.5px] text-slate-200 font-mono tabular-nums mt-0.5">($149 – $399+ / month)</div>
                     </div>
                     <div className="mt-3 pt-3 border-t border-white/10 text-[11.5px] text-slate-200 space-y-1 leading-snug">
                       <div className="flex items-start gap-1.5"><span className="text-rose-400 font-black">✗</span><span>2–5 user cap (+$39/mo/user &amp; site)</span></div>
@@ -2603,7 +2689,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                       Spreadsheets / Manual Tracking vs. ApexStox &amp; Global Apps ({comparisonRows.length} Capabilities)
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-200 mt-0.5">
-                      Compare 2-tier/3-tier sites, Installed vs. Wastage tracking, Client FOC, upstream returns, 20-site scale &amp; ISO 9001:2015 PDFs:
+                      Compare 2-tier/3-tier sites, Installed vs. Wastage tracking, Client FOC, upstream returns, {pricingMetrics.includedSiteBranches}-site scale &amp; ISO 9001:2015 PDFs:
                     </p>
                   </div>
 
@@ -2638,40 +2724,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
 
                 {/* Responsive Comparison Table */}
                 <div className="overflow-x-auto rounded-2xl border border-white/15 bg-[#040917]/90 shadow-inner">
-                  <table className="w-full text-left border-collapse min-w-[1080px]">
+                  <table className="w-full text-left border-collapse min-w-[1220px]">
                     <thead>
                       <tr className="bg-white/[0.06] border-b border-white/15 text-xs sm:text-[13px] font-black text-slate-100">
-                        <th className="py-4 px-4 w-[30%]">
+                        <th className="py-4 px-4 w-[25%]">
                           System Capability / Operational Challenge ({filteredComparisonRows.length})
                         </th>
-                        <th className="py-4 px-4 w-[16%] bg-gradient-to-r from-amber-300 to-amber-400 text-[#071026] font-black">
+                        <th className="py-4 px-4 w-[15%] bg-gradient-to-r from-amber-300 to-amber-400 text-[#071026] font-black">
                           <div className="flex items-center gap-1.5">
                             <Crown className="w-4 h-4 fill-[#071026] shrink-0" />
-                            <span>ApexStox (${pricingMetrics.monthlyPriceFormatted}/mo)</span>
+                            <span>ApexStox ({displayMonthlyPrice}/mo)</span>
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 w-[15%] bg-rose-500/12 text-rose-200 border-r border-white/10">
+                        <th className="py-3.5 px-4 w-[12%] bg-rose-500/12 text-rose-200 border-r border-white/10">
                           <div className="flex flex-col items-start gap-1">
                             <ExcelManualBrandMark compact />
                             <span className="text-[10.5px] font-bold text-rose-200/90">Spreadsheets / Slips</span>
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 w-[13%] text-slate-100">
+                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
                           <div className="flex flex-col items-start gap-1">
                             <SortlyBrandMark compact />
                             <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($149+/mo)</span>
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 w-[13%] text-slate-100">
+                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
                           <div className="flex flex-col items-start gap-1">
                             <ZohoInventoryBrandMark compact />
                             <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($99+/mo)</span>
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 w-[13%] text-slate-100">
+                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
                           <div className="flex flex-col items-start gap-1">
                             <InFlowCin7BrandMark compact />
-                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($199+/mo)</span>
+                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($149+/mo)</span>
+                          </div>
+                        </th>
+                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
+                          <div className="flex flex-col items-start gap-1">
+                            <LegacyErpBrandMark compact />
+                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($800+/mo)</span>
                           </div>
                         </th>
                       </tr>
@@ -2795,6 +2887,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                             <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
                               {renderCompetitorCell(row.inflowCin7)}
                             </td>
+
+                            {/* Legacy ERP */}
+                            <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
+                              {renderCompetitorCell(row.legacyErp)}
+                            </td>
                           </tr>
                         );
                       })}
@@ -2815,7 +2912,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                       12 Small-Yet-Special Features Built for Real Daily Site Challenges
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-200 mt-1.5">
-                      Every micro-feature in Apex Stock was designed around real warehouse storekeepers, site supervisors, and field crew leaders:
+                      Every micro-feature in ApexStox was designed around real warehouse storekeepers, site supervisors, and field crew leaders:
                     </p>
                   </div>
 
@@ -2845,16 +2942,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <div className="mt-8 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300 text-[#071026] p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
                   <div className="text-center md:text-left">
                     <div className="landing-heading-font text-base sm:text-xl font-bold text-[#071026]">
-                      Get Every Single Feature Above for $0 Today ({pricingMetrics.trialDays}-Day Unrestricted Free Trial)
+                      Get Every Single Feature Above for {displayZeroPrice} Today ({pricingMetrics.trialDays}-Day Unrestricted Free Trial)
                     </div>
                     <div className="text-xs sm:text-sm font-bold text-[#071026]/90 mt-1">
-                      Then just <span className="underline font-black">${pricingMetrics.monthlyPriceFormatted}/month</span> or <span className="underline font-black">${pricingMetrics.annualPriceClean}/year</span> — Unlimited Users &amp; Teams, {pricingMetrics.includedSiteBranches} Site Branches + HQ included (+${pricingMetrics.extraSiteMonthlyPriceClean}/mo extra site).
+                      Then just <span className="underline font-black">{displayMonthlyPrice}/month</span> or <span className="underline font-black">{displayAnnualPrice}/year</span> — Unlimited Users &amp; Teams, {pricingMetrics.includedSiteBranches} Site Branches + HQ included (+{displayExtraSiteMonthly}/mo extra site).
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setIsSignupOpen(true)}
+                      onClick={() => openSignupWithPlan('trial')}
                       className="px-5 py-3 rounded-xl bg-[#071026] hover:bg-[#0d1b3e] text-amber-300 font-black text-xs sm:text-sm flex items-center gap-2 shadow-md transition cursor-pointer whitespace-nowrap"
                     >
                       <span>Start Your {pricingMetrics.trialDays}-Day Free Trial Now</span>
@@ -2886,7 +2983,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <SplitActionButton
                   tone="amber"
                   icon={ArrowRight}
-                  onClick={() => setIsSignupOpen(true)}
+                  onClick={() => openSignupWithPlan('trial')}
                   className="shrink-0"
                 >
                   Start Free Trial First
@@ -2898,7 +2995,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
           {/* ==================== SECTION 5: FAQ (#faq — FROSTED ROYAL SAPPHIRE GLASS) ==================== */}
           <section
             id="faq"
-            className="py-12 sm:py-22 relative z-10"
+            className="py-12 sm:py-22 relative z-10 scroll-mt-20"
           >
             <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8">
               <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12">
@@ -2920,6 +3017,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                     className="landing-glass-card hover:bg-white/[0.08] rounded-2xl overflow-hidden transition"
                   >
                     <button
+                      type="button"
+                      aria-expanded={activeFaq === idx}
                       onClick={() => setActiveFaq(activeFaq === idx ? null : idx)}
                       className="landing-heading-font w-full px-4 sm:px-6 py-3.5 sm:py-4 text-left font-semibold text-xs sm:text-sm text-white flex justify-between items-center gap-3 sm:gap-4 cursor-pointer hover:text-amber-300 transition"
                     >
@@ -3072,6 +3171,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
         isOpen={isSignupOpen}
         onClose={() => setIsSignupOpen(false)}
         onSuccessLogin={onOpenLogin}
+        selectedPlan={selectedSignupPlan}
+        previewCurrency={displayCurrency}
       />
     </div>
   );
