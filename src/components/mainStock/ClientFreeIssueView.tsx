@@ -40,7 +40,15 @@ import {
   PenTool,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
-import { Item, ClientFreeIssueEntry, ClientFreeIssueItemRow, Client, isSuperAdmin } from '../../types';
+import {
+  Item,
+  Project,
+  ClientFreeIssueEntry,
+  ClientFreeIssueItemRow,
+  Client,
+  isSuperAdmin,
+  isTelecomNewConnectionSection,
+} from '../../types';
 import { formatNumber, formatDate, formatDateTime, exportToCsv } from '../../utils/exportUtils';
 import {
   formatIsoToCountryYyyyMmDd,
@@ -79,6 +87,8 @@ export const ClientFreeIssueView: React.FC = () => {
     items,
     projects,
     activeProjects,
+    projectTypes,
+    activeProjectTypes,
     updateProject,
     clientFreeIssues,
     addClientFreeIssue,
@@ -531,9 +541,66 @@ export const ClientFreeIssueView: React.FC = () => {
     });
   }, [activeClients, selectedClientFilter, searchQuery]);
 
+  // Identify whether a project belongs to a New Connection section
+  const isNewConnectionProject = (p: Project): boolean => {
+    const sec =
+      activeProjectTypes.find((pt) => pt.id === p.projectTypeId) ||
+      projectTypes.find((pt) => pt.id === p.projectTypeId) ||
+      activeProjectTypes.find(
+        (pt) =>
+          Boolean(p.projectTypeName) &&
+          pt.name.trim().toLowerCase() === String(p.projectTypeName).trim().toLowerCase()
+      );
+    return isTelecomNewConnectionSection(sec, p.projectTypeName);
+  };
+
+  // Strictly identify true Main Projects (explicit scope === 'main' or has child sub-projects)
+  const isTrueMainProject = (p: Project): boolean => {
+    if (p.parentProjectId || p.projectScope === 'sub') return false;
+    const hasChildren = activeProjects.some((sp) => sp.parentProjectId === p.id);
+    // Single customer connection jobs (with NC Number / ONT Serial) in New Connection sections are never Main Projects unless they have child sub-projects
+    if (!hasChildren && isNewConnectionProject(p) && (Boolean(p.ncNumber) || Boolean(p.ontSerialNo))) {
+      return false;
+    }
+    return p.projectScope === 'main' || hasChildren;
+  };
+
+  // Projects eligible for "Under Main Project" FOC entry: strictly real Main Projects (including New Connection Main Projects)
+  const focMainProjects = useMemo(
+    () => activeProjects.filter((p) => isTrueMainProject(p)),
+    [activeProjects, activeProjectTypes, projectTypes]
+  );
+
+  // Projects eligible for "Individual Project" FOC entry: standalone non-Main projects OUTSIDE New Connection sections
+  // (New Connection sections receive Client FOC strictly under a Main Project, never on standalone/usage-logged customer jobs)
+  const focIndividualProjects = useMemo(
+    () =>
+      activeProjects.filter(
+        (p) =>
+          !p.parentProjectId &&
+          p.projectScope !== 'sub' &&
+          !isTrueMainProject(p) &&
+          !isNewConnectionProject(p)
+      ),
+    [activeProjects, activeProjectTypes, projectTypes]
+  );
+
+  const focEligibleRootProjects = useMemo(
+    () => [...focMainProjects, ...focIndividualProjects],
+    [focMainProjects, focIndividualProjects]
+  );
+
   // Project Balance Overview (Grouped by Root Main Project or Standalone Individual Project, with 5-Stage Reconciliation Metrics)
   const projectSummaries = useMemo(() => {
-    const rootProjects = activeProjects.filter((p) => !p.parentProjectId && p.projectScope !== 'sub');
+    const rootProjects = activeProjects.filter((p) => {
+      if (p.parentProjectId || p.projectScope === 'sub') return false;
+      // Exclude standalone/usage-logged New Connection projects unless they are a Main Project or already have FOC vouchers
+      if (isNewConnectionProject(p) && !isTrueMainProject(p)) {
+        const hasExistingFoc = activeVouchers.some((v) => v.projectId === p.id);
+        return hasExistingFoc;
+      }
+      return true;
+    });
 
     const list = rootProjects.map((p) => {
       const childSubProjects = activeProjects.filter(
@@ -867,6 +934,8 @@ export const ClientFreeIssueView: React.FC = () => {
     });
   }, [
     activeProjects,
+    activeProjectTypes,
+    projectTypes,
     getProjectFreeStockList,
     selectedProjectFilter,
     searchQuery,
@@ -957,13 +1026,11 @@ export const ClientFreeIssueView: React.FC = () => {
   const handleOpenLogModal = (preselectedClientName?: string) => {
     setEditingVoucher(null);
     setFormClientName(preselectedClientName || activeClients[0]?.name || '');
-    const mainProjs = activeProjects.filter(
-      (p) => p.projectScope === 'main' || activeProjects.some((sp) => sp.parentProjectId === p.id)
-    );
-    const defaultMode = mainProjs.length > 0 ? 'main' : 'all';
+    const defaultMode: 'main' | 'individual' =
+      focMainProjects.length > 0 ? 'main' : 'individual';
     setFormProjectMode(defaultMode);
     const initialProj =
-      mainProjs[0] || activeProjects.find((p) => !p.parentProjectId) || activeProjects[0];
+      defaultMode === 'main' ? focMainProjects[0] : focIndividualProjects[0];
     setFormProjectId(initialProj?.id || '');
     const resolvedBranch = resolveProjectBranch(initialProj);
     setFormAssignedSiteId(resolvedBranch.siteId || branchSites[0]?.id || '');
@@ -1380,11 +1447,18 @@ export const ClientFreeIssueView: React.FC = () => {
                 className="h-9.5 px-3 text-xs bg-slate-50 hover:bg-white border border-slate-300/90 rounded-xl font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
               >
                 <option value="all">All Projects</option>
-                {activeProjects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.parentProjectId ? `↳ [${p.projectId}] ${p.projectName}` : `[${p.projectId}] ${p.projectName}`}
-                  </option>
-                ))}
+                {activeProjects
+                  .filter((p) => {
+                    if (isNewConnectionProject(p) && !isTrueMainProject(p) && !p.parentProjectId) {
+                      return activeVouchers.some((v) => v.projectId === p.id);
+                    }
+                    return true;
+                  })
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.parentProjectId ? `↳ [${p.projectId}] ${p.projectName}` : `[${p.projectId}] ${p.projectName}`}
+                    </option>
+                  ))}
               </select>
             )}
 
@@ -3188,10 +3262,11 @@ export const ClientFreeIssueView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setFormProjectMode('main');
-                            const mainProjs = activeProjects.filter(
-                              (p) => !p.parentProjectId && p.projectScope !== 'sub'
-                            );
-                            if (mainProjs.length > 0) handleProjectSelectionChange(mainProjs[0].id);
+                            if (focMainProjects.length > 0) {
+                              handleProjectSelectionChange(focMainProjects[0].id);
+                            } else {
+                              setFormProjectId('');
+                            }
                           }}
                           className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
                             formProjectMode === 'main'
@@ -3205,13 +3280,11 @@ export const ClientFreeIssueView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setFormProjectMode('individual');
-                            const indProjs = activeProjects.filter(
-                              (p) =>
-                                !p.parentProjectId &&
-                                p.projectScope !== 'main' &&
-                                !activeProjects.some((sp) => sp.parentProjectId === p.id)
-                            );
-                            if (indProjs.length > 0) handleProjectSelectionChange(indProjs[0].id);
+                            if (focIndividualProjects.length > 0) {
+                              handleProjectSelectionChange(focIndividualProjects[0].id);
+                            } else {
+                              setFormProjectId('');
+                            }
                           }}
                           className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
                             formProjectMode === 'individual'
@@ -3230,27 +3303,41 @@ export const ClientFreeIssueView: React.FC = () => {
                       className="w-full h-10 px-3 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
                     >
                       {(() => {
-                        const candidateProjects =
+                        const baseCandidates =
                           formProjectMode === 'main'
-                            ? activeProjects.filter((p) => !p.parentProjectId && p.projectScope !== 'sub')
+                            ? focMainProjects
                             : formProjectMode === 'individual'
-                            ? activeProjects.filter(
-                                (p) =>
-                                  !p.parentProjectId &&
-                                  p.projectScope !== 'main' &&
-                                  !activeProjects.some((sp) => sp.parentProjectId === p.id)
-                              )
-                            : activeProjects;
+                            ? focIndividualProjects
+                            : focEligibleRootProjects;
+
+                        // When editing an older FOC voucher, preserve its currently linked project if not in baseCandidates
+                        const editingFallbackProj =
+                          editingVoucher &&
+                          formProjectId &&
+                          !baseCandidates.some((p) => p.id === formProjectId)
+                            ? activeProjects.find((p) => p.id === formProjectId) ||
+                              projects.find((p) => p.id === formProjectId)
+                            : undefined;
+
+                        const candidateProjects = editingFallbackProj
+                          ? [editingFallbackProj, ...baseCandidates]
+                          : baseCandidates;
 
                         if (candidateProjects.length === 0) {
-                          return <option value="">-- No Matching Projects Found --</option>;
+                          return (
+                            <option value="">
+                              {formProjectMode === 'main'
+                                ? '-- No Main Projects Registered --'
+                                : '-- No Eligible Individual Projects Found --'}
+                            </option>
+                          );
                         }
 
                         return candidateProjects.map((p) => {
                           const subCount = activeProjects.filter((sp) => sp.parentProjectId === p.id).length;
                           const resolvedBranch = resolveProjectBranch(p);
                           const prefix =
-                            formProjectMode === 'main' || p.projectScope === 'main' || subCount > 0
+                            isTrueMainProject(p)
                               ? `🏢 [Main Project] `
                               : `📄 `;
                           const secBadge = p.projectTypeName ? ` — [${p.projectTypeName}]` : '';
