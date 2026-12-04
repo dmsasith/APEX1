@@ -83,6 +83,9 @@ import indElectricalPowerMepImg from '../../assets/images/ind_electrical_power_m
 import indWaterPipelineUtilityImg from '../../assets/images/ind_water_pipeline_utility_1796325898254.jpg';
 import indSolarPvEnergyImg from '../../assets/images/ind_solar_pv_energy_1796325897935.jpg';
 import indInteriorJoineryCeilingImg from '../../assets/images/ind_interior_joinery_ceiling_1796325897623.jpg';
+import indCeilingGypsumGridImg from '../../assets/images/ind_ceiling_gypsum_grid_1796349675198.jpg';
+import indLandscapingIrrigationImg from '../../assets/images/ind_landscaping_irrigation_works_1796349674719.jpg';
+import indAluminumGlazingFacadeImg from '../../assets/images/ind_aluminum_glazing_facade_1796349677311.jpg';
 import indAluminumHvacMepImg from '../../assets/images/ind_aluminum_hvac_mep_1796325899060.jpg';
 import indLandscapingCctvSecurityImg from '../../assets/images/ind_landscaping_cctv_security_1796325901087.jpg';
 
@@ -402,8 +405,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
         'Floor-by-Floor Installed vs. Cut-Scrap Logs',
         'Unused Tile & Coil Upstream Returns (RV)',
       ],
-      image: indInteriorJoineryCeilingImg,
-      imgPos: 'center 15%',
+      image: indCeilingGypsumGridImg,
+      imgPos: 'center 35%',
       stockHighlight: 'Gypsum Sheets · T-Grid Channels · Acoustic Tiles · Hangers',
     },
     {
@@ -420,8 +423,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
         'Irrigation Pipe, Valve & Sprinkler Reconciliation',
         'Machinery, Compactor & Mower Custody Logs',
       ],
-      image: indLandscapingCctvSecurityImg,
-      imgPos: 'left 60%',
+      image: indLandscapingIrrigationImg,
+      imgPos: 'center 42%',
       stockHighlight: 'Paving Blocks · Sprinkler Valves · Drip Lines · Turf & Plants',
     },
     {
@@ -438,8 +441,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
         'Glass Panel & Curtain Wall Site Delivery Logs',
         'Silicone, Fastener & Accessory Consumable Control',
       ],
-      image: indAluminumHvacMepImg,
-      imgPos: 'right 35%',
+      image: indAluminumGlazingFacadeImg,
+      imgPos: 'center 35%',
       stockHighlight: 'Aluminum Extrusions · Tempered Glass · Structural Silicone',
     },
     {
@@ -1412,7 +1415,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                         src={heroTelecomCableCrewImg}
                         alt=""
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center opacity-[0.68] brightness-95 contrast-110 saturate-110 scale-[1.03]"
+                        className="w-full h-full object-cover object-center opacity-[0.84] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
                       />
                     </div>
 
@@ -1421,16 +1424,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       className="hidden md:block absolute inset-y-0 left-[26%] w-[48%] h-full"
                       style={{
                         WebkitMaskImage:
-                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.92) 24%, rgba(0,0,0,0.92) 76%, rgba(0,0,0,0) 100%)',
+                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.94) 24%, rgba(0,0,0,0.94) 76%, rgba(0,0,0,0) 100%)',
                         maskImage:
-                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.92) 24%, rgba(0,0,0,0.92) 76%, rgba(0,0,0,0) 100%)',
+                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.94) 24%, rgba(0,0,0,0.94) 76%, rgba(0,0,0,0) 100%)',
                       }}
                     >
                       <img
                         src={heroWarehouseBlueprintImg}
                         alt=""
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center opacity-[0.62] brightness-90 contrast-110 saturate-110 scale-[1.03]"
+                        className="w-full h-full object-cover object-center opacity-[0.78] brightness-[1.06] contrast-105 saturate-110 scale-[1.03]"
                       />
                     </div>
 
@@ -1448,24 +1451,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                         src={heroCivilCraneImg}
                         alt=""
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center opacity-[0.70] brightness-95 contrast-110 saturate-110 scale-[1.03]"
+                        className="w-full h-full object-cover object-center opacity-[0.86] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
                       />
                     </div>
                   </div>
 
-                  {/* Editorial Dim & Warm-Sapphire Cinematic Color Grade (Like the reference screenshot: clearly visible subjects + crisp white/gold headline contrast) */}
+                  {/* Editorial Dim & Warm-Sapphire Cinematic Color Grade (Brighter visible background + crisp white/gold headline contrast) */}
                   <div
                     className="absolute inset-0"
                     style={{
                       background:
-                        'radial-gradient(ellipse 56% 46% at 50% 36%, rgba(5, 14, 38, 0.62) 0%, rgba(5, 14, 38, 0.36) 58%, rgba(4, 11, 29, 0.18) 100%)',
+                        'radial-gradient(ellipse 54% 44% at 50% 36%, rgba(5, 14, 38, 0.50) 0%, rgba(5, 14, 38, 0.24) 58%, rgba(4, 11, 29, 0.08) 100%)',
                     }}
                   />
                   {/* Top, side, and bottom smooth transition into the Royal Sapphire card */}
-                  <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#050f29]/75 via-[#050f29]/25 to-transparent" />
-                  <div className="absolute inset-y-0 left-0 w-12 sm:w-20 bg-gradient-to-r from-[#050f29]/70 to-transparent" />
-                  <div className="absolute inset-y-0 right-0 w-12 sm:w-20 bg-gradient-to-l from-[#050f29]/70 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#06122e] via-[#06122e]/85 to-transparent" />
+                  <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#050f29]/55 via-[#050f29]/15 to-transparent" />
+                  <div className="absolute inset-y-0 left-0 w-10 sm:w-16 bg-gradient-to-r from-[#050f29]/48 to-transparent" />
+                  <div className="absolute inset-y-0 right-0 w-10 sm:w-16 bg-gradient-to-l from-[#050f29]/48 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#06122e] via-[#06122e]/78 to-transparent" />
                 </div>
 
                 <div className="absolute -top-24 left-1/5 w-96 h-96 rounded-full bg-gradient-to-br from-sky-400/14 via-blue-400/6 to-transparent blur-3xl pointer-events-none z-0" />
@@ -2054,7 +2057,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                 </button>
 
                 {/* 3D Perspective Container Holding All 11 Cards */}
-                <div className="coverflow-stage-3d relative w-full h-[545px] sm:h-[585px] flex items-center justify-center">
+                <div className="coverflow-stage-3d relative w-full h-[565px] sm:h-[605px] flex items-center justify-center">
                   {allElevenIndustries.map((ind, idx) => {
                     const IconComponent = ind.icon;
                     let rawDiff = idx - selectedIndustryIdx;
@@ -2081,11 +2084,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                         : 'coverflow-pos-hidden-right';
 
                     const imgPosClass =
-                      ind.num === '06'
-                        ? 'object-top'
-                        : ind.num === '07' || ind.num === '09'
+                      ind.num === '09'
                         ? 'object-left'
-                        : ind.num === '08' || ind.num === '10'
+                        : ind.num === '10'
                         ? 'object-right'
                         : 'object-center';
 
@@ -2097,9 +2098,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                             setSelectedIndustryIdx(idx);
                           }
                         }}
-                        className={`coverflow-card-3d absolute w-[92%] sm:w-[560px] md:w-[630px] h-[525px] sm:h-[565px] rounded-[24px] overflow-hidden flex flex-col justify-between select-none ${posClass} ${
+                        className={`coverflow-card-3d absolute w-[92%] sm:w-[580px] md:w-[660px] h-[545px] sm:h-[580px] rounded-[24px] overflow-hidden flex flex-col justify-between select-none ${posClass} ${
                           isCenter
-                            ? 'bg-[#071026] text-white border-2 border-amber-400/75 shadow-[0_32px_70px_-14px_rgba(8,16,36,0.62),0_0_32px_-8px_rgba(245,158,11,0.32)] cursor-default'
+                            ? 'bg-[#071026] text-white border-2 border-amber-400/80 shadow-[0_32px_70px_-14px_rgba(8,16,36,0.62),0_0_32px_-8px_rgba(245,158,11,0.32)] cursor-default'
                             : 'bg-[#0b1733] text-white border border-slate-300/70 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.42)] cursor-pointer hover:border-amber-400/60'
                         }`}
                       >
@@ -2111,15 +2112,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                               <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-500/40" />
                               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-500/40" />
                             </div>
-                            <span className="ml-1.5 px-2 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[10.5px] font-black tracking-wider">
+                            <span className="ml-1.5 px-2.5 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[11px] font-bold tracking-wider">
                               TRADE {ind.num} / 11
                             </span>
-                            <span className="hidden sm:inline-block text-[11px] font-extrabold text-slate-700 truncate">
+                            <span className="hidden sm:inline-block text-xs font-bold text-slate-700 truncate">
                               {ind.tierLabel}
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[10.5px] font-extrabold text-amber-800 bg-amber-100/90 border border-amber-300/80 px-2.5 py-0.5 rounded-full">
+                            <span className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300/90 px-2.5 py-0.5 rounded-full">
                               {isCenter ? 'Active Field Blueprint' : 'Click to Flip Page'}
                             </span>
                           </div>
@@ -2130,25 +2131,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                           <img
                             src={ind.image}
                             alt={ind.title}
-                            className={`w-full h-full object-cover ${imgPosClass} brightness-[0.98] contrast-[1.06] saturate-[1.08] transition-transform duration-700 ${
+                            className={`w-full h-full object-cover ${imgPosClass} brightness-[1.02] contrast-[1.04] saturate-[1.06] transition-transform duration-700 ${
                               isCenter ? 'scale-100' : 'scale-105'
                             }`}
                           />
                           {/* Smooth Multi-Stop Dark Sapphire Gradient Shade Blending Image into Card Details */}
                           <div className="absolute inset-0 bg-gradient-to-t from-[#071026] via-[#071026]/55 to-transparent" />
-                          <div className="absolute inset-0 bg-gradient-to-r from-[#071026]/75 via-transparent to-[#071026]/45" />
+                          <div className="absolute inset-0 bg-gradient-to-r from-[#071026]/70 via-transparent to-[#071026]/35" />
 
-                          {/* Floating Sector Icon & Key Tracked Stock Pill Inside Shaded Image Bottom */}
+                          {/* Floating Sector Icon & Title Inside Shaded Image Bottom */}
                           <div className="absolute bottom-3 inset-x-4 sm:inset-x-6 z-10 flex items-end justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-[#071026] flex items-center justify-center shadow-[0_10px_25px_-5px_rgba(245,158,11,0.65)] border border-white/50 shrink-0">
+                            <div className="flex items-center gap-3.5">
+                              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-[#071026] flex items-center justify-center shadow-[0_10px_25px_-5px_rgba(245,158,11,0.55)] border border-white/50 shrink-0">
                                 <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
                               </div>
                               <div>
-                                <div className="text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-amber-300 drop-shadow">
+                                <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-300">
                                   {ind.badge}
                                 </div>
-                                <h3 className="text-base sm:text-xl font-black text-white leading-tight drop-shadow-md">
+                                <h3 className="text-lg sm:text-[22px] font-extrabold text-white leading-snug tracking-tight">
                                   {ind.title}
                                 </h3>
                               </div>
@@ -2156,34 +2157,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                           </div>
                         </div>
 
-                        {/* Detailed Workflow Body (Shaded Deep Sapphire Glass Footer Zone) */}
-                        <div className="relative z-10 flex-1 px-4 sm:px-6 pt-2 pb-4 sm:pb-5 bg-gradient-to-b from-[#071026] via-[#0a1633] to-[#060d20] flex flex-col justify-between">
+                        {/* Detailed Workflow Body (Razor-Sharp Typography on Deep Sapphire Backdrop) */}
+                        <div className="relative z-10 flex-1 px-4 sm:px-6 pt-2.5 pb-4 sm:pb-5 bg-gradient-to-b from-[#071026] via-[#0a1633] to-[#060d20] flex flex-col justify-between antialiased">
                           <div>
                             {/* Tracked Materials Strip & "Why It Fits" Callout */}
-                            <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-amber-200 border border-white/15">
-                                Tracked Stock: {ind.stockHighlight}
+                            <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+                              <span className="text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-lg bg-white/[0.09] text-amber-200 border border-white/15">
+                                <span className="text-amber-300 font-bold uppercase mr-1">Tracked Stock:</span>
+                                {ind.stockHighlight}
                               </span>
                             </div>
 
-                            <div className="px-3 py-2 rounded-xl bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[11.5px] sm:text-xs font-extrabold leading-snug shadow-inner">
-                              <span className="text-amber-300 uppercase tracking-wide mr-1">Why it fits:</span>
+                            <div className="px-3.5 py-2.5 rounded-xl bg-amber-400/14 border border-amber-300/45 text-amber-100 text-xs sm:text-[13px] font-semibold leading-snug">
+                              <span className="text-amber-300 font-extrabold uppercase tracking-wide mr-1.5">Why it fits:</span>
                               {ind.fitLabel}
                             </div>
 
-                            <p className="text-xs sm:text-[13px] text-slate-200 mt-2.5 leading-relaxed font-medium">
+                            <p className="text-[13px] sm:text-[14px] text-slate-100 mt-3 leading-relaxed font-normal tracking-[0.005em]">
                               {ind.desc}
                             </p>
                           </div>
 
                           {/* 3 Checkmarked Workflow Capabilities */}
-                          <div className="mt-3 pt-3 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="mt-3.5 pt-3.5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             {ind.features.map((feat) => (
                               <div
                                 key={feat}
-                                className="flex items-start gap-1.5 rounded-xl bg-white/[0.06] border border-white/10 px-2.5 py-2 text-[11px] font-bold text-white leading-tight"
+                                className="flex items-start gap-2 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2.5 text-xs font-semibold text-white leading-snug"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                                 <span>{feat}</span>
                               </div>
                             ))}
