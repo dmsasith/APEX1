@@ -418,6 +418,60 @@ export function canUserManageSourceSite(
   return userHasSiteAccess(user, sourceSiteId, sites);
 }
 
+/**
+ * Strict RBAC guard for approving/rejecting Stock Transfer Requests.
+ * - Sub-Site requests: strictly restricted to Main Admin / Super Admin OR an assigned Regional Branch Manager /
+ *   authorized user belonging to that Sub-Site's exact Parent Regional Branch.
+ * - Regional Branch requests: strictly restricted to Main Admin / Super Admin OR assigned Main Warehouse staff.
+ */
+export function canUserApproveStockRequest(
+  user: Pick<User, 'id' | 'fullName' | 'siteId' | 'siteIds' | 'role' | 'username'> | null | undefined,
+  req: Pick<StockTransferRequest, 'siteId' | 'sourceSiteId'> | null | undefined,
+  sites: Site[]
+): boolean {
+  if (!user || !req) return false;
+
+  // 1. Main Admin / Super Admin always authorized
+  if (isCentralOrAllSiteAdmin(user.role) || user.username === 'admin' || isUserAllSites(user)) {
+    return true;
+  }
+
+  const destSite = sites.find((s) => s.id === req.siteId);
+
+  // 2. Sub-Site Request: strictly require assignment/supervision on that exact Parent Regional Branch
+  if (destSite && isSubSite(destSite)) {
+    const parentSite = getParentSite(destSite, sites);
+    if (!parentSite || parentSite.isDeleted || parentSite.isMainWarehouse) {
+      return false;
+    }
+    if (req.sourceSiteId && req.sourceSiteId !== parentSite.id) {
+      return false;
+    }
+    const assignedIds = getUserAssignedSiteIds(user, sites);
+    if (assignedIds.includes(parentSite.id)) return true;
+    if (parentSite.supervisorUserId && parentSite.supervisorUserId === user.id) return true;
+    const normName = (user.fullName || '').trim().toLowerCase();
+    if (
+      !parentSite.supervisorUserId &&
+      normName &&
+      (parentSite.supervisorName || '').trim().toLowerCase() === normName
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  // 3. Regional Branch Request (sourced from Central HQ / Main Warehouse)
+  const sourceSite = req.sourceSiteId ? sites.find((s) => s.id === req.sourceSiteId) : undefined;
+  if (!sourceSite || sourceSite.isMainWarehouse) {
+    return getUserAssignedSiteIds(user, sites).some(
+      (sid) => sites.find((s) => s.id === sid)?.isMainWarehouse === true
+    );
+  }
+
+  return getUserAssignedSiteIds(user, sites).includes(sourceSite.id);
+}
+
 export interface Item {
   id: string;
   itemCode: string;

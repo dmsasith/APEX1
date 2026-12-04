@@ -81,7 +81,27 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
       ? reqSiteStk.isLowStock || reqSiteStk.availableBalance <= reqSiteStk.threshold
       : false;
 
-    if (focProjectId) {
+    if (isParentBranchSupply && sourceSiteId) {
+      const parentStock = getSiteItemStock(sourceSiteId, itemId);
+      const focClient = focProjectId ? getClientFreeStockBalance(focProjectId, itemId).clientName : '';
+      return {
+        available: parentStock.availableBalance,
+        totalFocReceived: 0,
+        clientName: focClient,
+        isLow: parentStock.isLowStock,
+        label: sourceSiteName
+          ? `${sourceSiteName} Stock`
+          : resolvedSourceSite?.name
+          ? `${resolvedSourceSite.name} Stock`
+          : 'Parent Branch Stock',
+        isFocMode: false,
+        siteAvailable: reqSiteStk ? reqSiteStk.availableBalance : undefined,
+        siteThreshold: reqSiteStk ? reqSiteStk.threshold : undefined,
+        siteIsLowActive: reqSiteStk ? reqSiteStk.isLowStock : false,
+        siteIsLowOrZero: isSiteLowOrZero,
+        siteHasActivity: reqSiteStk ? reqSiteStk.hasActivity : false,
+      };
+    } else if (focProjectId) {
       const focStock = getClientFreeStockBalance(focProjectId, itemId);
       return {
         available: focStock.centralWarehouseAvailable,
@@ -110,21 +130,6 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
         siteIsLowActive: siteStock.isLowStock,
         siteIsLowOrZero: siteStock.isLowStock || siteStock.availableBalance <= siteStock.threshold,
         siteHasActivity: siteStock.hasActivity,
-      };
-    } else if (isParentBranchSupply && sourceSiteId) {
-      const parentStock = getSiteItemStock(sourceSiteId, itemId);
-      return {
-        available: parentStock.availableBalance,
-        totalFocReceived: 0,
-        clientName: '',
-        isLow: parentStock.isLowStock,
-        label: sourceSiteName ? `${sourceSiteName} Stock` : resolvedSourceSite?.name ? `${resolvedSourceSite.name} Stock` : 'Parent Branch Stock',
-        isFocMode: false,
-        siteAvailable: reqSiteStk ? reqSiteStk.availableBalance : undefined,
-        siteThreshold: reqSiteStk ? reqSiteStk.threshold : undefined,
-        siteIsLowActive: reqSiteStk ? reqSiteStk.isLowStock : false,
-        siteIsLowOrZero: isSiteLowOrZero,
-        siteHasActivity: reqSiteStk ? reqSiteStk.hasActivity : false,
       };
     } else {
       const mainStock = getMainWarehouseStock(itemId);

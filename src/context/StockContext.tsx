@@ -57,6 +57,7 @@ import {
   isSubSite,
   isRegionalSiteBranch,
   getParentSite,
+  canUserApproveStockRequest,
   RequestPriority,
   TeamSiteAssignmentHistoryRecord,
   TeamSiteStockBreakdown,
@@ -9844,18 +9845,30 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const requestNoteNumber = `RN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const nowIso = new Date().toISOString();
     const targetSite = sites.find((s) => s.id === data.siteId);
-    const parentSite = targetSite && isSubSite(targetSite) ? getParentSite(targetSite, sites) : undefined;
-    const mainSite = sites.find((s) => s.isMainWarehouse);
+    const mainSite = sites.find((s) => s.isMainWarehouse && !s.isDeleted) || sites.find((s) => s.isMainWarehouse);
 
-    const resolvedSourceSiteId =
-      data.sourceSiteId || (parentSite ? parentSite.id : mainSite?.id);
-    const resolvedSourceSiteName =
-      data.sourceSiteName ||
-      (parentSite
-        ? parentSite.name
-        : targetSite && isSubSite(targetSite)
-        ? targetSite.parentSiteName || 'Parent Site Branch'
-        : mainSite?.name || 'Main Central Warehouse');
+    let resolvedSourceSiteId: string | undefined;
+    let resolvedSourceSiteName: string;
+    let parentSite: Site | undefined;
+
+    if (targetSite && isSubSite(targetSite)) {
+      parentSite = getParentSite(targetSite, sites);
+      if (!parentSite || parentSite.isDeleted || parentSite.isMainWarehouse) {
+        throw new Error(
+          `Routing Blocked: Sub-Site "${targetSite.name}" does not have an active Parent Regional Branch assigned. Assign an active Parent Regional Branch before submitting a stock request.`
+        );
+      }
+      if (data.sourceSiteId && data.sourceSiteId !== parentSite.id) {
+        throw new Error(
+          `Routing Blocked: Sub-Site "${targetSite.name}" requests cannot be routed to Central HQ or another branch. Supplying source is strictly locked to Parent Regional Branch "${parentSite.name}".`
+        );
+      }
+      resolvedSourceSiteId = parentSite.id;
+      resolvedSourceSiteName = parentSite.name;
+    } else {
+      resolvedSourceSiteId = mainSite?.id;
+      resolvedSourceSiteName = mainSite?.name || 'Main Central Warehouse';
+    }
 
     const newRequest: StockTransferRequest = {
       ...data,
@@ -10008,6 +10021,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
     }
 
+    const destSite = sites.find((s) => s.id === targetReq.siteId);
+    const destParentSite = destSite && isSubSite(destSite) ? getParentSite(destSite, sites) : undefined;
     const sourceSite = targetReq.sourceSiteId
       ? sites.find((s) => s.id === targetReq.sourceSiteId)
       : undefined;
@@ -10017,6 +10032,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       : targetReq.requestCategory === 'foc' && targetReq.focProjectId
       ? `Central HQ FOC Pool (${targetReq.focProjectCode || targetReq.focProjectName || 'Project'})`
       : sourceSite?.name || 'Central Main Warehouse';
+
+    // Strict RBAC Enforcement at Transaction/State Layer
+    if (!canUserApproveStockRequest(currentUser, targetReq, sites)) {
+      if (destSite && isSubSite(destSite)) {
+        const expectedParentName =
+          destParentSite?.name || destSite.parentSiteName || sourceSite?.name || 'its Parent Regional Branch';
+        throw new Error(
+          `Permission Denied: Only Main Admin / Super Admin or an authorized manager of Parent Regional Branch (${expectedParentName}) can approve Sub-Site requests for ${destSite.name}.`
+        );
+      }
+      throw new Error(
+        `Permission Denied: You are not authorized to approve stock transfers from ${sourceLabel}.`
+      );
+    }
 
     // Aggregate requested approval quantities per itemId and enforce hard real-time stock limits
     const totalsByItem = new Map<string, number>();
@@ -10154,6 +10183,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const rejectStockRequest = (requestId: string, notes?: string) => {
     const nowIso = new Date().toISOString();
     const targetReq = stockRequests.find((r) => r.id === requestId);
+    if (!targetReq) {
+      throw new Error('Stock transfer request not found.');
+    }
+    if (!canUserApproveStockRequest(currentUser, targetReq, sites)) {
+      const destSite = sites.find((s) => s.id === targetReq.siteId);
+      const destParentSite = destSite && isSubSite(destSite) ? getParentSite(destSite, sites) : undefined;
+      throw new Error(
+        destSite && isSubSite(destSite)
+          ? `Permission Denied: Only Main Admin / Super Admin or an authorized manager of Parent Regional Branch (${destParentSite?.name || 'Parent Branch'}) can reject Sub-Site requests for ${destSite.name}.`
+          : 'Permission Denied: You are not authorized to reject this stock request.'
+      );
+    }
     const sourceSite = targetReq?.sourceSiteId ? sites.find((s) => s.id === targetReq.sourceSiteId) : undefined;
     const isParentBranchSupply = Boolean(sourceSite && !sourceSite.isMainWarehouse);
 

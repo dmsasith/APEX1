@@ -25,6 +25,7 @@ import {
   Wrench,
   X,
   Ban,
+  Lock,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -42,7 +43,7 @@ import {
   getParentSite,
   formatSiteHierarchyLabel,
   sortSitesHierarchically,
-  canUserManageSourceSite,
+  canUserApproveStockRequest,
   isTelecomNewConnectionSection,
 } from '../../types';
 import { formatNumber, formatDateTime, formatDateTimeParts } from '../../utils/exportUtils';
@@ -254,9 +255,16 @@ export const StockRequestsView: React.FC = () => {
   const activeMachineryItems = activeItems.filter((i) => isMachineryItem(i));
 
   const [formSiteId, setFormSiteId] = useState(defaultSite);
+  const mainWarehouseSite =
+    activeSites.find((s) => s.isMainWarehouse) || sites.find((s) => s.isMainWarehouse);
   const formTargetSite = activeSites.find((s) => s.id === formSiteId);
+  const isFormSubSite = Boolean(formTargetSite && isSubSite(formTargetSite));
+  const rawFormParentSite = isFormSubSite ? getParentSite(formTargetSite, activeSites) : undefined;
   const formParentSite =
-    formTargetSite && isSubSite(formTargetSite) ? getParentSite(formTargetSite, activeSites) : undefined;
+    rawFormParentSite && !rawFormParentSite.isDeleted && !rawFormParentSite.isMainWarehouse
+      ? rawFormParentSite
+      : undefined;
+  const isFormSubSiteMissingParent = isFormSubSite && !formParentSite;
   const [formRequestCategory, setFormRequestCategory] = useState<'normal' | 'foc'>('normal');
   const [focScopeFilter, setFocScopeFilter] = useState<'all' | 'main' | 'individual'>('all');
   const [focSectionFilter, setFocSectionFilter] = useState<string>('all');
@@ -268,13 +276,26 @@ export const StockRequestsView: React.FC = () => {
   const [onlyAvailableInModal, setOnlyAvailableInModal] = useState<boolean>(false);
 
   // Helper to sort items for the currently selected requesting site so Low Stock items come first
+  // Uses Parent Regional Branch stock when requesting site is a Sub-Site (never Central HQ)
   const sortItemsForRequestingSite = (itemList: Item[], siteIdToCheck: string) => {
     if (!siteIdToCheck || siteIdToCheck === 'all') return itemList;
+    const reqSiteObj = activeSites.find((s) => s.id === siteIdToCheck);
+    const parentForSort =
+      reqSiteObj && isSubSite(reqSiteObj) ? getParentSite(reqSiteObj, activeSites) : undefined;
+    const activeParentId =
+      parentForSort && !parentForSort.isDeleted && !parentForSort.isMainWarehouse
+        ? parentForSort.id
+        : undefined;
+
     return [...itemList].sort((a, b) => {
       const aSite = getSiteItemStock(siteIdToCheck, a.id);
       const bSite = getSiteItemStock(siteIdToCheck, b.id);
-      const aMain = getMainWarehouseStock(a.id);
-      const bMain = getMainWarehouseStock(b.id);
+      const aSourceAvail = activeParentId
+        ? getSiteItemStock(activeParentId, a.id).availableBalance
+        : getMainWarehouseStock(a.id).availableBalance;
+      const bSourceAvail = activeParentId
+        ? getSiteItemStock(activeParentId, b.id).availableBalance
+        : getMainWarehouseStock(b.id).availableBalance;
 
       const getTier = (sStk: typeof aSite) => {
         if (sStk.isLowStock) return 0;
@@ -285,14 +306,14 @@ export const StockRequestsView: React.FC = () => {
       const bTier = getTier(bSite);
       if (aTier !== bTier) return aTier - bTier;
 
-      const aHasMain = aMain.availableBalance > 0 ? 1 : 0;
-      const bHasMain = bMain.availableBalance > 0 ? 1 : 0;
-      if (aHasMain !== bHasMain) return bHasMain - aHasMain;
+      const aHasSource = aSourceAvail > 0 ? 1 : 0;
+      const bHasSource = bSourceAvail > 0 ? 1 : 0;
+      if (aHasSource !== bHasSource) return bHasSource - aHasSource;
 
       if (aSite.availableBalance !== bSite.availableBalance) {
         return aSite.availableBalance - bSite.availableBalance;
       }
-      return bMain.availableBalance - aMain.availableBalance;
+      return bSourceAvail - aSourceAvail;
     });
   };
 
@@ -462,21 +483,32 @@ export const StockRequestsView: React.FC = () => {
     );
   }, [filteredFocProjects, selectedFocProjectId]);
 
-  const applyFocProjectSelection = (projId: string, sourceList = allFocRootProjectsWithMeta) => {
+  const applyFocProjectSelection = (
+    projId: string,
+    sourceList = allFocRootProjectsWithMeta,
+    overrideParentSiteId?: string | null
+  ) => {
     setSelectedFocProjectId(projId);
     const meta = sourceList.find((e) => e.project.id === projId);
+    const effectiveParentId =
+      overrideParentSiteId !== undefined ? overrideParentSiteId : formParentSite?.id;
     if (meta) {
       const scopeTag = meta.effectiveScope === 'main' ? 'Main Project' : 'Individual Project';
       setPurpose(`Client FOC Transfer (${scopeTag}): [${meta.project.projectId}] ${meta.project.projectName}`);
       if (meta.focList.length > 0) {
         setRows(
-          meta.focList.map((focItm) => ({
-            itemId: focItm.itemId,
-            requestedQty:
-              focItm.centralWarehouseAvailable > 0
-                ? Math.min(50, focItm.centralWarehouseAvailable)
-                : Math.min(10, focItm.totalReceived || 10),
-          }))
+          meta.focList.map((focItm) => {
+            const availQty = effectiveParentId
+              ? getSiteItemStock(effectiveParentId, focItm.itemId).availableBalance
+              : focItm.centralWarehouseAvailable;
+            return {
+              itemId: focItm.itemId,
+              requestedQty:
+                availQty > 0
+                  ? Math.min(50, availQty)
+                  : Math.min(10, focItm.totalReceived || 10),
+            };
+          })
         );
         setReqModalTab('Material');
       }
@@ -605,6 +637,13 @@ export const StockRequestsView: React.FC = () => {
       return;
     }
 
+    if (isFormSubSiteMissingParent) {
+      setFormError(
+        `Sub-Site "${formTargetSite?.name || 'Selected Sub-Site'}" does not have an active Parent Regional Branch assigned. Sub-Site requests cannot be routed to Central HQ.`
+      );
+      return;
+    }
+
     if (formRequestCategory === 'foc' && !selectedFocProjectMeta) {
       setFormError('Please select the Assigned Project (Major / Main Project or Individual Project) for this Client Free Stock request.');
       return;
@@ -623,36 +662,49 @@ export const StockRequestsView: React.FC = () => {
     }
 
     const activeFocProj = formRequestCategory === 'foc' ? selectedFocProjectMeta : null;
+    const lockedSourceSiteId = isFormSubSite ? formParentSite!.id : mainWarehouseSite?.id;
+    const lockedSourceSiteName = isFormSubSite
+      ? formParentSite!.name
+      : mainWarehouseSite?.name || 'Main Central Warehouse';
 
-    createStockRequest({
-      siteId: formSiteId,
-      priority,
-      purpose:
-        purpose.trim() ||
-        (activeFocProj
-          ? `Client FOC Transfer: [${activeFocProj.project.projectId}] ${activeFocProj.project.projectName}`
-          : 'General site requisition'),
-      requestCategory: formRequestCategory,
-      focProjectId: activeFocProj ? activeFocProj.project.id : undefined,
-      focProjectCode: activeFocProj ? activeFocProj.project.projectId : undefined,
-      focProjectName: activeFocProj ? activeFocProj.project.projectName : undefined,
-      focProjectScope: activeFocProj ? activeFocProj.effectiveScope : undefined,
-      focClientName: activeFocProj ? activeFocProj.clientName || undefined : undefined,
-      items: rows.map((r) => ({
-        itemId: r.itemId,
-        requestedQty: r.requestedQty,
-      })),
-    });
+    try {
+      createStockRequest({
+        siteId: formSiteId,
+        sourceSiteId: lockedSourceSiteId,
+        sourceSiteName: lockedSourceSiteName,
+        priority,
+        purpose:
+          purpose.trim() ||
+          (activeFocProj
+            ? `Client FOC Transfer: [${activeFocProj.project.projectId}] ${activeFocProj.project.projectName}`
+            : 'General site requisition'),
+        requestCategory: formRequestCategory,
+        focProjectId: activeFocProj ? activeFocProj.project.id : undefined,
+        focProjectCode: activeFocProj ? activeFocProj.project.projectId : undefined,
+        focProjectName: activeFocProj ? activeFocProj.project.projectName : undefined,
+        focProjectScope: activeFocProj ? activeFocProj.effectiveScope : undefined,
+        focClientName: activeFocProj ? activeFocProj.clientName || undefined : undefined,
+        items: rows.map((r) => ({
+          itemId: r.itemId,
+          requestedQty: r.requestedQty,
+        })),
+      });
 
-    setShowSubmitModal(false);
-    setFormSiteId(isSingleSiteLocked ? defaultSite : '');
-    setSelectedFocProjectId('');
-    setPurpose('');
-    setRows([{ itemId: items[0]?.id || '', requestedQty: 50 }]);
+      setShowSubmitModal(false);
+      setFormSiteId(isSingleSiteLocked ? defaultSite : '');
+      setSelectedFocProjectId('');
+      setPurpose('');
+      setRows([{ itemId: items[0]?.id || '', requestedQty: 50 }]);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to submit stock requisition.');
+    }
   };
 
-  // Open Approval Dialog (auto-locks 0-stock items so they can never be accidentally dispatched)
+  // Open Approval Dialog (strictly enforces RBAC & auto-locks 0-stock items)
   const handleOpenApproveModal = (req: StockTransferRequest) => {
+    if (!canUserApproveStockRequest(currentUser, req, activeSites)) {
+      return;
+    }
     setReviewingRequest(req);
     setApprovalItems(
       req.items.map((row) => {
@@ -676,6 +728,13 @@ export const StockRequestsView: React.FC = () => {
   const handleConfirmApproval = () => {
     if (!reviewingRequest) return;
     setApprovalError('');
+
+    if (!canUserApproveStockRequest(currentUser, reviewingRequest, activeSites)) {
+      setApprovalError(
+        'Permission Denied: Only Main Admin / Super Admin or an authorized manager of the supplying Parent Regional Branch can approve this request.'
+      );
+      return;
+    }
 
     const normalizedApproval = approvalItems.map((item) => {
       const avail = getRequestSourceAvailableStock(reviewingRequest, item.itemId);
@@ -817,13 +876,21 @@ export const StockRequestsView: React.FC = () => {
 
   const handleExecuteReject = () => {
     if (!reviewingRequest) return;
+    if (!canUserApproveStockRequest(currentUser, reviewingRequest, activeSites)) {
+      setApprovalError('Permission Denied: You are not authorized to reject this stock request.');
+      return;
+    }
     const srcSite = reviewingRequest.sourceSiteId ? sites.find((s) => s.id === reviewingRequest.sourceSiteId) : undefined;
     const defaultRejectMsg =
       srcSite && !srcSite.isMainWarehouse ? `Rejected by Parent Branch (${srcSite.name})` : 'Rejected by Central Logistics';
-    rejectStockRequest(reviewingRequest.id, rejectionReason.trim() || defaultRejectMsg);
-    setReviewingRequest(null);
-    setShowRejectInline(false);
-    setRejectionReason('');
+    try {
+      rejectStockRequest(reviewingRequest.id, rejectionReason.trim() || defaultRejectMsg);
+      setReviewingRequest(null);
+      setShowRejectInline(false);
+      setRejectionReason('');
+    } catch (err) {
+      setApprovalError(err instanceof Error ? err.message : 'Unable to reject stock request.');
+    }
   };
 
   // Direct Accept Handler (only issues positive approved items; unissued rows stay at 0)
@@ -1671,31 +1738,48 @@ export const StockRequestsView: React.FC = () => {
                             </button>
                           )}
 
-                          {/* 2. Central Admin OR Parent Regional Branch Admin Review & Approve or Reject */}
+                          {/* 2. Strict Approval Guard: Main/Super Admin OR exact Parent Regional Branch Manager */}
                           {req.status === 'Pending Approval' &&
-                            canUserManageSourceSite(currentUser, req.sourceSiteId, activeSites) && (
-                            <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => handleOpenApproveModal(req)}
-                                className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs"
-                                title="Set approved quantities to give and issue transfer note"
+                            (canUserApproveStockRequest(currentUser, req, activeSites) ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() => handleOpenApproveModal(req)}
+                                  className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
+                                  title="Set approved quantities to give and issue transfer note"
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                  <span>Review & Allocate</span>
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    handleOpenApproveModal(req);
+                                    setShowRejectInline(true);
+                                  }}
+                                  className="px-2 py-1.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
+                                  title="Reject this requisition request"
+                                >
+                                  <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                  <span>Reject</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200"
+                                title={
+                                  site && isSubSite(site)
+                                    ? `Restricted: Only Super Admin or Parent Regional Branch (${req.sourceSiteName || getParentSite(site, activeSites)?.name || 'Parent Branch'}) managers can approve this Sub-Site request.`
+                                    : 'Restricted: Only Central Main Warehouse Admin / Super Admin can approve this request.'
+                                }
                               >
-                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                                <span>Review & Allocate</span>
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setReviewingRequest(req);
-                                  setShowRejectInline(true);
-                                }}
-                                className="px-2 py-1.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs"
-                                title="Reject this requisition request"
-                              >
-                                <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                                <span>Reject</span>
-                              </button>
-                            </div>
-                          )}
+                                <Lock className="w-3 h-3 text-slate-400" />
+                                <span>
+                                  Awaiting{' '}
+                                  {site && isSubSite(site)
+                                    ? req.sourceSiteName || getParentSite(site, activeSites)?.name || 'Parent Branch'
+                                    : 'Main HQ'}
+                                </span>
+                              </span>
+                            ))}
 
                           {/* 3. Site Admin Acceptance Actions (Accept directly OR Edit Received Amount) */}
                           {req.status === 'Approved / In-Transit' && isSiteReceiver && (
@@ -1850,7 +1934,9 @@ export const StockRequestsView: React.FC = () => {
                     )}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                    Request Client Free-Issue (FOC) items by <strong>Major / Main Project</strong> or <strong>Individual Project</strong>. Deducts from Central FOC Pool to Site.
+                    {formParentSite
+                      ? `Request project Client Free-Issue (FOC) items strictly from Parent Regional Branch (${formParentSite.name}) yard stock.`
+                      : <>Request Client Free-Issue (FOC) items by <strong>Major / Main Project</strong> or <strong>Individual Project</strong>. Deducts from Central FOC Pool to Site.</>}
                   </p>
                 </div>
               </button>
@@ -1864,8 +1950,8 @@ export const StockRequestsView: React.FC = () => {
             )}
 
             <form onSubmit={handleFormSubmit} className="space-y-5 flex-1 flex flex-col">
-              {/* STEP 1: REQUESTING SITE BRANCH & PRIORITY (Controls Exclusive Branch Project Filtering) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* STEP 1: REQUESTING SITE BRANCH, AUTO-LOCKED SUPPLYING SOURCE & PRIORITY */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
                     Requesting Site Branch *
@@ -1885,15 +1971,20 @@ export const StockRequestsView: React.FC = () => {
                         }
                         return;
                       }
+                      const nextSiteObj = activeSites.find((s) => s.id === nextSiteId);
+                      const nextParentRaw =
+                        nextSiteObj && isSubSite(nextSiteObj) ? getParentSite(nextSiteObj, activeSites) : undefined;
+                      const nextParentSite =
+                        nextParentRaw && !nextParentRaw.isDeleted && !nextParentRaw.isMainWarehouse
+                          ? nextParentRaw
+                          : undefined;
+
                       if (formRequestCategory === 'normal' && rows.length === 1) {
                         const sortedMat = sortItemsForRequestingSite(activeMaterialItems, nextSiteId);
                         if (sortedMat[0]) {
                           setRows([{ itemId: sortedMat[0].id, requestedQty: rows[0].requestedQty || 50 }]);
                         }
                       } else if (formRequestCategory === 'foc') {
-                        const nextSiteObj = activeSites.find((s) => s.id === nextSiteId);
-                        const nextParentSite =
-                          nextSiteObj && isSubSite(nextSiteObj) ? getParentSite(nextSiteObj, activeSites) : undefined;
                         const matchesBranch = (entry: (typeof allFocRootProjectsWithMeta)[number]) =>
                           entry.resolvedSiteId === nextSiteId ||
                           (Boolean(nextParentSite) && entry.resolvedSiteId === nextParentSite!.id) ||
@@ -1907,7 +1998,11 @@ export const StockRequestsView: React.FC = () => {
                           if (!siteProjects[0] && fallbackAllScope[0]) {
                             setFocScopeFilter('all');
                           }
-                          applyFocProjectSelection(targetMeta.project.id);
+                          applyFocProjectSelection(
+                            targetMeta.project.id,
+                            allFocRootProjectsWithMeta,
+                            nextParentSite ? nextParentSite.id : null
+                          );
                         } else {
                           setSelectedFocProjectId('');
                           setPurpose('');
@@ -1928,9 +2023,60 @@ export const StockRequestsView: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  {formParentSite && (
-                    <div className="mt-1.5 text-[11px] font-bold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg">
-                      Supplied by Parent Site Branch: <strong>{formParentSite.name}</strong>
+                </div>
+
+                {/* AUTO-SELECTED & LOCKED SUPPLYING STOCK SOURCE (Central HQ completely hidden for Sub-Sites) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide flex items-center gap-1.5">
+                    <span>Supplying Stock Source</span>
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 normal-case">
+                      <Lock className="w-2.5 h-2.5" />
+                      Auto-Locked
+                    </span>
+                  </label>
+                  {isFormSubSiteMissingParent ? (
+                    <div className="w-full px-3.5 py-2.5 border-2 border-rose-400 bg-rose-50 rounded-xl text-xs font-bold text-rose-800 flex items-center gap-2">
+                      <Ban className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span className="truncate">No Active Parent Branch Assigned</span>
+                    </div>
+                  ) : isFormSubSite && formParentSite ? (
+                    <div
+                      className="w-full px-3.5 py-2.5 border-2 border-sky-300 bg-sky-50/80 rounded-xl text-xs sm:text-sm font-bold text-sky-950 flex items-center justify-between gap-2 select-none"
+                      title="Sub-Site stock requests are strictly locked to their Parent Regional Branch. Central HQ cannot be selected."
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Lock className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+                        <span className="truncate">{formParentSite.name}</span>
+                      </div>
+                      <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-sky-200/80 text-sky-900 shrink-0">
+                        Parent Branch
+                      </span>
+                    </div>
+                  ) : formSiteId ? (
+                    <div
+                      className="w-full px-3.5 py-2.5 border border-slate-300 bg-slate-100/90 rounded-xl text-xs sm:text-sm font-bold text-slate-800 flex items-center justify-between gap-2 select-none"
+                      title="Regional Branch requests route to Central Main Warehouse"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span className="truncate">
+                          {formRequestCategory === 'foc'
+                            ? 'Central HQ FOC Pool'
+                            : mainWarehouseSite?.name || 'Central Main Warehouse'}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 shrink-0">
+                        Central HQ
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="w-full px-3.5 py-2.5 border border-dashed border-slate-300 bg-slate-50 rounded-xl text-xs font-medium text-slate-400">
+                      Auto-selected once branch is chosen
+                    </div>
+                  )}
+                  {isFormSubSite && formParentSite && (
+                    <div className="mt-1 text-[11px] font-semibold text-sky-800">
+                      Strict hierarchy active: routes only to <strong>{formParentSite.name}</strong> (Central HQ disabled).
                     </div>
                   )}
                 </div>
@@ -1989,7 +2135,9 @@ export const StockRequestsView: React.FC = () => {
                                 </span>
                                 <span className="text-slate-300 hidden sm:inline">·</span>
                                 <span className="text-slate-500 hidden sm:inline">
-                                  Dispatched from Main HQ FOC Pool
+                                  {formParentSite
+                                    ? `Supplied strictly from Parent Branch: ${formParentSite.name}`
+                                    : 'Dispatched from Main HQ FOC Pool'}
                                 </span>
                               </>
                             ) : (
@@ -2334,7 +2482,9 @@ export const StockRequestsView: React.FC = () => {
                             <div className="px-3.5 py-2.5 bg-slate-50/90 border-b border-slate-200/85 flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
                                 <span className="text-[11px] font-bold text-slate-600 uppercase tracking-[0.06em]">
-                                  2. Available FOC Items in HQ Pool
+                                  {formParentSite
+                                    ? `2. Project FOC Items — ${formParentSite.name} Available Stock`
+                                    : '2. Available FOC Items in HQ Pool'}
                                 </span>
                                 <span className="project-code-font text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
                                   {selectedFocProjectMeta.focList.length}
@@ -2358,6 +2508,9 @@ export const StockRequestsView: React.FC = () => {
                                   const itm = items.find((i) => i.id === entry.itemId);
                                   if (!itm) return null;
                                   const isAlreadyAdded = rows.some((r) => r.itemId === entry.itemId);
+                                  const effectiveAvail = formParentSite
+                                    ? getSiteItemStock(formParentSite.id, entry.itemId).availableBalance
+                                    : entry.centralWarehouseAvailable;
                                   const showDistinctClient =
                                     entry.clientName &&
                                     selectedFocProjectMeta.clientName &&
@@ -2390,10 +2543,16 @@ export const StockRequestsView: React.FC = () => {
 
                                       <div className="flex items-center gap-3 shrink-0">
                                         <div className="text-right whitespace-nowrap">
-                                          <span className="project-code-font text-[13px] font-bold text-teal-700">
-                                            {formatNumber(entry.centralWarehouseAvailable)} {itm.unit}
+                                          <span
+                                            className={`project-code-font text-[13px] font-bold ${
+                                              effectiveAvail <= 0 ? 'text-rose-600' : 'text-teal-700'
+                                            }`}
+                                          >
+                                            {formatNumber(effectiveAvail)} {itm.unit}
                                           </span>
-                                          <span className="text-[11px] text-slate-400 ml-1">avail</span>
+                                          <span className="text-[11px] text-slate-400 ml-1">
+                                            {formParentSite ? `at ${formParentSite.name}` : 'avail'}
+                                          </span>
                                         </div>
 
                                         <button
@@ -2406,7 +2565,7 @@ export const StockRequestsView: React.FC = () => {
                                                   itemId: entry.itemId,
                                                   requestedQty: Math.max(
                                                     1,
-                                                    Math.min(10, entry.centralWarehouseAvailable || 1)
+                                                    Math.min(10, effectiveAvail || 1)
                                                   ),
                                                 },
                                               ]);
@@ -2495,7 +2654,9 @@ export const StockRequestsView: React.FC = () => {
                         : 'Requested Items & Equipment'}
                     </label>
                     <span className="text-xs text-slate-500">
-                      {formRequestCategory === 'foc'
+                      {formParentSite
+                        ? `Showing live available stock strictly from Parent Regional Branch (${formParentSite.name})`
+                        : formRequestCategory === 'foc'
                         ? 'Showing Client Free Stock (FOC) Central Pool availability for the selected Main or Individual Project'
                         : 'Select items with clear dropdown visibility — switch tabs to separate Materials and Machinery'}
                     </span>
@@ -2510,12 +2671,18 @@ export const StockRequestsView: React.FC = () => {
                       active={onlyAvailableInModal}
                       onClick={() => setOnlyAvailableInModal(!onlyAvailableInModal)}
                       title={
-                        formRequestCategory === 'foc'
+                        formParentSite
+                          ? `Filter dropdown to show only items available at Parent Regional Branch (${formParentSite.name})`
+                          : formRequestCategory === 'foc'
                           ? 'Filter dropdown to show only items available in this Project’s Central FOC Pool'
                           : 'Filter dropdown to show only items with available stock in Central Main Warehouse'
                       }
                     >
-                      {formRequestCategory === 'foc' ? 'Available Project FOC Only' : 'Available Stock Only'}
+                      {formParentSite
+                        ? `Available at ${formParentSite.name} Only`
+                        : formRequestCategory === 'foc'
+                        ? 'Available Project FOC Only'
+                        : 'Available Stock Only'}
                     </RibbonButton>
 
                     {/* Category Filter Ribbon Switcher */}
@@ -2562,7 +2729,12 @@ export const StockRequestsView: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>
-                        {formRequestCategory === 'foc' ? (
+                        {formParentSite ? (
+                          <>
+                            <strong>Parent Branch Stock Filter Active:</strong> Only items with positive available stock at{' '}
+                            <strong>{formParentSite.name}</strong> are shown in dropdowns.
+                          </>
+                        ) : formRequestCategory === 'foc' ? (
                           <>
                             <strong>Project FOC Pool Filter Active:</strong> Only items with available Client Free Stock for{' '}
                             <strong>{selectedFocProjectMeta?.project.projectName || 'the selected project'}</strong> are shown in dropdowns.
@@ -2671,10 +2843,10 @@ export const StockRequestsView: React.FC = () => {
                         <th className="py-3 px-2 text-center w-16 whitespace-nowrap">Unit</th>
                         <th className="py-3 px-2 text-right w-24 whitespace-nowrap">Site Avl.</th>
                         <th className="py-3 px-2 text-right w-24 whitespace-nowrap">
-                          {formRequestCategory === 'foc'
-                            ? 'FOC Main'
-                            : formParentSite
+                          {formParentSite
                             ? 'Parent Avail.'
+                            : formRequestCategory === 'foc'
+                            ? 'FOC Main'
                             : 'Main Avail.'}
                         </th>
                         <th className="py-3 px-2 text-right w-28 font-bold text-slate-900 whitespace-nowrap">Required Qty *</th>
@@ -2916,13 +3088,20 @@ export const StockRequestsView: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className={`px-4 py-2 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs cursor-pointer ${
-                      formRequestCategory === 'foc'
-                        ? 'bg-indigo-700 hover:bg-indigo-800'
-                        : 'bg-slate-900 hover:bg-slate-800'
+                    disabled={isFormSubSiteMissingParent}
+                    className={`px-4 py-2 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs ${
+                      isFormSubSiteMissingParent
+                        ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                        : formRequestCategory === 'foc'
+                        ? 'bg-indigo-700 hover:bg-indigo-800 cursor-pointer'
+                        : 'bg-slate-900 hover:bg-slate-800 cursor-pointer'
                     }`}
                   >
-                    {formRequestCategory === 'foc'
+                    {isFormSubSiteMissingParent
+                      ? 'Parent Branch Required'
+                      : formParentSite
+                      ? `Transmit Requisition to ${formParentSite.name}`
+                      : formRequestCategory === 'foc'
                       ? 'Transmit Client FOC Requisition'
                       : 'Transmit Requisition'}
                   </button>
