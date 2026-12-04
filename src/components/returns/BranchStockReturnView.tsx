@@ -32,7 +32,6 @@ import {
 } from '../../types';
 import { formatNumber, formatDateTimeParts } from '../../utils/exportUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
-import { ConfirmModal } from '../common/ConfirmModal';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import {
@@ -52,8 +51,6 @@ export const BranchStockReturnView: React.FC = () => {
     currentUser,
     getSiteItemStock,
     returnMultipleStockFromBranchToMain,
-    clearBranchReturns,
-    deleteBranchReturn,
     config,
   } = useStock();
 
@@ -66,20 +63,6 @@ export const BranchStockReturnView: React.FC = () => {
   const [filterBranchId, setFilterBranchId] = useState('all');
   const [openDropdownRowIdx, setOpenDropdownRowIdx] = useState<number | null>(null);
   const [dropdownSearch, setDropdownSearch] = useState<string>('');
-
-  // Confirmation modal
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    confirmLabel?: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  });
 
   const isAllSitesAdmin =
     isCentralAdmin || isCentralOrAllSiteAdmin(currentUser?.role) || isUserAllSites(currentUser);
@@ -888,27 +871,6 @@ export const BranchStockReturnView: React.FC = () => {
                 className="text-xs pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg bg-white focus:outline-none"
               />
             </div>
-
-            {isCentralAdmin && branchReturns.length > 0 && (
-              <button
-                onClick={() =>
-                  setConfirmState({
-                    isOpen: true,
-                    title: 'Clear Branch Return Records',
-                    message:
-                      'Are you sure you want to permanently clear all branch return records? Stock balances will be preserved.',
-                    confirmLabel: 'Clear All',
-                    onConfirm: () => {
-                      clearBranchReturns();
-                      setConfirmState((prev) => ({ ...prev, isOpen: false }));
-                    },
-                  })
-                }
-                className="text-xs text-rose-600 hover:text-rose-800 font-semibold px-2 py-1.5 border border-rose-200 rounded-lg bg-rose-50"
-              >
-                Clear Log
-              </button>
-            )}
           </div>
         </div>
 
@@ -990,26 +952,6 @@ export const BranchStockReturnView: React.FC = () => {
                             <Printer className="w-3.5 h-3.5" />
                             Note
                           </button>
-                          {isCentralAdmin && (
-                            <button
-                              onClick={() =>
-                                setConfirmState({
-                                  isOpen: true,
-                                  title: 'Delete Branch Return Record',
-                                  message: `Are you sure you want to delete ${ret.branchReturnNumber}?`,
-                                  confirmLabel: 'Delete Record',
-                                  onConfirm: () => {
-                                    deleteBranchReturn(ret.id);
-                                    setConfirmState((prev) => ({ ...prev, isOpen: false }));
-                                  },
-                                })
-                              }
-                              className="p-1 text-slate-400 hover:text-rose-600 rounded"
-                              title="Delete Record"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -1065,16 +1007,6 @@ export const BranchStockReturnView: React.FC = () => {
           })}
         />
       )}
-
-      {/* Confirmation Modal */}
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onCancel={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
-      />
 
       {/* Barcode Scanner Modal */}
       <BarcodeScannerModal

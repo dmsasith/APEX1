@@ -29,7 +29,6 @@ import {
 } from '../../types';
 import { formatNumber, formatDateTimeParts } from '../../utils/exportUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
-import { ConfirmModal } from '../common/ConfirmModal';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import {
@@ -54,8 +53,6 @@ export const TeamReturnsView: React.FC = () => {
     getTeamSiteInHandStock,
     getSiteItemStock,
     returnMultipleStockFromTeam,
-    clearTeamReturns,
-    deleteTeamReturn,
     config,
   } = useStock();
 
@@ -64,20 +61,6 @@ export const TeamReturnsView: React.FC = () => {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [openDropdownRowIdx, setOpenDropdownRowIdx] = useState<number | null>(null);
   const [dropdownSearch, setDropdownSearch] = useState<string>('');
-
-  // In-app confirmation modal state
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    confirmLabel?: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  });
 
   const isAllSitesUser = isUserAllSites(currentUser) || isCentralOrAllSiteAdmin(currentUser.role);
   const isSiteRestricted = !isAllSitesUser;
@@ -1021,29 +1004,6 @@ export const TeamReturnsView: React.FC = () => {
             <h2 className="font-semibold text-sm text-slate-900">Return Vouchers Archive ({visibleReturns.length})</h2>
             <span className="text-xs text-slate-500 font-mono">· Immutable inward log</span>
           </div>
-
-          {visibleReturns.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmState({
-                  isOpen: true,
-                  title: 'Clear All Return Vouchers?',
-                  message: `Are you sure you want to permanently clear all ${visibleReturns.length} field return voucher records?`,
-                  confirmLabel: 'Clear All Returns',
-                  onConfirm: () => {
-                    clearTeamReturns();
-                    setSuccessToast('All return vouchers cleared.');
-                  },
-                });
-              }}
-              className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-              title="Clear all team return records"
-            >
-              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-              <span>Clear All Returns</span>
-            </button>
-          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -1128,24 +1088,6 @@ export const TeamReturnsView: React.FC = () => {
                             <Printer className="w-3.5 h-3.5" />
                             <span>Print</span>
                           </button>
-                          <button
-                            onClick={() => {
-                              setConfirmState({
-                                isOpen: true,
-                                title: `Delete Return Voucher "${ret.returnVoucherNumber}"?`,
-                                message: `Are you sure you want to delete return voucher ${ret.returnVoucherNumber} for item ${itm?.itemCode}?`,
-                                confirmLabel: 'Delete Voucher',
-                                onConfirm: () => {
-                                  deleteTeamReturn(ret.id);
-                                  setSuccessToast(`Deleted voucher ${ret.returnVoucherNumber}.`);
-                                },
-                              });
-                            }}
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            title="Delete Return Voucher"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1190,16 +1132,6 @@ export const TeamReturnsView: React.FC = () => {
           onClose={() => setSelectedReturnForPrint(null)}
         />
       )}
-
-      {/* Confirmation Modal */}
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onClose={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
-      />
 
       {/* Barcode Scanner Modal */}
       <BarcodeScannerModal

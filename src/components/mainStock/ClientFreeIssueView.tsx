@@ -93,8 +93,6 @@ export const ClientFreeIssueView: React.FC = () => {
     clientFreeIssues,
     addClientFreeIssue,
     updateClientFreeIssue,
-    deleteClientFreeIssue,
-    clearClientFreeIssues,
     getClientFreeStockBalance,
     getProjectFreeStockList,
     getSiteItemStock,
@@ -1312,18 +1310,6 @@ export const ClientFreeIssueView: React.FC = () => {
     triggerToast(
       `Client FOC Shipment (${formDispatchNoteNo.trim()}) received into ${mainWarehouseName} & allocated exclusively to ${allocatedBranch?.name || 'Site Branch'} (${targetProj?.projectName || 'Project'}).`
     );
-  };
-
-  const handleDeleteEntry = (entry: ClientFreeIssueEntry) => {
-    setConfirmModal({
-      isOpen: true,
-      title: 'Delete Client Free-Issue Stock Voucher?',
-      message: `Are you sure you want to delete voucher ${entry.voucherNumber} from "${entry.clientName}" for Project "${entry.projectName}"?`,
-      onConfirm: () => {
-        deleteClientFreeIssue(entry.id);
-        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-      },
-    });
   };
 
   const handleExportCsv = () => {
@@ -2790,15 +2776,6 @@ export const ClientFreeIssueView: React.FC = () => {
                               >
                                 <Printer className="w-3.5 h-3.5" />
                               </button>
-                              {isCentralAdmin && (
-                                <button
-                                  onClick={() => handleDeleteEntry(v)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Delete Record"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
                             </div>
                           </td>
                         </tr>

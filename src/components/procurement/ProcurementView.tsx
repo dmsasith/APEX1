@@ -85,13 +85,11 @@ export const ProcurementView: React.FC = () => {
     activePurchaseOrders,
     addPurchaseOrder,
     updatePurchaseOrder,
-    deletePurchaseOrder,
     receivePurchaseOrderToMainStock,
     closePurchaseOrderRemainder,
     activeTemplate,
     supplierReturns,
     activeSupplierReturns,
-    deleteSupplierReturn,
     dispatchSupplierReturn,
     activeProjects,
     projects,
@@ -491,20 +489,6 @@ export const ProcurementView: React.FC = () => {
     setViewingOrder(newOrder);
   };
 
-  const handleDeleteOrder = (order: PurchaseOrder) => {
-    setConfirmModal({
-      isOpen: true,
-      title: `Delete Order #${order.poNumber}?`,
-      message: `Are you sure you want to delete this purchase order? If items were already received into Main Stock, their inventory balance will remain intact.`,
-      onConfirm: () => {
-        deletePurchaseOrder(order.id);
-        showToast(`Order #${order.poNumber} deleted.`);
-        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-        if (viewingOrder?.id === order.id) setViewingOrder(null);
-      },
-    });
-  };
-
   // Keep viewingOrder synchronized with purchaseOrders updates
   React.useEffect(() => {
     if (viewingOrder) {
@@ -832,19 +816,6 @@ Email: ${tenantEmail}`;
           vehicleNo: ret.vehicleNo,
         });
         showToast(res.message);
-        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-      },
-    });
-  };
-
-  const handleDeleteReturn = (ret: SupplierReturn) => {
-    setConfirmModal({
-      isOpen: true,
-      title: `Delete Return #${ret.rtvNumber}?`,
-      message: `Are you sure you want to delete supplier return voucher ${ret.rtvNumber} (${ret.supplierName})?`,
-      onConfirm: () => {
-        deleteSupplierReturn(ret.id);
-        showToast(`Return #${ret.rtvNumber} deleted.`);
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
       },
     });
@@ -1559,15 +1530,6 @@ Email: ${tenantEmail}`;
                             <Edit className="w-3.5 h-3.5" />
                           </button>
                         )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteReturn(ret)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                          title="Delete Return Record"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -2732,13 +2694,6 @@ Email: ${tenantEmail}`;
                     <span>Receive into Main Stock</span>
                   </button>
                 )}
-                <button
-                  onClick={() => handleDeleteOrder(viewingOrder)}
-                  className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                  title="Delete Order"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
               </div>
             </div>
           </div>

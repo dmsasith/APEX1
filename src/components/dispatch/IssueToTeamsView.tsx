@@ -30,7 +30,6 @@ import {
 import { formatNumber, formatDateTime, formatDateTimeParts } from '../../utils/exportUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { StockBalanceCell } from '../common/LowStockIndicator';
-import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { SiteSelector } from '../common/SiteSelector';
 import {
@@ -54,27 +53,11 @@ export const IssueToTeamsView: React.FC = () => {
     currentUser,
     getSiteItemStock,
     issueStockToTeam,
-    clearTeamIssues,
-    deleteTeamIssue,
     config,
   } = useStock();
 
   const [selectedIssueForPrint, setSelectedIssueForPrint] = useState<TeamIssue | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
-
-  // In-app confirmation modal state
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    confirmLabel?: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  });
 
   // Check if current user is restricted to specific site(s)
   const isAllSitesUser = isUserAllSites(currentUser) || isCentralOrAllSiteAdmin(currentUser.role);
@@ -728,31 +711,8 @@ export const IssueToTeamsView: React.FC = () => {
         <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold text-sm text-slate-900">Official Issue Notes Issued ({visibleIssues.length})</h2>
-            <span className="text-xs text-slate-500">· Real-time daily dispatch record</span>
+            <span className="text-xs text-slate-500">· Immutable daily dispatch record</span>
           </div>
-
-          {visibleIssues.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmState({
-                  isOpen: true,
-                  title: 'Clear All Dispatch Notes?',
-                  message: `Are you sure you want to permanently clear all ${visibleIssues.length} field dispatch issue notes?`,
-                  confirmLabel: 'Clear All Dispatches',
-                  onConfirm: () => {
-                    clearTeamIssues();
-                    setSuccessToast('All dispatch records cleared.');
-                  },
-                });
-              }}
-              className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-              title="Clear all field dispatch notes"
-            >
-              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-              <span>Clear All Dispatches</span>
-            </button>
-          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -841,24 +801,6 @@ export const IssueToTeamsView: React.FC = () => {
                             <Printer className="w-3.5 h-3.5" />
                             <span>Print Note</span>
                           </button>
-                          <button
-                            onClick={() => {
-                              setConfirmState({
-                                isOpen: true,
-                                title: `Delete Dispatch Note "${iss.issueNoteNumber}"?`,
-                                message: `Are you sure you want to delete issue note ${iss.issueNoteNumber} for ${t?.teamName || 'team'}?`,
-                                confirmLabel: 'Delete Dispatch',
-                                onConfirm: () => {
-                                  deleteTeamIssue(iss.id);
-                                  setSuccessToast(`Deleted dispatch note ${iss.issueNoteNumber}.`);
-                                },
-                              });
-                            }}
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            title="Delete Dispatch Note"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -888,16 +830,6 @@ export const IssueToTeamsView: React.FC = () => {
           onClose={() => setSelectedIssueForPrint(null)}
         />
       )}
-
-      {/* Confirmation Modal */}
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onClose={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
-      />
 
       {/* Barcode Scanner Modal */}
       <BarcodeScannerModal

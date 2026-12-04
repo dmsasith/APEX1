@@ -65,7 +65,6 @@ import { resolveSignerInfo } from '../../utils/signatureUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
-import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import {
   useUsbBarcodeScanner,
@@ -120,8 +119,6 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     getTeamSiteInHandStock,
     logProjectMaterialUsage,
     updateProjectUsage,
-    deleteProjectUsage,
-    clearProjectUsages,
     activeUsers,
     addProject,
     updateProject,
@@ -157,20 +154,6 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   const [offDigitalSignature, setOffDigitalSignature] = useState<boolean>(
     Boolean(config?.offDigitalSignature)
   );
-
-  // Confirmation modal
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    confirmLabel?: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  });
 
   // Site selection (supports All Sites, Single Site, and Multiple Assigned Sites)
   const isAllSitesUser = isUserAllSites(currentUser);
@@ -4134,27 +4117,6 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                   className="w-full pl-9 pr-7 py-1.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none"
                 />
               </div>
-
-              {(isSuperAdmin(currentUser.role) || currentUser.username === 'admin') && projectUsages.length > 0 && (
-                <button
-                  onClick={() =>
-                    setConfirmState({
-                      isOpen: true,
-                      title: 'Clear All Project Usages',
-                      message:
-                        'Are you sure you want to permanently clear all project material usage records? This will reset all project consumption logs.',
-                      confirmLabel: 'Clear All Usages',
-                      onConfirm: () => {
-                        clearProjectUsages();
-                        setConfirmState((prev) => ({ ...prev, isOpen: false }));
-                      },
-                    })
-                  }
-                  className="text-xs text-rose-600 hover:text-rose-800 font-semibold px-2 py-1.5 border border-rose-200 rounded-lg bg-rose-50 cursor-pointer"
-                >
-                  Clear Log
-                </button>
-              )}
             </div>
           </div>
 
@@ -4407,27 +4369,6 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               <Edit2 className="w-3 h-3" />
                               <span>Edit</span>
                             </button>
-
-                            {(isSuperAdmin(currentUser.role) || currentUser.username === 'admin') && (
-                              <button
-                                onClick={() =>
-                                  setConfirmState({
-                                    isOpen: true,
-                                    title: 'Delete Material Usage Record',
-                                    message: `Are you sure you want to delete ${usage.usageVoucherNumber}?`,
-                                    confirmLabel: 'Delete Record',
-                                    onConfirm: () => {
-                                      deleteProjectUsage(usage.id);
-                                      setConfirmState((prev) => ({ ...prev, isOpen: false }));
-                                    },
-                                  })
-                                }
-                                className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
-                                title="Delete Record"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
                           </div>
                         </td>
                       </tr>
@@ -5903,16 +5844,6 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           })}
         />
       )}
-
-      {/* Confirmation Modal */}
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onCancel={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
-      />
 
       {/* Barcode Scanner Modal */}
       <BarcodeScannerModal

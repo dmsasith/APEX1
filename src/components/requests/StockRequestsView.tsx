@@ -49,7 +49,6 @@ import {
 import { formatNumber, formatDateTime, formatDateTimeParts } from '../../utils/exportUtils';
 import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
-import { ConfirmModal } from '../common/ConfirmModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
@@ -73,8 +72,6 @@ export const StockRequestsView: React.FC = () => {
     getRequestSourceAvailableStock,
     rejectStockRequest,
     acceptStockRequest,
-    deleteStockRequest,
-    clearStockRequests,
     getMainWarehouseStock,
     getSiteItemStock,
     clientFreeIssues,
@@ -211,20 +208,6 @@ export const StockRequestsView: React.FC = () => {
       }
     });
   }, [clientFreeIssues, isCentralAdmin, selectedBranchFilter, userAssignedIds, sites, projects, stockRequests]);
-
-  // Confirmation Modal state
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    confirmLabel?: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  });
 
   // Approval Modal State
   const [reviewingRequest, setReviewingRequest] = useState<StockTransferRequest | null>(null);
@@ -560,32 +543,6 @@ export const StockRequestsView: React.FC = () => {
       },
     ]);
     setFormError('');
-  };
-
-  const handleClearAllRequests = () => {
-    if (!isCentralAdmin) return;
-    setConfirmState({
-      isOpen: true,
-      title: 'Clear All Stock Requisitions?',
-      message: `Are you sure you want to delete all ${stockRequests.length} material requisition notes across all sites?`,
-      confirmLabel: 'Clear All Requests',
-      onConfirm: () => {
-        clearStockRequests();
-      },
-    });
-  };
-
-  const handleDeleteRequest = (req: StockTransferRequest) => {
-    if (!isCentralAdmin) return;
-    setConfirmState({
-      isOpen: true,
-      title: `Delete Requisition "${req.requestNoteNumber}"?`,
-      message: `Are you sure you want to delete ${req.requestNoteNumber} (${req.status})? This will remove the request permanently.`,
-      confirmLabel: 'Delete Requisition',
-      onConfirm: () => {
-        deleteStockRequest(req.id);
-      },
-    });
   };
 
   const handleAddMaterialRow = () => {
@@ -1073,16 +1030,6 @@ export const StockRequestsView: React.FC = () => {
           </div>
 
           <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
-            {isCentralAdmin && stockRequests.length > 0 && (
-              <SplitActionButton
-                tone="coral"
-                icon={Trash2}
-                onClick={handleClearAllRequests}
-                title="Clear all material transfer requisitions"
-              >
-                Clear All Requests
-              </SplitActionButton>
-            )}
             <SplitActionButton
               tone="emerald"
               icon={Plus}
@@ -1726,17 +1673,6 @@ export const StockRequestsView: React.FC = () => {
                           >
                             <Printer className="w-4 h-4" />
                           </button>
-
-                          {/* Delete Requisition Note (Main Admin only) */}
-                          {isCentralAdmin && (
-                            <button
-                              onClick={() => handleDeleteRequest(req)}
-                              className="p-1.5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors"
-                              title="Delete / cancel this requisition note"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
 
                           {/* 2. Strict Approval Guard: Main/Super Admin OR exact Parent Regional Branch Manager */}
                           {req.status === 'Pending Approval' &&
@@ -3976,16 +3912,6 @@ export const StockRequestsView: React.FC = () => {
           onClose={() => setSelectedRequestForPrint(null)}
         />
       )}
-
-      {/* Reusable In-App Confirmation Modal */}
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onClose={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
-      />
         </div>
       )}
     </div>

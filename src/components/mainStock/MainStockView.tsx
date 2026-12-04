@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   Receipt,
   FileCheck,
-  Trash2,
   RotateCcw,
   CheckCircle2,
   Lock,
@@ -32,7 +31,6 @@ import { MainStockEntryType, Item, BranchReturn, DamagedStockRestoration, isSupe
 import { formatNumber, formatDateTime, exportToCsv } from '../../utils/exportUtils';
 import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
-import { ConfirmModal } from '../common/ConfirmModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
@@ -52,8 +50,6 @@ export const MainStockView: React.FC = () => {
     restoreDamagedStockToMain,
     getDamagedStock,
     addMainStockEntry,
-    deleteMainStockEntry,
-    clearMainStockReceipts,
     getMainWarehouseStock,
     currentUser,
     activeProjects,
@@ -88,44 +84,6 @@ export const MainStockView: React.FC = () => {
   const [restoreNotes, setRestoreNotes] = useState('');
   const [restoreErrorMsg, setRestoreErrorMsg] = useState('');
   const [restoreSuccessToast, setRestoreSuccessToast] = useState<string | null>(null);
-
-  // Confirmation Modal state
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    confirmLabel?: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  });
-
-  const handleClearInboundHistory = () => {
-    setConfirmState({
-      isOpen: true,
-      title: 'Clear All Inbound History?',
-      message: `Are you sure you want to delete all ${mainStockEntries.length} logged purchase/manual entry receipt records?`,
-      confirmLabel: 'Clear All Receipts',
-      onConfirm: () => {
-        clearMainStockReceipts();
-      },
-    });
-  };
-
-  const handleDeleteEntry = (entry: typeof mainStockEntries[0]) => {
-    setConfirmState({
-      isOpen: true,
-      title: `Delete Receipt "${entry.referenceNo}"?`,
-      message: `Are you sure you want to delete inbound entry ${entry.referenceNo} (${entry.quantity} units)?`,
-      confirmLabel: 'Delete Entry',
-      onConfirm: () => {
-        deleteMainStockEntry(entry.id);
-      },
-    });
-  };
 
   // Form State for Incoming Stock Log
   const getNextMainStockReferenceNo = (type: MainStockEntryType, extraOffset = 0) => {
@@ -855,17 +813,6 @@ export const MainStockView: React.FC = () => {
                 <Download className="w-3.5 h-3.5 text-slate-600" />
                 <span>Export CSV</span>
               </button>
-              {isCentralAdmin && mainStockEntries.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearInboundHistory}
-                  className="h-8.5 flex items-center gap-1.5 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 hover:border-rose-300 text-rose-700 rounded-xl text-xs font-bold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors cursor-pointer"
-                  title="Delete all logged purchase and manual receipt records"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Clear History ({mainStockEntries.length})</span>
-                </button>
-              )}
             </div>
           </div>
         )}
@@ -1712,16 +1659,6 @@ export const MainStockView: React.FC = () => {
                               <Printer className="w-3.5 h-3.5 shrink-0" />
                               <span>Print GRN</span>
                             </button>
-                            {isCentralAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteEntry(entry)}
-                                className="h-8 w-8 flex items-center justify-center rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-300 shadow-2xs transition-colors cursor-pointer"
-                                title="Delete receipt record"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
                           </div>
                         </td>
                       </tr>
@@ -2131,16 +2068,6 @@ export const MainStockView: React.FC = () => {
           ]}
         />
       )}
-
-      {/* Confirmation Modal */}
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onClose={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
-      />
     </div>
   );
 };

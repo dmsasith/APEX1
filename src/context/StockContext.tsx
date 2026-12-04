@@ -298,7 +298,6 @@ interface StockContextType {
   // Purchase Orders & Material Requests for Main Stock
   addPurchaseOrder: (po: Omit<PurchaseOrder, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>) => PurchaseOrder;
   updatePurchaseOrder: (id: string, updates: Partial<PurchaseOrder>) => void;
-  deletePurchaseOrder: (id: string) => void;
   receivePurchaseOrderToMainStock: (
     poId: string,
     batchReceipt?: {
@@ -314,7 +313,6 @@ interface StockContextType {
   // Supplier Return & Debit Note Management (RTV)
   addSupplierReturn: (rtv: Omit<SupplierReturn, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>) => SupplierReturn;
   updateSupplierReturn: (id: string, updates: Partial<SupplierReturn>) => void;
-  deleteSupplierReturn: (id: string) => void;
   dispatchSupplierReturn: (
     id: string,
     dispatchDetails: {
@@ -493,8 +491,6 @@ interface StockContextType {
     updates: Partial<ProjectMaterialUsage>,
     editReason?: string
   ) => void;
-  deleteProjectUsage: (id: string) => void;
-  clearProjectUsages: () => void;
 
   // Cross Project Override Requests
   crossProjectRequests: CrossProjectOverrideRequest[];
@@ -510,8 +506,6 @@ interface StockContextType {
     data: Omit<ClientFreeIssueEntry, 'id' | 'voucherNumber' | 'createdAt' | 'isDeleted'>
   ) => ClientFreeIssueEntry;
   updateClientFreeIssue: (id: string, updates: Partial<ClientFreeIssueEntry>) => void;
-  deleteClientFreeIssue: (id: string) => void;
-  clearClientFreeIssues: () => void;
   getClientFreeStockBalance: (projectId: string, itemId: string) => {
     totalReceived: number;
     dispatchedToSites: number;
@@ -572,8 +566,6 @@ interface StockContextType {
     reason: string;
     items: Array<{ itemId: string; quantity: number; condition: ReturnCondition }>;
   }) => BranchReturn[];
-  deleteBranchReturn: (id: string) => void;
-  clearBranchReturns: () => void;
 
   // Damaged Stock Management & Restoring to Main Stock
   restoreDamagedStockToMain: (
@@ -661,23 +653,11 @@ interface StockContextType {
   totalLowStockAlertsCount: number;
   pendingRequestsCount: number;
 
-  // Section-Specific Clear Operations
-  clearMainStockReceipts: () => void;
-  clearStockRequests: () => void;
-  clearTeamIssues: () => void;
-  clearTeamReturns: () => void;
-  clearAuditLogs: () => void;
+  // Master-Data Section Clear Operations (Operational transactions are strictly immutable)
   clearAllItems: () => void;
   clearAllSites: () => void;
   clearAllTeams: () => void;
   clearAllUsers: () => void;
-
-  // Single Record Deletion
-  deleteMainStockEntry: (id: string) => void;
-  deleteStockRequest: (id: string) => void;
-  deleteTeamIssue: (id: string) => void;
-  deleteTeamReturn: (id: string) => void;
-  deleteAuditLog: (id: string) => void;
 
   // Letterhead Templates & Signers (Customizable Names, Roles & Designations)
   letterheadTemplates: LetterheadTemplate[];
@@ -4534,16 +4514,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
   };
 
-  const deletePurchaseOrder = (id: string) => {
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(targetTenantId, [id]);
-    setPurchaseOrders((prev) => {
-      const next = prev.filter((po) => po.id !== id);
-      saveTenantData(targetTenantId, 'purchaseOrders', next);
-      return next;
-    });
-  };
-
   const receivePurchaseOrderToMainStock = (
     poId: string,
     batchReceipt?: {
@@ -4887,25 +4857,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       saveTenantData(currentTenantIdRef.current, 'supplierReturns', next);
       return next;
     });
-  };
-
-  const deleteSupplierReturn = (id: string) => {
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(targetTenantId, [id]);
-    const target = supplierReturns.find((r) => r.id === id);
-    setSupplierReturns((prev) => {
-      const next = prev.filter((r) => r.id !== id);
-      saveTenantData(targetTenantId, 'supplierReturns', next);
-      return next;
-    });
-    if (target) {
-      addAuditLog(
-        'SUPPLIER_RETURN_DELETED',
-        target.rtvNumber,
-        target.locationType === 'Main Stock' ? 'Main Central Warehouse' : (target.siteName || 'Site Branch'),
-        `Deleted supplier return record: ${target.rtvNumber} (${target.supplierName})`
-      );
-    }
   };
 
   const dispatchSupplierReturn = (
@@ -9530,70 +9481,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
   };
 
-  // Section-Specific Clear Operations
-  const clearMainStockReceipts = () => {
-    const count = mainStockEntries.length;
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    const tombstoneIds: string[] = mainStockEntries.map((e) => e.id);
-    purchaseOrders.forEach((po) => {
-      (po.items || []).forEach((poItem, idx) => {
-        tombstoneIds.push(`po-receipt-cleared-${po.id}-${poItem.itemId}`);
-        tombstoneIds.push(`mse-po-sync-${po.id}-${poItem.itemId}-${idx}`);
-      });
-    });
-    markTenantRecordsDeleted(activeTenantId, tombstoneIds);
-    setMainStockEntries([]);
-    saveTenantData(activeTenantId, 'mainStockEntries', []);
-    if (activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main') {
-      writeMainStockEntriesToFirebase([]).catch(() => {});
-    }
-    addAuditLog('MAIN_STOCK_RECEIPT', 'CLEAR-INBOUND', 'Main Central Warehouse', `Cleared all ${count} inbound purchase/manual receipt entries.`);
-  };
-
-  const clearStockRequests = () => {
-    const count = stockRequests.length;
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, stockRequests.map((r) => r.id));
-    setStockRequests([]);
-    saveTenantData(activeTenantId, 'stockRequests', []);
-    addAuditLog('SITE_REQUEST_CREATED', 'CLEAR-REQUESTS', 'All Sites', `Cleared all ${count} inter-branch transfer requisition notes.`);
-  };
-
-  const clearTeamIssues = () => {
-    const count = teamIssues.length;
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, teamIssues.map((i) => i.id));
-    setTeamIssues([]);
-    saveTenantData(activeTenantId, 'teamIssues', []);
-    addAuditLog('TEAM_ISSUE_DISPATCHED', 'CLEAR-ISSUES', 'All Sites', `Cleared all ${count} field dispatch issue notes.`);
-  };
-
-  const clearTeamReturns = () => {
-    const count = teamReturns.length;
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, teamReturns.map((r) => r.id));
-    setTeamReturns([]);
-    saveTenantData(activeTenantId, 'teamReturns', []);
-    addAuditLog('TEAM_RETURN_LOGGED', 'CLEAR-RETURNS', 'All Sites', `Cleared all ${count} field team return vouchers.`);
-  };
-
-  const clearAuditLogs = () => {
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    if (auditLogs.length > 0) {
-      markTenantRecordsDeleted(activeTenantId, auditLogs.map((l) => l.id));
-    }
-    const resetLog: AuditLogEntry = {
-      id: `log-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      action: 'DEMO_DATA_CLEARED',
-      referenceNo: 'RESET-LOGS',
-      siteName: 'Main Central Warehouse',
-      performedBy: actorDisplayName,
-      details: 'Audit trail history cleared.',
-    };
-    setAuditLogs([resetLog]);
-    saveTenantData(activeTenantId, 'auditLogs', [resetLog]);
-  };
+  // Master-Data Section Clear Operations (Operational transaction logs are strictly immutable)
 
   const clearAllItems = () => {
     const timestamp = new Date().toISOString();
@@ -9695,113 +9583,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return updated;
     });
     addAuditLog('MASTER_USER_PERMANENTLY_DELETED', 'CLEAR-USERS', 'All Sites', 'Cleared all non-admin users from system.');
-  };
-
-  // Single Record Deletion Handlers
-  const deleteMainStockEntry = (id: string) => {
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    const entry = mainStockEntries.find((e) => e.id === id);
-    const tombstoneIds: string[] = [id];
-    if (entry && entry.referenceNo) {
-      const refUpper = entry.referenceNo.toUpperCase();
-      purchaseOrders.forEach((po) => {
-        if (po.poNumber && refUpper.includes(po.poNumber.toUpperCase())) {
-          tombstoneIds.push(`po-receipt-cleared-${po.id}-${entry.itemId}`);
-          (po.items || []).forEach((poItem, idx) => {
-            if (poItem.itemId === entry.itemId) {
-              tombstoneIds.push(`mse-po-sync-${po.id}-${entry.itemId}-${idx}`);
-            }
-          });
-        }
-      });
-    }
-    markTenantRecordsDeleted(activeTenantId, tombstoneIds);
-    setMainStockEntries((prev) => {
-      const updated = prev.filter((e) => e.id !== id);
-      saveTenantData(activeTenantId, 'mainStockEntries', updated);
-      if (activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main') {
-        writeMainStockEntriesToFirebase(updated).catch(() => {});
-      }
-      return updated;
-    });
-    if (entry) {
-      addAuditLog(
-        'RECORD_DELETED',
-        entry.referenceNo,
-        'Main Central Warehouse',
-        `Deleted inbound receipt record: ${entry.referenceNo} (${entry.quantity} units)`
-      );
-    }
-  };
-
-  const deleteStockRequest = (id: string) => {
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, [id]);
-    const req = stockRequests.find((r) => r.id === id);
-    setStockRequests((prev) => {
-      const updated = prev.filter((r) => r.id !== id);
-      saveTenantData(activeTenantId, 'stockRequests', updated);
-      return updated;
-    });
-    if (req) {
-      const siteName = sites.find((s) => s.id === req.siteId)?.name || 'Site';
-      addAuditLog(
-        'RECORD_DELETED',
-        req.requestNoteNumber,
-        siteName,
-        `Deleted stock requirement note: ${req.requestNoteNumber} (${req.status})`
-      );
-    }
-  };
-
-  const deleteTeamIssue = (id: string) => {
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, [id]);
-    const issue = teamIssues.find((i) => i.id === id);
-    setTeamIssues((prev) => {
-      const updated = prev.filter((i) => i.id !== id);
-      saveTenantData(activeTenantId, 'teamIssues', updated);
-      return updated;
-    });
-    if (issue) {
-      const siteName = sites.find((s) => s.id === issue.siteId)?.name || 'Site';
-      addAuditLog(
-        'RECORD_DELETED',
-        issue.issueNoteNumber,
-        siteName,
-        `Deleted team dispatch note: ${issue.issueNoteNumber} (WO: ${issue.workOrderRef})`
-      );
-    }
-  };
-
-  const deleteTeamReturn = (id: string) => {
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, [id]);
-    const ret = teamReturns.find((r) => r.id === id);
-    setTeamReturns((prev) => {
-      const updated = prev.filter((r) => r.id !== id);
-      saveTenantData(activeTenantId, 'teamReturns', updated);
-      return updated;
-    });
-    if (ret) {
-      const siteName = sites.find((s) => s.id === ret.siteId)?.name || 'Site';
-      addAuditLog(
-        'RECORD_DELETED',
-        ret.returnVoucherNumber,
-        siteName,
-        `Deleted team return voucher: ${ret.returnVoucherNumber} (${ret.quantity} units)`
-      );
-    }
-  };
-
-  const deleteAuditLog = (id: string) => {
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(activeTenantId, [id]);
-    setAuditLogs((prev) => {
-      const updated = prev.filter((l) => l.id !== id);
-      saveTenantData(activeTenantId, 'auditLogs', updated);
-      return updated;
-    });
   };
 
   // Main Stock Incoming
@@ -10230,7 +10011,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const removeStockRequestItem = (requestId: string, itemId: string) => {
     const targetReq = stockRequests.find((r) => r.id === requestId);
-    if (!targetReq) return;
+    if (!targetReq || targetReq.status !== 'Pending Approval') return;
     const itemMaster = items.find((i) => i.id === itemId);
     const updatedItems = targetReq.items.filter((i) => i.itemId !== itemId);
     const nowIso = new Date().toISOString();
@@ -10794,36 +10575,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  const deleteClientFreeIssue = (id: string) => {
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(targetTenantId, [id]);
-    const entry = clientFreeIssues.find((e) => e.id === id);
-    setClientFreeIssues((prev) => {
-      const next = prev.filter((e) => e.id !== id);
-      saveToStorage('clientFreeIssues', next);
-      saveTenantData(targetTenantId, 'clientFreeIssues', next);
-      return next;
-    });
-    if (entry) {
-      addAuditLog(
-        'CLIENT_FREE_ISSUE_DELETED',
-        entry.voucherNumber,
-        entry.storageLocation || 'Main Warehouse',
-        `Deleted Client Free-Issue Stock voucher ${entry.voucherNumber} (${entry.clientName} for Project "${entry.projectName}")`
-      );
-    }
-  };
-
-  const clearClientFreeIssues = () => {
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    if (clientFreeIssues.length > 0) {
-      markTenantRecordsDeleted(targetTenantId, clientFreeIssues.map((e) => e.id));
-    }
-    setClientFreeIssues([]);
-    saveToStorage('clientFreeIssues', []);
-    saveTenantData(targetTenantId, 'clientFreeIssues', []);
-  };
-
   const clientFreeStockCache = useMemo(
     () => new Map<string, ReturnType<typeof computeClientFreeStockBalance>>(),
     [projects, clientFreeIssues, mainStockEntries, stockRequests, projectUsages]
@@ -11308,37 +11059,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  const deleteProjectUsage = (id: string) => {
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(targetTenantId, [id]);
-    const pu = projectUsages.find((u) => u.id === id);
-    setProjectUsages((prev) => {
-      const next = prev.filter((u) => u.id !== id);
-      saveTenantData(targetTenantId, 'projectUsages', next);
-      return next;
-    });
-    if (pu) {
-      addAuditLog(
-        'RECORD_DELETED',
-        pu.usageVoucherNumber,
-        'Project Office',
-        `Deleted project material usage entry ${pu.usageVoucherNumber} for ${pu.projectName}`
-      );
-    }
-  };
-
-  const clearProjectUsages = () => {
-    const count = projectUsages.length;
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    if (projectUsages.length > 0) {
-      markTenantRecordsDeleted(targetTenantId, projectUsages.map((u) => u.id));
-    }
-    setProjectUsages([]);
-    saveToStorage('projectUsages', []);
-    saveTenantData(targetTenantId, 'projectUsages', []);
-    addAuditLog('RECORD_DELETED', 'CLEAR-USAGES', 'Project Office', `Cleared all ${count} project material usage records.`);
-  };
-
   // Site-level Quarantined Damaged Stock Calculation (Team Damaged Returns + Child Sub-Site Damaged Returns - Upstream Damaged Returns)
   const getSiteDamagedStock = useCallback(
     (siteId: string, itemId: string) => {
@@ -11567,32 +11287,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
 
     return createdBranchReturns;
-  };
-
-  const deleteBranchReturn = (id: string) => {
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    markTenantRecordsDeleted(targetTenantId, [id]);
-    const br = branchReturns.find((b) => b.id === id);
-    setBranchReturns((prev) => {
-      const next = prev.filter((b) => b.id !== id);
-      saveTenantData(targetTenantId, 'branchReturns', next);
-      return next;
-    });
-    if (br) {
-      addAuditLog('RECORD_DELETED', br.branchReturnNumber, 'Main Central Warehouse', `Deleted branch return to main record: ${br.branchReturnNumber}`);
-    }
-  };
-
-  const clearBranchReturns = () => {
-    const count = branchReturns.length;
-    const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    if (branchReturns.length > 0) {
-      markTenantRecordsDeleted(targetTenantId, branchReturns.map((b) => b.id));
-    }
-    setBranchReturns([]);
-    saveToStorage('branchReturns', []);
-    saveTenantData(targetTenantId, 'branchReturns', []);
-    addAuditLog('RECORD_DELETED', 'CLEAR-BRANCH-RETURNS', 'Main Central Warehouse', `Cleared all ${count} branch stock return records.`);
   };
 
   // Damaged Stock Calculations (only count returns bound to Central Main Warehouse)
@@ -12898,8 +12592,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         saveProjectTypeTemplate,
         logProjectMaterialUsage,
         updateProjectUsage,
-        deleteProjectUsage,
-        clearProjectUsages,
         crossProjectRequests,
         createCrossProjectOverrideRequest,
         acceptCrossProjectOverrideRequest,
@@ -12907,14 +12599,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         clientFreeIssues,
         addClientFreeIssue,
         updateClientFreeIssue,
-        deleteClientFreeIssue,
-        clearClientFreeIssues,
         getClientFreeStockBalance,
         getProjectFreeStockList,
         returnStockFromBranchToMain,
         returnMultipleStockFromBranchToMain,
-        deleteBranchReturn,
-        clearBranchReturns,
         damagedRestorations,
         restoreDamagedStockToMain,
         getDamagedStock,
@@ -12930,21 +12618,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         allTeamsInHandStock,
         totalLowStockAlertsCount,
         pendingRequestsCount,
-        clearMainStockReceipts,
-        clearStockRequests,
-        clearTeamIssues,
-        clearTeamReturns,
-        clearAuditLogs,
         addAuditLog,
         clearAllItems,
         clearAllSites,
         clearAllTeams,
         clearAllUsers,
-        deleteMainStockEntry,
-        deleteStockRequest,
-        deleteTeamIssue,
-        deleteTeamReturn,
-        deleteAuditLog,
         letterheadTemplates,
         activeTemplateId,
         activeTemplate,
@@ -12974,14 +12652,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         activePurchaseOrders,
         addPurchaseOrder,
         updatePurchaseOrder,
-        deletePurchaseOrder,
         receivePurchaseOrderToMainStock,
         closePurchaseOrderRemainder,
         supplierReturns,
         activeSupplierReturns,
         addSupplierReturn,
         updateSupplierReturn,
-        deleteSupplierReturn,
         dispatchSupplierReturn,
         settleSupplierReturn,
         firebaseConnected,

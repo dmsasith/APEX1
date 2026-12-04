@@ -33,7 +33,6 @@ import {
 import { formatNumber, formatDateTimeParts } from '../../utils/exportUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { StockBalanceCell } from '../common/LowStockIndicator';
-import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { SiteSelector } from '../common/SiteSelector';
 import {
@@ -58,25 +57,11 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
     currentUser,
     getSiteItemStock,
     issueStockToSubSite,
-    deleteStockRequest,
     config,
   } = useStock();
 
   const [selectedTransferForPrint, setSelectedTransferForPrint] = useState<StockTransferRequest | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
-
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    confirmLabel?: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    onConfirm: () => {},
-  });
 
   // Check if current user is restricted to specific site(s)
   const isAllSitesUser = isUserAllSites(currentUser) || isCentralOrAllSiteAdmin(currentUser.role);
@@ -975,29 +960,6 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
                             <Printer className="w-3.5 h-3.5" />
                             <span>Print Note</span>
                           </button>
-                          {isAllSitesUser && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmState({
-                                  isOpen: true,
-                                  title: `Delete Transfer Note "${req.requestNoteNumber}"?`,
-                                  message: `Are you sure you want to delete Sub-Site transfer note ${req.requestNoteNumber} to ${
-                                    destSubSite?.name || 'Sub-Site'
-                                  }?`,
-                                  confirmLabel: 'Delete Note',
-                                  onConfirm: () => {
-                                    deleteStockRequest(req.id);
-                                    setSuccessToast(`Deleted Sub-Site transfer note ${req.requestNoteNumber}.`);
-                                  },
-                                });
-                              }}
-                              className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                              title="Delete Transfer Note"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -1027,16 +989,6 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
           onClose={() => setSelectedTransferForPrint(null)}
         />
       )}
-
-      {/* Confirmation Modal */}
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onClose={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
-      />
 
       {/* Barcode Scanner Modal */}
       <BarcodeScannerModal
