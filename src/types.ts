@@ -563,6 +563,8 @@ export interface RequestItemRow {
   approvedQty?: number;
   receivedQty?: number;
   willNotIssue?: boolean;
+  shortClosedQty?: number;
+  shortfallStatus?: 'short-closed' | 'out-of-stock';
 }
 
 export interface StockTransferRequest {

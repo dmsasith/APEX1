@@ -417,6 +417,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const [acceptingShipment, setAcceptingShipment] = useState<StockTransferRequest | null>(null);
   const [receivedItems, setReceivedItems] = useState<Array<{ itemId: string; receivedQty: number | '' }>>([]);
   const [receivingNotes, setReceivingNotes] = useState('');
+  const [receiveError, setReceiveError] = useState('');
 
   const handleOpenIssueToSubSitesView = () => {
     if (!selectedSite || selectedSiteSubSites.length === 0) return;
@@ -725,30 +726,54 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
       })
     );
     setReceivingNotes('');
+    setReceiveError('');
   };
 
   const handleConfirmEditReceive = () => {
     if (!acceptingShipment) return;
-    const normalizedReceived = acceptingShipment.items.map((origRow) => {
+    setReceiveError('');
+    const normalizedReceived: Array<{ itemId: string; receivedQty: number }> = [];
+
+    for (const origRow of acceptingShipment.items) {
       const isNotIssued =
         Boolean(origRow.willNotIssue) || (origRow.approvedQty !== undefined && Number(origRow.approvedQty) <= 0);
       if (isNotIssued) {
-        return { itemId: origRow.itemId, receivedQty: 0 };
+        normalizedReceived.push({ itemId: origRow.itemId, receivedQty: 0 });
+        continue;
       }
+      const dispatchedQty = Math.max(0, Number(origRow.approvedQty ?? origRow.requestedQty) || 0);
       const match = receivedItems.find((r) => r.itemId === origRow.itemId);
-      return {
+      const rawRecv = Number(match?.receivedQty ?? 0);
+      const itmObj = items.find((i) => i.id === origRow.itemId);
+      if (!Number.isFinite(rawRecv) || rawRecv < 0) {
+        setReceiveError(`Invalid received quantity for "${itmObj?.itemName || origRow.itemId}".`);
+        return;
+      }
+      if (rawRecv > dispatchedQty) {
+        setReceiveError(
+          `Blocked: "${itmObj?.itemName || origRow.itemId}" received qty (${formatNumber(rawRecv)}) cannot exceed dispatched qty (${formatNumber(dispatchedQty)}).`
+        );
+        return;
+      }
+      normalizedReceived.push({
         itemId: origRow.itemId,
-        receivedQty: Math.max(0, Number(match?.receivedQty || 0)),
-      };
-    });
-    acceptStockRequest(
-      acceptingShipment.id,
-      normalizedReceived,
-      receivingNotes.trim() || 'Verified and counted shipment at site yard.'
-    );
-    setToastMessage(`Shipment ${acceptingShipment.requestNoteNumber} received and updated.`);
-    setAcceptingShipment(null);
-    setTimeout(() => setToastMessage(null), 4000);
+        receivedQty: rawRecv,
+      });
+    }
+
+    try {
+      acceptStockRequest(
+        acceptingShipment.id,
+        normalizedReceived,
+        receivingNotes.trim() || 'Verified and counted shipment at site yard.'
+      );
+      setToastMessage(`Shipment ${acceptingShipment.requestNoteNumber} received and updated.`);
+      setAcceptingShipment(null);
+      setReceiveError('');
+      setTimeout(() => setToastMessage(null), 4000);
+    } catch (err) {
+      setReceiveError(err instanceof Error ? err.message : 'Unable to receive shipment.');
+    }
   };
 
   const categories = Array.from(new Set(activeItems.map((i) => i.category)));
@@ -3030,12 +3055,14 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                     .filter((row) => !row.willNotIssue && (row.approvedQty ?? row.requestedQty) > 0)
                     .map((row) => {
                       const itm = items.find((i) => i.id === row.itemId);
-                      const apprv = row.approvedQty ?? row.requestedQty;
+                      const apprv = Math.max(0, Number(row.approvedQty ?? row.requestedQty) || 0);
                       const currentRecv =
                         receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? apprv;
+                      const recvNum = Number(currentRecv || 0);
+                      const isRecvOver = recvNum > apprv || recvNum < 0;
 
                       return (
-                        <tr key={row.itemId}>
+                        <tr key={row.itemId} className={isRecvOver ? 'bg-rose-50/70' : ''}>
                           <td className="py-2.5 px-3">
                             <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded text-[11px] border border-slate-200">
                               {itm?.itemCode}
@@ -3047,23 +3074,36 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             {formatNumber(apprv)}
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            <input
-                              type="number"
-                              min="0"
-                              step="any"
-                              value={currentRecv}
-                              onChange={(e) => {
-                                const val = e.target.value === '' ? '' : Number(e.target.value);
-                                setReceivedItems((prev) =>
-                                  prev.map((item) =>
-                                    item.itemId === row.itemId ? { ...item, receivedQty: val } : item
-                                  )
-                                );
-                              }}
-                              placeholder="0"
-                              className="w-24 px-2 py-1.5 border border-emerald-400 bg-emerald-50/40 rounded text-xs font-mono font-bold text-right focus:ring-2 focus:ring-emerald-600 focus:outline-none"
-                              required
-                            />
+                            <div className="flex flex-col items-end gap-1">
+                              <input
+                                type="number"
+                                min="0"
+                                max={apprv}
+                                step="any"
+                                value={currentRecv}
+                                onChange={(e) => {
+                                  setReceiveError('');
+                                  const val = e.target.value === '' ? '' : Number(e.target.value);
+                                  setReceivedItems((prev) =>
+                                    prev.map((item) =>
+                                      item.itemId === row.itemId ? { ...item, receivedQty: val } : item
+                                    )
+                                  );
+                                }}
+                                placeholder="0"
+                                className={`w-24 px-2 py-1.5 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
+                                  isRecvOver
+                                    ? 'border-2 border-rose-500 bg-rose-50 text-rose-900 focus:ring-2 focus:ring-rose-500'
+                                    : 'border-emerald-400 bg-emerald-50/40 focus:ring-2 focus:ring-emerald-600'
+                                }`}
+                                required
+                              />
+                              {isRecvOver && (
+                                <span className="text-[10px] font-bold text-rose-700">
+                                  Max {formatNumber(apprv)} allowed
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -3071,6 +3111,12 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                 </tbody>
               </table>
             </div>
+
+            {receiveError && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 font-semibold">
+                {receiveError}
+              </div>
+            )}
 
             <div className="mb-4">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -3088,7 +3134,10 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
               <button
                 type="button"
-                onClick={() => setAcceptingShipment(null)}
+                onClick={() => {
+                  setAcceptingShipment(null);
+                  setReceiveError('');
+                }}
                 className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
@@ -3096,7 +3145,14 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmEditReceive}
-                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
+                disabled={acceptingShipment.items
+                  .filter((row) => !row.willNotIssue && (row.approvedQty ?? row.requestedQty) > 0)
+                  .some((row) => {
+                    const apprv = Math.max(0, Number(row.approvedQty ?? row.requestedQty) || 0);
+                    const rv = Number(receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? apprv);
+                    return !Number.isFinite(rv) || rv < 0 || rv > apprv;
+                  })}
+                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
               >
                 Confirm & Restock Site Yard
               </button>

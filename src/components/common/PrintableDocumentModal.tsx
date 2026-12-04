@@ -576,9 +576,17 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                               <span>{itm?.itemName}</span>
                               {isNotIssued && (
                                 <span className="ml-1.5 text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-400">
-                                  Will Not Issue
+                                  {row.shortfallStatus === 'out-of-stock' ? 'Out of Stock (0 Sent)' : 'Will Not Issue'}
                                 </span>
                               )}
+                              {!isNotIssued &&
+                                isApprovedOrAccepted &&
+                                row.approvedQty !== undefined &&
+                                row.approvedQty < row.requestedQty && (
+                                  <span className="ml-1.5 text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-400">
+                                    Short-Closed: {formatNumber(row.shortClosedQty ?? (row.requestedQty - row.approvedQty))}
+                                  </span>
+                                )}
                             </div>
                           </div>
                         </td>

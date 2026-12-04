@@ -443,6 +443,7 @@ interface StockContextType {
     approvedItems: Array<{ itemId: string; approvedQty: number; willNotIssue?: boolean }>,
     approvalNotes?: string
   ) => void;
+  getRequestSourceAvailableStock: (req: StockTransferRequest, itemId: string) => number;
   rejectStockRequest: (requestId: string, notes?: string) => void;
   removeStockRequestItem: (requestId: string, itemId: string) => void;
   acceptStockRequest: (
@@ -9997,21 +9998,115 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     approvedItems: Array<{ itemId: string; approvedQty: number; willNotIssue?: boolean }>,
     approvalNotes?: string
   ) => {
+    const targetReq = stockRequests.find((r) => r.id === requestId);
+    if (!targetReq) {
+      throw new Error('Stock transfer request not found.');
+    }
+    if (targetReq.status !== 'Pending Approval') {
+      throw new Error(
+        `Request ${targetReq.requestNoteNumber} is already "${targetReq.status}" and cannot be approved again.`
+      );
+    }
+
+    const sourceSite = targetReq.sourceSiteId
+      ? sites.find((s) => s.id === targetReq.sourceSiteId)
+      : undefined;
+    const isParentBranchSupply = Boolean(sourceSite && !sourceSite.isMainWarehouse);
+    const sourceLabel = isParentBranchSupply
+      ? sourceSite?.name || targetReq.sourceSiteName || 'Parent Regional Branch'
+      : targetReq.requestCategory === 'foc' && targetReq.focProjectId
+      ? `Central HQ FOC Pool (${targetReq.focProjectCode || targetReq.focProjectName || 'Project'})`
+      : sourceSite?.name || 'Central Main Warehouse';
+
+    // Aggregate requested approval quantities per itemId and enforce hard real-time stock limits
+    const totalsByItem = new Map<string, number>();
+    const rowResolution = new Map<
+      string,
+      { approvedQty: number; willNotIssue: boolean; avail: number; shortClosedQty: number; shortfallStatus?: 'short-closed' | 'out-of-stock' }
+    >();
+
+    for (const itemRow of targetReq.items) {
+      const match = approvedItems.find((a) => a.itemId === itemRow.itemId);
+      const rawQty = match !== undefined ? Number(match.approvedQty) : 0;
+      if (!Number.isFinite(rawQty) || rawQty < 0) {
+        const itmObj = items.find((i) => i.id === itemRow.itemId);
+        throw new Error(
+          `Invalid approval quantity entered for "${itmObj?.itemName || itemRow.itemId}". Quantity must be 0 or greater.`
+        );
+      }
+      const isWillNotIssue = Boolean(match?.willNotIssue) || rawQty <= 0;
+      const approvedQtyVal = isWillNotIssue ? 0 : rawQty;
+      const avail = getRequestSourceAvailableStock(targetReq, itemRow.itemId);
+      totalsByItem.set(itemRow.itemId, (totalsByItem.get(itemRow.itemId) || 0) + approvedQtyVal);
+
+      const shortfall = Math.max(0, Number((itemRow.requestedQty - approvedQtyVal).toFixed(4)));
+      rowResolution.set(itemRow.itemId, {
+        approvedQty: approvedQtyVal,
+        willNotIssue: isWillNotIssue,
+        avail,
+        shortClosedQty: shortfall,
+        shortfallStatus:
+          approvedQtyVal <= 0
+            ? avail <= 0
+              ? 'out-of-stock'
+              : 'short-closed'
+            : shortfall > 0
+            ? 'short-closed'
+            : undefined,
+      });
+    }
+
+    let totalApprovedUnits = 0;
+    for (const [itmId, totalApprovedQty] of totalsByItem.entries()) {
+      if (totalApprovedQty <= 0) continue;
+      totalApprovedUnits += totalApprovedQty;
+
+      const avail = getRequestSourceAvailableStock(targetReq, itmId);
+      const itmObj = items.find((i) => i.id === itmId);
+      const itemLabel = itmObj ? `[${itmObj.itemCode}] ${itmObj.itemName}` : itmId;
+      const unitLabel = itmObj?.unit || 'units';
+
+      if (avail <= 0) {
+        throw new Error(
+          `Out of Stock – Cannot Dispatch: "${itemLabel}" has 0 ${unitLabel} available at ${sourceLabel}.`
+        );
+      }
+      if (totalApprovedQty > avail) {
+        throw new Error(
+          `Insufficient stock at ${sourceLabel} for "${itemLabel}". Approved: ${totalApprovedQty} ${unitLabel}, Available: ${avail} ${unitLabel}. Use "Send Available Only" or reduce the quantity.`
+        );
+      }
+    }
+
+    if (totalApprovedUnits <= 0) {
+      throw new Error(
+        'Cannot approve a request with 0 dispatchable units. Approve at least one in-stock item or reject the entire request.'
+      );
+    }
+
     const nowIso = new Date().toISOString();
     setStockRequests((prev) => {
       const next = prev.map((req) => {
         if (req.id !== requestId) return req;
         const updatedItems = req.items.map((itemRow) => {
-          const match = approvedItems.find((a) => a.itemId === itemRow.itemId);
-          const rawQty = match ? Number(match.approvedQty) : Number(itemRow.requestedQty);
-          const isWillNotIssue = Boolean(match?.willNotIssue) || rawQty <= 0;
-          const approvedQtyVal = isWillNotIssue ? 0 : rawQty;
-          const { willNotIssue: _prevWillNotIssue, ...restRow } = itemRow;
+          const resolved = rowResolution.get(itemRow.itemId);
+          const approvedQtyVal = resolved ? resolved.approvedQty : 0;
+          const isWillNotIssue = resolved ? resolved.willNotIssue : true;
+          const shortClosedQty = resolved ? resolved.shortClosedQty : itemRow.requestedQty;
+          const shortfallStatus = resolved?.shortfallStatus;
+          const {
+            willNotIssue: _prevWillNotIssue,
+            shortClosedQty: _prevShortClosed,
+            shortfallStatus: _prevShortfallStatus,
+            ...restRow
+          } = itemRow;
           return {
             ...restRow,
             approvedQty: approvedQtyVal,
             receivedQty: approvedQtyVal,
             ...(isWillNotIssue ? { willNotIssue: true } : {}),
+            ...(shortClosedQty > 0 ? { shortClosedQty } : {}),
+            ...(shortfallStatus ? { shortfallStatus } : {}),
           };
         });
         return {
@@ -10033,19 +10128,26 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return next;
     });
 
-    const targetReq = stockRequests.find((r) => r.id === requestId);
-    const site = sites.find((s) => s.id === targetReq?.siteId);
-    const sourceSite = targetReq?.sourceSiteId ? sites.find((s) => s.id === targetReq.sourceSiteId) : undefined;
-    const isParentBranchSupply = Boolean(sourceSite && !sourceSite.isMainWarehouse);
-    const heldCount = approvedItems.filter((a) => Boolean(a.willNotIssue) || Number(a.approvedQty) <= 0).length;
-    const heldSuffix = heldCount > 0 ? ` (${heldCount} item(s) marked "Will Not Issue" on Request Note)` : '';
+    const site = sites.find((s) => s.id === targetReq.siteId);
+    const heldCount = Array.from(rowResolution.values()).filter((r) => r.willNotIssue || r.approvedQty <= 0).length;
+    const partialShortClosedCount = Array.from(rowResolution.values()).filter(
+      (r) => !r.willNotIssue && r.approvedQty > 0 && r.shortClosedQty > 0
+    ).length;
+    const detailTags: string[] = [];
+    if (partialShortClosedCount > 0) {
+      detailTags.push(`${partialShortClosedCount} item(s) partially dispatched & shortfall short-closed`);
+    }
+    if (heldCount > 0) {
+      detailTags.push(`${heldCount} item(s) held as Will Not Issue / Out of Stock`);
+    }
+    const suffix = detailTags.length > 0 ? ` (${detailTags.join('; ')})` : '';
     addAuditLog(
       'SITE_REQUEST_APPROVED',
-      targetReq?.requestNoteNumber || 'RN-REQ',
+      targetReq.requestNoteNumber || 'RN-REQ',
       site?.name || 'Site',
       isParentBranchSupply
-        ? `Parent Branch (${sourceSite?.name}) approved Sub-Site transfer request. Stock deducted from ${sourceSite?.name} and allocated to ${site?.name || 'Sub-Site'}.${heldSuffix}`
-        : `Main Branch approved transfer request. Stock deducted from Central Pool and allocated to ${site?.name || 'Site'}.${heldSuffix}`
+        ? `Parent Branch (${sourceSite?.name}) approved Sub-Site transfer request. Stock deducted from ${sourceSite?.name} and allocated to ${site?.name || 'Sub-Site'}.${suffix}`
+        : `Main Branch approved transfer request. Stock deducted from ${sourceLabel} and allocated to ${site?.name || 'Site'}.${suffix}`
     );
   };
 
@@ -10136,22 +10238,53 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     receivedItems: Array<{ itemId: string; receivedQty: number }>,
     acceptanceNotes?: string
   ) => {
+    const targetReq = stockRequests.find((r) => r.id === requestId);
+    if (!targetReq) {
+      throw new Error('Stock transfer request not found.');
+    }
+    if (targetReq.status !== 'Approved / In-Transit') {
+      throw new Error(
+        `Request ${targetReq.requestNoteNumber} is "${targetReq.status}" and cannot be accepted.`
+      );
+    }
+
+    const validatedReceipts = new Map<string, number>();
+    for (const itemRow of targetReq.items) {
+      const isNotIssued =
+        Boolean(itemRow.willNotIssue) ||
+        (itemRow.approvedQty !== undefined && Number(itemRow.approvedQty) <= 0);
+      const maxDispatched = isNotIssued ? 0 : Math.max(0, Number(itemRow.approvedQty ?? itemRow.requestedQty) || 0);
+      const match = receivedItems.find((r) => r.itemId === itemRow.itemId);
+      const received = isNotIssued
+        ? 0
+        : match !== undefined
+        ? Number(match.receivedQty)
+        : maxDispatched;
+
+      const itmObj = items.find((i) => i.id === itemRow.itemId);
+      const itemLabel = itmObj ? `[${itmObj.itemCode}] ${itmObj.itemName}` : itemRow.itemId;
+      const unitLabel = itmObj?.unit || 'units';
+
+      if (!Number.isFinite(received) || received < 0) {
+        throw new Error(`Invalid received quantity for "${itemLabel}". Quantity cannot be negative.`);
+      }
+      if (received > maxDispatched) {
+        throw new Error(
+          `Acceptance blocked — "${itemLabel}" received quantity (${received} ${unitLabel}) cannot exceed dispatched quantity (${maxDispatched} ${unitLabel}).`
+        );
+      }
+      validatedReceipts.set(itemRow.itemId, received);
+    }
+
     const nowIso = new Date().toISOString();
     setStockRequests((prev) => {
       const next = prev.map((req) => {
         if (req.id !== requestId) return req;
         const updatedItems = req.items.map((itemRow) => {
-          if (itemRow.willNotIssue || (itemRow.approvedQty !== undefined && Number(itemRow.approvedQty) <= 0)) {
-            return {
-              ...itemRow,
-              receivedQty: 0,
-            };
-          }
-          const match = receivedItems.find((r) => r.itemId === itemRow.itemId);
-          const received = match !== undefined ? Number(match.receivedQty) : Number(itemRow.approvedQty ?? itemRow.requestedQty);
+          const validatedQty = validatedReceipts.get(itemRow.itemId) ?? 0;
           return {
             ...itemRow,
-            receivedQty: received,
+            receivedQty: validatedQty,
           };
         });
         return {
@@ -10173,11 +10306,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return next;
     });
 
-    const targetReq = stockRequests.find((r) => r.id === requestId);
-    const site = sites.find((s) => s.id === targetReq?.siteId);
+    const site = sites.find((s) => s.id === targetReq.siteId);
     addAuditLog(
       'SITE_REQUEST_ACCEPTED',
-      targetReq?.requestNoteNumber || 'RN-REQ',
+      targetReq.requestNoteNumber || 'RN-REQ',
       site?.name || 'Site',
       `Site branch accepted stock transfer note into local inventory. Items now available for dispatch.`
     );
@@ -10772,12 +10904,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       })
       .reduce((sum, req) => {
         const row = req.items.find((i) => i.itemId === itemId);
-        if (!row) return sum;
+        if (!row || row.willNotIssue) return sum;
         const qty =
           req.status === 'Accepted'
             ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
             : (row.approvedQty ?? row.requestedQty);
-        return sum + Number(qty || 0);
+        return sum + Math.max(0, Number(qty || 0));
       }, 0);
 
     const totalUsed = projectUsages
@@ -12040,12 +12172,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       )
       .forEach((req) => {
         const row = req.items.find((i) => i.itemId === itemId);
-        if (!row) return;
-        const qty = Number(
-          req.status === 'Accepted'
-            ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
-            : (row.approvedQty ?? row.requestedQty)
-        ) || 0;
+        if (!row || row.willNotIssue) return;
+        const qty = Math.max(
+          0,
+          Number(
+            req.status === 'Accepted'
+              ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
+              : (row.approvedQty ?? row.requestedQty)
+          ) || 0
+        );
 
         if (req.requestCategory === 'foc' || (companyReceived === 0 && focReceived > 0)) {
           focDispatched += qty;
@@ -12166,13 +12301,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       )
       .forEach((req) => {
         const row = req.items.find((i) => i.itemId === itemId);
-        if (!row) return;
-        const qty =
+        if (!row || row.willNotIssue) return;
+        const qty = Math.max(
+          0,
           Number(
             req.status === 'Accepted'
               ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
               : (row.approvedQty ?? row.requestedQty)
-          ) || 0;
+          ) || 0
+        );
         if (req.requestCategory === 'foc' || req.focProjectId) {
           focReceived += qty;
         } else {
@@ -12242,13 +12379,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       )
       .reduce((sum, req) => {
         const row = req.items.find((i) => i.itemId === itemId);
-        if (!row) return sum;
-        const qty =
+        if (!row || row.willNotIssue) return sum;
+        const qty = Math.max(
+          0,
           Number(
             req.status === 'Accepted'
               ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
               : (row.approvedQty ?? row.requestedQty)
-          ) || 0;
+          ) || 0
+        );
         return sum + qty;
       }, 0);
 
@@ -12327,6 +12466,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return computed;
     },
     [siteItemStockCache]
+  );
+
+  // Single source of truth for real-time available stock at a request's supplying location
+  const getRequestSourceAvailableStock = useCallback(
+    (req: StockTransferRequest, itemId: string): number => {
+      const sourceSite = req.sourceSiteId ? sites.find((s) => s.id === req.sourceSiteId) : undefined;
+      if (req.sourceSiteId && sourceSite && !sourceSite.isMainWarehouse) {
+        return Math.max(0, getSiteItemStock(req.sourceSiteId, itemId).availableBalance);
+      }
+      if (req.requestCategory === 'foc' && req.focProjectId) {
+        const focAvail = Math.max(0, getClientFreeStockBalance(req.focProjectId, itemId).centralWarehouseAvailable);
+        const mainAvail = Math.max(0, getMainWarehouseStock(itemId).availableBalance);
+        return Math.min(focAvail, mainAvail);
+      }
+      return Math.max(0, getMainWarehouseStock(itemId).availableBalance);
+    },
+    [sites, getSiteItemStock, getClientFreeStockBalance, getMainWarehouseStock]
   );
 
   const computeTeamInHandStock = (teamId: string, filterSiteId?: string): TeamInHandSummary => {
@@ -12688,6 +12844,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         createStockRequest,
         issueStockToSubSite,
         approveStockRequest,
+        getRequestSourceAvailableStock,
         rejectStockRequest,
         removeStockRequestItem,
         acceptStockRequest,

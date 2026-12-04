@@ -23,12 +23,15 @@ import {
   Building2,
   FileText,
   Wrench,
+  X,
+  Ban,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
   StockTransferRequest,
   RequestPriority,
   Item,
+  Project,
   isCentralOrAllSiteAdmin,
   isUserAllSites,
   getUserAssignedSiteIds,
@@ -40,6 +43,7 @@ import {
   formatSiteHierarchyLabel,
   sortSitesHierarchically,
   canUserManageSourceSite,
+  isTelecomNewConnectionSection,
 } from '../../types';
 import { formatNumber, formatDateTime, formatDateTimeParts } from '../../utils/exportUtils';
 import { isMachineryItem } from '../../utils/itemTypeUtils';
@@ -58,11 +62,14 @@ export const StockRequestsView: React.FC = () => {
     activeItems,
     projects,
     activeProjects,
+    projectTypes,
+    activeProjectTypes,
     updateProject,
     currentUser,
     stockRequests,
     createStockRequest,
     approveStockRequest,
+    getRequestSourceAvailableStock,
     rejectStockRequest,
     acceptStockRequest,
     deleteStockRequest,
@@ -232,6 +239,7 @@ export const StockRequestsView: React.FC = () => {
   const [acceptingRequest, setAcceptingRequest] = useState<StockTransferRequest | null>(null);
   const [receivedItems, setReceivedItems] = useState<Array<{ itemId: string; receivedQty: number | '' }>>([]);
   const [acceptanceNotes, setAcceptanceNotes] = useState('');
+  const [acceptanceError, setAcceptanceError] = useState('');
 
   const allowedRequisitionSites = isCentralAdmin
     ? branchSites
@@ -251,6 +259,8 @@ export const StockRequestsView: React.FC = () => {
     formTargetSite && isSubSite(formTargetSite) ? getParentSite(formTargetSite, activeSites) : undefined;
   const [formRequestCategory, setFormRequestCategory] = useState<'normal' | 'foc'>('normal');
   const [focScopeFilter, setFocScopeFilter] = useState<'all' | 'main' | 'individual'>('all');
+  const [focSectionFilter, setFocSectionFilter] = useState<string>('all');
+  const [focProjectSearch, setFocProjectSearch] = useState<string>('');
   const [selectedFocProjectId, setSelectedFocProjectId] = useState<string>('');
   const [purpose, setPurpose] = useState('');
   const [priority, setPriority] = useState<RequestPriority>('Normal');
@@ -310,14 +320,42 @@ export const StockRequestsView: React.FC = () => {
   ]);
   const [formError, setFormError] = useState('');
 
-  // Build structured list of all Root Projects (Major / Main Projects & Individual Projects) with their Resolved Site Branch
+  // Helper: resolve Project Section object & detect New Connection projects (matching ClientFreeIssueView rules)
+  const resolveProjectSection = (p: Project) =>
+    activeProjectTypes.find((pt) => pt.id === p.projectTypeId) ||
+    projectTypes.find((pt) => pt.id === p.projectTypeId) ||
+    activeProjectTypes.find(
+      (pt) =>
+        Boolean(p.projectTypeName) &&
+        pt.name.trim().toLowerCase() === String(p.projectTypeName).trim().toLowerCase()
+    );
+
+  const isNewConnectionProject = (p: Project): boolean => {
+    const sec = resolveProjectSection(p);
+    return isTelecomNewConnectionSection(sec, p.projectTypeName);
+  };
+
+  const isTrueMainProject = (p: Project): boolean => {
+    if (p.parentProjectId || p.projectScope === 'sub') return false;
+    const hasChildren = activeProjects.some((sp) => sp.parentProjectId === p.id);
+    if (!hasChildren && isNewConnectionProject(p) && (Boolean(p.ncNumber) || Boolean(p.ontSerialNo))) {
+      return false;
+    }
+    return p.projectScope === 'main' || hasChildren;
+  };
+
+  // Build structured list of eligible FOC Root Projects (Main Projects + non-New-Connection Individual Projects)
+  // Individual New Connection jobs are excluded; New Connection projects appear ONLY when they are a Main Project.
   const allFocRootProjectsWithMeta = useMemo(() => {
-    const rootProjs = activeProjects.filter((p) => !p.parentProjectId && p.projectScope !== 'sub');
+    const rootProjs = activeProjects.filter((p) => {
+      if (p.parentProjectId || p.projectScope === 'sub') return false;
+      if (isNewConnectionProject(p) && !isTrueMainProject(p)) return false;
+      return true;
+    });
     return rootProjs
       .map((p) => {
         const subProjects = activeProjects.filter((sp) => sp.parentProjectId === p.id);
-        const effectiveScope: 'main' | 'individual' =
-          p.projectScope === 'main' || subProjects.length > 0 ? 'main' : 'individual';
+        const effectiveScope: 'main' | 'individual' = isTrueMainProject(p) ? 'main' : 'individual';
         const focList = getProjectFreeStockList(p.id);
         const totalFocReceived = focList.reduce((acc, it) => acc + it.totalReceived, 0);
         const totalHqAvail = focList.reduce((acc, it) => acc + it.centralWarehouseAvailable, 0);
@@ -332,6 +370,9 @@ export const StockRequestsView: React.FC = () => {
         );
         const clientName = uniqueClientNames.join(', ') || p.customerName || matchingVouchers[0]?.clientName || '';
         const resolvedBranch = resolveProjectBranch(p);
+        const matchedSec = resolveProjectSection(p);
+        const sectionId = matchedSec?.id || p.projectTypeId || (p.projectTypeName ? `name:${p.projectTypeName.trim().toLowerCase()}` : 'unassigned');
+        const sectionName = matchedSec?.name || p.projectTypeName || 'General Section';
         return {
           project: p,
           effectiveScope,
@@ -342,13 +383,15 @@ export const StockRequestsView: React.FC = () => {
           clientName,
           resolvedSiteId: resolvedBranch.siteId,
           resolvedSiteName: resolvedBranch.siteName,
+          sectionId,
+          sectionName,
         };
       })
       .sort((a, b) => {
         if (b.totalHqAvail !== a.totalHqAvail) return b.totalHqAvail - a.totalHqAvail;
         return b.totalFocReceived - a.totalFocReceived;
       });
-  }, [activeProjects, getProjectFreeStockList, clientFreeIssues, sites, projects, stockRequests]);
+  }, [activeProjects, activeProjectTypes, projectTypes, getProjectFreeStockList, clientFreeIssues, sites, projects, stockRequests]);
 
   // Filter FOC Root Projects to those allocated to the currently selected Requesting Site Branch (or its Parent Regional Branch) OR ALL AREAS ('ALL_AREAS')
   const focRootProjectsWithMeta = useMemo(() => {
@@ -361,25 +404,63 @@ export const StockRequestsView: React.FC = () => {
     );
   }, [allFocRootProjectsWithMeta, formSiteId, formParentSite]);
 
+  // Distinct Project Sections available for the currently selected branch's FOC projects
+  const availableFocSections = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; count: number }>();
+    focRootProjectsWithMeta.forEach((entry) => {
+      const existing = map.get(entry.sectionId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(entry.sectionId, { id: entry.sectionId, name: entry.sectionName, count: 1 });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [focRootProjectsWithMeta]);
+
   // Any legacy projects that do not yet have a Site Branch assigned
   const unassignedFocProjects = useMemo(() => {
     return allFocRootProjectsWithMeta.filter((entry) => !entry.resolvedSiteId);
   }, [allFocRootProjectsWithMeta]);
 
+  // Apply Project Section filter first so scope counters (All / Main / Individual) reflect the active section
+  const focProjectsBySection = useMemo(() => {
+    if (focSectionFilter === 'all') return focRootProjectsWithMeta;
+    return focRootProjectsWithMeta.filter((entry) => entry.sectionId === focSectionFilter);
+  }, [focRootProjectsWithMeta, focSectionFilter]);
+
+  // Apply Scope (All / Main / Individual) + Live Search filter
   const filteredFocProjects = useMemo(() => {
-    if (focScopeFilter === 'all') return focRootProjectsWithMeta;
-    return focRootProjectsWithMeta.filter((entry) => entry.effectiveScope === focScopeFilter);
-  }, [focRootProjectsWithMeta, focScopeFilter]);
+    const byScope =
+      focScopeFilter === 'all'
+        ? focProjectsBySection
+        : focProjectsBySection.filter((entry) => entry.effectiveScope === focScopeFilter);
+    const q = focProjectSearch.trim().toLowerCase();
+    if (!q) return byScope;
+    return byScope.filter((entry) => {
+      const haystack = [
+        entry.project.projectId,
+        entry.project.projectName,
+        entry.project.referenceNo || '',
+        entry.clientName,
+        entry.sectionName,
+        entry.resolvedSiteName,
+        ...entry.subProjects.flatMap((sp) => [sp.projectId, sp.projectName]),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [focProjectsBySection, focScopeFilter, focProjectSearch]);
 
   const selectedFocProjectMeta = useMemo(() => {
+    if (filteredFocProjects.length === 0) return null;
     return (
       filteredFocProjects.find((entry) => entry.project.id === selectedFocProjectId) ||
-      focRootProjectsWithMeta.find((entry) => entry.project.id === selectedFocProjectId) ||
       filteredFocProjects[0] ||
-      focRootProjectsWithMeta[0] ||
       null
     );
-  }, [focRootProjectsWithMeta, filteredFocProjects, selectedFocProjectId]);
+  }, [filteredFocProjects, selectedFocProjectId]);
 
   const applyFocProjectSelection = (projId: string, sourceList = allFocRootProjectsWithMeta) => {
     setSelectedFocProjectId(projId);
@@ -570,18 +651,20 @@ export const StockRequestsView: React.FC = () => {
     setRows([{ itemId: items[0]?.id || '', requestedQty: 50 }]);
   };
 
-  // Open Approval Dialog
+  // Open Approval Dialog (auto-locks 0-stock items so they can never be accidentally dispatched)
   const handleOpenApproveModal = (req: StockTransferRequest) => {
     setReviewingRequest(req);
     setApprovalItems(
       req.items.map((row) => {
-        const isIdle = Boolean(row.willNotIssue) || row.approvedQty === 0;
+        const avail = getRequestSourceAvailableStock(req, row.itemId);
+        const isOutOfStock = avail <= 0;
+        const isIdle = isOutOfStock || Boolean(row.willNotIssue) || row.approvedQty === 0;
         const qty = isIdle ? 0 : (row.approvedQty ?? row.requestedQty);
         return {
           itemId: row.itemId,
           approvedQty: qty,
           willNotIssue: isIdle,
-          previousApprovedQty: row.requestedQty,
+          previousApprovedQty: isOutOfStock ? 0 : row.requestedQty,
         };
       })
     );
@@ -593,9 +676,11 @@ export const StockRequestsView: React.FC = () => {
   const handleConfirmApproval = () => {
     if (!reviewingRequest) return;
     setApprovalError('');
+
     const normalizedApproval = approvalItems.map((item) => {
-      const qty = item.willNotIssue ? 0 : Math.max(0, Number(item.approvedQty || 0));
-      const isWillNotIssue = item.willNotIssue || qty <= 0;
+      const avail = getRequestSourceAvailableStock(reviewingRequest, item.itemId);
+      const qty = item.willNotIssue || avail <= 0 ? 0 : Math.max(0, Number(item.approvedQty || 0));
+      const isWillNotIssue = item.willNotIssue || avail <= 0 || qty <= 0;
       return {
         itemId: item.itemId,
         approvedQty: qty,
@@ -603,16 +688,45 @@ export const StockRequestsView: React.FC = () => {
       };
     });
 
-    const hasIssuedItem = normalizedApproval.some((item) => !item.willNotIssue && item.approvedQty > 0);
-    if (!hasIssuedItem) {
+    // Hard UI Validation: Block any active item with 0 stock or approvedQty > real-time available stock
+    const violations: string[] = [];
+    for (const item of approvalItems) {
+      if (item.willNotIssue) continue;
+      const qty = Number(item.approvedQty || 0);
+      if (qty <= 0) continue;
+      const avail = getRequestSourceAvailableStock(reviewingRequest, item.itemId);
+      const itmObj = items.find((i) => i.id === item.itemId);
+      const label = itmObj ? `${itmObj.itemCode} (${itmObj.itemName})` : item.itemId;
+      if (avail <= 0) {
+        violations.push(`${label} is Out of Stock (0 available)`);
+      } else if (qty > avail) {
+        violations.push(`${label}: entered ${formatNumber(qty)} exceeds available ${formatNumber(avail)} ${itmObj?.unit || ''}`);
+      }
+    }
+
+    if (violations.length > 0) {
       setApprovalError(
-        'All items are currently set to "Will Not Issue" (0). Restore at least one item with a positive quantity, or click "Reject Entire Request".'
+        `Dispatch Blocked — ${violations.join(' · ')}. Click "Send Available Only" to dispatch available stock and short-close the remainder.`
       );
       return;
     }
 
-    approveStockRequest(reviewingRequest.id, normalizedApproval, approvalNotes.trim());
-    setReviewingRequest(null);
+    const hasIssuedItem = normalizedApproval.some((item) => !item.willNotIssue && item.approvedQty > 0);
+    if (!hasIssuedItem) {
+      setApprovalError(
+        'Cannot approve with 0 dispatchable units. Approve at least one in-stock item or click "Reject Entire Request".'
+      );
+      return;
+    }
+
+    try {
+      approveStockRequest(reviewingRequest.id, normalizedApproval, approvalNotes.trim());
+      setReviewingRequest(null);
+    } catch (err) {
+      setApprovalError(
+        err instanceof Error ? err.message : 'Unable to approve request due to real-time stock validation.'
+      );
+    }
   };
 
   // Toggle an item between idle "Will Not Issue" (keeps row in Request Note at 0) and active/restored
@@ -621,6 +735,17 @@ export const StockRequestsView: React.FC = () => {
     setApprovalError('');
     const origRow = reviewingRequest.items.find((i) => i.itemId === itemId);
     const fallbackQty = origRow ? origRow.requestedQty : 1;
+    const avail = getRequestSourceAvailableStock(reviewingRequest, itemId);
+
+    const existing = approvalItems.find((a) => a.itemId === itemId);
+    if (existing?.willNotIssue && avail <= 0) {
+      const itmObj = items.find((i) => i.id === itemId);
+      setApprovalError(
+        `Out of Stock – Cannot Dispatch: "${itmObj?.itemName || itemId}" has 0 available at the supplying warehouse.`
+      );
+      return;
+    }
+
     setApprovalItems((prev) =>
       prev.map((item) => {
         if (item.itemId !== itemId) return item;
@@ -633,41 +758,32 @@ export const StockRequestsView: React.FC = () => {
             willNotIssue: true,
           };
         }
-        const avail = getRequestItemAvailableBalance(reviewingRequest, itemId);
-        const restored =
+        const desiredQty =
           item.previousApprovedQty && item.previousApprovedQty > 0
             ? item.previousApprovedQty
-            : avail > 0
-            ? Math.min(fallbackQty, avail)
             : fallbackQty;
+        const safeRestored = Math.max(0, Math.min(desiredQty, avail));
         return {
           ...item,
-          approvedQty: restored,
-          willNotIssue: false,
+          approvedQty: safeRestored,
+          willNotIssue: safeRestored <= 0,
         };
       })
     );
   };
 
-  // Helper to get available balance for a request item (supports Main Stock, Parent Regional Branch Stock for Sub-Sites, and Project FOC Pool)
+  // Single source of truth helper (delegates directly to StockContext real-time stock engine)
   const getRequestItemAvailableBalance = (req: StockTransferRequest, itemId: string): number => {
-    const sourceSite = req.sourceSiteId ? sites.find((s) => s.id === req.sourceSiteId) : undefined;
-    if (req.sourceSiteId && sourceSite && !sourceSite.isMainWarehouse) {
-      return getSiteItemStock(req.sourceSiteId, itemId).availableBalance;
-    }
-    if (req.requestCategory === 'foc' && req.focProjectId) {
-      return getClientFreeStockBalance(req.focProjectId, itemId).centralWarehouseAvailable;
-    }
-    return getMainWarehouseStock(itemId).availableBalance;
+    return getRequestSourceAvailableStock(req, itemId);
   };
 
-  // 1-Click: Send only available stock (caps approvedQty to warehouse/FOC balance, marks 0-stock items as idle Will Not Issue)
+  // 1-Click: Send only available stock (caps approvedQty to exact real-time balance, short-closes remainder, locks 0-stock items)
   const handleSetAllToAvailable = () => {
     if (!reviewingRequest) return;
     setApprovalError('');
     setApprovalItems((prev) =>
       prev.map((item) => {
-        const avail = getRequestItemAvailableBalance(reviewingRequest, item.itemId);
+        const avail = getRequestSourceAvailableStock(reviewingRequest, item.itemId);
         const originalReq = reviewingRequest.items.find((r) => r.itemId === item.itemId);
         const reqQty = originalReq ? originalReq.requestedQty : Number(item.approvedQty || 0);
         const capped = Math.max(0, Math.min(reqQty, avail));
@@ -675,7 +791,7 @@ export const StockRequestsView: React.FC = () => {
           ...item,
           approvedQty: capped,
           willNotIssue: capped <= 0,
-          previousApprovedQty: capped > 0 ? capped : (item.previousApprovedQty || reqQty),
+          previousApprovedQty: capped > 0 ? capped : 0,
         };
       })
     );
@@ -687,14 +803,11 @@ export const StockRequestsView: React.FC = () => {
     setApprovalError('');
     setApprovalItems((prev) =>
       prev.map((item) => {
-        const avail = getRequestItemAvailableBalance(reviewingRequest, item.itemId);
+        const avail = getRequestSourceAvailableStock(reviewingRequest, item.itemId);
         if (avail > 0) return item;
-        const originalReq = reviewingRequest.items.find((r) => r.itemId === item.itemId);
-        const currentNum = Number(item.approvedQty || 0);
         return {
           ...item,
-          previousApprovedQty:
-            currentNum > 0 ? currentNum : (item.previousApprovedQty || originalReq?.requestedQty || 1),
+          previousApprovedQty: 0,
           approvedQty: 0,
           willNotIssue: true,
         };
@@ -722,7 +835,11 @@ export const StockRequestsView: React.FC = () => {
         receivedQty: isNotIssued ? 0 : (r.approvedQty ?? r.requestedQty),
       };
     });
-    acceptStockRequest(req.id, fullApprovedItems, 'Directly accepted full dispatched quantity.');
+    try {
+      acceptStockRequest(req.id, fullApprovedItems, 'Directly accepted full dispatched quantity.');
+    } catch (err) {
+      setAcceptanceError(err instanceof Error ? err.message : 'Unable to accept shipment.');
+    }
   };
 
   // Open Edit Received Amount & Accept Dialog (excludes "Will Not Issue" items from physical gate count)
@@ -738,28 +855,53 @@ export const StockRequestsView: React.FC = () => {
       })
     );
     setAcceptanceNotes('');
+    setAcceptanceError('');
   };
 
   const handleConfirmAcceptance = () => {
     if (!acceptingRequest) return;
-    const normalizedReceived = acceptingRequest.items.map((origRow) => {
+    setAcceptanceError('');
+
+    const normalizedReceived: Array<{ itemId: string; receivedQty: number }> = [];
+    for (const origRow of acceptingRequest.items) {
       const isNotIssued =
         Boolean(origRow.willNotIssue) || (origRow.approvedQty !== undefined && Number(origRow.approvedQty) <= 0);
       if (isNotIssued) {
-        return { itemId: origRow.itemId, receivedQty: 0 };
+        normalizedReceived.push({ itemId: origRow.itemId, receivedQty: 0 });
+        continue;
       }
+      const dispatchedQty = Math.max(0, Number(origRow.approvedQty ?? origRow.requestedQty) || 0);
       const match = receivedItems.find((item) => item.itemId === origRow.itemId);
-      return {
+      const rawRecv = Number(match?.receivedQty ?? 0);
+      const itmObj = items.find((i) => i.id === origRow.itemId);
+
+      if (!Number.isFinite(rawRecv) || rawRecv < 0) {
+        setAcceptanceError(`Invalid received quantity for "${itmObj?.itemName || origRow.itemId}".`);
+        return;
+      }
+      if (rawRecv > dispatchedQty) {
+        setAcceptanceError(
+          `Blocked: "${itmObj?.itemName || origRow.itemId}" received quantity (${formatNumber(rawRecv)}) cannot exceed dispatched quantity (${formatNumber(dispatchedQty)}).`
+        );
+        return;
+      }
+      normalizedReceived.push({
         itemId: origRow.itemId,
-        receivedQty: Math.max(0, Number(match?.receivedQty || 0)),
-      };
-    });
-    acceptStockRequest(
-      acceptingRequest.id,
-      normalizedReceived,
-      acceptanceNotes.trim() || 'Received with verification notes.'
-    );
-    setAcceptingRequest(null);
+        receivedQty: rawRecv,
+      });
+    }
+
+    try {
+      acceptStockRequest(
+        acceptingRequest.id,
+        normalizedReceived,
+        acceptanceNotes.trim() || 'Received with verification notes.'
+      );
+      setAcceptingRequest(null);
+      setAcceptanceError('');
+    } catch (err) {
+      setAcceptanceError(err instanceof Error ? err.message : 'Unable to accept shipment.');
+    }
   };
 
   // Filter requests based on user role, assigned site(s) (both requesting site & parent source branch), branch filter, request category, and search query
@@ -1421,10 +1563,22 @@ export const StockRequestsView: React.FC = () => {
                                         </span>
                                       )}
                                       {isNotIssued && (
-                                        <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                                          Will Not Issue
+                                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                                          row.shortfallStatus === 'out-of-stock'
+                                            ? 'text-rose-800 bg-rose-50 border-rose-200'
+                                            : 'text-amber-800 bg-amber-50 border-amber-200'
+                                        }`}>
+                                          {row.shortfallStatus === 'out-of-stock' ? 'Out of Stock · 0 Sent' : 'Will Not Issue'}
                                         </span>
                                       )}
+                                      {!isNotIssued &&
+                                        (req.status === 'Approved / In-Transit' || req.status === 'Accepted') &&
+                                        row.approvedQty !== undefined &&
+                                        row.approvedQty < row.requestedQty && (
+                                          <span className="text-[10px] font-bold text-amber-900 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                            Short-Closed: -{formatNumber(row.shortClosedQty ?? (row.requestedQty - row.approvedQty))}
+                                          </span>
+                                        )}
                                     </div>
                                   </div>
 
@@ -1721,6 +1875,8 @@ export const StockRequestsView: React.FC = () => {
                     onChange={(e) => {
                       const nextSiteId = e.target.value;
                       setFormSiteId(nextSiteId);
+                      setFocSectionFilter('all');
+                      setFocProjectSearch('');
                       setFormError('');
                       if (!nextSiteId) {
                         if (formRequestCategory === 'foc') {
@@ -1735,12 +1891,17 @@ export const StockRequestsView: React.FC = () => {
                           setRows([{ itemId: sortedMat[0].id, requestedQty: rows[0].requestedQty || 50 }]);
                         }
                       } else if (formRequestCategory === 'foc') {
+                        const nextSiteObj = activeSites.find((s) => s.id === nextSiteId);
+                        const nextParentSite =
+                          nextSiteObj && isSubSite(nextSiteObj) ? getParentSite(nextSiteObj, activeSites) : undefined;
+                        const matchesBranch = (entry: (typeof allFocRootProjectsWithMeta)[number]) =>
+                          entry.resolvedSiteId === nextSiteId ||
+                          (Boolean(nextParentSite) && entry.resolvedSiteId === nextParentSite!.id) ||
+                          entry.resolvedSiteId === 'ALL_AREAS';
                         const siteProjects = allFocRootProjectsWithMeta.filter(
-                          (entry) => entry.resolvedSiteId === nextSiteId && (focScopeFilter === 'all' || entry.effectiveScope === focScopeFilter)
+                          (entry) => matchesBranch(entry) && (focScopeFilter === 'all' || entry.effectiveScope === focScopeFilter)
                         );
-                        const fallbackAllScope = allFocRootProjectsWithMeta.filter(
-                          (entry) => entry.resolvedSiteId === nextSiteId
-                        );
+                        const fallbackAllScope = allFocRootProjectsWithMeta.filter(matchesBranch);
                         const targetMeta = siteProjects[0] || fallbackAllScope[0];
                         if (targetMeta) {
                           if (!siteProjects[0] && fallbackAllScope[0]) {
@@ -1794,10 +1955,13 @@ export const StockRequestsView: React.FC = () => {
               {formRequestCategory === 'foc' && (() => {
                 const selectedBranchName =
                   branchSites.find((s) => s.id === formSiteId)?.name || 'Selected Branch';
-                const mainCount = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main').length;
-                const individualCount = focRootProjectsWithMeta.filter(
+                const allSectionCount = focProjectsBySection.length;
+                const mainCount = focProjectsBySection.filter((m) => m.effectiveScope === 'main').length;
+                const individualCount = focProjectsBySection.filter(
                   (m) => m.effectiveScope === 'individual'
                 ).length;
+                const hasActiveFocSubFilter =
+                  focSectionFilter !== 'all' || focProjectSearch.trim() !== '' || focScopeFilter !== 'all';
 
                 return (
                   <div className="project-ledger-font rounded-2xl bg-white border border-slate-200/95 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)] overflow-hidden">
@@ -1843,7 +2007,7 @@ export const StockRequestsView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setFocScopeFilter('all');
-                            const nextList = focRootProjectsWithMeta;
+                            const nextList = focProjectsBySection;
                             if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
                               applyFocProjectSelection(nextList[0].project.id);
                             }
@@ -1862,14 +2026,14 @@ export const StockRequestsView: React.FC = () => {
                                 : 'bg-slate-200/80 text-slate-600'
                             }`}
                           >
-                            {focRootProjectsWithMeta.length}
+                            {allSectionCount}
                           </span>
                         </button>
                         <button
                           type="button"
                           onClick={() => {
                             setFocScopeFilter('main');
-                            const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main');
+                            const nextList = focProjectsBySection.filter((m) => m.effectiveScope === 'main');
                             if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
                               applyFocProjectSelection(nextList[0].project.id);
                             }
@@ -1895,7 +2059,7 @@ export const StockRequestsView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setFocScopeFilter('individual');
-                            const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'individual');
+                            const nextList = focProjectsBySection.filter((m) => m.effectiveScope === 'individual');
                             if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
                               applyFocProjectSelection(nextList[0].project.id);
                             }
@@ -1922,51 +2086,139 @@ export const StockRequestsView: React.FC = () => {
 
                     {/* Body: 2-Step Balanced Layout */}
                     <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                      {/* Step 1: Select Assigned Project & Calm Identity Card */}
+                      {/* Step 1: Filter by Section, Search & Select Assigned Project */}
                       <div className="lg:col-span-5 space-y-3">
+                        {/* Section Filter + Search Controls */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[10.5px] font-bold text-slate-500 uppercase tracking-[0.06em] mb-1">
+                              Project Section
+                            </label>
+                            <select
+                              value={focSectionFilter}
+                              onChange={(e) => {
+                                const nextSec = e.target.value;
+                                setFocSectionFilter(nextSec);
+                                const nextPool =
+                                  nextSec === 'all'
+                                    ? focRootProjectsWithMeta
+                                    : focRootProjectsWithMeta.filter((m) => m.sectionId === nextSec);
+                                const nextScoped =
+                                  focScopeFilter === 'all'
+                                    ? nextPool
+                                    : nextPool.filter((m) => m.effectiveScope === focScopeFilter);
+                                if (
+                                  nextScoped.length > 0 &&
+                                  !nextScoped.some((m) => m.project.id === selectedFocProjectId)
+                                ) {
+                                  applyFocProjectSelection(nextScoped[0].project.id);
+                                }
+                              }}
+                              className="w-full px-3 py-2 border border-slate-300 hover:border-slate-400 rounded-xl text-xs bg-white focus:ring-2 focus:ring-slate-900/15 focus:border-slate-800 focus:outline-none font-semibold text-slate-800 cursor-pointer"
+                            >
+                              <option value="all">All Sections ({focRootProjectsWithMeta.length})</option>
+                              {availableFocSections.map((sec) => (
+                                <option key={sec.id} value={sec.id}>
+                                  {sec.name} ({sec.count})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10.5px] font-bold text-slate-500 uppercase tracking-[0.06em] mb-1">
+                              Search Project
+                            </label>
+                            <div className="relative">
+                              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                type="text"
+                                value={focProjectSearch}
+                                onChange={(e) => setFocProjectSearch(e.target.value)}
+                                placeholder="Code, name, client..."
+                                className="w-full pl-8 pr-7 py-2 border border-slate-300 hover:border-slate-400 rounded-xl text-xs bg-white focus:ring-2 focus:ring-slate-900/15 focus:border-slate-800 focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                              />
+                              {focProjectSearch && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFocProjectSearch('')}
+                                  className="no-glass-btn absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                  title="Clear project search"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em] mb-1.5">
-                            1. Select Project ({selectedBranchName}) *
-                          </label>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em]">
+                              1. Select Project ({selectedBranchName}) *
+                            </label>
+                            <span className="project-code-font text-[11px] font-semibold text-slate-400">
+                              {filteredFocProjects.length} / {focRootProjectsWithMeta.length}
+                            </span>
+                          </div>
                           {filteredFocProjects.length === 0 ? (
                             <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/90 text-xs text-amber-900 space-y-2">
                               <div className="font-semibold flex items-start gap-2">
                                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                                 <span>
-                                  No {focScopeFilter === 'main' ? 'Main ' : focScopeFilter === 'individual' ? 'Individual ' : ''}
-                                  projects assigned to <span className="underline">{selectedBranchName}</span>.
+                                  {focRootProjectsWithMeta.length > 0 && hasActiveFocSubFilter
+                                    ? 'No assigned projects match your current section or search filter.'
+                                    : `No eligible FOC projects are assigned to ${selectedBranchName}.`}
                                 </span>
                               </div>
-                              <p className="text-[11.5px] text-amber-800/90 leading-relaxed">
-                                Only projects belonging to this branch appear here so client free stock never mixes between branches. Assign projects in <strong>Project Registry</strong>.
-                              </p>
-                              {formSiteId && unassignedFocProjects.length > 0 && (
-                                <div className="pt-2 border-t border-amber-200/80 space-y-1.5">
-                                  <div className="text-[11px] font-semibold text-slate-700">
-                                    Quick-assign an unassigned project to {selectedBranchName}:
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {unassignedFocProjects.map((uMeta) => (
-                                      <button
-                                        key={uMeta.project.id}
-                                        type="button"
-                                        onClick={async () => {
-                                          const targetBranch = branchSites.find((s) => s.id === formSiteId);
-                                          if (!targetBranch) return;
-                                          await updateProject(uMeta.project.id, {
-                                            siteId: targetBranch.id,
-                                            siteName: targetBranch.name,
-                                          });
-                                          setFocScopeFilter('all');
-                                          applyFocProjectSelection(uMeta.project.id);
-                                        }}
-                                        className="no-glass-btn px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer transition-colors"
-                                      >
-                                        + Assign {uMeta.project.projectId} ({uMeta.project.projectName})
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
+                              {focRootProjectsWithMeta.length > 0 && hasActiveFocSubFilter ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFocSectionFilter('all');
+                                    setFocScopeFilter('all');
+                                    setFocProjectSearch('');
+                                  }}
+                                  className="no-glass-btn px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11.5px] font-semibold cursor-pointer transition-colors"
+                                >
+                                  Reset Section &amp; Search Filters
+                                </button>
+                              ) : (
+                                <>
+                                  <p className="text-[11.5px] text-amber-800/90 leading-relaxed">
+                                    Only projects belonging to this branch appear here so client free stock never mixes between branches. (Individual New Connection jobs are hidden; register a Main Project for New Connections.)
+                                  </p>
+                                  {formSiteId && unassignedFocProjects.length > 0 && (
+                                    <div className="pt-2 border-t border-amber-200/80 space-y-1.5">
+                                      <div className="text-[11px] font-semibold text-slate-700">
+                                        Quick-assign an unassigned project to {selectedBranchName}:
+                                      </div>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {unassignedFocProjects.map((uMeta) => (
+                                          <button
+                                            key={uMeta.project.id}
+                                            type="button"
+                                            onClick={async () => {
+                                              const targetBranch = branchSites.find((s) => s.id === formSiteId);
+                                              if (!targetBranch) return;
+                                              await updateProject(uMeta.project.id, {
+                                                siteId: targetBranch.id,
+                                                siteName: targetBranch.name,
+                                              });
+                                              setFocSectionFilter('all');
+                                              setFocScopeFilter('all');
+                                              setFocProjectSearch('');
+                                              applyFocProjectSelection(uMeta.project.id);
+                                            }}
+                                            className="no-glass-btn px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                                          >
+                                            + Assign {uMeta.project.projectId} ({uMeta.project.projectName})
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </>
                               )}
                             </div>
                           ) : (
@@ -2018,9 +2270,17 @@ export const StockRequestsView: React.FC = () => {
                               {selectedFocProjectMeta.project.projectName}
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/80 text-xs">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200/80 text-xs">
                               <div>
-                                <div className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                                <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                                  Section
+                                </div>
+                                <div className="font-semibold text-slate-800 mt-0.5 truncate" title={selectedFocProjectMeta.sectionName}>
+                                  {selectedFocProjectMeta.sectionName}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
                                   Client
                                 </div>
                                 <div className="font-semibold text-slate-800 mt-0.5 truncate" title={selectedFocProjectMeta.clientName || '—'}>
@@ -2028,7 +2288,7 @@ export const StockRequestsView: React.FC = () => {
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                                <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
                                   Branch
                                 </div>
                                 <div className="font-semibold text-slate-800 mt-0.5 truncate">
@@ -2700,6 +2960,22 @@ export const StockRequestsView: React.FC = () => {
         const idleCount = approvalItems.filter(
           (item) => item.willNotIssue || Number(item.approvedQty || 0) <= 0
         ).length;
+        const exceedingItems = approvalItems.filter((item) => {
+          if (item.willNotIssue) return false;
+          const qty = Number(item.approvedQty || 0);
+          if (qty <= 0) return false;
+          const avail = getRequestItemAvailableBalance(reviewingRequest, item.itemId);
+          return avail <= 0 || qty > avail;
+        });
+        const exceedingCount = exceedingItems.length;
+        const shortClosedPreviewCount = reviewingRequest.items.filter((row) => {
+          const entry = approvalItems.find((a) => a.itemId === row.itemId);
+          const qty = entry?.willNotIssue ? 0 : Number(entry?.approvedQty || 0);
+          return qty > 0 && qty < row.requestedQty;
+        }).length;
+        const hasAnyInStockItem = reviewingRequest.items.some(
+          (row) => getRequestItemAvailableBalance(reviewingRequest, row.itemId) > 0
+        );
 
         return (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-2 sm:p-4 backdrop-blur-xs overflow-y-auto">
@@ -2797,25 +3073,15 @@ export const StockRequestsView: React.FC = () => {
 
                     {/* Compact 1-Click Fast Action Buttons */}
                     <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={handleSetAllToAvailable}
-                        className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer active:scale-95"
-                        title="Auto-cap approved quantities to available stock and hold 0-stock items as Will Not Issue"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5 text-amber-200" />
-                        <span>⚡ Send Available Only</span>
-                      </button>
-
-                      {shortageSummary.outOfStockCount > 0 && (
+                      {hasAnyInStockItem && (
                         <button
                           type="button"
-                          onClick={handleMarkOutOfStockWillNotIssue}
-                          className="px-2.5 py-1.5 bg-white hover:bg-amber-100/70 text-amber-900 border border-amber-300 rounded-lg text-[11px] font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer active:scale-95"
-                          title="Hold all 0-stock items as Will Not Issue (kept on Request Note for audit trail, excluded from site dispatch)"
+                          onClick={handleSetAllToAvailable}
+                          className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer active:scale-95"
+                          title="Auto-cap approved quantities to exact available stock, short-close remaining shortfall, and keep 0-stock items blocked"
                         >
-                          <PauseCircle className="w-3.5 h-3.5 text-amber-700" />
-                          <span>Hold Out-of-Stock (Will Not Issue)</span>
+                          <CheckCircle className="w-3.5 h-3.5 text-amber-200" />
+                          <span>Send Available Only (Short-Close Rest)</span>
                         </button>
                       )}
 
@@ -2829,7 +3095,7 @@ export const StockRequestsView: React.FC = () => {
                         title="Reject this requisition"
                       >
                         <XCircle className="w-3.5 h-3.5 text-white" />
-                        <span>❌ Reject Request</span>
+                        <span>Reject Request</span>
                       </button>
                     </div>
                   </div>
@@ -2854,12 +3120,13 @@ export const StockRequestsView: React.FC = () => {
                       setApprovalItems((prev) =>
                         prev.map((item) => {
                           const req = reviewingRequest.items.find((r) => r.itemId === item.itemId);
-                          const fullQty = req ? req.requestedQty : item.approvedQty;
+                          const avail = getRequestItemAvailableBalance(reviewingRequest, item.itemId);
+                          const fullQty = Math.min(req ? req.requestedQty : Number(item.approvedQty || 0), avail);
                           return {
                             ...item,
                             approvedQty: fullQty,
-                            willNotIssue: false,
-                            previousApprovedQty: Number(fullQty) || item.previousApprovedQty,
+                            willNotIssue: fullQty <= 0,
+                            previousApprovedQty: fullQty > 0 ? fullQty : 0,
                           };
                         })
                       );
@@ -2871,21 +3138,48 @@ export const StockRequestsView: React.FC = () => {
                 </div>
               )}
 
+              {/* HARD STOCK BLOCK BANNER when any active item exceeds available stock */}
+              {exceedingCount > 0 && (
+                <div className="bg-rose-50 border-2 border-rose-400 rounded-xl px-3.5 py-2.5 mb-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-2xs">
+                  <div className="flex items-center gap-2 text-xs text-rose-900 font-bold">
+                    <Ban className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>
+                      Approval Blocked: <strong>{exceedingCount}</strong> item(s) exceed real-time available stock at{' '}
+                      <span className="underline">{sourceWarehouseLabel}</span>. Dispatching more than available stock is strictly prohibited.
+                    </span>
+                  </div>
+                  {hasAnyInStockItem && (
+                    <button
+                      type="button"
+                      onClick={handleSetAllToAvailable}
+                      className="px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white rounded-lg text-[11px] font-bold cursor-pointer transition-colors shrink-0 shadow-2xs"
+                    >
+                      Fix Now: Send Available Only
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* Audit Trail & Dispatch Status Strip */}
               <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 shrink-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-slate-800">
-                    Dispatch Summary: <span className="text-emerald-700">{issuingCount} Issuing to Site</span>
+                    Dispatch Summary: <span className="text-emerald-700">{issuingCount} Issuing</span>
                   </span>
+                  {shortClosedPreviewCount > 0 && (
+                    <span className="inline-flex items-center gap-1 font-bold text-sky-900 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded">
+                      {shortClosedPreviewCount} Partial (Remainder Short-Closed)
+                    </span>
+                  )}
                   {idleCount > 0 && (
-                    <span className="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-                      <PauseCircle className="w-3 h-3" />
-                      {idleCount} Will Not Issue (Idle · Kept on Request Note)
+                    <span className="inline-flex items-center gap-1 font-bold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
+                      <Ban className="w-3 h-3" />
+                      {idleCount} Blocked / Will Not Issue (0 Sent)
                     </span>
                   )}
                 </div>
                 <span className="text-[10.5px] text-slate-500">
-                  Items marked <strong>Will Not Issue</strong> remain on the Request Note ({reviewingRequest.requestNoteNumber}) as proof of site request, while only issued items go to Site Dispatch.
+                  Real-time stock guard active: shortfall quantities are automatically recorded as <strong>Short-Closed</strong> on {reviewingRequest.requestNoteNumber}.
                 </span>
               </div>
 
@@ -2980,22 +3274,28 @@ export const StockRequestsView: React.FC = () => {
                     {reviewingRequest.items.map((row) => {
                       const itm = items.find((i) => i.id === row.itemId);
                       const entry = approvalItems.find((a) => a.itemId === row.itemId);
-                      const isIdle = Boolean(entry?.willNotIssue);
+                      const avail = getRequestItemAvailableBalance(reviewingRequest, row.itemId);
+                      const isZeroStock = avail <= 0;
+                      const isIdle = isZeroStock || Boolean(entry?.willNotIssue);
                       const approvedVal = isIdle ? 0 : (entry?.approvedQty ?? row.requestedQty);
                       const approvedNum = Number(approvedVal || 0);
-                      const avail = getRequestItemAvailableBalance(reviewingRequest, row.itemId);
                       const isExceeding = !isIdle && approvedNum > avail;
-                      const isZeroStock = avail <= 0;
                       const isPartialStock = !isZeroStock && avail < row.requestedQty;
+                      const shortClosedPreview =
+                        !isIdle && !isExceeding && approvedNum > 0 && approvedNum < row.requestedQty
+                          ? Number((row.requestedQty - approvedNum).toFixed(4))
+                          : 0;
 
                       return (
                         <tr
                           key={row.itemId}
                           className={`transition-colors ${
-                            isIdle
+                            isZeroStock
+                              ? 'bg-rose-50/75 hover:bg-rose-50 border-l-4 border-l-rose-600'
+                              : isExceeding
+                              ? 'bg-rose-50/60 hover:bg-rose-50 border-l-4 border-l-rose-500'
+                              : isIdle
                               ? 'bg-slate-100/80 hover:bg-slate-100 border-l-4 border-l-slate-400'
-                              : isZeroStock
-                              ? 'bg-rose-50/50 hover:bg-rose-50 border-l-4 border-l-rose-500'
                               : isPartialStock
                               ? 'bg-amber-50/40 hover:bg-amber-50 border-l-4 border-l-amber-500'
                               : 'hover:bg-slate-50/50 border-l-4 border-l-transparent'
@@ -3015,12 +3315,17 @@ export const StockRequestsView: React.FC = () => {
                                   📦 Material
                                 </span>
                               )}
-                              {isIdle && (
+                              {isZeroStock ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300">
+                                  <Ban className="w-3 h-3 text-rose-700" />
+                                  Out of Stock – Cannot Dispatch
+                                </span>
+                              ) : isIdle ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                                   <PauseCircle className="w-3 h-3 text-amber-700" />
                                   Will Not Issue (Idle)
                                 </span>
-                              )}
+                              ) : null}
                               {reviewingRequest.requestCategory === 'foc' && (() => {
                                 const rowClient =
                                   (reviewingRequest.focProjectId
@@ -3044,17 +3349,17 @@ export const StockRequestsView: React.FC = () => {
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
-                            <div className={`flex flex-col items-end ${isIdle ? 'opacity-65' : ''}`}>
-                              <span className={`font-bold ${isZeroStock ? 'text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200' : isPartialStock ? 'text-amber-600' : 'text-emerald-700'}`}>
+                            <div className={`flex flex-col items-end ${isIdle && !isZeroStock ? 'opacity-65' : ''}`}>
+                              <span className={`font-bold ${isZeroStock ? 'text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded border border-rose-300' : isPartialStock ? 'text-amber-700' : 'text-emerald-700'}`}>
                                 {formatNumber(avail)} {itm?.unit}
                               </span>
                               {isZeroStock ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 mt-0.5">
-                                  🔴 OUT OF STOCK
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white mt-0.5">
+                                  OUT OF STOCK
                                 </span>
                               ) : isPartialStock ? (
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 mt-0.5">
-                                  🟠 Partial Stock
+                                  Partial Stock
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-700 font-semibold mt-0.5">
@@ -3067,13 +3372,23 @@ export const StockRequestsView: React.FC = () => {
                             {formatNumber(row.requestedQty)} <span className="text-[10px] text-slate-400 font-normal">{itm?.unit}</span>
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            {isIdle ? (
+                            {isZeroStock ? (
+                              <div className="flex flex-col items-end gap-1">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-xs font-mono font-extrabold">
+                                  <Ban className="w-3.5 h-3.5 text-rose-700" />
+                                  0 {itm?.unit} · Blocked
+                                </span>
+                                <span className="text-[10px] font-semibold text-rose-700">
+                                  Out of Stock – Cannot Dispatch
+                                </span>
+                              </div>
+                            ) : isIdle ? (
                               <div className="flex flex-col items-end gap-1">
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200/80 border border-slate-300 text-slate-600 text-xs font-mono font-bold">
                                   0 {itm?.unit} · Not Issuing
                                 </span>
                                 <span className="text-[10px] text-slate-500">
-                                  Stays on Request Note · Excluded from dispatch
+                                  Short-Closed ({formatNumber(row.requestedQty)} {itm?.unit})
                                 </span>
                               </div>
                             ) : (
@@ -3082,6 +3397,7 @@ export const StockRequestsView: React.FC = () => {
                                   <input
                                     type="number"
                                     min="0"
+                                    max={avail}
                                     step="any"
                                     value={approvedVal}
                                     onChange={(e) => {
@@ -3104,41 +3420,43 @@ export const StockRequestsView: React.FC = () => {
                                     placeholder="0"
                                     className={`w-24 px-2 py-1.5 border rounded-lg text-xs font-mono font-bold text-right focus:outline-none transition-all ${
                                       isExceeding
-                                        ? 'border-amber-500 bg-amber-50 text-amber-900 focus:ring-2 focus:ring-amber-500'
+                                        ? 'border-2 border-rose-500 bg-rose-50 text-rose-900 focus:ring-2 focus:ring-rose-500'
                                         : approvedNum === 0
                                         ? 'border-amber-300 bg-amber-50/60 text-amber-800 focus:ring-2 focus:ring-amber-500'
                                         : 'border-slate-300 focus:ring-2 focus:ring-slate-900 bg-white'
                                     }`}
-                                    title="Enter the approved quantity to dispatch"
+                                    title={`Enter approved quantity (max ${avail} ${itm?.unit || ''})`}
                                   />
                                   <span className="text-[11px] text-slate-500">{itm?.unit}</span>
                                 </div>
 
                                 {/* Quick Presets */}
                                 <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setApprovalError('');
-                                      setApprovalItems((prev) =>
-                                        prev.map((item) =>
-                                          item.itemId === row.itemId
-                                            ? {
-                                                ...item,
-                                                approvedQty: row.requestedQty,
-                                                willNotIssue: false,
-                                                previousApprovedQty: row.requestedQty,
-                                              }
-                                            : item
-                                        )
-                                      );
-                                    }}
-                                    className="px-1.5 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-medium transition-colors cursor-pointer"
-                                    title="Approve full requested quantity"
-                                  >
-                                    Full
-                                  </button>
-                                  {avail > 0 && avail !== row.requestedQty && (
+                                  {row.requestedQty <= avail && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setApprovalError('');
+                                        setApprovalItems((prev) =>
+                                          prev.map((item) =>
+                                            item.itemId === row.itemId
+                                              ? {
+                                                  ...item,
+                                                  approvedQty: row.requestedQty,
+                                                  willNotIssue: false,
+                                                  previousApprovedQty: row.requestedQty,
+                                                }
+                                              : item
+                                          )
+                                        );
+                                      }}
+                                      className="px-1.5 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-medium transition-colors cursor-pointer"
+                                      title="Approve full requested quantity"
+                                    >
+                                      Full
+                                    </button>
+                                  )}
+                                  {avail > 0 && (isExceeding || avail < row.requestedQty) && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -3156,10 +3474,10 @@ export const StockRequestsView: React.FC = () => {
                                           )
                                         );
                                       }}
-                                      className="px-1.5 py-0.5 text-[10px] bg-amber-100 hover:bg-amber-200 text-amber-900 rounded font-bold transition-colors cursor-pointer border border-amber-200"
-                                      title="Approve max available stock in warehouse"
+                                      className="px-2 py-0.5 text-[10px] bg-amber-600 hover:bg-amber-700 text-white rounded font-bold transition-colors cursor-pointer shadow-2xs"
+                                      title="Dispatch exact available stock and short-close remaining shortfall"
                                     >
-                                      Avail ({avail})
+                                      Send Avail Only ({formatNumber(avail)})
                                     </button>
                                   )}
                                   <button
@@ -3173,22 +3491,35 @@ export const StockRequestsView: React.FC = () => {
                                 </div>
 
                                 {isExceeding && (
-                                  <span className="text-[10px] text-amber-700 font-semibold">
-                                    ⚠️ Exceeds stock ({avail} avail)
+                                  <span className="text-[10.5px] text-rose-700 font-extrabold">
+                                    Blocked: Exceeds available ({formatNumber(avail)} avail)
+                                  </span>
+                                )}
+                                {shortClosedPreview > 0 && (
+                                  <span className="text-[10px] text-sky-800 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded font-bold">
+                                    Short-Closed: {formatNumber(shortClosedPreview)} {itm?.unit} unfulfilled
                                   </span>
                                 )}
                               </div>
                             )}
                           </td>
 
-                          {/* Reversible Will Not Issue / Restore Item Action */}
+                          {/* Reversible Will Not Issue / Restore Item Action (strictly locked when 0 stock) */}
                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                            {isIdle ? (
+                            {isZeroStock ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-100 text-rose-800 border border-rose-300 rounded-lg text-[11px] font-bold cursor-not-allowed opacity-90"
+                                title="Cannot dispatch or restore while available stock is 0"
+                              >
+                                <Ban className="w-3 h-3 text-rose-700" />
+                                <span>Blocked (0 Stock)</span>
+                              </span>
+                            ) : isIdle ? (
                               <button
                                 type="button"
                                 onClick={() => handleToggleWillNotIssue(row.itemId)}
                                 className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer mx-auto shadow-2xs active:scale-95"
-                                title="Restore this item so it can be approved and issued to site"
+                                title="Restore this item (capped to available stock)"
                               >
                                 <RotateCcw className="w-3 h-3 text-emerald-700" />
                                 <span>Restore</span>
@@ -3258,20 +3589,28 @@ export const StockRequestsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleConfirmApproval}
-                    disabled={issuingCount === 0}
+                    disabled={issuingCount === 0 || exceedingCount > 0}
                     className={`px-5 py-2 rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 ${
-                      issuingCount === 0
+                      issuingCount === 0 || exceedingCount > 0
                         ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
                         : 'bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer'
                     }`}
                     title={
-                      issuingCount === 0
-                        ? 'Restore at least one item or click Reject Entire Request'
+                      exceedingCount > 0
+                        ? 'Dispatch blocked: reduce quantities or click "Send Available Only"'
+                        : issuingCount === 0
+                        ? 'Approve at least one in-stock item or click Reject Entire Request'
                         : 'Approve issued items and record Request Note'
                     }
                   >
-                    <CheckCircle className={`w-4 h-4 ${issuingCount === 0 ? 'text-slate-400' : 'text-emerald-200'}`} />
-                    <span>Approve & Issue Request Note</span>
+                    <CheckCircle className={`w-4 h-4 ${issuingCount === 0 || exceedingCount > 0 ? 'text-slate-400' : 'text-emerald-200'}`} />
+                    <span>
+                      {exceedingCount > 0
+                        ? 'Blocked (Exceeds Stock)'
+                        : shortClosedPreviewCount > 0
+                        ? 'Approve Partial & Short-Close Rest'
+                        : 'Approve & Issue Request Note'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -3286,6 +3625,11 @@ export const StockRequestsView: React.FC = () => {
           (r) => !r.willNotIssue && (r.approvedQty ?? r.requestedQty) > 0
         );
         const heldRowsCount = acceptingRequest.items.length - issuedRows.length;
+        const hasExceedingReceived = issuedRows.some((row) => {
+          const dispatchedQty = Math.max(0, Number(row.approvedQty ?? row.requestedQty) || 0);
+          const rv = Number(receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? dispatchedQty);
+          return !Number.isFinite(rv) || rv < 0 || rv > dispatchedQty;
+        });
 
         return (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
@@ -3297,16 +3641,31 @@ export const StockRequestsView: React.FC = () => {
                     Verify & Edit Received Amount ({acceptingRequest.requestNoteNumber})
                   </h3>
                 </div>
-                <button onClick={() => setAcceptingRequest(null)} className="p-1 text-slate-400 hover:text-slate-700">✕</button>
+                <button
+                  onClick={() => {
+                    setAcceptingRequest(null);
+                    setAcceptanceError('');
+                  }}
+                  className="p-1 text-slate-400 hover:text-slate-700"
+                >
+                  ✕
+                </button>
               </div>
 
               <p className="text-xs text-slate-600 mb-3">
-                Site Admin Receiving Verification: Check physical count delivered to the site gate. If there is a delivery discrepancy (e.g. damaged in-transit or shortage), input the actual counted quantity.
+                Site Admin Receiving Verification: Check physical count delivered to the site gate. Received quantity cannot exceed the dispatched quantity.
               </p>
 
               {heldRowsCount > 0 && (
                 <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium">
-                  Note: <strong>{heldRowsCount}</strong> item(s) on {acceptingRequest.requestNoteNumber} were marked <strong>Will Not Issue</strong> during approval and are excluded from this site delivery.
+                  Note: <strong>{heldRowsCount}</strong> item(s) on {acceptingRequest.requestNoteNumber} were Out of Stock / Will Not Issue during approval and are excluded from this site delivery.
+                </div>
+              )}
+
+              {acceptanceError && (
+                <div className="mb-3 px-3 py-2 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{acceptanceError}</span>
                 </div>
               )}
 
@@ -3323,11 +3682,14 @@ export const StockRequestsView: React.FC = () => {
                   <tbody className="divide-y divide-slate-100">
                     {issuedRows.map((row) => {
                       const itm = items.find((i) => i.id === row.itemId);
+                      const dispatchedQty = Math.max(0, Number(row.approvedQty ?? row.requestedQty) || 0);
                       const recvVal =
-                        receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? (row.approvedQty ?? row.requestedQty);
+                        receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? dispatchedQty;
+                      const recvNum = Number(recvVal || 0);
+                      const isRecvOver = recvNum > dispatchedQty || recvNum < 0;
 
                       return (
-                        <tr key={row.itemId}>
+                        <tr key={row.itemId} className={isRecvOver ? 'bg-rose-50/70' : ''}>
                           <td className="py-3 px-3.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded text-xs border border-slate-200">
@@ -3347,26 +3709,39 @@ export const StockRequestsView: React.FC = () => {
                           </td>
                           <td className="py-3 px-3.5 text-center font-medium text-slate-600">{itm?.unit}</td>
                           <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-600">
-                            {formatNumber(row.approvedQty ?? row.requestedQty)}
+                            {formatNumber(dispatchedQty)}
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            <input
-                              type="number"
-                              min="0"
-                              step="any"
-                              value={recvVal}
-                              onChange={(e) => {
-                                const val = e.target.value === '' ? '' : Number(e.target.value);
-                                setReceivedItems((prev) =>
-                                  prev.map((item) =>
-                                    item.itemId === row.itemId ? { ...item, receivedQty: val } : item
-                                  )
-                                );
-                              }}
-                              placeholder="0"
-                              className="w-24 px-2 py-1 border border-emerald-400 bg-emerald-50/40 rounded text-xs font-mono font-bold text-right focus:ring-2 focus:ring-emerald-600 focus:outline-none"
-                              required
-                            />
+                            <div className="flex flex-col items-end gap-1">
+                              <input
+                                type="number"
+                                min="0"
+                                max={dispatchedQty}
+                                step="any"
+                                value={recvVal}
+                                onChange={(e) => {
+                                  setAcceptanceError('');
+                                  const val = e.target.value === '' ? '' : Number(e.target.value);
+                                  setReceivedItems((prev) =>
+                                    prev.map((item) =>
+                                      item.itemId === row.itemId ? { ...item, receivedQty: val } : item
+                                    )
+                                  );
+                                }}
+                                placeholder="0"
+                                className={`w-24 px-2 py-1 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
+                                  isRecvOver
+                                    ? 'border-2 border-rose-500 bg-rose-50 text-rose-900 focus:ring-2 focus:ring-rose-500'
+                                    : 'border-emerald-400 bg-emerald-50/40 focus:ring-2 focus:ring-emerald-600'
+                                }`}
+                                required
+                              />
+                              {isRecvOver && (
+                                <span className="text-[10px] font-bold text-rose-700">
+                                  Max {formatNumber(dispatchedQty)} allowed
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -3389,7 +3764,10 @@ export const StockRequestsView: React.FC = () => {
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setAcceptingRequest(null)}
+                  onClick={() => {
+                    setAcceptingRequest(null);
+                    setAcceptanceError('');
+                  }}
                   className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
@@ -3397,9 +3775,14 @@ export const StockRequestsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleConfirmAcceptance}
-                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold shadow-xs"
+                  disabled={hasExceedingReceived}
+                  className={`px-4 py-2 rounded-lg text-xs font-semibold shadow-xs ${
+                    hasExceedingReceived
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                      : 'bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer'
+                  }`}
                 >
-                  Accept & Update Site Inventory
+                  {hasExceedingReceived ? 'Exceeds Dispatched Qty' : 'Accept & Update Site Inventory'}
                 </button>
               </div>
             </div>
