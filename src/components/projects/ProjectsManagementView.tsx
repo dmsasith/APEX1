@@ -43,6 +43,9 @@ import {
   Camera,
   HardHat,
   ArrowUpRight,
+  Printer,
+  PenTool,
+  ChevronRight,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { SplitActionButton } from '../common/SplitActionButton';
@@ -78,6 +81,8 @@ import {
   getEffectiveSectionCustomFields,
 } from '../../utils/sectionTemplates';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
+import { resolveSignerInfo } from '../../utils/signatureUtils';
 
 interface ProjectsManagementViewProps {
   initialTab?: 'projects' | 'sections';
@@ -345,6 +350,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     getProjectFreeStockList,
     config,
     currentTenant,
+    digitalSignatures,
   } = useStock();
 
   const isMainAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
@@ -457,6 +463,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   const [scopeFilter, setScopeFilter] = useState<'all' | 'main' | 'sub' | 'individual'>('all');
   const [parentFilterId, setParentFilterId] = useState<string>('all');
   const [expandedMainProjectIds, setExpandedMainProjectIds] = useState<Record<string, boolean>>({});
+  const [showRegistryPrintModal, setShowRegistryPrintModal] = useState(false);
+  const [offDigitalSignature, setOffDigitalSignature] = useState(false);
+  const [isExportingRegistryPdf, setIsExportingRegistryPdf] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -2633,44 +2642,77 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             </div>
           </div>
 
-          {/* Projects Table */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-slate-700" />
-                <h2 className="font-semibold text-sm text-slate-900">
-                  Registered Projects Hierarchy ({filteredProjects.length})
-                </h2>
+          {/* Projects Hierarchy Ledger (Refined Modern Enterprise Table) */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_10px_30px_-14px_rgba(15,23,42,0.10)] overflow-hidden project-ledger-font">
+            <div className="px-5 py-3.5 bg-gradient-to-r from-white via-slate-50/70 to-white border-b border-slate-200/90 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
+                  <Briefcase className="w-4 h-4 text-amber-300" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="project-heading-font font-bold text-[15px] text-slate-900 leading-tight">
+                      Registered Projects Hierarchy
+                    </h2>
+                    <span className="project-code-font text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80">
+                      {filteredProjects.length} / {activeProjects.length}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 mt-0.5 font-medium">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                      <span>Main Project</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-teal-500" />
+                      <span>Sub-Project</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-slate-400" />
+                      <span>Individual</span>
+                    </span>
+                  </div>
+                </div>
               </div>
-              <span className="text-xs text-slate-500 font-mono">
-                {filteredProjects.length} of {activeProjects.length} projects
-              </span>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRegistryPrintModal(true)}
+                  disabled={filteredProjects.length === 0}
+                  className="no-glass-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
+                  title="Open A4 Print & PDF Preview for this Projects Hierarchy Registry"
+                >
+                  <Printer className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Print / PDF Registry</span>
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse">
-                <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
+              <table className="w-full text-left no-zebra-table project-ledger-table">
+                <thead>
                   <tr>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Project ID &amp; Scope</th>
-                    <th className="py-2.5 px-3">Project &amp; Sub-Project Hierarchy</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Branch, Section &amp; Area</th>
-                    <th className="py-2.5 px-3 text-center whitespace-nowrap">Usages &amp; FOC Pool</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
+                    <th className="py-3 pl-5 pr-4 whitespace-nowrap w-[215px]">Project Code &amp; Scope</th>
+                    <th className="py-3 px-4 min-w-[300px]">Project &amp; Sub-Project Hierarchy</th>
+                    <th className="py-3 px-4 whitespace-nowrap w-[220px]">Branch, Section &amp; Area</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap w-[225px]">Usages &amp; FOC Pool</th>
+                    <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap w-[145px]">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/75">
                   {filteredProjects.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-400">
+                      <td colSpan={5} className="py-14 text-center text-slate-400">
                         <Briefcase className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                        <div>No projects match your filter.</div>
-                        <div className="text-[11px] text-slate-400 mt-1">
+                        <div className="text-sm font-semibold text-slate-600">No projects match your current filter.</div>
+                        <div className="text-xs text-slate-400 mt-1">
                           Click &quot;+ Main Project&quot; or &quot;Register Project&quot; above to add projects.
                         </div>
                       </td>
                     </tr>
                   ) : (
-                    projectsPagination.paginatedItems.map((p) => {
+                    projectsPagination.paginatedItems.map((p, rowIdx) => {
                       const effScope = getEffectiveScope(p);
                       const childSubs = activeProjects.filter((sp) => sp.parentProjectId === p.id);
                       const parentProj = p.parentProjectId
@@ -2695,154 +2737,211 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       const freeStockPool = getProjectFreeStockList(p.id);
                       const matchedType = activeProjectTypes.find((pt) => pt.id === p.projectTypeId);
                       const isExpanded = !!expandedMainProjectIds[p.id];
-                      const visibleSubs = isExpanded ? childSubs : childSubs.slice(0, 2);
+                      const visibleSubs = isExpanded ? childSubs : childSubs.slice(0, 3);
                       const hiddenSubsCount = Math.max(0, childSubs.length - visibleSubs.length);
+
+                      const poolClients = Array.from(
+                        new Set(
+                          freeStockPool.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : []))
+                        )
+                      ).join(', ') || p.customerName || '';
+
+                      const metadataPairs: Array<{ label?: string; value: string; isCode?: boolean; icon?: 'hash' | 'phone' | 'pin' }> = [];
+                      if (p.ncNumber) {
+                        metadataPairs.push({ label: 'FTTH/NC', value: p.ncNumber, isCode: true, icon: 'hash' });
+                      } else if (p.siteIdentifier) {
+                        metadataPairs.push({ label: 'Site', value: p.siteIdentifier, isCode: true, icon: 'hash' });
+                      }
+                      if (p.ontSerialNo) {
+                        metadataPairs.push({ label: 'ONT S/N', value: p.ontSerialNo, isCode: true });
+                      }
+                      if (p.customerName && p.customerName !== p.projectName) {
+                        metadataPairs.push({ label: 'Client', value: p.customerName });
+                      }
+                      if (p.customerPhone) {
+                        metadataPairs.push({ value: p.customerPhone, isCode: true, icon: 'phone' });
+                      }
+                      if (p.exchangeArea) {
+                        metadataPairs.push({ label: 'Exchange', value: p.exchangeArea });
+                      }
+                      if (p.customerAddress) {
+                        metadataPairs.push({ value: p.customerAddress, icon: 'pin' });
+                      }
+                      if (p.customFieldValues) {
+                        Object.entries(p.customFieldValues).forEach(([k, v]) => {
+                          if (v) metadataPairs.push({ label: k, value: v, isCode: true });
+                        });
+                      }
 
                       return (
                         <tr
                           key={p.id}
-                          className={`transition-colors align-top ${
+                          className={`group align-top ${
                             effScope === 'main'
-                              ? 'bg-indigo-50/80 hover:bg-indigo-100/70 border-l-4 border-l-indigo-700 border-t-2 border-t-indigo-200'
+                              ? `bg-white hover:bg-indigo-50/35 ${rowIdx > 0 ? 'border-t-2 border-t-slate-200/95' : ''}`
                               : effScope === 'sub'
-                              ? 'bg-teal-50/35 hover:bg-teal-50/75 border-l-4 border-l-teal-500'
-                              : 'hover:bg-slate-50/80 border-l-4 border-l-slate-300'
+                              ? 'bg-[#f8fafc]/85 hover:bg-teal-50/35'
+                              : 'bg-white hover:bg-slate-50/80'
                           }`}
                         >
-                          {/* 1. Project ID, Scope & Ref No */}
-                          <td className="py-2.5 px-3 font-mono whitespace-nowrap">
-                            <div className={`flex flex-col gap-1 ${effScope === 'sub' ? 'pl-3 border-l-2 border-teal-500' : ''}`}>
-                              <span
-                                className={`px-2 py-0.5 rounded border w-fit shadow-2xs font-bold ${
-                                  effScope === 'main'
-                                    ? 'bg-indigo-950 text-amber-300 border-indigo-800 font-black'
-                                    : 'bg-white text-slate-800 border-slate-200'
-                                }`}
-                              >
-                                {p.projectId}
-                              </span>
-                              {effScope === 'main' && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-indigo-700 text-white w-fit shadow-2xs font-sans">
-                                  <FolderTree className="w-2.5 h-2.5 shrink-0" />
-                                  <span>MAIN ({childSubs.length} Sub)</span>
-                                </span>
-                              )}
+                          {/* 1. Project Code, Scope & Reference (Clean Hierarchy Rail) */}
+                          <td
+                            className={`py-4 pl-4 pr-4 whitespace-nowrap relative ${
+                              effScope === 'main'
+                                ? 'border-l-[3px] border-l-indigo-600'
+                                : effScope === 'sub'
+                                ? 'border-l-[3px] border-l-teal-500/80'
+                                : 'border-l-[3px] border-l-slate-300'
+                            }`}
+                          >
+                            <div className={`flex flex-col gap-1.5 ${effScope === 'sub' ? 'pl-4 relative' : ''}`}>
                               {effScope === 'sub' && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-teal-600 text-white w-fit font-sans">
-                                  <CornerDownRight className="w-2.5 h-2.5 shrink-0" />
-                                  <span>SUB-PROJECT</span>
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute left-0 top-0 bottom-0 w-3 flex items-start pt-2"
+                                >
+                                  <span className="w-3 h-3 border-l-[1.5px] border-b-[1.5px] border-teal-400/80 rounded-bl-[4px]" />
                                 </span>
                               )}
-                              {effScope === 'individual' && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 w-fit font-sans">
-                                  <span>INDIVIDUAL</span>
+
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`project-code-font text-[12px] leading-none px-2.5 py-1 rounded-lg border tracking-tight w-fit ${
+                                    effScope === 'main'
+                                      ? 'bg-slate-900 text-white border-slate-800 font-semibold shadow-2xs'
+                                      : effScope === 'sub'
+                                      ? 'bg-white text-slate-800 border-slate-200/95 font-medium shadow-2xs'
+                                      : 'bg-slate-50 text-slate-800 border-slate-200 font-medium'
+                                  }`}
+                                >
+                                  {p.projectId}
                                 </span>
-                              )}
+                              </div>
+
+                              <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                                {effScope === 'main' && (
+                                  <>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
+                                    <span className="text-indigo-700">
+                                      Main Project
+                                    </span>
+                                    <span className="text-slate-300">·</span>
+                                    <span className="text-slate-500 font-medium">
+                                      {childSubs.length} Sub
+                                    </span>
+                                  </>
+                                )}
+                                {effScope === 'sub' && (
+                                  <>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500 shrink-0" />
+                                    <span className="text-teal-700">Sub-Project</span>
+                                  </>
+                                )}
+                                {effScope === 'individual' && (
+                                  <>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                                    <span className="text-slate-500">Individual</span>
+                                  </>
+                                )}
+                              </div>
+
                               {p.referenceNo && (
-                                <span className="text-[10px] text-slate-500 font-mono">
-                                  Ref: <strong className="text-slate-700">{p.referenceNo}</strong>
-                                </span>
+                                <div className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
+                                  <span>Ref</span>
+                                  <span className="project-code-font text-slate-600 font-medium">
+                                    {p.referenceNo}
+                                  </span>
+                                </div>
                               )}
                             </div>
                           </td>
 
-                          {/* 2. Project Details & Sub-Project List */}
-                          <td className="py-2.5 px-3 min-w-[260px]">
+                          {/* 2. Project Name, Quiet Inline Metadata & Smooth Sub-Project Tree */}
+                          <td className="py-4 px-4 min-w-[300px]">
+                            {/* Subtle Parent Breadcrumb for Sub-Projects */}
                             {effScope === 'sub' && (parentProj || p.parentProjectName) && (
-                              <div className="mb-1">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">
-                                  <FolderTree className="w-2.5 h-2.5 text-indigo-600 shrink-0" />
-                                  <span>
-                                    Main: [{parentProj?.projectId || p.parentProjectCode}] {parentProj?.projectName || p.parentProjectName}
-                                  </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (parentProj) setViewingProjectUsages(parentProj);
+                                }}
+                                className="no-glass-btn mb-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer"
+                                title="Click to inspect parent Main Project"
+                              >
+                                <FolderTree className="w-3 h-3 text-indigo-500 shrink-0" />
+                                <span className="project-code-font font-semibold text-indigo-700">
+                                  {parentProj?.projectId || p.parentProjectCode}
                                 </span>
-                              </div>
+                                <span className="text-slate-300">/</span>
+                                <span className="truncate max-w-[260px]">
+                                  {parentProj?.projectName || p.parentProjectName}
+                                </span>
+                              </button>
                             )}
 
-                            <div className="font-bold text-slate-900 text-xs sm:text-[13px] leading-snug">
+                            {/* Clean Editorial Project Title */}
+                            <div
+                              className={`project-heading-font leading-snug ${
+                                effScope === 'main'
+                                  ? 'text-[14.5px] font-bold text-slate-900'
+                                  : 'text-[13.5px] font-semibold text-slate-800'
+                              }`}
+                            >
                               {p.projectName}
                             </div>
 
-                            {(p.ncNumber ||
-                              p.siteIdentifier ||
-                              p.ontSerialNo ||
-                              p.customerPhone ||
-                              p.customerAddress ||
-                              p.exchangeArea ||
-                              (p.customerName && p.customerName !== p.projectName) ||
-                              (p.customFieldValues && Object.values(p.customFieldValues).some(Boolean))) && (
-                              <div className="flex flex-wrap items-center gap-1 mt-1 text-[10px]">
-                                {(p.ncNumber || p.siteIdentifier) && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-mono font-semibold border border-blue-200">
-                                    <Hash className="w-2.5 h-2.5" />
-                                    <span>{p.ncNumber ? `FTTH/NC: ${p.ncNumber}` : `Site: ${p.siteIdentifier}`}</span>
-                                  </span>
-                                )}
-                                {p.ontSerialNo && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 font-mono font-semibold border border-teal-200">
-                                    <span>ONT S/N: {p.ontSerialNo}</span>
-                                  </span>
-                                )}
-                                {p.customerPhone && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-mono font-semibold border border-purple-200">
-                                    <Phone className="w-2.5 h-2.5" />
-                                    <span>{p.customerPhone}</span>
-                                  </span>
-                                )}
-                                {p.customerAddress && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium border border-slate-200">
-                                    <MapPin className="w-2.5 h-2.5 text-slate-500" />
-                                    <span>{p.customerAddress}</span>
-                                  </span>
-                                )}
-                                {p.exchangeArea && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold border border-amber-200">
-                                    <span>Exchange: {p.exchangeArea}</span>
-                                  </span>
-                                )}
-                                {p.customerName && p.customerName !== p.projectName && (
-                                  <span className="text-slate-600 font-medium">
-                                    Client: <strong>{p.customerName}</strong>
-                                  </span>
-                                )}
-                                {p.customFieldValues &&
-                                  Object.entries(p.customFieldValues).map(([k, v]) =>
-                                    v ? (
-                                      <span
-                                        key={k}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-medium border border-indigo-200"
-                                      >
-                                        <span className="text-indigo-500 font-bold">{k}:</span>
-                                        <span className="font-mono font-bold">{v}</span>
+                            {/* Quiet Dot-Separated Metadata Row (Zero Pill Clutter) */}
+                            {metadataPairs.length > 0 && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-y-1 gap-x-2 text-[12px] text-slate-500">
+                                {metadataPairs.map((meta, mIdx) => (
+                                  <React.Fragment key={`${meta.label || 'v'}-${mIdx}`}>
+                                    {mIdx > 0 && (
+                                      <span aria-hidden="true" className="text-slate-300 select-none">
+                                        ·
                                       </span>
-                                    ) : null
-                                  )}
+                                    )}
+                                    <span className="inline-flex items-center gap-1">
+                                      {meta.icon === 'hash' && <Hash className="w-3 h-3 text-slate-400 shrink-0" />}
+                                      {meta.icon === 'phone' && <Phone className="w-3 h-3 text-slate-400 shrink-0" />}
+                                      {meta.icon === 'pin' && <MapPin className="w-3 h-3 text-slate-400 shrink-0" />}
+                                      {meta.label && (
+                                        <span className="text-slate-400 font-medium">{meta.label}:</span>
+                                      )}
+                                      <span
+                                        className={
+                                          meta.isCode
+                                            ? 'project-code-font text-[11.5px] font-medium text-slate-700'
+                                            : 'font-medium text-slate-700'
+                                        }
+                                      >
+                                        {meta.value}
+                                      </span>
+                                    </span>
+                                  </React.Fragment>
+                                ))}
                               </div>
                             )}
 
-                            {/* Clear, compact Sub-Project list under Main Project */}
+                            {/* Smooth Recessed Sub-Projects Tree List under Main Project */}
                             {effScope === 'main' && childSubs.length > 0 && (
-                              <div className="mt-1.5 pt-1.5 border-t border-indigo-200/70 space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800 flex items-center gap-1">
-                                    <GitBranch className="w-3 h-3 text-indigo-600" />
+                              <div className="mt-3 rounded-xl bg-slate-50/90 border border-slate-200/80 px-3 py-2">
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                  <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-slate-500 flex items-center gap-1.5">
+                                    <GitBranch className="w-3 h-3 text-indigo-500" />
                                     <span>Sub-Projects ({childSubs.length})</span>
-                                    <span className="font-normal normal-case tracking-normal text-slate-500">
-                                      • Click to inspect usage
-                                    </span>
                                   </span>
-                                  {childSubs.length > 2 && (
+                                  {childSubs.length > 3 && (
                                     <button
                                       type="button"
                                       onClick={() =>
                                         setExpandedMainProjectIds((prev) => ({ ...prev, [p.id]: !prev[p.id] }))
                                       }
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/80 hover:bg-white text-indigo-700 border border-indigo-200 text-[10px] font-bold cursor-pointer"
+                                      className="no-glass-btn inline-flex items-center gap-0.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
                                     >
                                       {isExpanded ? (
                                         <>
                                           <ChevronUp className="w-3 h-3" />
-                                          <span>Less</span>
+                                          <span>Show less</span>
                                         </>
                                       ) : (
                                         <>
@@ -2853,7 +2952,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                     </button>
                                   )}
                                 </div>
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="divide-y divide-slate-200/60">
                                   {visibleSubs.map((sp) => {
                                     const spUsageCount = projectUsages.filter(
                                       (pu) => pu.projectId === sp.id && !pu.isDeleted
@@ -2864,29 +2963,34 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                         key={sp.id}
                                         type="button"
                                         onClick={() => setViewingProjectUsages(sp)}
-                                        className="group inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-900 border border-slate-200 hover:border-teal-400 text-[11px] transition cursor-pointer shadow-2xs whitespace-nowrap"
-                                        title={`Sub-Project ID: ${sp.projectId} | Name: ${sp.projectName}${
-                                          spBranch ? ` | Branch: ${spBranch}` : ''
-                                        } — Click to inspect material usages`}
+                                        className="no-glass-btn w-full py-1.5 px-1.5 -mx-1.5 rounded-lg hover:bg-white flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group/sub"
+                                        title={`Inspect ${sp.projectId} · ${sp.projectName}`}
                                       >
-                                        <CornerDownRight className="w-3 h-3 text-teal-600 shrink-0" />
-                                        <span className="text-[9px] font-bold uppercase text-slate-400">ID</span>
-                                        <span className="font-mono font-bold text-teal-800 bg-teal-50 px-1 py-0.5 rounded border border-teal-200/80">
-                                          {sp.projectId}
-                                        </span>
-                                        <span className="text-slate-300 font-bold">•</span>
-                                        <span className="font-bold text-slate-800">{sp.projectName}</span>
-                                        {spBranch && (
-                                          <span className="text-[9px] font-semibold px-1 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                                            {spBranch}
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <CornerDownRight className="w-3 h-3 text-teal-500 shrink-0" />
+                                          <span className="project-code-font text-[11px] font-semibold text-teal-700 shrink-0">
+                                            {sp.projectId}
                                           </span>
-                                        )}
-                                        {spUsageCount > 0 && (
-                                          <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            {spUsageCount} use
+                                          <span className="text-slate-300 text-xs">·</span>
+                                          <span className="text-[12px] font-semibold text-slate-800 truncate group-hover/sub:text-indigo-700 transition-colors">
+                                            {sp.projectName}
                                           </span>
-                                        )}
-                                        <Eye className="w-3 h-3 text-slate-400 group-hover:text-teal-700 shrink-0" />
+                                          {spBranch && (
+                                            <span className="hidden xl:inline text-[11px] text-slate-400 font-medium shrink-0">
+                                              ({spBranch})
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                          <span
+                                            className={`project-code-font text-[11px] font-medium ${
+                                              spUsageCount > 0 ? 'text-emerald-700' : 'text-slate-400'
+                                            }`}
+                                          >
+                                            {spUsageCount} {spUsageCount === 1 ? 'use' : 'uses'}
+                                          </span>
+                                          <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover/sub:text-indigo-600 transition-colors" />
+                                        </div>
                                       </button>
                                     );
                                   })}
@@ -2895,122 +2999,121 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                             )}
                           </td>
 
-                          {/* 3. Branch, Section & Location */}
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+                          {/* 3. Branch, Section & Location (Clean 3-Line Typographic Stack) */}
+                          <td className="py-4 px-4 whitespace-nowrap">
                             <div className="flex flex-col gap-1 items-start">
                               {resolvedSite.siteId === 'ALL_AREAS' ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-100 text-sky-950 border border-sky-400 text-[11px] font-extrabold shadow-2xs">
-                                  <Building2 className="w-3 h-3 text-sky-700 shrink-0" />
-                                  <span>ALL AREAS (All Sites)</span>
-                                </span>
+                                <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-sky-900">
+                                  <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
+                                  <span>ALL AREAS</span>
+                                  <span className="text-[11px] font-medium text-sky-600">(All Sites)</span>
+                                </div>
                               ) : resolvedSite.siteName ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold shadow-2xs">
-                                  <Building2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                                   <span>{resolvedSite.siteName}</span>
-                                </span>
+                                </div>
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditModal(p)}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold cursor-pointer"
+                                  className="no-glass-btn inline-flex items-center gap-1.5 text-[12px] font-semibold text-amber-700 hover:text-amber-900 cursor-pointer"
                                   title="Click to assign a Site Branch to this project"
                                 >
-                                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-                                  <span>Assign Branch</span>
+                                  <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                  <span className="underline decoration-amber-300 underline-offset-2">Assign Branch</span>
                                 </button>
                               )}
 
-                              {matchedType ? (
-                                <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${getColorBadge(
-                                    matchedType.color
-                                  )}`}
-                                >
-                                  {matchedType.name}
-                                </span>
-                              ) : p.projectTypeName ? (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                                  {p.projectTypeName}
-                                </span>
-                              ) : null}
+                              {(matchedType?.name || p.projectTypeName) && (
+                                <div className="text-[12px] font-medium text-slate-600 pl-4">
+                                  {matchedType?.name || p.projectTypeName}
+                                </div>
+                              )}
 
                               {(p.district || p.subArea) && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-slate-600 font-medium">
-                                  <MapPin className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                                <div className="inline-flex items-center gap-1 text-[11.5px] text-slate-400 font-medium pl-3.5">
+                                  <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                                   <span>
-                                    {[p.district, p.subArea].filter(Boolean).join(' • ')}
+                                    {[p.district, p.subArea].filter(Boolean).join(' · ')}
                                   </span>
-                                </span>
+                                </div>
                               )}
                             </div>
                           </td>
 
-                          {/* 4. Usages & Free Stock Pool */}
-                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                            <div className="flex flex-col items-center gap-1">
+                          {/* 4. Usages & FOC Pool (Crisp Metric Control + Quiet FOC Caption) */}
+                          <td className="py-4 px-4 text-right whitespace-nowrap">
+                            <div className="flex flex-col items-end gap-1.5">
                               {familyUsagesCount > 0 || freeStockPool.length > 0 ? (
                                 <button
                                   type="button"
                                   onClick={() => setViewingProjectUsages(p)}
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-bold text-[11px] transition cursor-pointer border ${
+                                  className={`no-glass-btn group/use inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer border ${
                                     effScope === 'main'
-                                      ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200'
-                                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                                      ? 'bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-800 border-indigo-200/80'
+                                      : 'bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-800 border-emerald-200/80'
                                   }`}
                                 >
-                                  <Package className="w-3 h-3 shrink-0" />
+                                  <Package className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                                  <span className="project-code-font font-bold">
+                                    {effScope === 'main' ? familyUsagesCount : directUsagesCount}
+                                  </span>
                                   <span>
                                     {effScope === 'main'
-                                      ? `${familyUsagesCount} Total Usages`
-                                      : `${directUsagesCount} Usage(s)`}
+                                      ? familyUsagesCount === 1
+                                        ? 'Total Usage'
+                                        : 'Total Usages'
+                                      : directUsagesCount === 1
+                                      ? 'Usage'
+                                      : 'Usages'}
                                   </span>
+                                  <ChevronRight className="w-3.5 h-3.5 opacity-55 group-hover/use:translate-x-0.5 transition-transform" />
                                 </button>
                               ) : (
-                                <span className="text-slate-400 text-[11px]">No usage yet</span>
+                                <span className="text-[12px] text-slate-400 font-medium">No usage yet</span>
                               )}
 
-                              {freeStockPool.length > 0 && (() => {
-                                const poolClients = Array.from(
-                                  new Set(
-                                    freeStockPool.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : []))
-                                  )
-                                ).join(', ') || p.customerName || '';
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-50 text-purple-900 border border-purple-200 text-[10px] font-extrabold"
-                                    title={poolClients ? `Client FOC Stock: ${poolClients}` : undefined}
-                                  >
-                                    <Gift className="w-2.5 h-2.5 text-purple-700 shrink-0" />
-                                    <span>
-                                      {effScope === 'sub'
-                                        ? `Main Pool: ${freeStockPool.length} FOC`
-                                        : `FOC Stock: ${freeStockPool.length} items`}
-                                      {poolClients ? ` (${poolClients})` : ''}
-                                    </span>
+                              {freeStockPool.length > 0 && (
+                                <div
+                                  className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-violet-700"
+                                  title={poolClients ? `Client FOC Stock: ${poolClients}` : undefined}
+                                >
+                                  <Gift className="w-3 h-3 text-violet-500 shrink-0" />
+                                  <span>
+                                    {effScope === 'sub'
+                                      ? `Main Pool: ${freeStockPool.length} FOC`
+                                      : `FOC Pool: ${freeStockPool.length} ${freeStockPool.length === 1 ? 'item' : 'items'}`}
                                   </span>
-                                );
-                              })()}
+                                </div>
+                              )}
+
+                              {freeStockPool.length > 0 && poolClients && (
+                                <div className="text-[11px] text-slate-400 font-medium max-w-[205px] truncate">
+                                  {poolClients}
+                                </div>
+                              )}
                             </div>
                           </td>
 
-                          {/* 5. Actions — comfortably inside table */}
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {/* 5. Clean Ghost Actions */}
+                          <td className="py-4 pl-3 pr-5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-1">
                               {(effScope === 'main' || effScope === 'individual') && (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenAddModal(p.projectTypeId, 'sub', p)}
-                                  className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                  className="no-glass-btn px-2.5 py-1.5 rounded-lg bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 hover:border-teal-300 text-[11.5px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
                                   title={`Add a Sub-Project under "${p.projectName}"`}
                                 >
-                                  <Plus className="w-3 h-3 text-teal-600 shrink-0" />
-                                  <span>Sub-Project</span>
+                                  <Plus className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                                  <span>Sub</span>
                                 </button>
                               )}
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditModal(p)}
-                                className="p-1.5 rounded-lg hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                                className="no-glass-btn p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
                                 title="Edit project details, scope, or parent Main Project"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -3018,7 +3121,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                               <button
                                 type="button"
                                 onClick={() => setDeleteConfirmProject(p)}
-                                className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer shrink-0"
+                                className="no-glass-btn p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer shrink-0"
                                 title="Move project to Recycle Bin"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -4556,119 +4659,444 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         </div>
       )}
 
-      {/* PROJECT USAGES, SUB-PROJECTS & FREE STOCK RECONCILIATION MODAL */}
-      {viewingProjectUsages && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 border border-slate-200 max-h-[90vh] flex flex-col">
-            <div className="flex items-start justify-between border-b border-slate-200 pb-3 mb-4 gap-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Briefcase className="w-5 h-5 text-emerald-700" />
-                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-slate-900 text-white">
+      {/* PROJECT USAGES, SUB-PROJECTS & FREE STOCK RECONCILIATION MODAL (PRINT & PDF READY) */}
+      {viewingProjectUsages && (() => {
+        const companyDisplayName = currentTenant?.companyName || config.companyName || 'Company Workspace';
+        const preparedSigner = resolveSignerInfo(
+          digitalSignatures,
+          currentUser?.fullName || currentUser?.username,
+          'prepared',
+          offDigitalSignature,
+          currentUser?.fullName || 'Project Officer'
+        );
+        const approvedSigner = resolveSignerInfo(
+          digitalSignatures,
+          undefined,
+          'approved',
+          offDigitalSignature,
+          'Project Director / Manager'
+        );
+
+        return (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs project-ledger-font">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+            {/* Modal Top Toolbar (Non-Print) */}
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300 shrink-0">
+                  <Briefcase className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
                     {viewingEffectiveScope === 'main'
-                      ? '🏢 Major / Main Project Reconciliation'
+                      ? 'Main Project Reconciliation Report'
                       : viewingEffectiveScope === 'sub'
-                      ? '↳ Sub-Project Details'
-                      : '📄 Individual Project Details'}
-                  </span>
-                  <h3 className="font-bold text-base text-slate-900">
+                      ? 'Sub-Project Usage & FOC Report'
+                      : 'Individual Project Report'}
+                  </div>
+                  <h3 className="project-heading-font font-bold text-sm sm:text-base text-white truncate">
                     {viewingProjectUsages.projectName}
                   </h3>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
-                  <span>ID: <strong className="text-slate-800 font-mono">{viewingProjectUsages.projectId}</strong></span>
-                  <span>Section: <strong className="text-slate-800">{viewingProjectUsages.projectTypeName || 'General'}</strong></span>
-                  <span>District: <strong className="text-slate-800">{viewingProjectUsages.district || '—'}</strong></span>
-                  {viewingProjectUsages.parentProjectId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const parentObj = activeProjects.find((p) => p.id === viewingProjectUsages.parentProjectId);
-                        if (parentObj) setViewingProjectUsages(parentObj);
-                      }}
-                      className="text-indigo-700 hover:underline font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <FolderTree className="w-3.5 h-3.5" />
-                      <span>View Parent Main Project ({viewingProjectUsages.parentProjectName}) →</span>
-                    </button>
-                  )}
-                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setViewingProjectUsages(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${
+                    offDigitalSignature
+                      ? 'bg-rose-500/20 border-rose-400 text-rose-100'
+                      : 'bg-white/10 hover:bg-white/15 border-white/20 text-slate-200'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={offDigitalSignature}
+                    onChange={(e) => setOffDigitalSignature(e.target.checked)}
+                    className="rounded border-slate-400"
+                  />
+                  <PenTool className="w-3 h-3" />
+                  <span>Off Digital Signature</span>
+                </label>
+
+                <button
+                  type="button"
+                  disabled={isExportingRegistryPdf}
+                  onClick={async () => {
+                    setIsExportingRegistryPdf(true);
+                    try {
+                      await downloadElementAsPdf(
+                        'project-usage-modal-printable-area',
+                        `Project_Report_${viewingProjectUsages.projectId}`
+                      );
+                    } finally {
+                      setIsExportingRegistryPdf(false);
+                    }
+                  }}
+                  className="no-glass-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5 text-sky-300" />
+                  <span>{isExportingRegistryPdf ? 'Generating...' : 'Save PDF'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    printHtmlElement(
+                      'project-usage-modal-printable-area',
+                      `Project_Report_${viewingProjectUsages.projectId}`
+                    )
+                  }
+                  className="no-glass-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Report</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setViewingProjectUsages(null)}
+                  className="no-glass-btn p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-6 pr-1">
-              {/* 1. Free Stock Pool Reconciliation (Main Project or Shared Pool) */}
-              {modalFreeStockList.length > 0 && (() => {
-                const modalClients = Array.from(
-                  new Set(modalFreeStockList.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : [])))
-                ).join(', ') || viewingProjectUsages.customerName || '';
-                return (
-                <div className="bg-slate-900 text-white rounded-xl p-4 border border-slate-800 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Gift className="w-4 h-4 text-indigo-400" />
-                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-white">
-                        {viewingEffectiveScope === 'sub'
-                          ? `Shared Free Stock Pool (Under Main Project: ${modalFreeStockList[0]?.rootProjectName})`
-                          : 'Total Main Project Free Stock Reconciliation'}
-                      </h4>
-                      {modalClients && (
-                        <span className="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-extrabold">
-                          Client: {modalClients}
+            {/* Scrollable & Printable A4 Document Body */}
+            <div className="flex-1 overflow-y-auto bg-slate-100/70 p-4 sm:p-6">
+              <div
+                id="project-usage-modal-printable-area"
+                className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-6 text-slate-900 project-ledger-font"
+              >
+                {/* Official Letterhead & Project Header */}
+                <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 avoid-break">
+                  <div className="flex items-start gap-3">
+                    {config.logoImage && (
+                      <img
+                        src={config.logoImage}
+                        alt={companyDisplayName}
+                        className="w-12 h-12 object-contain rounded-lg border border-slate-200 p-1 bg-white shrink-0"
+                      />
+                    )}
+                    <div>
+                      <div className="project-heading-font font-extrabold text-base text-slate-900 uppercase tracking-tight">
+                        {companyDisplayName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                        {[config.address, config.phone, config.email].filter(Boolean).join(' · ') ||
+                          'Official Project Material Usage & FOC Reconciliation Statement'}
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <span className="project-code-font text-[11px] font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
+                          {viewingProjectUsages.projectId}
                         </span>
+                        <h4 className="project-heading-font font-bold text-[15px] text-slate-900">
+                          {viewingProjectUsages.projectName}
+                        </h4>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-1.5">
+                        <span>Section: <strong className="text-slate-900">{viewingProjectUsages.projectTypeName || 'General'}</strong></span>
+                        <span className="text-slate-300">·</span>
+                        <span>Branch: <strong className="text-slate-900">{resolveProjectSite(viewingProjectUsages).siteName || 'Unassigned'}</strong></span>
+                        {viewingProjectUsages.district && (
+                          <>
+                            <span className="text-slate-300">·</span>
+                            <span>Area: <strong className="text-slate-900">{[viewingProjectUsages.district, viewingProjectUsages.subArea].filter(Boolean).join(' · ')}</strong></span>
+                          </>
+                        )}
+                      </div>
+                      {viewingProjectUsages.parentProjectId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const parentObj = activeProjects.find((p) => p.id === viewingProjectUsages.parentProjectId);
+                            if (parentObj) setViewingProjectUsages(parentObj);
+                          }}
+                          className="no-glass-btn no-print mt-1.5 text-indigo-700 hover:underline text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <FolderTree className="w-3.5 h-3.5" />
+                          <span>View Parent Main Project ({viewingProjectUsages.parentProjectName}) →</span>
+                        </button>
                       )}
                     </div>
-                    <span className="text-[11px] text-indigo-300 font-semibold">
-                      Auto-deducts as Sub-Projects log usage
-                    </span>
                   </div>
+                  <div className="text-left sm:text-right text-[11px] text-slate-500 shrink-0">
+                    <div className="font-bold text-slate-800 uppercase tracking-wider">
+                      {viewingEffectiveScope === 'main'
+                        ? 'Main Project Reconciliation'
+                        : viewingEffectiveScope === 'sub'
+                        ? 'Sub-Project Usage Statement'
+                        : 'Project Usage Statement'}
+                    </div>
+                    <div className="project-code-font mt-0.5">
+                      Printed: {formatDateTime(new Date().toISOString())}
+                    </div>
+                    <div className="mt-0.5">
+                      Vouchers: <strong className="text-slate-800">{projectUsagesForModal.length}</strong>
+                    </div>
+                  </div>
+                </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left">
-                      <thead className="text-[10px] uppercase text-slate-400 border-b border-slate-800">
-                        <tr>
-                          <th className="py-2 px-2">Material &amp; Client</th>
-                          <th className="py-2 px-2 text-right">Received Under Main</th>
-                          {viewingEffectiveScope === 'sub' && (
-                            <th className="py-2 px-2 text-right">Used by THIS Sub-Project</th>
-                          )}
-                          <th className="py-2 px-2 text-right">Total Used (All Sub-Projects)</th>
-                          <th className="py-2 px-2 text-right">Main Pool Remaining</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-800/80 font-mono">
-                        {modalFreeStockList.map((row) => (
-                          <tr key={row.itemId}>
-                            <td className="py-2 px-2 font-sans font-semibold text-white">
-                              <div>[{row.itemCode}] {row.itemName}</div>
-                              {row.clientName && (
-                                <div className="mt-0.5">
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10.5px] font-extrabold">
-                                    🎁 Client: {row.clientName}
+                {/* 1. Free Stock Pool Reconciliation (Clean Print-Friendly Table) */}
+                {modalFreeStockList.length > 0 && (() => {
+                  const modalClients = Array.from(
+                    new Set(modalFreeStockList.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : [])))
+                  ).join(', ') || viewingProjectUsages.customerName || '';
+                  return (
+                  <div className="rounded-xl border border-slate-200 overflow-hidden avoid-break">
+                    <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Gift className="w-4 h-4 text-amber-300" />
+                        <h4 className="project-heading-font text-xs font-bold uppercase tracking-wider text-white">
+                          {viewingEffectiveScope === 'sub'
+                            ? `Shared Client FOC Pool (Main Project: ${modalFreeStockList[0]?.rootProjectName})`
+                            : 'Main Project Client FOC Stock Reconciliation'}
+                        </h4>
+                        {modalClients && (
+                          <span className="text-[11px] font-semibold text-amber-200">
+                            · Client: {modalClients}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-slate-300 font-medium">
+                        Auto-deducts across sub-projects
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left no-zebra-table project-ledger-print-table">
+                        <thead>
+                          <tr>
+                            <th>Material &amp; Client</th>
+                            <th className="text-right">Received Under Main</th>
+                            {viewingEffectiveScope === 'sub' && (
+                              <th className="text-right">Used by This Sub-Project</th>
+                            )}
+                            <th className="text-right">Total Used (Family)</th>
+                            <th className="text-right">Pool Remaining</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {modalFreeStockList.map((row) => (
+                            <tr key={row.itemId}>
+                              <td>
+                                <div className="font-semibold text-slate-900">
+                                  <span className="project-code-font text-slate-600 mr-1.5">[{row.itemCode}]</span>
+                                  {row.itemName}
+                                </div>
+                                {row.clientName && (
+                                  <div className="text-[11px] text-violet-700 font-medium mt-0.5">
+                                    Client: {row.clientName}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="text-right project-code-font font-semibold text-slate-800 whitespace-nowrap">
+                                {formatNumber(row.totalReceived)} {row.unit}
+                              </td>
+                              {viewingEffectiveScope === 'sub' && (
+                                <td className="text-right project-code-font font-semibold text-teal-700 whitespace-nowrap">
+                                  {formatNumber(row.directUsed)} {row.unit}
+                                </td>
+                              )}
+                              <td className="text-right project-code-font font-semibold text-amber-700 whitespace-nowrap">
+                                {formatNumber(row.totalUsed)} {row.unit}
+                              </td>
+                              <td className="text-right project-code-font font-bold text-emerald-700 whitespace-nowrap">
+                                {formatNumber(row.remainingBalance)} {row.unit}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  );
+                })()}
+
+                {/* 2. Sub-Projects Breakdown (When viewing a Major / Main Project) */}
+                {viewingEffectiveScope === 'main' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="project-heading-font text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                        <FolderTree className="w-4 h-4 text-indigo-600" />
+                        <span>Sub-Projects Breakdown ({viewingChildSubProjects.length})</span>
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const parentToUse = viewingProjectUsages;
+                          setViewingProjectUsages(null);
+                          handleOpenAddModal(parentToUse.projectTypeId, 'sub', parentToUse);
+                        }}
+                        className="no-glass-btn no-print px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Sub-Project</span>
+                      </button>
+                    </div>
+
+                    {subProjectSummaryForModal.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl">
+                        No Sub-Projects added under this Main Project yet.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {subProjectSummaryForModal.map(({ subProject, voucherCount, itemsMap }) => (
+                          <div
+                            key={subProject.id}
+                            className="bg-slate-50/80 border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between avoid-break"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 mb-2">
+                                <div>
+                                  <span className="project-code-font text-[11px] font-semibold text-teal-700">
+                                    {subProject.projectId}
                                   </span>
+                                  <div className="project-heading-font font-bold text-[13px] text-slate-900 mt-0.5">
+                                    {subProject.projectName}
+                                  </div>
+                                </div>
+                                <span className="project-code-font text-[11px] font-semibold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                                  {voucherCount} voucher(s)
+                                </span>
+                              </div>
+
+                              {itemsMap.size === 0 ? (
+                                <div className="text-xs text-slate-400 italic py-1">
+                                  No material usage logged yet.
+                                </div>
+                              ) : (
+                                <div className="space-y-1">
+                                  {Array.from(itemsMap.entries()).map(([itmId, qty]) => {
+                                    const itm = items.find((i) => i.id === itmId);
+                                    return (
+                                      <div key={itmId} className="flex justify-between text-xs text-slate-700">
+                                        <span>{itm?.itemName || itmId}</span>
+                                        <span className="project-code-font font-semibold text-slate-900">
+                                          {formatNumber(qty)} {itm?.unit || 'units'}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
                                 </div>
                               )}
+                            </div>
+
+                            <div className="mt-3 pt-2 border-t border-slate-200/70 flex justify-end no-print">
+                              <button
+                                type="button"
+                                onClick={() => setViewingProjectUsages(subProject)}
+                                className="no-glass-btn text-[11.5px] font-semibold text-indigo-700 hover:underline cursor-pointer"
+                              >
+                                Inspect Sub-Project Only →
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 3. Summary Cards by Team */}
+                <div className="space-y-3">
+                  <h4 className="project-heading-font text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                    <Users2 className="w-4 h-4 text-emerald-600" />
+                    <span>
+                      {viewingEffectiveScope === 'main'
+                        ? 'Combined Team Consumption Across All Sub-Projects'
+                        : 'Team Allocation & Consumed Quantities'}
+                    </span>
+                  </h4>
+
+                  {teamUsageSummary.length === 0 ? (
+                    <div className="p-5 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl text-xs">
+                      No material usage recorded yet.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {teamUsageSummary.map((t, idx) => (
+                        <div key={idx} className="bg-slate-50/75 border border-slate-200 rounded-xl p-3.5 avoid-break">
+                          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 mb-2">
+                            <span className="project-heading-font font-bold text-[13px] text-slate-900">{t.teamName}</span>
+                            <span className="project-code-font text-[11px] font-semibold text-emerald-700">
+                              {t.voucherCount} voucher(s)
+                            </span>
+                          </div>
+                          <div className="space-y-1">
+                            {Array.from(t.itemsMap.entries()).map(([itmId, qty]) => {
+                              const itm = items.find((i) => i.id === itmId);
+                              return (
+                                <div key={itmId} className="flex justify-between text-xs text-slate-600">
+                                  <span>{itm?.itemName || itmId}</span>
+                                  <span className="project-code-font font-semibold text-slate-900">
+                                    {formatNumber(qty)} {itm?.unit || 'units'}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Vouchers Table */}
+                <div className="space-y-3">
+                  <h4 className="project-heading-font text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-emerald-600" />
+                    <span>Usage Voucher Records ({projectUsagesForModal.length})</span>
+                  </h4>
+
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-left no-zebra-table project-ledger-print-table">
+                      <thead>
+                        <tr>
+                          <th>Voucher #</th>
+                          {viewingEffectiveScope === 'main' && <th>Sub-Project</th>}
+                          <th>Team</th>
+                          <th>Date</th>
+                          <th>Items Consumed</th>
+                          <th>Supervisor</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {projectUsagesForModal.map((pu) => (
+                          <tr key={pu.id}>
+                            <td className="project-code-font font-semibold text-slate-900 whitespace-nowrap">
+                              {pu.usageVoucherNumber}
                             </td>
-                            <td className="py-2 px-2 text-right text-cyan-300 font-bold">
-                              {formatNumber(row.totalReceived)} {row.unit}
-                            </td>
-                            {viewingEffectiveScope === 'sub' && (
-                              <td className="py-2 px-2 text-right text-teal-300 font-bold">
-                                {formatNumber(row.directUsed)} {row.unit}
-                              </td>
+                            {viewingEffectiveScope === 'main' && (
+                              <td className="font-semibold text-teal-800">{pu.projectName}</td>
                             )}
-                            <td className="py-2 px-2 text-right text-amber-300 font-bold">
-                              {formatNumber(row.totalUsed)} {row.unit}
+                            <td className="font-semibold text-slate-800">{pu.teamName || 'Team'}</td>
+                            <td className="text-slate-500 whitespace-nowrap project-code-font text-[11px]">
+                              {formatDateTime(pickBestTimestamp(pu.date, pu.createdAt, pu.usageDate))}
                             </td>
-                            <td className="py-2 px-2 text-right text-emerald-400 font-black">
-                              {formatNumber(row.remainingBalance)} {row.unit}
+                            <td>
+                              <div className="space-y-0.5">
+                                {pu.items.map((row, i) => {
+                                  const itm = items.find((it) => it.id === row.itemId);
+                                  const wQty = Number(row.wastageQuantity || 0);
+                                  return (
+                                    <div key={i} className="text-[11.5px] text-slate-700">
+                                      • {itm?.itemName || row.itemId}:{' '}
+                                      <strong className="project-code-font text-slate-900">
+                                        {formatNumber(row.quantity)} {itm?.unit || ''}
+                                      </strong>
+                                      {wQty > 0 && (
+                                        <span className="text-amber-700 font-semibold ml-1">
+                                          (+{formatNumber(wQty)} wastage = {formatNumber(Number(row.quantity || 0) + wQty)} total)
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                            <td className="text-slate-600">
+                              {pu.supervisorOrLeaderName || pu.supervisorOrLeader || '—'}
                             </td>
                           </tr>
                         ))}
@@ -4676,217 +5104,456 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     </table>
                   </div>
                 </div>
-                );
-              })()}
 
-              {/* 2. Sub-Projects Breakdown (When viewing a Major / Main Project) */}
-              {viewingEffectiveScope === 'main' && (
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-950 flex items-center gap-1.5">
-                      <FolderTree className="w-4 h-4 text-indigo-600" />
-                      <span>Sub-Projects Breakdown Under This Main Project ({viewingChildSubProjects.length})</span>
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const parentToUse = viewingProjectUsages;
-                        setViewingProjectUsages(null);
-                        handleOpenAddModal(parentToUse.projectTypeId, 'sub', parentToUse);
-                      }}
-                      className="px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ Add Sub-Project</span>
-                    </button>
-                  </div>
-
-                  {subProjectSummaryForModal.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl">
-                      No Sub-Projects added under this Main Project yet. Click &quot;+ Add Sub-Project&quot; to register sub-projects.
+                {/* Non-Breaking Company Sign-Off Block */}
+                <div className="print-keep-together avoid-break pt-5 mt-4 border-t border-slate-200 grid grid-cols-2 gap-8">
+                  <div>
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      Prepared &amp; Verified By
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {subProjectSummaryForModal.map(({ subProject, voucherCount, itemsMap }) => (
-                        <div
-                          key={subProject.id}
-                          className="bg-teal-50/40 border border-teal-200 rounded-xl p-3.5 flex flex-col justify-between"
-                        >
-                          <div>
-                            <div className="flex items-center justify-between border-b border-teal-200/70 pb-2 mb-2">
-                              <div>
-                                <span className="font-mono text-[10px] font-bold text-teal-800 bg-white px-1.5 py-0.5 rounded border border-teal-200">
-                                  {subProject.projectId}
-                                </span>
-                                <div className="font-bold text-xs text-slate-900 mt-1">
-                                  {subProject.projectName}
-                                </div>
-                              </div>
-                              <span className="text-[11px] font-bold text-teal-800 bg-white px-2 py-0.5 rounded border border-teal-200">
-                                {voucherCount} voucher(s)
-                              </span>
-                            </div>
-
-                            {itemsMap.size === 0 ? (
-                              <div className="text-[11px] text-slate-400 italic py-1">
-                                No material usage logged yet on this sub-project.
-                              </div>
-                            ) : (
-                              <div className="space-y-1">
-                                {Array.from(itemsMap.entries()).map(([itmId, qty]) => {
-                                  const itm = items.find((i) => i.id === itmId);
-                                  return (
-                                    <div key={itmId} className="flex justify-between text-xs text-slate-700">
-                                      <span>{itm?.itemName || itmId}:</span>
-                                      <span className="font-mono font-bold text-slate-900">
-                                        {formatNumber(qty)} {itm?.unit || 'units'}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="mt-3 pt-2 border-t border-teal-200/50 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => setViewingProjectUsages(subProject)}
-                              className="text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
-                            >
-                              Inspect Sub-Project Only →
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                    <div className="h-12 flex items-end">
+                      {preparedSigner.signature?.signatureDataUrl && (
+                        <img
+                          src={preparedSigner.signature.signatureDataUrl}
+                          alt={preparedSigner.displayName}
+                          className="max-h-11 object-contain"
+                        />
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {/* 3. Summary Cards by Team */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 flex items-center gap-1.5">
-                  <Users2 className="w-4 h-4 text-emerald-600" />
-                  <span>
-                    {viewingEffectiveScope === 'main'
-                      ? 'Combined Team Consumption Across All Sub-Projects'
-                      : 'Team Allocation & Consumed Quantities'}
-                  </span>
-                </h4>
-
-                {teamUsageSummary.length === 0 ? (
-                  <div className="p-6 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl text-xs">
-                    No material usage recorded yet.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {teamUsageSummary.map((t, idx) => (
-                      <div key={idx} className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                        <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 mb-2">
-                          <span className="font-bold text-xs text-slate-900">{t.teamName}</span>
-                          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            {t.voucherCount} voucher(s)
-                          </span>
-                        </div>
-                        <div className="space-y-1">
-                          {Array.from(t.itemsMap.entries()).map(([itmId, qty]) => {
-                            const itm = items.find((i) => i.id === itmId);
-                            return (
-                              <div key={itmId} className="flex justify-between text-xs text-slate-600">
-                                <span>{itm?.itemName || itmId}:</span>
-                                <span className="font-mono font-bold text-slate-900">
-                                  {formatNumber(qty)} {itm?.unit || 'units'}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                    <div className="border-t border-slate-400 pt-1.5 mt-1">
+                      <div className="font-bold text-xs text-slate-900">
+                        {preparedSigner.displayName || 'Project Coordinator'}
                       </div>
-                    ))}
+                      <div className="text-[11px] text-slate-500">
+                        {preparedSigner.designation || currentUser?.role || 'Authorized Officer'}
+                      </div>
+                    </div>
                   </div>
-                )}
-              </div>
-
-              {/* 4. Vouchers Table */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-emerald-600" />
-                  <span>Usage Voucher Records ({projectUsagesForModal.length})</span>
-                </h4>
-
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-3">Voucher #</th>
-                        {viewingEffectiveScope === 'main' && (
-                          <th className="py-2.5 px-3">Sub-Project</th>
-                        )}
-                        <th className="py-2.5 px-3">Team</th>
-                        <th className="py-2.5 px-3">Date</th>
-                        <th className="py-2.5 px-3">Items Consumed</th>
-                        <th className="py-2.5 px-3">Supervisor</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {projectUsagesForModal.map((pu) => (
-                        <tr key={pu.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-mono font-bold text-emerald-800">
-                            {pu.usageVoucherNumber}
-                          </td>
-                          {viewingEffectiveScope === 'main' && (
-                            <td className="py-2.5 px-3 font-semibold text-teal-800">
-                              {pu.projectName}
-                            </td>
-                          )}
-                          <td className="py-2.5 px-3 font-semibold text-slate-800">
-                            {pu.teamName || 'Team'}
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
-                            {formatDateTime(pickBestTimestamp(pu.date, pu.createdAt, pu.usageDate))}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <div className="space-y-0.5">
-                              {pu.items.map((row, i) => {
-                                const itm = items.find((it) => it.id === row.itemId);
-                                const wQty = Number(row.wastageQuantity || 0);
-                                return (
-                                  <div key={i} className="text-[11px] text-slate-700">
-                                    • {itm?.itemName || row.itemId}: <strong>{formatNumber(row.quantity)} {itm?.unit || ''}</strong>
-                                    {wQty > 0 && (
-                                      <span className="text-amber-700 font-semibold ml-1">
-                                        (+{formatNumber(wQty)} wastage = {formatNumber(Number(row.quantity || 0) + wQty)} total)
-                                      </span>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600">
-                            {pu.supervisorOrLeaderName || pu.supervisorOrLeader || '—'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <div>
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      Approved By
+                    </div>
+                    <div className="h-12 flex items-end">
+                      {approvedSigner.signature?.signatureDataUrl && (
+                        <img
+                          src={approvedSigner.signature.signatureDataUrl}
+                          alt={approvedSigner.displayName}
+                          className="max-h-11 object-contain"
+                        />
+                      )}
+                    </div>
+                    <div className="border-t border-slate-400 pt-1.5 mt-1">
+                      <div className="font-bold text-xs text-slate-900">
+                        {approvedSigner.displayName || 'Project Director / Manager'}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {approvedSigner.designation || companyDisplayName}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-slate-200 mt-4">
+            <div className="px-5 py-3 bg-white border-t border-slate-200 flex justify-end shrink-0 no-print">
               <button
                 type="button"
                 onClick={() => setViewingProjectUsages(null)}
-                className="px-5 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                className="no-glass-btn px-5 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold hover:bg-slate-800 transition cursor-pointer"
               >
                 Close Report
               </button>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
+
+      {/* EXECUTIVE A4 PROJECTS HIERARCHY REGISTRY PRINT & PDF PREVIEW MODAL */}
+      {showRegistryPrintModal && (() => {
+        const companyDisplayName = currentTenant?.companyName || config.companyName || 'Company Workspace';
+        const filteredMainCount = filteredProjects.filter((p) => getEffectiveScope(p) === 'main').length;
+        const filteredSubCount = filteredProjects.filter((p) => getEffectiveScope(p) === 'sub').length;
+        const filteredIndCount = filteredProjects.filter((p) => getEffectiveScope(p) === 'individual').length;
+        const filteredUsageTotal = filteredProjects.reduce((acc, p) => {
+          return acc + projectUsages.filter((pu) => pu.projectId === p.id && !pu.isDeleted).length;
+        }, 0);
+
+        const preparedSigner = resolveSignerInfo(
+          digitalSignatures,
+          currentUser?.fullName || currentUser?.username,
+          'prepared',
+          offDigitalSignature,
+          currentUser?.fullName || 'Project Officer'
+        );
+        const approvedSigner = resolveSignerInfo(
+          digitalSignatures,
+          undefined,
+          'approved',
+          offDigitalSignature,
+          'Project Director / Manager'
+        );
+
+        const activeFilterSummary = [
+          siteBranchFilter === 'all'
+            ? 'All Branches'
+            : siteBranchFilter === 'ALL_AREAS'
+            ? 'ALL AREAS'
+            : branchSites.find((b) => b.id === siteBranchFilter)?.name || siteBranchFilter,
+          sectionFilter === 'all'
+            ? 'All Sections'
+            : activeProjectTypes.find((pt) => pt.id === sectionFilter)?.name || sectionFilter,
+          scopeFilter === 'all' ? 'All Scopes' : scopeFilter.toUpperCase(),
+          districtFilter !== 'all' ? `District: ${districtFilter}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 project-ledger-font">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+              {/* Modal Action Bar */}
+              <div className="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-amber-400/15 border border-amber-300/30 text-amber-300 flex items-center justify-center">
+                    <Printer className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="project-heading-font font-bold text-sm text-white">
+                      A4 Projects Hierarchy Registry — Print &amp; PDF Preview
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      Includes all {filteredProjects.length} filtered projects with clean hierarchy &amp; company sign-off
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${
+                      offDigitalSignature
+                        ? 'bg-rose-500/20 border-rose-400 text-rose-100'
+                        : 'bg-white/10 hover:bg-white/15 border-white/20 text-slate-200'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={offDigitalSignature}
+                      onChange={(e) => setOffDigitalSignature(e.target.checked)}
+                      className="rounded border-slate-400"
+                    />
+                    <PenTool className="w-3 h-3" />
+                    <span>Off Digital Signature</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={isExportingRegistryPdf}
+                    onClick={async () => {
+                      setIsExportingRegistryPdf(true);
+                      try {
+                        await downloadElementAsPdf(
+                          'projects-hierarchy-printable-area',
+                          'Projects_Hierarchy_Registry'
+                        );
+                      } finally {
+                        setIsExportingRegistryPdf(false);
+                      }
+                    }}
+                    className="no-glass-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5 text-sky-300" />
+                    <span>{isExportingRegistryPdf ? 'Generating PDF...' : 'Save as PDF'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printHtmlElement(
+                        'projects-hierarchy-printable-area',
+                        'Projects_Hierarchy_Registry'
+                      )
+                    }
+                    className="no-glass-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print A4 Report</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowRegistryPrintModal(false)}
+                    className="no-glass-btn p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* A4 Sheet Preview Container */}
+              <div className="flex-1 overflow-y-auto bg-slate-100 p-4 sm:p-6">
+                <div
+                  id="projects-hierarchy-printable-area"
+                  className="bg-white mx-auto max-w-[920px] rounded-xl border border-slate-300/80 shadow-sm p-6 sm:p-8 text-slate-900 space-y-5 project-ledger-font"
+                >
+                  {/* Official A4 Letterhead */}
+                  <div className="border-b-2 border-slate-900 pb-4 flex items-start justify-between gap-4 avoid-break">
+                    <div className="flex items-start gap-3">
+                      {config.logoImage && (
+                        <img
+                          src={config.logoImage}
+                          alt={companyDisplayName}
+                          className="w-12 h-12 object-contain rounded-lg border border-slate-200 p-1 bg-white shrink-0"
+                        />
+                      )}
+                      <div>
+                        <div className="project-heading-font font-extrabold text-lg text-slate-900 uppercase tracking-tight leading-tight">
+                          {companyDisplayName}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                          {[config.address, config.phone, config.email]
+                            .filter(Boolean)
+                            .join(' · ') || 'Enterprise Multi-Site Inventory & Project Operations Registry'}
+                        </div>
+                        <div className="mt-2 inline-block px-2.5 py-0.5 rounded bg-slate-900 text-white text-[10.5px] font-bold uppercase tracking-wider">
+                          Master Projects &amp; Sub-Projects Hierarchy Register
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right text-[11px] text-slate-600 shrink-0">
+                      <div className="font-bold text-slate-900">ISO Controlled Registry</div>
+                      <div className="project-code-font mt-0.5">
+                        Generated: {formatDateTime(new Date().toISOString())}
+                      </div>
+                      <div className="mt-0.5 text-slate-500 max-w-[240px]">
+                        Scope: {activeFilterSummary}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Executive KPI Summary Strip */}
+                  <div className="grid grid-cols-4 gap-3 avoid-break">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Total Projects
+                      </div>
+                      <div className="project-code-font text-lg font-bold text-slate-900 mt-0.5">
+                        {filteredProjects.length}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/40 px-3 py-2.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                        Main Projects
+                      </div>
+                      <div className="project-code-font text-lg font-bold text-indigo-950 mt-0.5">
+                        {filteredMainCount}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-teal-200/80 bg-teal-50/40 px-3 py-2.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                        Sub / Individual
+                      </div>
+                      <div className="project-code-font text-lg font-bold text-teal-950 mt-0.5">
+                        {filteredSubCount} <span className="text-xs font-medium text-slate-500">/ {filteredIndCount}</span>
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/40 px-3 py-2.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                        Logged Usages
+                      </div>
+                      <div className="project-code-font text-lg font-bold text-emerald-950 mt-0.5">
+                        {filteredUsageTotal}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Clean Print-Optimized Ledger Table */}
+                  <table className="no-zebra-table project-ledger-print-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '32px', textAlign: 'center' }}>#</th>
+                        <th style={{ width: '165px' }}>Project Code &amp; Scope</th>
+                        <th>Project &amp; Sub-Project Details</th>
+                        <th style={{ width: '165px' }}>Branch &amp; Section</th>
+                        <th style={{ width: '150px', textAlign: 'right' }}>Usages &amp; FOC Pool</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredProjects.map((p, idx) => {
+                        const effScope = getEffectiveScope(p);
+                        const childSubs = activeProjects.filter((sp) => sp.parentProjectId === p.id);
+                        const parentProj = p.parentProjectId
+                          ? activeProjects.find((mp) => mp.id === p.parentProjectId)
+                          : undefined;
+                        const resolvedSite = resolveProjectSite(p);
+                        const matchedType = activeProjectTypes.find((pt) => pt.id === p.projectTypeId);
+                        const directUsagesCount = projectUsages.filter(
+                          (pu) => pu.projectId === p.id && !pu.isDeleted
+                        ).length;
+                        const familyUsagesCount =
+                          effScope === 'main'
+                            ? projectUsages.filter(
+                                (pu) =>
+                                  !pu.isDeleted &&
+                                  (pu.projectId === p.id ||
+                                    pu.parentProjectId === p.id ||
+                                    childSubs.some((cs) => cs.id === pu.projectId))
+                              ).length
+                            : directUsagesCount;
+                        const freeStockPool = getProjectFreeStockList(p.id);
+                        const poolClients = Array.from(
+                          new Set(
+                            freeStockPool.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : []))
+                          )
+                        ).join(', ') || p.customerName || '';
+
+                        const extraDetails = [
+                          p.ncNumber ? `FTTH/NC: ${p.ncNumber}` : p.siteIdentifier ? `Site: ${p.siteIdentifier}` : null,
+                          p.ontSerialNo ? `ONT: ${p.ontSerialNo}` : null,
+                          p.customerName && p.customerName !== p.projectName ? `Client: ${p.customerName}` : null,
+                          p.exchangeArea ? `Exchange: ${p.exchangeArea}` : null,
+                        ].filter(Boolean);
+
+                        return (
+                          <tr
+                            key={p.id}
+                            style={{
+                              backgroundColor: effScope === 'main' ? '#f8fafc' : '#ffffff',
+                            }}
+                          >
+                            <td className="project-code-font text-center text-slate-500">{idx + 1}</td>
+                            <td>
+                              <div className={effScope === 'sub' ? 'pl-3 border-l-2 border-teal-500' : ''}>
+                                <div className="project-code-font font-bold text-slate-900">
+                                  {p.projectId}
+                                </div>
+                                <div className="text-[10.5px] font-semibold mt-0.5 text-slate-600">
+                                  {effScope === 'main'
+                                    ? `MAIN (${childSubs.length} Sub)`
+                                    : effScope === 'sub'
+                                    ? '↳ SUB-PROJECT'
+                                    : 'INDIVIDUAL'}
+                                </div>
+                                {p.referenceNo && (
+                                  <div className="text-[10px] text-slate-500 project-code-font mt-0.5">
+                                    Ref: {p.referenceNo}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                            <td>
+                              {effScope === 'sub' && (parentProj || p.parentProjectName) && (
+                                <div className="text-[10px] font-semibold text-indigo-700 mb-0.5">
+                                  Main: {parentProj?.projectId || p.parentProjectCode} · {parentProj?.projectName || p.parentProjectName}
+                                </div>
+                              )}
+                              <div className="project-heading-font font-bold text-slate-900">
+                                {p.projectName}
+                              </div>
+                              {extraDetails.length > 0 && (
+                                <div className="text-[10.5px] text-slate-600 mt-0.5">
+                                  {extraDetails.join(' · ')}
+                                </div>
+                              )}
+                              {effScope === 'main' && childSubs.length > 0 && (
+                                <div className="text-[10.5px] text-slate-600 mt-1 pt-1 border-t border-slate-200/80">
+                                  <span className="font-semibold text-slate-700">Sub-Projects: </span>
+                                  {childSubs.map((s) => `${s.projectId} (${s.projectName})`).join(', ')}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <div className="font-bold text-slate-900">
+                                {resolvedSite.siteId === 'ALL_AREAS'
+                                  ? 'ALL AREAS (All Sites)'
+                                  : resolvedSite.siteName || 'Unassigned'}
+                              </div>
+                              <div className="text-[10.5px] text-slate-600 mt-0.5">
+                                {matchedType?.name || p.projectTypeName || 'General'}
+                              </div>
+                              {(p.district || p.subArea) && (
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                  {[p.district, p.subArea].filter(Boolean).join(' · ')}
+                                </div>
+                              )}
+                            </td>
+                            <td className="text-right">
+                              <div className="project-code-font font-bold text-slate-900">
+                                {effScope === 'main'
+                                  ? `${familyUsagesCount} Total`
+                                  : `${directUsagesCount} Usage(s)`}
+                              </div>
+                              {freeStockPool.length > 0 && (
+                                <div className="text-[10.5px] font-semibold text-violet-800 mt-0.5">
+                                  {effScope === 'sub'
+                                    ? `Main Pool: ${freeStockPool.length} FOC`
+                                    : `FOC Pool: ${freeStockPool.length} items`}
+                                </div>
+                              )}
+                              {freeStockPool.length > 0 && poolClients && (
+                                <div className="text-[10px] text-slate-500 mt-0.5">{poolClients}</div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+
+                  {/* Standardized Non-Breaking Company Sign-Off Block */}
+                  <div className="print-keep-together avoid-break pt-6 mt-4 border-t border-slate-300 grid grid-cols-2 gap-10">
+                    <div>
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        Prepared By
+                      </div>
+                      <div className="h-12 flex items-end">
+                        {preparedSigner.signature?.signatureDataUrl && (
+                          <img
+                            src={preparedSigner.signature.signatureDataUrl}
+                            alt={preparedSigner.displayName}
+                            className="max-h-11 object-contain"
+                          />
+                        )}
+                      </div>
+                      <div className="border-t border-slate-400 pt-1.5 mt-1">
+                        <div className="font-bold text-xs text-slate-900">
+                          {preparedSigner.displayName || 'Project Officer'}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {preparedSigner.designation || currentUser?.role || 'Authorized Officer'}
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        Approved &amp; Certified By
+                      </div>
+                      <div className="h-12 flex items-end">
+                        {approvedSigner.signature?.signatureDataUrl && (
+                          <img
+                            src={approvedSigner.signature.signatureDataUrl}
+                            alt={approvedSigner.displayName}
+                            className="max-h-11 object-contain"
+                          />
+                        )}
+                      </div>
+                      <div className="border-t border-slate-400 pt-1.5 mt-1">
+                        <div className="font-bold text-xs text-slate-900">
+                          {approvedSigner.displayName || 'Project Director / Manager'}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {approvedSigner.designation || companyDisplayName}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Delete Confirmation Modal for Project */}
       {deleteConfirmProject && (
