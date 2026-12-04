@@ -76,7 +76,7 @@ import {
   getCurrencyMeta,
   readCachedFxSnapshot,
 } from '../../utils/subscriptionCurrencyUtils';
-import heroTelecomCableCrewImg from '../../assets/images/hero_telecom_cable_crew_1796323471245.jpg';
+import indTelecomFtthFiberImg from '../../assets/images/ind_telecom_ftth_fiber_1796362926752.jpg';
 import heroWarehouseBlueprintImg from '../../assets/images/hero_warehouse_blueprint_planning_1796323471852.jpg';
 import heroCivilCraneImg from '../../assets/images/hero_civil_crane_construction_1796323472748.jpg';
 import indElectricalPowerMepImg from '../../assets/images/ind_electrical_power_mep_1796325895865.jpg';
@@ -315,7 +315,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
         'Installed Qty + Cable/Drop Wastage Tracking',
         'Team In-Hand Ledger & Upstream Returns',
       ],
-      image: heroTelecomCableCrewImg,
+      image: indTelecomFtthFiberImg,
       imgPos: 'center 32%',
       stockHighlight: 'Fiber Drums · Closures · Drop Wire · Poles',
     },
@@ -1412,7 +1412,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       }}
                     >
                       <img
-                        src={heroTelecomCableCrewImg}
+                        src={indTelecomFtthFiberImg}
                         alt=""
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover object-center opacity-[0.84] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
