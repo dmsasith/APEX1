@@ -941,18 +941,30 @@ export const MainStockView: React.FC = () => {
                           }
                           className={`transition-colors cursor-pointer ${
                             isExpanded
-                              ? 'bg-emerald-50/80 border-l-4 border-l-emerald-600'
+                              ? 'bg-slate-100/90'
                               : 'hover:bg-slate-50/90'
                           }`}
                         >
-                          <td className="py-3.5 px-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                          <td
+                            className={`py-3.5 px-3.5 font-mono font-bold text-slate-900 whitespace-nowrap ${
+                              stock.availableBalance <= 0
+                                ? 'ledger-stripe-rose'
+                                : stock.isLowStock
+                                ? 'ledger-stripe-amber'
+                                : stock.focReceived > 0
+                                ? 'ledger-stripe-violet'
+                                : 'ledger-stripe-teal'
+                            }`}
+                          >
                             <div className="flex items-center gap-1.5">
                               {isExpanded ? (
-                                <ChevronUp className="w-4 h-4 text-emerald-700 shrink-0" />
+                                <ChevronUp className="w-4 h-4 text-teal-700 shrink-0" />
                               ) : (
                                 <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                               )}
-                              <span>{item.itemCode}</span>
+                              <span className="project-code-font text-[12px] px-2 py-0.5 rounded-md bg-slate-100/90 border border-slate-200/90 text-slate-800 font-semibold">
+                                {item.itemCode}
+                              </span>
                             </div>
                           </td>
                           <td className="py-3.5 px-4 text-slate-900 font-bold whitespace-normal break-words">
@@ -1441,7 +1453,7 @@ export const MainStockView: React.FC = () => {
                       const itm = items.find((i) => i.id === br.itemId);
                       return (
                         <tr key={br.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3 px-3 font-mono font-bold text-amber-800 whitespace-nowrap">
+                          <td className="py-3 px-3 font-mono font-bold text-amber-800 whitespace-nowrap ledger-stripe-amber">
                             {br.branchReturnNumber}
                           </td>
                           <td className="py-3 px-3 text-slate-600 whitespace-nowrap font-mono text-[11px]">

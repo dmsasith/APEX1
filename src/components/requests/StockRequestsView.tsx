@@ -1265,17 +1265,35 @@ export const StockRequestsView: React.FC = () => {
 
                   return (
                     <tr key={req.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-2 font-mono font-bold text-slate-900 whitespace-nowrap align-top">
-                        <div className="text-[13px] leading-tight">{req.requestNoteNumber}</div>
-                        {req.requestCategory === 'foc' ? (
-                          <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10.5px] font-sans font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                            🎁 Client FOC
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10.5px] font-sans font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                            📦 Normal Stock
-                          </span>
-                        )}
+                      <td
+                        className={`py-3.5 px-3 font-mono whitespace-nowrap align-top ${
+                          req.status === 'Rejected'
+                            ? 'ledger-stripe-rose'
+                            : req.status === 'Pending Approval'
+                            ? 'ledger-stripe-amber'
+                            : req.status === 'Accepted'
+                            ? 'ledger-stripe-teal'
+                            : req.requestCategory === 'foc'
+                            ? 'ledger-stripe-violet'
+                            : 'ledger-stripe-sky'
+                        }`}
+                      >
+                        <span className="project-code-font text-[12px] px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold inline-block">
+                          {req.requestNoteNumber}
+                        </span>
+                        <div className="mt-1.5">
+                          {req.requestCategory === 'foc' ? (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-violet-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#9d90c7] shrink-0" />
+                              <span>Client FOC</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-medium text-slate-500">
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                              <span>Normal Stock</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-1.5 text-slate-700 font-mono text-[11.5px] whitespace-nowrap align-top leading-tight">
                         <div className="font-semibold text-slate-800">{dtParts.date}</div>

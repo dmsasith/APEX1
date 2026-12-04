@@ -766,27 +766,37 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-2.5 px-1.5 text-center font-mono text-slate-400 text-[11px]">
+                      <td
+                        className={`py-3 px-1.5 text-center font-mono text-slate-400 text-[11px] ${
+                          isMachineryItem(item)
+                            ? 'ledger-stripe-amber'
+                            : stock.availableBalance > 0
+                            ? 'ledger-stripe-teal'
+                            : 'ledger-stripe-indigo'
+                        }`}
+                      >
                         {rowNumber}
                       </td>
-                      <td className="py-2.5 px-2 font-mono text-slate-900">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-slate-900 border border-slate-200 text-[11px]">
+                      <td className="py-3 px-2 font-mono text-slate-900">
+                        <div className="flex flex-col gap-1">
+                          <span className="project-code-font px-2 py-0.5 rounded-md bg-slate-100/90 font-semibold text-slate-900 border border-slate-200/90 text-[12px] w-fit">
                             {item.itemCode}
                           </span>
                           {isMachineryItem(item) ? (
                             <span
-                              className="px-1 py-0.2 rounded text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-200 shrink-0"
+                              className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-amber-800"
                               title="Plant, Machinery, Fleet or Heavy Tool"
                             >
-                              🚜 Machinery
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#cfa96e] shrink-0" />
+                              <span>Machinery &amp; Plant</span>
                             </span>
                           ) : (
                             <span
-                              className="px-1 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 inline-flex items-center gap-0.5"
+                              className="inline-flex items-center gap-1.5 text-[11px] font-sans font-medium text-slate-600"
                               title="Consumable Raw Material"
                             >
-                              📦 Material
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#77b3aa] shrink-0" />
+                              <span>Material</span>
                             </span>
                           )}
                         </div>

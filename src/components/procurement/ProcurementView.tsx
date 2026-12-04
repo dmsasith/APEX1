@@ -2199,7 +2199,7 @@ Email: ${tenantEmail}`;
 
                 {/* 2. Desktop Table Layout (Shown on md+ screens with proper horizontal scroll protection & deep dropdown area) */}
                 <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto shadow-2xs min-h-[380px] pb-64">
-                  <table className="w-full text-left text-xs min-w-[940px]">
+                  <table className="w-full text-left text-xs min-w-[940px] no-stripe-table">
                     <thead className="bg-slate-100/90 text-slate-700 font-bold border-b border-slate-200">
                       <tr>
                         <th className="py-2.5 px-3 w-10 text-center">#</th>

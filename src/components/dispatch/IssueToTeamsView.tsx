@@ -764,9 +764,9 @@ export const IssueToTeamsView: React.FC = () => {
                 <th className="py-3 px-2.5">Site Branch</th>
                 <th className="py-3 px-2.5">Field Team</th>
                 <th className="py-3 px-2.5">Work Order</th>
-                <th className="py-3 px-2.5">Materials Dispatched</th>
+                <th className="py-3 px-3 min-w-[340px]">Materials Dispatched</th>
                 <th className="py-3 px-2.5">Issued By</th>
-                <th className="py-3 px-2.5 text-right">Actions</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -784,38 +784,43 @@ export const IssueToTeamsView: React.FC = () => {
 
                   return (
                     <tr key={iss.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-2.5 font-mono font-bold text-slate-900 whitespace-nowrap align-top">
-                        {iss.issueNoteNumber}
+                      <td className="py-3.5 px-3 font-mono whitespace-nowrap align-top ledger-stripe-sky">
+                        <span className="project-code-font text-[12px] px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold inline-block">
+                          {iss.issueNoteNumber}
+                        </span>
                       </td>
-                      <td className="py-3 px-2 text-slate-600 whitespace-nowrap font-mono text-xs align-top leading-tight">
+                      <td className="py-3.5 px-2 text-slate-600 whitespace-nowrap font-mono text-xs align-top leading-tight">
                         <div className="font-semibold text-slate-800">{dtParts.date}</div>
                         {dtParts.time && <div className="text-[11px] text-slate-500 mt-0.5">{dtParts.time}</div>}
                       </td>
-                      <td className="py-3 px-2.5 text-slate-800 whitespace-nowrap font-bold align-top">
+                      <td className="py-3.5 px-2.5 text-slate-800 whitespace-nowrap font-bold align-top">
                         {s?.name}
                       </td>
-                      <td className="py-3 px-2.5 whitespace-nowrap align-top">
+                      <td className="py-3.5 px-2.5 whitespace-nowrap align-top">
                         <span className="font-bold text-blue-700">{t?.teamName || 'Team'}</span>
-                        <div className="text-xs text-slate-500">Lead: {t?.teamLeaderName}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">Lead: {t?.teamLeaderName}</div>
                       </td>
-                      <td className="py-3 px-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap align-top">
+                      <td className="py-3.5 px-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap align-top">
                         {iss.workOrderRef}
                       </td>
-                      <td className="py-3 px-2.5 align-top">
+                      <td className="py-3.5 px-3 align-top min-w-[340px]">
                         <div className="space-y-1.5">
                           {iss.items.map((row) => {
                             const itm = items.find((i) => i.id === row.itemId);
                             return (
                               <div
                                 key={row.itemId}
-                                className="flex items-center gap-2 flex-wrap bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200/80 text-slate-800 text-sm"
+                                className="flex items-center justify-between gap-3 bg-slate-50/90 px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-slate-800"
                               >
-                                <span className="font-mono font-bold text-slate-900 bg-white px-1.5 py-0.5 rounded text-xs border border-slate-200">
-                                  {itm?.itemCode}
-                                </span>
-                                <span className="font-bold text-slate-900">{itm?.itemName || 'Material Item'}</span>
-                                <span className="text-slate-300">·</span>
-                                <span className="font-mono font-extrabold text-emerald-700">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="project-code-font font-semibold text-slate-800 bg-white px-1.5 py-0.5 rounded text-[11.5px] border border-slate-200 shrink-0 whitespace-nowrap">
+                                    {itm?.itemCode}
+                                  </span>
+                                  <span className="font-semibold text-slate-900 text-[13px] truncate" title={itm?.itemName || 'Material Item'}>
+                                    {itm?.itemName || 'Material Item'}
+                                  </span>
+                                </div>
+                                <span className="project-code-font font-bold text-teal-700 text-[12.5px] shrink-0 whitespace-nowrap">
                                   {formatNumber(row.quantity)} {itm?.unit}
                                 </span>
                               </div>
@@ -823,10 +828,10 @@ export const IssueToTeamsView: React.FC = () => {
                           })}
                         </div>
                       </td>
-                      <td className="py-3.5 px-3.5 text-slate-600 whitespace-nowrap text-xs">
+                      <td className="py-3.5 px-2.5 text-slate-600 text-xs align-top max-w-[130px] leading-snug">
                         {iss.issuedBy}
                       </td>
-                      <td className="py-3.5 px-3.5 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap align-top">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setSelectedIssueForPrint(iss)}

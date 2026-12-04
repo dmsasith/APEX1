@@ -1744,29 +1744,41 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             }
                             className={`transition-colors cursor-pointer ${
                               isExpanded
-                                ? 'bg-emerald-50/80 border-l-4 border-l-emerald-600'
-                                : hasCentralFoc
-                                ? 'bg-indigo-50/45 hover:bg-indigo-100/60 border-l-4 border-l-indigo-600'
-                                : 'hover:bg-slate-50'
+                                ? 'bg-slate-100/85'
+                                : 'hover:bg-slate-50/90'
                             }`}
                           >
-                            <td className="py-3 pl-2.5 pr-1.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                            <td
+                              className={`py-3.5 pl-3 pr-2 font-mono font-bold text-slate-900 whitespace-nowrap ${
+                                hasCentralFoc
+                                  ? 'ledger-stripe-violet'
+                                  : isUnallocated || stock.availableBalance <= 0
+                                  ? 'ledger-stripe-slate'
+                                  : stock.isLowStock
+                                  ? 'ledger-stripe-amber'
+                                  : 'ledger-stripe-teal'
+                              }`}
+                            >
                               <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-1">
+                                <div className="flex items-center gap-1.5">
                                   {isExpanded ? (
-                                    <ChevronUp className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                                    <ChevronUp className="w-3.5 h-3.5 text-teal-700 shrink-0" />
                                   ) : (
                                     <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                                   )}
-                                  <span className="text-xs">{item.itemCode}</span>
+                                  <span className="project-code-font text-[12px] px-2 py-0.5 rounded-md bg-slate-100/90 border border-slate-200/90 text-slate-800 font-semibold">
+                                    {item.itemCode}
+                                  </span>
                                 </div>
                                 {hasCentralFoc ? (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-sans font-extrabold bg-indigo-600 text-white shadow-2xs w-fit">
-                                    🎁 Central FOC
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-violet-700 pl-5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#9d90c7] shrink-0" />
+                                    <span>Central FOC</span>
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-sans font-semibold bg-slate-100 text-slate-600 border border-slate-200 w-fit">
-                                    Normal HQ
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-medium text-slate-500 pl-5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                                    <span>Normal HQ</span>
                                   </span>
                                 )}
                               </div>
@@ -2037,15 +2049,18 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                       const isExpanded = expandedFocTabTraceItemId === itm.id;
                       return (
                         <React.Fragment key={itm.id}>
-                          <tr className="bg-indigo-50/25 hover:bg-indigo-50/60 border-l-4 border-l-indigo-600">
-                            <td className="py-3 pl-3 pr-2 max-w-[190px]">
+                          <tr className="hover:bg-slate-50/90 transition-colors">
+                            <td className="py-3.5 pl-3 pr-2 max-w-[190px] ledger-stripe-violet">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-mono font-black text-indigo-950">{itm.itemCode}</span>
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-indigo-600 text-white uppercase">
-                                  Central FOC
+                                <span className="project-code-font text-[12px] px-2 py-0.5 rounded-md bg-slate-900 text-white font-semibold">
+                                  {itm.itemCode}
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-700">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#9d90c7]" />
+                                  <span>Central FOC</span>
                                 </span>
                               </div>
-                              <div className="font-bold text-slate-900 mt-0.5 break-words">{itm.itemName}</div>
+                              <div className="font-bold text-slate-900 mt-1 break-words">{itm.itemName}</div>
                               {rec.primaryFocClientName && (
                                 <div className="mt-1">
                                   <span

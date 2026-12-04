@@ -4224,10 +4224,20 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
                     return (
                       <tr key={usage.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-2.5 px-2.5 font-mono font-bold text-teal-700 whitespace-nowrap align-top">
-                          <div>{usage.usageVoucherNumber}</div>
+                        <td
+                          className={`py-3.5 px-3 font-mono whitespace-nowrap align-top ${
+                            usage.editHistory && usage.editHistory.length > 0
+                              ? 'ledger-stripe-amber'
+                              : totalWastageQty > 0
+                              ? 'ledger-stripe-sky'
+                              : 'ledger-stripe-teal'
+                          }`}
+                        >
+                          <span className="project-code-font text-[12px] px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold inline-block">
+                            {usage.usageVoucherNumber}
+                          </span>
                           {usage.editHistory && usage.editHistory.length > 0 && (
-                            <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-sans font-extrabold">
+                            <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-amber-800">
                               <Edit2 className="w-2.5 h-2.5" />
                               <span>Edited ({usage.editHistory.length})</span>
                             </div>

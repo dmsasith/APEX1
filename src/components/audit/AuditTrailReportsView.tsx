@@ -254,7 +254,19 @@ export const AuditTrailReportsView: React.FC = () => {
               ) : (
                 logsPagination.paginatedItems.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-3 text-slate-600 whitespace-nowrap font-mono text-xs">
+                    <td
+                      className={`py-3 px-3 text-slate-600 whitespace-nowrap font-mono text-xs ${
+                        log.action.includes('DELETE') || log.action.includes('REJECT')
+                          ? 'ledger-stripe-rose'
+                          : log.action.includes('RETURN') || log.action.includes('RESTORE') || log.action.includes('RECEIVE') || log.action.includes('INBOUND')
+                          ? 'ledger-stripe-teal'
+                          : log.action.includes('ISSUE') || log.action.includes('TRANSFER')
+                          ? 'ledger-stripe-sky'
+                          : log.action.includes('EDIT') || log.action.includes('UPDATE')
+                          ? 'ledger-stripe-amber'
+                          : 'ledger-stripe-indigo'
+                      }`}
+                    >
                       {formatDateTime(log.timestamp)}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">

@@ -940,8 +940,14 @@ export const BranchStockReturnView: React.FC = () => {
 
                   return (
                     <tr key={ret.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3 px-2.5 font-mono font-bold text-indigo-700 whitespace-nowrap align-top">
-                        {ret.branchReturnNumber}
+                      <td
+                        className={`py-3.5 px-3 font-mono whitespace-nowrap align-top ${
+                          ret.condition === 'Good / Restock' ? 'ledger-stripe-teal' : 'ledger-stripe-rose'
+                        }`}
+                      >
+                        <span className="project-code-font text-[12px] px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold inline-block">
+                          {ret.branchReturnNumber}
+                        </span>
                       </td>
                       <td className="py-3 px-2 whitespace-nowrap text-slate-600 text-xs font-mono align-top leading-tight">
                         <div className="font-semibold text-slate-800">{dtParts.date}</div>

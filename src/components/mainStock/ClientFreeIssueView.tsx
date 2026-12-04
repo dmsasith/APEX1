@@ -2716,11 +2716,13 @@ export const ClientFreeIssueView: React.FC = () => {
                       );
                       return (
                         <tr key={v.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="py-3 px-3.5 font-mono font-bold text-indigo-700 whitespace-nowrap">
-                            {v.voucherNumber}
+                          <td className="py-3.5 px-3.5 font-mono whitespace-nowrap ledger-stripe-violet">
+                            <span className="project-code-font text-[12px] px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold">
+                              {v.voucherNumber}
+                            </span>
                           </td>
-                          <td className="py-3 px-3.5 font-mono font-semibold text-slate-900 whitespace-nowrap">
-                            <span className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                          <td className="py-3.5 px-3.5 font-mono font-semibold text-slate-800 whitespace-nowrap">
+                            <span className="bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md">
                               {v.dispatchNoteNo}
                             </span>
                           </td>

@@ -379,70 +379,149 @@
       0 2px 6px -2px rgba(15, 23, 42, 0.025);
   }
 
-  /* Clear Light Pastel Sky-Blue Alternating Row Striping Across All App Tables (Soft & Clearly Separated) */
+  /* Smooth Enterprise Ledger Table System Across All App Sections (Clean White/Alabaster + Soft 0.5cm Muted Left Stripe) */
   .liquid-glass-shell
-    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.no-zebra-table))
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table)) {
+    font-family: 'DM Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
+    > :where(thead:not([class*="bg-slate-9"]):not([class*="bg-indigo-9"]):not([class*="bg-emerald-9"]):not([class*="bg-teal-9"]):not([class*="bg-violet-9"]):not([class*="bg-amber-9"]))
+    > tr > th {
+    font-family: 'Plus Jakarta Sans', 'DM Sans', sans-serif;
+    font-size: 0.7rem !important;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #475569;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border-bottom: 1px solid #cbd5e1;
+    line-height: 1.35;
+  }
+
+  .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
+    > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
+    > tr {
+    transition: background-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
     > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
     > tr:nth-child(odd):where(:not([class^="bg-slate-"]):not([class*=" bg-slate-"]):not([class^="bg-amber-"]):not([class*=" bg-amber-"]):not([class^="bg-emerald-"]):not([class*=" bg-emerald-"]):not([class^="bg-indigo-"]):not([class*=" bg-indigo-"]):not([class^="bg-sky-"]):not([class*=" bg-sky-"]):not([class^="bg-teal-"]):not([class*=" bg-teal-"]):not([class^="bg-violet-"]):not([class*=" bg-violet-"]):not([class^="bg-rose-"]):not([class*=" bg-rose-"])) {
     background-color: #ffffff;
   }
 
   .liquid-glass-shell
-    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.no-zebra-table))
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
     > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
     > tr:nth-child(even):where(:not([class^="bg-slate-"]):not([class*=" bg-slate-"]):not([class^="bg-amber-"]):not([class*=" bg-amber-"]):not([class^="bg-emerald-"]):not([class*=" bg-emerald-"]):not([class^="bg-indigo-"]):not([class*=" bg-indigo-"]):not([class^="bg-sky-"]):not([class*=" bg-sky-"]):not([class^="bg-teal-"]):not([class*=" bg-teal-"]):not([class^="bg-violet-"]):not([class*=" bg-violet-"]):not([class^="bg-rose-"]):not([class*=" bg-rose-"])) {
-    background-color: #d8e8fd;
+    background-color: #f8fafc;
   }
 
   .liquid-glass-shell
-    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.no-zebra-table))
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
     > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
     > tr:not(:last-child) > td {
-    border-bottom-color: rgba(148, 163, 184, 0.34);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
   }
 
   .liquid-glass-shell
-    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.no-zebra-table))
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
     > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
     > tr:hover {
-    background-color: var(--theme-table-hover);
+    background-color: rgba(241, 245, 249, 0.92);
+  }
+
+  /* Soft Low-Glare 0.5cm (19px) Left Color Stripe Default for All Section Data Tables (Zero-Specificity so Semantic Stripes Override Cleanly) */
+  :where(.liquid-glass-shell main table:not(.fixed table):not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.project-ledger-table):not(.no-stripe-table) > thead > tr > th:first-child) {
+    border-left: 19px solid transparent;
+  }
+
+  :where(.liquid-glass-shell main table:not(.fixed table):not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-stripe-table) > tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="bg-slate-9"]) > tr:nth-child(odd) > td:first-child:not([colspan])) {
+    border-left: 19px solid #8a9bc2;
+  }
+
+  :where(.liquid-glass-shell main table:not(.fixed table):not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-stripe-table) > tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="bg-slate-9"]) > tr:nth-child(even) > td:first-child:not([colspan])) {
+    border-left: 19px solid #84b5ae;
+  }
+
+  /* Semantic Soft Muted 0.5cm (19px) Left Color Stripes for Operational Statuses */
+  .ledger-stripe-indigo {
+    border-left: 19px solid #8091bf !important;
+  }
+  .ledger-stripe-teal {
+    border-left: 19px solid #77b3aa !important;
+  }
+  .ledger-stripe-violet {
+    border-left: 19px solid #9d90c7 !important;
+  }
+  .ledger-stripe-amber {
+    border-left: 19px solid #cfa96e !important;
+  }
+  .ledger-stripe-rose {
+    border-left: 19px solid #cc8b92 !important;
+  }
+  .ledger-stripe-sky {
+    border-left: 19px solid #7ea8c4 !important;
+  }
+  .ledger-stripe-slate {
+    border-left: 19px solid #cbd5e1 !important;
+  }
+
+  @media print {
+    .liquid-glass-shell main table:not(.project-ledger-print-table) > thead > tr > th:first-child,
+    .liquid-glass-shell main table:not(.project-ledger-print-table) > tbody > tr > td:first-child {
+      border-left-width: 0 !important;
+    }
   }
 
   /* Standardized Enterprise Table Typography (Readable, Uniform & Compact) */
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) {
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) {
     font-size: 0.84375rem; /* 13.5px uniform baseline */
     line-height: 1.45;
   }
 
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) thead th {
-    font-size: 0.75rem; /* 12px uniform column header */
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) thead th {
+    font-size: 0.7rem; /* 11.2px crisp uppercase column header */
     line-height: 1.35;
   }
 
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) tbody td,
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) tfoot td {
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) tbody td,
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) tfoot td {
     font-size: 0.84375rem; /* 13.5px uniform row cell */
     line-height: 1.45;
   }
 
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* Lift microscopic 9px-11px secondary labels, dates & notes in tables cleanly to 12px */
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) td [class*="text-[9px]"],
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) td [class*="text-[10px]"],
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) td [class*="text-[10.5px]"],
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) td [class*="text-[11px]"],
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) th [class*="text-[9px]"],
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) th [class*="text-[10px]"],
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) th [class*="text-[11px]"] {
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) td [class*="text-[9px]"],
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) td [class*="text-[10px]"],
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) td [class*="text-[10.5px]"],
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) td [class*="text-[11px]"],
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) th [class*="text-[9px]"],
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) th [class*="text-[10px]"],
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) th [class*="text-[11px]"] {
     font-size: 0.75rem; /* 12px */
     line-height: 1.35;
   }
 
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) td .text-xs {
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) td .text-xs {
     font-size: 0.78125rem; /* 12.5px */
     line-height: 1.4;
   }
 
-  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table) td button {
+  .liquid-glass-shell table:not(.printable-voucher-sheet table):not(.letterhead-preview-table):not(.project-ledger-print-table) td button {
     font-size: 0.78125rem; /* 12.5px */
   }
 

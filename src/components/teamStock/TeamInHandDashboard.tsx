@@ -358,15 +358,19 @@ export const TeamInHandDashboard: React.FC = () => {
                     <React.Fragment key={summary.team.id}>
                       <tr
                         className={`hover:bg-slate-50 cursor-pointer transition-colors ${
-                          isExpanded
-                            ? 'bg-slate-50/80'
-                            : hasPrevStockToReturn
-                            ? 'bg-amber-50/30'
-                            : ''
+                          isExpanded ? 'bg-slate-100/80' : ''
                         }`}
                         onClick={() => setExpandedTeamId(isExpanded ? null : summary.team.id)}
                       >
-                        <td className="py-3 px-3 text-slate-400">
+                        <td
+                          className={`py-3.5 px-3 text-slate-400 ${
+                            hasPrevStockToReturn
+                              ? 'ledger-stripe-amber'
+                              : isTemp
+                              ? 'ledger-stripe-sky'
+                              : 'ledger-stripe-teal'
+                          }`}
+                        >
                           {isExpanded ? (
                             <ChevronDown className="w-4 h-4 text-slate-700" />
                           ) : (

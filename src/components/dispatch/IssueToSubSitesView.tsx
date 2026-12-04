@@ -835,21 +835,20 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-xs uppercase tracking-wider">
               <tr>
-                <th className="py-3 px-2.5">Transfer Note #</th>
-                <th className="py-3 px-2 w-24">Date &amp; Time</th>
-                <th className="py-3 px-2.5">From Regional Branch</th>
-                <th className="py-3 px-2.5">To Sub-Site</th>
-                <th className="py-3 px-2.5">Purpose / Priority</th>
-                <th className="py-3 px-2.5">Materials Dispatched</th>
-                <th className="py-3 px-2.5">Status</th>
-                <th className="py-3 px-2.5">Issued By</th>
-                <th className="py-3 px-2.5 text-right">Actions</th>
+                <th className="py-3 px-3 whitespace-nowrap">Transfer Note #</th>
+                <th className="py-3 px-2 whitespace-nowrap">Date &amp; Time</th>
+                <th className="py-3 px-2.5 whitespace-nowrap">From Branch</th>
+                <th className="py-3 px-2.5 whitespace-nowrap">To Sub-Site</th>
+                <th className="py-3 px-2.5 whitespace-nowrap">Purpose / Priority</th>
+                <th className="py-3 px-3 min-w-[340px]">Materials Dispatched</th>
+                <th className="py-3 px-2.5 whitespace-nowrap">Issued By</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visibleSubSiteTransfers.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400 text-sm">
+                  <td colSpan={8} className="py-8 text-center text-slate-400 text-sm">
                     No Sub-Site transfers logged yet.
                   </td>
                 </tr>
@@ -861,26 +860,65 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
 
                   return (
                     <tr key={req.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-2.5 font-mono font-bold text-slate-900 whitespace-nowrap align-top">
-                        {req.requestNoteNumber}
+                      <td
+                        className={`py-3.5 px-3 font-mono whitespace-nowrap align-top ${
+                          req.status === 'Rejected'
+                            ? 'ledger-stripe-rose'
+                            : req.status === 'Pending Approval'
+                            ? 'ledger-stripe-amber'
+                            : req.status === 'Accepted'
+                            ? 'ledger-stripe-teal'
+                            : req.requestCategory === 'foc'
+                            ? 'ledger-stripe-violet'
+                            : 'ledger-stripe-sky'
+                        }`}
+                      >
+                        <div className="flex flex-col gap-1.5">
+                          <span className="project-code-font text-[12px] px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold w-fit">
+                            {req.requestNoteNumber}
+                          </span>
+                          {req.status === 'Accepted' ? (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-teal-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#77b3aa] shrink-0" />
+                              <span>Accepted</span>
+                            </span>
+                          ) : req.status === 'Approved / In-Transit' ? (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-sky-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#7ea8c4] shrink-0" />
+                              <span>In-Transit</span>
+                            </span>
+                          ) : req.status === 'Pending Approval' ? (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-amber-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#cfa96e] shrink-0" />
+                              <span>Pending</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-rose-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#cc8b92] shrink-0" />
+                              <span>{req.status}</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="py-3 px-2 text-slate-600 whitespace-nowrap font-mono text-xs align-top leading-tight">
+                      <td className="py-3.5 px-2 text-slate-600 whitespace-nowrap font-mono text-xs align-top leading-tight">
                         <div className="font-semibold text-slate-800">{dtParts.date}</div>
                         {dtParts.time && <div className="text-[11px] text-slate-500 mt-0.5">{dtParts.time}</div>}
                       </td>
-                      <td className="py-3 px-2.5 text-slate-800 whitespace-nowrap font-bold align-top">
+                      <td className="py-3.5 px-2.5 text-slate-800 whitespace-nowrap font-bold align-top">
                         {sourceSite?.name || req.sourceSiteName || 'Regional Branch'}
                       </td>
-                      <td className="py-3 px-2.5 whitespace-nowrap align-top">
+                      <td className="py-3.5 px-2.5 whitespace-nowrap align-top">
                         <span className="font-bold text-sky-800">↳ {destSubSite?.name || 'Sub-Site'}</span>
                         {destSubSite?.location && (
-                          <div className="text-xs text-slate-500">{destSubSite.location}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">{destSubSite.location}</div>
                         )}
                       </td>
-                      <td className="py-3 px-2.5 align-top max-w-[200px]">
-                        <div className="text-xs font-medium text-slate-800 line-clamp-2">{req.purpose}</div>
+                      <td className="py-3.5 px-2.5 align-top max-w-[155px]">
+                        <div className="text-xs font-medium text-slate-700 line-clamp-2 leading-snug" title={req.purpose}>
+                          {req.purpose}
+                        </div>
                         <span
-                          className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                          className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                             req.priority === 'Emergency'
                               ? 'bg-rose-50 text-rose-700 border-rose-200'
                               : req.priority === 'Urgent'
@@ -891,11 +929,12 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
                           {req.priority}
                         </span>
                       </td>
-                      <td className="py-3 px-2.5 align-top">
+                      <td className="py-3.5 px-3 align-top min-w-[340px]">
                         <div className="space-y-1.5">
                           {req.requestCategory === 'foc' && (
-                            <span className="inline-block px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold uppercase">
-                              FOC · {req.focProjectCode || req.focProjectName || 'Client Free Stock'}
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-violet-50 text-violet-800 border border-violet-200 text-[10.5px] font-bold uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#9d90c7]" />
+                              <span>FOC · {req.focProjectCode || req.focProjectName || 'Client Free Stock'}</span>
                             </span>
                           )}
                           {req.items.map((row) => {
@@ -904,14 +943,17 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
                             return (
                               <div
                                 key={row.itemId}
-                                className="flex items-center gap-2 flex-wrap bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200/80 text-slate-800 text-sm"
+                                className="flex items-center justify-between gap-3 bg-slate-50/90 px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-slate-800"
                               >
-                                <span className="font-mono font-bold text-slate-900 bg-white px-1.5 py-0.5 rounded text-xs border border-slate-200">
-                                  {itm?.itemCode}
-                                </span>
-                                <span className="font-bold text-slate-900">{itm?.itemName || 'Material Item'}</span>
-                                <span className="text-slate-300">·</span>
-                                <span className="font-mono font-extrabold text-sky-700">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="project-code-font font-semibold text-slate-800 bg-white px-1.5 py-0.5 rounded text-[11.5px] border border-slate-200 shrink-0 whitespace-nowrap">
+                                    {itm?.itemCode}
+                                  </span>
+                                  <span className="font-semibold text-slate-900 text-[13px] truncate" title={itm?.itemName || 'Material Item'}>
+                                    {itm?.itemName || 'Material Item'}
+                                  </span>
+                                </div>
+                                <span className="project-code-font font-bold text-teal-700 text-[12.5px] shrink-0 whitespace-nowrap">
                                   {formatNumber(qty)} {itm?.unit}
                                 </span>
                               </div>
@@ -919,24 +961,7 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
                           })}
                         </div>
                       </td>
-                      <td className="py-3 px-2.5 whitespace-nowrap align-top">
-                        {req.status === 'Accepted' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            <Check className="w-3 h-3" />
-                            <span>Accepted</span>
-                          </span>
-                        ) : req.status === 'Approved / In-Transit' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
-                            <Clock className="w-3 h-3" />
-                            <span>In-Transit</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                            {req.status}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap text-xs align-top">
+                      <td className="py-3.5 px-2.5 text-slate-600 text-xs align-top max-w-[130px] leading-snug">
                         {req.approvedBy || req.requestedBy}
                       </td>
                       <td className="py-3.5 px-3 text-right whitespace-nowrap align-top">

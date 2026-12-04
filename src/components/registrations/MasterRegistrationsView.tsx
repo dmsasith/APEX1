@@ -2376,7 +2376,11 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
                       return (
                         <tr key={i.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors ${isChecked ? 'bg-slate-50/80 dark:bg-slate-800/60' : ''}`}>
-                          <td className="py-3 pl-3 pr-2 align-middle">
+                          <td
+                            className={`py-3 pl-3 pr-2 align-middle ${
+                              mainStock.availableBalance > 0 ? 'ledger-stripe-teal' : 'ledger-stripe-indigo'
+                            }`}
+                          >
                             <input
                               type="checkbox"
                               checked={isChecked}

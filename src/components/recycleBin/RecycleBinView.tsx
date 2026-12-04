@@ -392,7 +392,7 @@ export const RecycleBinView: React.FC = () => {
 
                   return (
                     <tr key={`${item.type}-${item.id}`} className={`hover:bg-slate-50/70 transition-colors ${isChecked ? 'bg-slate-50' : ''}`}>
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 ledger-stripe-rose">
                         <input
                           type="checkbox"
                           checked={isChecked}
