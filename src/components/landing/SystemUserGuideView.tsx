@@ -116,11 +116,12 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
       {
         stepTitle: '2. Add Optional Sub-Site Branches Under a Regional Site',
         detail:
-          'If a regional yard supplies smaller local depots, create them as Sub-Site Branches and link them to their Parent Regional Branch. Sub-Sites automatically request stock from and return stock to their Parent Regional Branch.',
+          'If a regional yard supplies smaller local depots, create them as Sub-Site Branches and link them to their Parent Regional Branch. Sub-Sites follow strict 3-tier routing: stock requests automatically lock to their Parent Regional Branch (Central HQ is hidden), and returns flow back to the Parent Regional Branch so regional reports never break.',
       },
     ],
     keyRules: [
       'Protection Lock: Once a Sub-Site receives stock, Client FOC, or team issues, it cannot be deleted or moved to a different Parent Branch.',
+      'Strict 3-Tier Routing: Sub-Sites can only request stock from their assigned Parent Regional Branch—never directly from Central HQ.',
     ],
   },
   {
@@ -212,22 +213,34 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     screenPath: 'Stock Requisitions · Issue to Sub-Sites · Site Branch Stock',
     title: 'Request Stock (RN), Dispatch to Branches & Issue to Sub-Sites',
     summary:
-      'Move stock cleanly from Central HQ to Regional Branches, and from Regional Branches down to their linked Sub-Sites.',
+      'Move stock cleanly across the 3-tier hierarchy (Central HQ -> Regional Branch -> Sub-Site) with real-time stock enforcement, short-close dispatch, and strict Sub-Site approval controls.',
     icon: Send,
     steps: [
       {
-        stepTitle: '1. Submit a Stock Requisition (RN)',
+        stepTitle: '1. Submit Stock Requisition (RN) — Auto-Locked Source & Live Stock',
         detail:
-          'Open "Stock Requisitions -> + New Stock Requirement Form", choose your Requesting Branch, and select Tab 1 ("Normal Stock Request") or Tab 2 ("Client Free Stock Request"). Regional Branch requests route to Central HQ; Sub-Site requests automatically route to their Parent Regional Branch showing live parent stock.',
+          'Open "Stock Requisitions -> + New Stock Requirement Form", pick your Requesting Branch, and choose Tab 1 ("Normal Stock Request") or Tab 2 ("Client Free Stock Request" with Section filter & search). Regional Branch requests route to Central HQ; whenever a Sub-Site is selected, its Parent Regional Branch is auto-selected and locked as the Supplying Stock Source (Central HQ is completely hidden), and item availability displays live Parent Branch stock only.',
       },
       {
-        stepTitle: '2. Approve Dispatch, Issue to Sub-Sites & Confirm Receipt (GRN)',
+        stepTitle: '2. Review & Approve — Real-Time Stock Lock & "Send Available Only"',
         detail:
-          'HQ or Parent Regional Admins approve and dispatch requisitions. Regional Branches can also push stock directly to child Sub-Sites using the "Issue to Sub-Sites" sidebar tab (with barcode scanning and Transfer Notes). Once goods physically arrive, the receiving site clicks "Confirm Receipt (GRN)" to add them into "Site Branch Stock".',
+          'Approving or dispatching more than the supplying source\'s real-time available stock is strictly blocked at both UI and database levels (preventing phantom stock or negative balances). When requested qty exceeds available stock (> 0), click "Send Available Only" to dispatch the exact available balance and automatically mark the remainder as "Short-Closed". Items with 0 stock are locked at 0 with an "Out of Stock – Cannot Dispatch" badge.',
+      },
+      {
+        stepTitle: '3. Strict Approval Permissions for Sub-Site Requests',
+        detail:
+          'Sub-Site requisitions can only be Reviewed, Approved, or Rejected by Main Admin / Super Admin or the assigned Regional Branch Manager / authorized officer of that exact Parent Regional Branch. Sub-Site staff and officers from other Regional Branches see a read-only "Awaiting [Parent Branch]" status and are blocked from approving or rejecting.',
+      },
+      {
+        stepTitle: '4. Direct Issue to Sub-Sites & Verified Receipt (GRN Gate Cap)',
+        detail:
+          'Regional Branches can also push materials directly to child Sub-Sites via "Issue to Sub-Sites" (with barcode scanning and Transfer Notes). Once goods physically arrive, the receiving site clicks "Count & Receive / Confirm Receipt (GRN)" to add them into "Site Branch Stock"—Received Qty is strictly capped at <= Dispatched Qty so phantom stock can never be added at receipt.',
       },
     ],
     keyRules: [
-      'Stock enters a branch balance only after the receiving yard clicks "Confirm Receipt (GRN)" (unless dispatched with Immediate Receive).',
+      'Sub-Site requests auto-lock to their Parent Regional Branch (Central HQ is hidden) and can only be approved by Main/Super Admin or that Parent Regional Branch\'s authorized managers.',
+      'Zero-stock items are blocked ("Out of Stock – Cannot Dispatch"); partial stock uses "Send Available Only" and records the shortfall as "Short-Closed" on records and printouts.',
+      'Stock enters a branch balance only after the receiving yard confirms GRN (strictly capped at Received Qty <= Dispatched Qty), unless dispatched with Immediate Receive.',
       'Client FOC items display a "Central FOC" badge inside Site Branch Stock.',
     ],
   },
@@ -389,11 +402,12 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
       {
         stepTitle: '2. අවශ්‍ය නම් Regional ශාඛාවක් යටතේ Sub-Site Branches සෑදීම',
         detail:
-          'ප්‍රාදේශීය ශාඛාවකින් කුඩා උප වැඩබිම් වෙත බඩු බෙදා හරින්නේ නම්, ඒවා Sub-Site Branch ලෙස සාදා අදාළ Parent Regional Branch එකට සම්බන්ධ කරන්න. එවිට Sub-Site ඉල්ලුම්පත් සහ ආපසු භාරදීම් ඉබේම එම Parent Regional ශාඛාවට යොමු වේ.',
+          'ප්‍රාදේශීය ශාඛාවකින් කුඩා උප වැඩබිම් වෙත බඩු බෙදා හරින්නේ නම්, ඒවා Sub-Site Branch ලෙස සාදා අදාළ Parent Regional Branch එකට සම්බන්ධ කරන්න. Sub-Site බඩු ඉල්ලුම්පත් සැමවිටම එම Parent Regional ශාඛාවට පමණක් Lock වන අතර (Central HQ සඟවා ඇත) ආපසු භාරදීම්ද Parent ශාඛාවට යොමු වේ.',
       },
     ],
     keyRules: [
       'ආරක්ෂණ නීතිය: Sub-Site එකකට භාණ්ඩ, Client FOC හෝ Team නිකුත් කිරීම් සිදු කළ පසු එම Sub-Site එක Delete කිරීම හෝ Parent ශාඛාව මාරු කිරීම Lock වේ.',
+      'දැඩි ශාඛා පිළිවෙළ (3-Tier Routing): Sub-Site එකකට කිසිවිටෙකත් කෙලින්ම Central HQ වෙතින් බඩු ඉල්ලුම් කළ නොහැක; එය සැමවිටම අදාළ Parent Regional ශාඛාව හරහා පමණක් සිදු වේ.',
     ],
   },
   {
@@ -485,22 +499,34 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     screenPath: 'Stock Requisitions · Issue to Sub-Sites · Site Branch Stock',
     title: 'බඩු ඉල්ලුම් කිරීම (RN), ශාඛා වෙත යැවීම සහ Sub-Sites වෙත නිකුත් කිරීම',
     summary:
-      'ප්‍රධාන ගබඩාවෙන් ප්‍රාදේශීය ශාඛාවලටත්, ප්‍රාදේශීය ශාඛාවෙන් Sub-Sites වෙතටත් ආරක්ෂිතව බඩු බෙදා හැරීමේ ක්‍රියාවලිය.',
+      'ප්‍රධාන ගබඩාවෙන් ප්‍රාදේශීය ශාඛාවලටත්, ප්‍රාදේශීය ශාඛාවෙන් Sub-Sites වෙතටත් සජීවී තොග පරීක්ෂාව, "Send Available Only" කෙටි-වැසීම (Short-Close) සහ දැඩි අනුමත කිරීම් නීති යටතේ ආරක්ෂිතව බඩු බෙදා හැරීම.',
     icon: Send,
     steps: [
       {
-        stepTitle: '1. Stock Requisition (RN) මගින් බඩු ඉල්ලුම් කිරීම',
+        stepTitle: '1. Stock Requisition (RN) — ඉබේ Lock වන සැපයුම් මූලාශ්‍රය සහ සජීවී තොගය',
         detail:
-          '"Stock Requisitions -> + New Stock Requirement Form" විවෘත කර ඔබේ ශාඛාව තෝරා Tab 1 ("Normal Stock Request") හෝ Tab 2 ("Client Free Stock Request") මගින් බඩු ඉල්ලුම් කරන්න. Regional ශාඛා ඉල්ලුම්පත් ප්‍රධාන ගබඩාවටත්, Sub-Site ඉල්ලුම්පත් ඉබේම එහි Parent Regional ශාඛාවටත් යොමු වේ.',
+          '"Stock Requisitions -> + New Stock Requirement Form" විවෘත කර ශාඛාව තෝරා Tab 1 ("Normal Stock Request") හෝ Tab 2 ("Client Free Stock Request" — Section filter හා Search සමඟ) මගින් ඉල්ලුම් කරන්න. Regional ශාඛා ඉල්ලුම්පත් Central HQ වෙත යන අතර, Sub-Site එකක් තේරූ සැණින් එහි Parent Regional Branch එක ඉබේම තේරී Lock වේ (Central HQ සම්පූර්ණයෙන් ඉවත් කර ඇත). එවිට පෙන්වන්නේ Parent Regional ශාඛාවේ සජීවී තොගය පමණි.',
       },
       {
-        stepTitle: '2. බඩු අනුමත කර යැවීම, Issue to Sub-Sites සහ Confirm Receipt (GRN)',
+        stepTitle: '2. අනුමත කිරීම (Review & Approve) — තොග සීමා නීතිය සහ "Send Available Only"',
         detail:
-          'HQ හෝ Parent Regional නිලධාරීන් ඉල්ලුම්පත් Approve කර භාණ්ඩ නිකුත් කරයි. Regional ශාඛාවකින් තම Sub-Sites වෙත කෙලින්ම බඩු යැවීමට වම් මෙනුවේ "Issue to Sub-Sites" ටැබ් එක භාවිත කරන්න. භාණ්ඩ ශාඛාවට ලැබුණු පසු "Confirm Receipt (GRN)" ක්ලික් කළ සැණින් "Site Branch Stock" වෙත එකතු වේ.',
+          'සැපයුම් ගබඩාවේ සජීවීව ඇති ප්‍රමාණයට (Available Stock) වඩා වැඩි ප්‍රමාණයක් අනුමත කිරීම හෝ නිකුත් කිරීම UI සහ පද්ධති මට්ටමින්ම සම්පූර්ණයෙන් අවහිර කර ඇත (ව්‍යාජ තොග හෝ ඍණ ශේෂ සෑදීම වළක්වයි). ඉල්ලූ ප්‍රමාණය ඇති තොගයට වඩා වැඩි නම් (තොගය > 0 විට), "Send Available Only" ක්ලික් කර ඇති ප්‍රමාණය පමණක් යවා ඉතිරි හිඟය ඉබේම "Short-Closed" ලෙස සටහන් කළ හැක. තොගය 0 වන භාණ්ඩ "Out of Stock – Cannot Dispatch" ලෙස Lock වේ.',
+      },
+      {
+        stepTitle: '3. Sub-Site ඉල්ලුම්පත් අනුමත කිරීමේ දැඩි අවසර නීති (Approval RBAC)',
+        detail:
+          'Sub-Site බඩු ඉල්ලුම්පත් Review, Approve හෝ Reject කළ හැක්කේ Main Admin / Super Admin හට හෝ එම Sub-Site එක අයත් Parent Regional ශාඛාවේ බලයලත් කළමනාකරු / Branch Admin හට පමණි. Sub-Site නිලධාරීන්ට සහ වෙනත් Regional ශාඛාවල නිලධාරීන්ට Approve බොත්තම අවහිර කර "Awaiting [Parent Branch]" ලෙස පමණක් පෙන්වයි.',
+      },
+      {
+        stepTitle: '4. Issue to Sub-Sites සහ භාණ්ඩ භාරගැනීම (GRN ප්‍රමාණ සීමාව)',
+        detail:
+          'Regional ශාඛාවකින් තම Sub-Sites වෙත කෙලින්ම බඩු යැවීමට "Issue to Sub-Sites" ටැබ් එක භාවිත කළ හැක. භාණ්ඩ ශාඛාවට ලැබුණු පසු "Count & Receive / Confirm Receipt (GRN)" මගින් භාරගන්නා විට භාරගත හැකි උපරිම ප්‍රමාණය යැවූ ප්‍රමාණයට (Received Qty <= Dispatched Qty) සීමා කර ඇති බැවින් අමතර ව්‍යාජ තොග එකතු විය නොහැක.',
       },
     ],
     keyRules: [
-      'භාණ්ඩ ශාඛා තොගයට එකතු වන්නේ ලබාගන්නා ශාඛාව "Confirm Receipt (GRN)" තහවුරු කළ පසුවය (Immediate Receive තේරූ අවස්ථා හැර).',
+      'Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට Lock වන අතර (Central HQ පෙන්වන්නේ නැත), ඒවා Approve කළ හැක්කේ Main/Super Admin හෝ අදාළ Parent Regional ශාඛාවේ බලයලත් නිලධාරීන්ට පමණි.',
+      'තොගය 0 වන භාණ්ඩ නිකුත් කළ නොහැක ("Out of Stock – Cannot Dispatch"); අර්ධ තොග සඳහා "Send Available Only" භාවිත කළ විට ඉතිරි කොටස "Short-Closed" ලෙස වාර්තා හා මුද්‍රිත පත්‍රිකාවල සටහන් වේ.',
+      'භාණ්ඩ ශාඛා තොගයට එකතු වන්නේ ලබාගන්නා ශාඛාව GRN තහවුරු කළ පසුවය (Received Qty <= Dispatched Qty සීමාව යටතේ, Immediate Receive තේරූ අවස්ථා හැර).',
       'Client FOC භාණ්ඩ Site Branch Stock තුළ "Central FOC" සලකුණින් පැහැදිලිව වෙන් කර පෙන්වයි.',
     ],
   },
@@ -696,9 +722,10 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
       'Register/edit/delete Master Items, Suppliers, Clients, Branches, Sub-Sites & Field Teams',
       'Create/edit/delete Project Sections, Templates & Main Projects',
       'Create/manage Staff User accounts, Document Templates, Signatures, Backups & Recycle Bin',
-      'Create Supplier POs, receive Main GRNs, log Client FOC, approve Regional Requisitions & run Vendor RTV',
+      'Create Supplier POs, receive Main GRNs, log Client FOC, approve Regional & Sub-Site Requisitions (within live stock) & run Vendor RTV',
     ],
     cannotDo: [
+      'Cannot approve or dispatch more than real-time available stock (0-stock items are blocked; partial stock uses "Send Available Only" + "Short-Closed")',
       'Cannot delete/rename a Field Team after stock has been issued (audit protection)',
       'Cannot delete/reparent a Sub-Site after stock or Client FOC activity exists',
     ],
@@ -707,12 +734,13 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
     role: 'Branch Admin / Regional Site Supervisor',
     scope: 'Assigned Regional Site(s) + Linked Child Sub-Sites',
     canDo: [
-      'Request Normal & Client FOC stock from Central HQ (RN) and confirm Site Receipts (GRN)',
-      'Issue stock directly to linked Sub-Sites ("Issue to Sub-Sites") & approve Sub-Site Requisitions',
-      'Register new Projects under existing Project Sections for their assigned site(s)',
-      'Issue stock to Teams (IN), log Daily Material Usage (PU), process Team/Branch Returns (RV/BRM) & transfer own-site Teams',
+      'Request Normal & Client FOC stock from Central HQ (RN) and confirm Site Receipts (GRN, capped at <= Dispatched Qty)',
+      'Issue stock directly to linked Sub-Sites ("Issue to Sub-Sites") & approve/reject Sub-Site Requisitions strictly for their own Parent Regional Branch\'s child Sub-Sites',
+      'Use "Send Available Only" to dispatch partial Parent Branch stock and automatically Short-Close remaining shortfall',
+      'Register new Projects under existing Project Sections, issue stock to Teams (IN), log Daily Usage (PU), process Returns (RV/BRM) & transfer own-site Teams',
     ],
     cannotDo: [
+      'Cannot approve or reject Sub-Site requests belonging to other Regional Branches, or dispatch above live Parent Branch stock',
       'Cannot create/edit/delete Project Sections, Main Projects, Master Items, Branches, or Field Teams (View-Only)',
       'Cannot view or modify stock belonging to other unassigned branches',
     ],
@@ -721,11 +749,12 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
     role: 'Branch System User / Sub-Site Officer',
     scope: 'Strictly Locked to Assigned Site or Sub-Site Branch',
     canDo: [
-      'Request stock upstream (Sub-Site requests route automatically to Parent Regional Branch)',
-      'Confirm incoming stock receipts (GRN) and manage daily Site Branch Stock',
+      'Submit Stock Requisitions (Sub-Site requests auto-lock to their Parent Regional Branch showing live Parent stock only)',
+      'Confirm incoming stock receipts (GRN, strictly capped at <= Dispatched Qty) and manage daily Site Branch Stock',
       'Register Projects under existing Sections, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV/BRM)',
     ],
     cannotDo: [
+      'Cannot route Sub-Site stock requests to Central HQ (Central HQ is hidden) and cannot approve or reject Sub-Site requests (Main Admin or Parent Regional Branch managers only)',
       'Cannot create/edit/delete Project Sections, Master Data, Field Teams, Users, or Company Templates',
       'Cannot access Central Warehouse PO/GRN/RTV, Admin Backups, or other branches',
     ],
@@ -740,9 +769,10 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
       'Master Items, Suppliers, Clients, ශාඛා, Sub-Sites සහ Field Teams ලියාපදිංචි කිරීම හා පාලනය',
       'Project Sections, Templates සහ Main Projects සෑදීම, වෙනස් කිරීම හා මැකීම',
       'නිලධාරී ගිණුම් (Users), Document Formats, Digital Signatures, Backups සහ Recycle Bin පාලනය',
-      'Supplier PO දැමීම, Main GRN භාරගැනීම, Client FOC දැමීම, ශාඛා ඉල්ලුම්පත් Approve කිරීම සහ RTV යැවීම',
+      'Supplier PO දැමීම, Main GRN භාරගැනීම, Client FOC දැමීම, Regional හා Sub-Site ඉල්ලුම්පත් (සජීවී තොග සීමාව තුළ) Approve කිරීම සහ RTV යැවීම',
     ],
     cannotDo: [
+      'සැපයුම් ගබඩාවේ සජීවීව ඇති තොගයට වඩා වැඩි ප්‍රමාණයක් Approve හෝ නිකුත් කළ නොහැක (තොග 0 නම් අවහිර වේ; අර්ධ තොග "Send Available Only" + "Short-Closed")',
       'බඩු නිකුත් කළ Field Team එකක් Delete හෝ Rename කළ නොහැක (Audit ආරක්ෂාව)',
       'බඩු හෝ FOC ගනුදෙනු ඇති Sub-Site එකක් Delete හෝ වෙනත් Parent ශාඛාවකට මාරු කළ නොහැක',
     ],
@@ -751,12 +781,13 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     role: 'Branch Admin / Regional ශාඛා පරීක්ෂක',
     scope: 'තමන්ට Assign කළ Regional ශාඛාව(න්) සහ ඒ යටතේ ඇති Sub-Sites',
     canDo: [
-      'ප්‍රධාන ගබඩාවෙන් Normal හා FOC බඩු ඉල්ලුම් කිරීම (RN) සහ භාණ්ඩ භාරගැනීම (GRN)',
-      'තම Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම ("Issue to Sub-Sites") සහ Sub-Site ඉල්ලුම්පත් Approve කිරීම',
-      'පවතින Project Section එකක් යටතේ තම ශාඛාවට අලුත් Project එකක් Register කිරීම',
-      'Teams වෙත බඩු දීම (IN), දෛනික Usage (PU), Returns (RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
+      'ප්‍රධාන ගබඩාවෙන් Normal හා FOC බඩු ඉල්ලුම් කිරීම (RN) සහ භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ)',
+      'තම Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම ("Issue to Sub-Sites") සහ තමන්ට අයත් Child Sub-Site ඉල්ලුම්පත් පමණක් Approve/Reject කිරීම',
+      'තොගය අඩු අවස්ථාවලදී "Send Available Only" මගින් ඇති ප්‍රමාණය යවා ඉතිරිය ඉබේම "Short-Closed" කිරීම',
+      'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU), Returns (RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
     ],
     cannotDo: [
+      'වෙනත් Regional ශාඛාවලට අයත් Sub-Site ඉල්ලුම්පත් Approve/Reject කිරීමට හෝ තම Parent ශාඛාවේ සජීවී තොගයට වඩා නිකුත් කිරීමට නොහැක',
       'Project Sections, Main Projects, Master Items, ශාඛා හෝ Field Teams සෑදීම/වෙනස් කිරීම/මැකීම කළ නොහැක',
       'තමන්ට අයත් නොවන වෙනත් ශාඛාවල තොග බැලීමට හෝ වෙනස් කිරීමට නොහැක',
     ],
@@ -765,11 +796,12 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     role: 'Branch System User / Sub-Site නිලධාරියා',
     scope: 'තමන්ට Assign කළ ශාඛාවට හෝ Sub-Site එකට පමණක් සීමා වේ',
     canDo: [
-      'බඩු ඉල්ලුම්පත් යැවීම (Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට යොමු වේ)',
-      'ලැබෙන භාණ්ඩ භාරගැනීම (GRN) සහ දෛනික ශාඛා තොග පවත්වාගැනීම',
+      'බඩු ඉල්ලුම්පත් යැවීම (Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට Lock වී එහි සජීවී තොගය පමණක් පෙන්වයි)',
+      'ලැබෙන භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ) සහ දෛනික ශාඛා තොග පවත්වාගැනීම',
       'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns (RV/BRM)',
     ],
     cannotDo: [
+      'Sub-Site ඉල්ලුම්පත් Central HQ වෙත යොමු කළ නොහැක (Central HQ සඟවා ඇත) සහ තම Sub-Site ඉල්ලුම්පත් Approve හෝ Reject කළ නොහැක (Main Admin හෝ Parent Regional කළමනාකරුවන්ට පමණි)',
       'Project Sections, Master දත්ත, Field Teams, Users හෝ Document Templates සැකසිය නොහැක',
       'ප්‍රධාන ගබඩා PO/GRN/RTV, Backups හෝ වෙනත් ශාඛාවල දත්ත වෙත පිවිසිය නොහැක',
     ],
