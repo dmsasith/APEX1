@@ -1791,265 +1791,418 @@ export const StockRequestsView: React.FC = () => {
               </div>
 
               {/* DEDICATED CLIENT FREE STOCK (FOC) PROJECT SELECTION PANEL */}
-              {formRequestCategory === 'foc' && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/70 border-2 border-indigo-200 shadow-xs space-y-4">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-indigo-200/80 pb-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-indigo-700 text-white uppercase tracking-wider">
-                          🎁 Client Free Stock (FOC) Allocation
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
-                          🏢 Exclusive Branch Filter: {branchSites.find((s) => s.id === formSiteId)?.name || 'Select Request Branch'} ({focRootProjectsWithMeta.length} Assigned Projects)
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1">
-                        {formSiteId ? (
-                          <>
-                            Only projects allocated to <strong>{branchSites.find((s) => s.id === formSiteId)?.name}</strong> are shown below so client free stock never mixes between branches. Materials are dispatched from <strong>Main Central Warehouse (HQ FOC Pool)</strong> to your branch.
-                          </>
-                        ) : (
-                          <>Select a <strong>Requesting Site Branch</strong> above to filter Client Free-Issue (FOC) projects assigned to that branch.</>
-                        )}
-                      </p>
-                    </div>
+              {formRequestCategory === 'foc' && (() => {
+                const selectedBranchName =
+                  branchSites.find((s) => s.id === formSiteId)?.name || 'Selected Branch';
+                const mainCount = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main').length;
+                const individualCount = focRootProjectsWithMeta.filter(
+                  (m) => m.effectiveScope === 'individual'
+                ).length;
 
-                    {/* Scope Filter Ribbon Buttons: All / Major (Main) Projects / Individual Projects */}
-                    <div className="flex flex-wrap items-center gap-2 py-1 shrink-0 self-start">
-                      <RibbonButton
-                        size="sm"
-                        tone="theme"
-                        icon={Layers}
-                        active={focScopeFilter === 'all'}
-                        badge={focRootProjectsWithMeta.length}
-                        onClick={() => {
-                          setFocScopeFilter('all');
-                          const nextList = focRootProjectsWithMeta;
-                          if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
-                            applyFocProjectSelection(nextList[0].project.id);
-                          }
-                        }}
-                      >
-                        All
-                      </RibbonButton>
-                      <RibbonButton
-                        size="sm"
-                        tone="indigo"
-                        icon={Building2}
-                        active={focScopeFilter === 'main'}
-                        badge={focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main').length}
-                        onClick={() => {
-                          setFocScopeFilter('main');
-                          const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main');
-                          if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
-                            applyFocProjectSelection(nextList[0].project.id);
-                          }
-                        }}
-                      >
-                        Major / Main Projects
-                      </RibbonButton>
-                      <RibbonButton
-                        size="sm"
-                        tone="teal"
-                        icon={FileText}
-                        active={focScopeFilter === 'individual'}
-                        badge={focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'individual').length}
-                        onClick={() => {
-                          setFocScopeFilter('individual');
-                          const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'individual');
-                          if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
-                            applyFocProjectSelection(nextList[0].project.id);
-                          }
-                        }}
-                      >
-                        Individual Projects
-                      </RibbonButton>
-                    </div>
-                  </div>
-
-                  {/* Assigned Project Selector + Active Project FOC Summary */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <div className="lg:col-span-6">
-                      <label className="block text-xs font-bold text-indigo-950 mb-1.5 uppercase tracking-wide">
-                        Assigned Project for {branchSites.find((s) => s.id === formSiteId)?.name || 'Selected Branch'} *
-                      </label>
-                      {filteredFocProjects.length === 0 ? (
-                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
-                          <div className="font-bold">
-                            ⚠️ No {focScopeFilter === 'main' ? 'Major / Main ' : focScopeFilter === 'individual' ? 'Individual ' : ''}Projects are currently assigned to <span className="underline">{branchSites.find((s) => s.id === formSiteId)?.name || 'this Site Branch'}</span>.
-                          </div>
-                          <div className="text-[11px] text-amber-800">
-                            Projects belonging to other branches are hidden to prevent cross-branch stock mix-ups. Register or assign a project to <strong>{branchSites.find((s) => s.id === formSiteId)?.name || 'this branch'}</strong> in <strong>7. Project Registry</strong>.
-                          </div>
-                          {formSiteId && unassignedFocProjects.length > 0 && (
-                            <div className="pt-2 border-t border-amber-200/80 space-y-1.5">
-                              <div className="text-[11px] font-bold text-indigo-950">
-                                🔗 Quick-Assign an Unassigned Project to {branchSites.find((s) => s.id === formSiteId)?.name}:
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {unassignedFocProjects.map((uMeta) => (
-                                  <button
-                                    key={uMeta.project.id}
-                                    type="button"
-                                    onClick={async () => {
-                                      const targetBranch = branchSites.find((s) => s.id === formSiteId);
-                                      if (!targetBranch) return;
-                                      await updateProject(uMeta.project.id, {
-                                        siteId: targetBranch.id,
-                                        siteName: targetBranch.name,
-                                      });
-                                      setFocScopeFilter('all');
-                                      applyFocProjectSelection(uMeta.project.id);
-                                    }}
-                                    className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer transition-colors shadow-2xs"
-                                  >
-                                    + Assign {uMeta.project.projectId} ({uMeta.project.projectName}) to {branchSites.find((s) => s.id === formSiteId)?.name}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
+                return (
+                  <div className="project-ledger-font rounded-2xl bg-white border border-slate-200/95 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)] overflow-hidden">
+                    {/* Clean Header Bar */}
+                    <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-slate-50/90 via-white to-slate-50/70 border-b border-slate-200/85 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                          <Gift className="w-4 h-4 text-violet-300" />
                         </div>
-                      ) : (
-                        <select
-                          value={selectedFocProjectMeta?.project.id || ''}
-                          onChange={(e) => applyFocProjectSelection(e.target.value)}
-                          className="w-full px-3.5 py-2.5 border-2 border-indigo-300 rounded-xl text-xs sm:text-sm bg-white focus:ring-2 focus:ring-indigo-700 focus:outline-none font-bold text-slate-900 shadow-2xs cursor-pointer"
-                          required={formRequestCategory === 'foc'}
-                        >
-                          {filteredFocProjects.map((meta) => (
-                            <option key={meta.project.id} value={meta.project.id}>
-                              {meta.effectiveScope === 'main' ? '🏢 [MAIN PROJECT] ' : '📄 [INDIVIDUAL] '}
-                              {meta.project.projectId} — {meta.project.projectName}
-                              {meta.clientName ? ` (Client: ${meta.clientName})` : ''} • {meta.focList.length} FOC items avail.
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-
-                    {/* Selected Project Pool Details Card */}
-                    <div className="lg:col-span-6">
-                      {selectedFocProjectMeta ? (
-                        <div className="p-3.5 rounded-xl bg-white border border-indigo-200 shadow-2xs space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider ${
-                                  selectedFocProjectMeta.effectiveScope === 'main'
-                                    ? 'bg-indigo-700 text-white'
-                                    : 'bg-teal-700 text-white'
-                                }`}
-                              >
-                                {selectedFocProjectMeta.effectiveScope === 'main'
-                                  ? `🏢 Major / Main Project (${selectedFocProjectMeta.subProjects.length} Sub-Projects)`
-                                  : '📄 Individual Standalone Project'}
-                              </span>
-                              <span className="font-mono text-xs font-bold text-indigo-800">
-                                {selectedFocProjectMeta.project.projectId}
-                              </span>
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                🏢 Branch: {selectedFocProjectMeta.resolvedSiteName}
-                              </span>
-                            </div>
-                            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                              {selectedFocProjectMeta.focList.length} FOC Item Types in Central HQ Pool
-                            </span>
-                          </div>
-
-                          <div className="text-xs text-slate-700 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            {selectedFocProjectMeta.clientName && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 border border-purple-300 font-extrabold text-[11px]">
-                                🎁 Client: {selectedFocProjectMeta.clientName}
+                        <div className="min-w-0">
+                          <h3 className="project-heading-font text-[14.5px] font-bold text-slate-900 leading-tight">
+                            Client Free Stock (FOC) Allocation
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+                            {formSiteId ? (
+                              <>
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#77b3aa]" />
+                                  <span>Branch: {selectedBranchName}</span>
+                                </span>
+                                <span className="text-slate-300">·</span>
+                                <span>
+                                  {focRootProjectsWithMeta.length}{' '}
+                                  {focRootProjectsWithMeta.length === 1 ? 'project' : 'projects'} assigned
+                                </span>
+                                <span className="text-slate-300 hidden sm:inline">·</span>
+                                <span className="text-slate-500 hidden sm:inline">
+                                  Dispatched from Main HQ FOC Pool
+                                </span>
+                              </>
+                            ) : (
+                              <span>
+                                Select a <strong className="text-slate-700">Requesting Site Branch</strong> above to view assigned FOC projects.
                               </span>
                             )}
-                            <span>
-                              Central Main Stock (HQ FOC Pool):{' '}
-                              <strong className="text-indigo-800 font-mono">
-                                {formatNumber(selectedFocProjectMeta.totalHqAvail)} units available
-                              </strong>
-                            </span>
                           </div>
+                        </div>
+                      </div>
 
-                          {/* Sub-projects list if Main Project */}
-                          {selectedFocProjectMeta.effectiveScope === 'main' && selectedFocProjectMeta.subProjects.length > 0 && (
-                            <div className="pt-1.5 border-t border-slate-100">
-                              <div className="text-[11px] font-bold text-indigo-900 mb-1">
-                                Linked Sub-Projects (Use received stock under any of these in 5. Material Usage):
+                      {/* Clean Segmented Scope Filter */}
+                      <div className="inline-flex items-center p-1 rounded-xl bg-slate-100/90 border border-slate-200/80 shrink-0 self-start md:self-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFocScopeFilter('all');
+                            const nextList = focRootProjectsWithMeta;
+                            if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
+                              applyFocProjectSelection(nextList[0].project.id);
+                            }
+                          }}
+                          className={`no-glass-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            focScopeFilter === 'all'
+                              ? 'bg-slate-900 text-white shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <span>All</span>
+                          <span
+                            className={`project-code-font text-[11px] px-1.5 py-0.2 rounded-md ${
+                              focScopeFilter === 'all'
+                                ? 'bg-white/15 text-white'
+                                : 'bg-slate-200/80 text-slate-600'
+                            }`}
+                          >
+                            {focRootProjectsWithMeta.length}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFocScopeFilter('main');
+                            const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'main');
+                            if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
+                              applyFocProjectSelection(nextList[0].project.id);
+                            }
+                          }}
+                          className={`no-glass-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            focScopeFilter === 'main'
+                              ? 'bg-slate-900 text-white shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <span>Main</span>
+                          <span
+                            className={`project-code-font text-[11px] px-1.5 py-0.2 rounded-md ${
+                              focScopeFilter === 'main'
+                                ? 'bg-white/15 text-white'
+                                : 'bg-slate-200/80 text-slate-600'
+                            }`}
+                          >
+                            {mainCount}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFocScopeFilter('individual');
+                            const nextList = focRootProjectsWithMeta.filter((m) => m.effectiveScope === 'individual');
+                            if (nextList.length > 0 && !nextList.some((m) => m.project.id === selectedFocProjectId)) {
+                              applyFocProjectSelection(nextList[0].project.id);
+                            }
+                          }}
+                          className={`no-glass-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            focScopeFilter === 'individual'
+                              ? 'bg-slate-900 text-white shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <span>Individual</span>
+                          <span
+                            className={`project-code-font text-[11px] px-1.5 py-0.2 rounded-md ${
+                              focScopeFilter === 'individual'
+                                ? 'bg-white/15 text-white'
+                                : 'bg-slate-200/80 text-slate-600'
+                            }`}
+                          >
+                            {individualCount}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Body: 2-Step Balanced Layout */}
+                    <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                      {/* Step 1: Select Assigned Project & Calm Identity Card */}
+                      <div className="lg:col-span-5 space-y-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em] mb-1.5">
+                            1. Select Project ({selectedBranchName}) *
+                          </label>
+                          {filteredFocProjects.length === 0 ? (
+                            <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/90 text-xs text-amber-900 space-y-2">
+                              <div className="font-semibold flex items-start gap-2">
+                                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                <span>
+                                  No {focScopeFilter === 'main' ? 'Main ' : focScopeFilter === 'individual' ? 'Individual ' : ''}
+                                  projects assigned to <span className="underline">{selectedBranchName}</span>.
+                                </span>
                               </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {selectedFocProjectMeta.subProjects.map((sub) => (
-                                  <span
-                                    key={sub.id}
-                                    className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200"
-                                  >
-                                    ↳ {sub.projectId}: {sub.projectName}
-                                  </span>
-                                ))}
+                              <p className="text-[11.5px] text-amber-800/90 leading-relaxed">
+                                Only projects belonging to this branch appear here so client free stock never mixes between branches. Assign projects in <strong>Project Registry</strong>.
+                              </p>
+                              {formSiteId && unassignedFocProjects.length > 0 && (
+                                <div className="pt-2 border-t border-amber-200/80 space-y-1.5">
+                                  <div className="text-[11px] font-semibold text-slate-700">
+                                    Quick-assign an unassigned project to {selectedBranchName}:
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {unassignedFocProjects.map((uMeta) => (
+                                      <button
+                                        key={uMeta.project.id}
+                                        type="button"
+                                        onClick={async () => {
+                                          const targetBranch = branchSites.find((s) => s.id === formSiteId);
+                                          if (!targetBranch) return;
+                                          await updateProject(uMeta.project.id, {
+                                            siteId: targetBranch.id,
+                                            siteName: targetBranch.name,
+                                          });
+                                          setFocScopeFilter('all');
+                                          applyFocProjectSelection(uMeta.project.id);
+                                        }}
+                                        className="no-glass-btn px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                                      >
+                                        + Assign {uMeta.project.projectId} ({uMeta.project.projectName})
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <select
+                              value={selectedFocProjectMeta?.project.id || ''}
+                              onChange={(e) => applyFocProjectSelection(e.target.value)}
+                              className="w-full px-3.5 py-2.5 border border-slate-300 hover:border-slate-400 rounded-xl text-[13.5px] bg-white focus:ring-2 focus:ring-slate-900/15 focus:border-slate-800 focus:outline-none font-semibold text-slate-900 shadow-2xs cursor-pointer"
+                              required={formRequestCategory === 'foc'}
+                            >
+                              {filteredFocProjects.map((meta) => (
+                                <option key={meta.project.id} value={meta.project.id}>
+                                  {meta.project.projectId} · {meta.project.projectName} ({meta.focList.length} FOC {meta.focList.length === 1 ? 'item' : 'items'})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+
+                        {/* Selected Project Identity Summary (Clean, Zero Repetition) */}
+                        {selectedFocProjectMeta && (
+                          <div
+                            className={`rounded-xl bg-slate-50/85 border border-slate-200/90 p-3.5 space-y-2.5 border-l-[6px] ${
+                              selectedFocProjectMeta.effectiveScope === 'main'
+                                ? 'border-l-[#8091bf]'
+                                : 'border-l-[#cbd5e1]'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="project-code-font text-[12px] px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-semibold">
+                                {selectedFocProjectMeta.project.projectId}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-600">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    selectedFocProjectMeta.effectiveScope === 'main'
+                                      ? 'bg-[#8091bf]'
+                                      : 'bg-[#77b3aa]'
+                                  }`}
+                                />
+                                <span>
+                                  {selectedFocProjectMeta.effectiveScope === 'main'
+                                    ? `Main Project (${selectedFocProjectMeta.subProjects.length} Sub)`
+                                    : 'Individual Project'}
+                                </span>
+                              </span>
+                            </div>
+
+                            <div className="project-heading-font text-[14px] font-bold text-slate-900 leading-snug">
+                              {selectedFocProjectMeta.project.projectName}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/80 text-xs">
+                              <div>
+                                <div className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                                  Client
+                                </div>
+                                <div className="font-semibold text-slate-800 mt-0.5 truncate" title={selectedFocProjectMeta.clientName || '—'}>
+                                  {selectedFocProjectMeta.clientName || '—'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                                  Branch
+                                </div>
+                                <div className="font-semibold text-slate-800 mt-0.5 truncate">
+                                  {selectedFocProjectMeta.resolvedSiteName}
+                                </div>
                               </div>
                             </div>
-                          )}
 
-                          {/* Quick Load All Project FOC Items button */}
-                          {selectedFocProjectMeta.focList.length > 0 ? (
-                            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase">Pool Items:</span>
-                                {selectedFocProjectMeta.focList.slice(0, 5).map((entry) => {
+                            {/* Linked Sub-Projects (Compact Recessed List) */}
+                            {selectedFocProjectMeta.effectiveScope === 'main' &&
+                              selectedFocProjectMeta.subProjects.length > 0 && (
+                                <div className="pt-2.5 border-t border-slate-200/80">
+                                  <div className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400 mb-1.5">
+                                    Linked Sub-Projects (Shared Pool)
+                                  </div>
+                                  <div className="space-y-1">
+                                    {selectedFocProjectMeta.subProjects.map((sub) => (
+                                      <div
+                                        key={sub.id}
+                                        className="flex items-center gap-2 text-xs text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80"
+                                      >
+                                        <span className="text-[#77b3aa] font-bold shrink-0">↳</span>
+                                        <span className="project-code-font text-[11px] font-semibold text-slate-600 shrink-0">
+                                          {sub.projectId}
+                                        </span>
+                                        <span className="text-slate-300">·</span>
+                                        <span className="font-medium text-slate-800 truncate">
+                                          {sub.projectName}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Step 2: Available HQ FOC Pool Items List */}
+                      <div className="lg:col-span-7">
+                        {selectedFocProjectMeta ? (
+                          <div className="rounded-xl bg-white border border-slate-200/90 overflow-hidden shadow-2xs">
+                            <div className="px-3.5 py-2.5 bg-slate-50/90 border-b border-slate-200/85 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[11px] font-bold text-slate-600 uppercase tracking-[0.06em]">
+                                  2. Available FOC Items in HQ Pool
+                                </span>
+                                <span className="project-code-font text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                                  {selectedFocProjectMeta.focList.length}
+                                </span>
+                              </div>
+                              {selectedFocProjectMeta.focList.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => applyFocProjectSelection(selectedFocProjectMeta.project.id)}
+                                  className="no-glass-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
+                                >
+                                  <Plus className="w-3.5 h-3.5 text-teal-300" />
+                                  <span>Load All ({selectedFocProjectMeta.focList.length})</span>
+                                </button>
+                              )}
+                            </div>
+
+                            {selectedFocProjectMeta.focList.length > 0 ? (
+                              <div className="divide-y divide-slate-100 max-h-[250px] overflow-y-auto">
+                                {selectedFocProjectMeta.focList.map((entry) => {
                                   const itm = items.find((i) => i.id === entry.itemId);
                                   if (!itm) return null;
+                                  const isAlreadyAdded = rows.some((r) => r.itemId === entry.itemId);
+                                  const showDistinctClient =
+                                    entry.clientName &&
+                                    selectedFocProjectMeta.clientName &&
+                                    entry.clientName.trim().toLowerCase() !==
+                                      selectedFocProjectMeta.clientName.trim().toLowerCase();
+
                                   return (
-                                    <button
+                                    <div
                                       key={entry.itemId}
-                                      type="button"
-                                      onClick={() => {
-                                        const exists = rows.some((r) => r.itemId === entry.itemId);
-                                        if (!exists) {
-                                          setRows((prev) => [
-                                            ...prev,
-                                            {
-                                              itemId: entry.itemId,
-                                              requestedQty: Math.max(1, Math.min(10, entry.centralWarehouseAvailable || 1)),
-                                            },
-                                          ]);
-                                        }
-                                      }}
-                                      className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 cursor-pointer transition-colors text-left"
-                                      title="Click to add this FOC item to request lines"
+                                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
                                     >
-                                      <span className="font-mono font-extrabold">+ [{itm.itemCode}]</span>{' '}
-                                      <span>{itm.itemName}</span>{' '}
-                                      <span className="text-emerald-700 font-mono">
-                                        ({formatNumber(entry.centralWarehouseAvailable)} {itm.unit} avail)
-                                      </span>
-                                      {(entry.clientName || selectedFocProjectMeta.clientName) && (
-                                        <span className="block text-[10px] font-extrabold text-purple-800 mt-0.5">
-                                          Client: {entry.clientName || selectedFocProjectMeta.clientName}
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <span className="project-code-font text-[11.5px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200/90 shrink-0 whitespace-nowrap">
+                                          {itm.itemCode}
                                         </span>
-                                      )}
-                                    </button>
+                                        <div className="min-w-0">
+                                          <div
+                                            className="text-[13px] font-semibold text-slate-900 truncate"
+                                            title={itm.itemName}
+                                          >
+                                            {itm.itemName}
+                                          </div>
+                                          {showDistinctClient && (
+                                            <div className="text-[11px] text-slate-500 truncate">
+                                              Client: {entry.clientName}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <div className="flex items-center gap-3 shrink-0">
+                                        <div className="text-right whitespace-nowrap">
+                                          <span className="project-code-font text-[13px] font-bold text-teal-700">
+                                            {formatNumber(entry.centralWarehouseAvailable)} {itm.unit}
+                                          </span>
+                                          <span className="text-[11px] text-slate-400 ml-1">avail</span>
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (!isAlreadyAdded) {
+                                              setRows((prev) => [
+                                                ...prev,
+                                                {
+                                                  itemId: entry.itemId,
+                                                  requestedQty: Math.max(
+                                                    1,
+                                                    Math.min(10, entry.centralWarehouseAvailable || 1)
+                                                  ),
+                                                },
+                                              ]);
+                                            }
+                                          }}
+                                          disabled={isAlreadyAdded}
+                                          className={`no-glass-btn px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
+                                            isAlreadyAdded
+                                              ? 'bg-teal-50 text-teal-700 border border-teal-200/90 cursor-default'
+                                              : 'bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 border border-slate-200/80 cursor-pointer'
+                                          }`}
+                                          title={
+                                            isAlreadyAdded
+                                              ? 'Already in request lines below'
+                                              : 'Add this FOC item to request lines'
+                                          }
+                                        >
+                                          {isAlreadyAdded ? (
+                                            <>
+                                              <CheckCircle className="w-3 h-3" />
+                                              <span>Added</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Plus className="w-3 h-3" />
+                                              <span>Add</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                    </div>
                                   );
                                 })}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => applyFocProjectSelection(selectedFocProjectMeta.project.id)}
-                                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer transition-colors shadow-2xs shrink-0"
-                              >
-                                ⚡ Load All Project FOC Items
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="pt-1.5 border-t border-slate-100 text-[11px] text-amber-800 font-medium">
-                              ⚠️ No Client Free Stock (FOC) has been received for this project in <strong>6. Client Free Stock</strong> yet.
-                            </div>
-                          )}
-                        </div>
-                      ) : null}
+                            ) : (
+                              <div className="px-4 py-8 text-center text-xs text-slate-500">
+                                <Package className="w-6 h-6 text-slate-300 mx-auto mb-1.5" />
+                                <div className="font-semibold text-slate-700">
+                                  No Client Free Stock (FOC) received for this project yet.
+                                </div>
+                                <div className="text-[11.5px] text-slate-400 mt-0.5">
+                                  Record client material receipts under <strong>Client Free Stock</strong> first.
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-10 text-center text-xs text-slate-400">
+                            Select an assigned project on the left to view available HQ FOC items.
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
