@@ -2131,68 +2131,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
 
-      // Split-brain self-heal: only runs if Cloud has never recorded a restore (remoteRestoredAtMs === 0)
-      // and Cloud `items` is empty while THIS device holds valid local restored data (e.g. after an earlier failed cloud write).
-      if (
-        (!remoteFlushMeta || localRestoreNewerThanFlush) &&
-        !effectiveReplaceFromCloud &&
-        remoteRestoredAtMs === 0
-      ) {
-        const localItemsSnap = loadTenantData<Item[]>(targetTenantId, 'items', []);
-        if (localItemsSnap.length > 0) {
-          const remoteItemsCheck = await fetchTenantDataFromFirebase<Item[]>(targetTenantId, 'items');
-          if (
-            currentTenantIdRef.current === targetTenantId &&
-            !isFlushingRef.current &&
-            (localRestoreNewerThanFlush || !Array.isArray(remoteItemsCheck) || remoteItemsCheck.length === 0)
-          ) {
-            const healMs = Date.now();
-            const healIso = new Date(healMs).toISOString();
-            const isMasterTenant =
-              targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
-            const healMeta: RestoreMeta = {
-              restoreId: `restore-heal-${healMs}`,
-              restoredAt: healIso,
-              restoredAtMs: healMs,
-              restoredBy: actorDisplayName,
-              backupId: 'local-cloud-sync',
-              backupNumber: 0,
-              backupName: 'Automatic Cloud Recovery Sync',
-            };
-            saveTenantRestoreMetaLocal(targetTenantId, healMeta);
-            await atomicRestoreWorkspaceInFirebase({
-              tenantId: targetTenantId,
-              isMasterTenant,
-              restoreMeta: healMeta,
-              snapshot: {
-                config: loadTenantData<SystemConfig>(targetTenantId, 'config', config),
-                sites: loadTenantData<Site[]>(targetTenantId, 'sites', []),
-                users: loadTenantData<User[]>(targetTenantId, 'users', []),
-                items: localItemsSnap,
-                teams: loadTenantData<Team[]>(targetTenantId, 'teams', []),
-                projects: loadTenantData<Project[]>(targetTenantId, 'projects', []),
-                projectTypes: loadTenantData<ProjectType[]>(targetTenantId, 'projectTypes', INITIAL_PROJECT_TYPES),
-                mainStockEntries: loadTenantData<MainStockEntry[]>(targetTenantId, 'mainStockEntries', []),
-                stockRequests: loadTenantData<StockTransferRequest[]>(targetTenantId, 'stockRequests', []),
-                teamIssues: loadTenantData<TeamIssue[]>(targetTenantId, 'teamIssues', []),
-                teamReturns: loadTenantData<TeamReturn[]>(targetTenantId, 'teamReturns', []),
-                projectUsages: loadTenantData<ProjectMaterialUsage[]>(targetTenantId, 'projectUsages', []),
-                crossProjectRequests: loadTenantData<CrossProjectOverrideRequest[]>(targetTenantId, 'crossProjectRequests', []),
-                clientFreeIssues: loadTenantData<ClientFreeIssueEntry[]>(targetTenantId, 'clientFreeIssues', []),
-                branchReturns: loadTenantData<BranchReturn[]>(targetTenantId, 'branchReturns', []),
-                damagedRestorations: loadTenantData<DamagedStockRestoration[]>(targetTenantId, 'damagedRestorations', []),
-                suppliers: loadTenantData<Supplier[]>(targetTenantId, 'suppliers', []),
-                clients: loadTenantData<Client[]>(targetTenantId, 'clients', []),
-                purchaseOrders: loadTenantData<PurchaseOrder[]>(targetTenantId, 'purchaseOrders', []),
-                supplierReturns: loadTenantData<SupplierReturn[]>(targetTenantId, 'supplierReturns', []),
-                letterheadTemplates: loadTenantData<LetterheadTemplate[]>(targetTenantId, 'letterheadTemplates', DEFAULT_LETTERHEAD_TEMPLATES),
-                digitalSignatures: loadTenantData<DigitalSignature[]>(targetTenantId, 'digitalSignatures', DEFAULT_DIGITAL_SIGNATURES),
-                auditLogs: loadTenantData<AuditLogEntry[]>(targetTenantId, 'auditLogs', []),
-              },
-            }).catch((healErr) => console.warn('Auto cloud recovery sync failed:', healErr));
-          }
-        }
-      }
+      // Sync is strictly READ-ONLY from Cloud (never auto-uploads stale localStorage back to Firebase).
 
       const syncUsersTask = fetchTenantDataFromFirebase<User[]>(targetTenantId, 'users').then((remoteUsers) => {
         if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
@@ -2264,33 +2203,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
           // `remote === null` indicates network/permission failure — preserve local state on error
           if (remote === null) return;
-          if (Array.isArray(remote) && remote.length > 0) {
-            const cleanRemote = filterPostFlushRecords(targetTenantId, key, remote);
-            runWithRemoteGuard(() => {
-              setter((prev) => {
-                // Keep union-merge only for `backups` archive history; all workspace data uses authoritative cloud state
-                const nextList =
-                  key === 'backups' && !effectiveReplaceFromCloud
-                    ? mergeListsById(filterPostFlushRecords(targetTenantId, key, prev), cleanRemote)
-                    : cleanRemote;
-                saveTenantDataLocalOnly(targetTenantId, key, nextList);
-                return nextList;
-              });
+          const cleanRemote =
+            Array.isArray(remote) && remote.length > 0
+              ? filterPostFlushRecords(targetTenantId, key, remote)
+              : ([] as T[]);
+          runWithRemoteGuard(() => {
+            setter(() => {
+              // Strictly authoritative cloud state for EVERY collection — never union-merge stale local cache
+              saveTenantDataLocalOnly(targetTenantId, key, cleanRemote);
+              return cleanRemote;
             });
-          } else {
-            runWithRemoteGuard(() => {
-              setter((prev) => {
-                // If cloud explicitly has 0 records (e.g. restored backup had 0 records for this table), clear local stale cache
-                // Keep local `backups` archive history if cloud backups node is empty
-                const nextList =
-                  key === 'backups' && !effectiveReplaceFromCloud
-                    ? filterPostFlushRecords(targetTenantId, key, prev)
-                    : ([] as T[]);
-                saveTenantDataLocalOnly(targetTenantId, key, nextList);
-                return nextList;
-              });
-            });
-          }
+          });
         });
       };
 
@@ -2501,10 +2424,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           currentTenantIdRef.current === activeTenantId &&
           !isFlushingRef.current
         ) {
-          // Wait for initial hydration/self-heal before honoring an empty [] snapshot
-          if (remoteList.length === 0 && isHydratingTenantRef.current) {
-            return;
-          }
           runWithRemoteGuard(() => {
             setter(() => {
               const cleanRemote = filterPostFlushRecords(activeTenantId, key, remoteList);
@@ -4489,53 +4408,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setIsFirebaseSyncing(true);
     try {
       const targetId = currentTenantIdRef.current || activeTenantId;
-      await syncTenantCollectionsFromFirebase(targetId, { forceFullRefresh: true });
-
-      // Read freshly merged & tombstone-filtered local storage instead of stale pre-sync React closures
-      const readClean = <T extends { id: string }>(key: string, fallback: T[]): T[] =>
-        filterPostFlushRecords(targetId, key, loadTenantData<T[]>(targetId, key, fallback));
-
-      const freshSites = sanitizeTenantSites(
-        targetId,
-        loadTenantData<Site[]>(targetId, 'sites', sites),
-        tenantsRef.current
-      );
-      const freshUsers = sanitizeTenantUsers(
-        targetId,
-        filterPostFlushRecords(targetId, 'users', loadTenantData<User[]>(targetId, 'users', users)),
-        tenantsRef.current
-      );
-      const freshConfig = loadTenantData<SystemConfig>(targetId, 'config', config);
-      const freshDeletedIds = Array.from(getTenantDeletedRecordIds(targetId));
-
-      await Promise.all([
-        writeTenantDataToFirebase(targetId, 'deletedRecordIds', freshDeletedIds),
-        writeTenantDataToFirebase(targetId, 'items', readClean<Item>('items', items)),
-        writeTenantDataToFirebase(targetId, 'stockRequests', readClean<StockTransferRequest>('stockRequests', stockRequests)),
-        writeTenantDataToFirebase(targetId, 'mainStockEntries', readClean<MainStockEntry>('mainStockEntries', mainStockEntries)),
-        writeTenantDataToFirebase(targetId, 'sites', freshSites),
-        writeTenantDataToFirebase(targetId, 'teams', readClean<Team>('teams', teams)),
-        writeTenantDataToFirebase(targetId, 'users', freshUsers),
-        writeTenantDataToFirebase(targetId, 'teamIssues', readClean<TeamIssue>('teamIssues', teamIssues)),
-        writeTenantDataToFirebase(targetId, 'teamReturns', readClean<TeamReturn>('teamReturns', teamReturns)),
-        writeTenantDataToFirebase(targetId, 'projects', readClean<Project>('projects', projects)),
-        writeTenantDataToFirebase(targetId, 'projectTypes', readClean<ProjectType>('projectTypes', projectTypes)),
-        writeTenantDataToFirebase(targetId, 'projectUsages', readClean<ProjectMaterialUsage>('projectUsages', projectUsages)),
-        writeTenantDataToFirebase(targetId, 'crossProjectRequests', readClean<CrossProjectOverrideRequest>('crossProjectRequests', crossProjectRequests)),
-        writeTenantDataToFirebase(targetId, 'clientFreeIssues', readClean<ClientFreeIssueEntry>('clientFreeIssues', clientFreeIssues)),
-        writeTenantDataToFirebase(targetId, 'branchReturns', readClean<BranchReturn>('branchReturns', branchReturns)),
-        writeTenantDataToFirebase(targetId, 'damagedRestorations', readClean<DamagedStockRestoration>('damagedRestorations', damagedRestorations)),
-        writeTenantDataToFirebase(targetId, 'backups', readClean<StockBackup>('backups', backups)),
-        writeTenantDataToFirebase(targetId, 'auditLogs', readClean<AuditLogEntry>('auditLogs', auditLogs)),
-        writeTenantDataToFirebase(targetId, 'config', freshConfig),
-        writeTenantDataToFirebase(targetId, 'letterheadTemplates', readClean<LetterheadTemplate>('letterheadTemplates', letterheadTemplates)),
-        writeTenantDataToFirebase(targetId, 'digitalSignatures', readClean<DigitalSignature>('digitalSignatures', digitalSignatures)),
-        writeTenantDataToFirebase(targetId, 'suppliers', readClean<Supplier>('suppliers', suppliers)),
-        writeTenantDataToFirebase(targetId, 'clients', readClean<Client>('clients', clients)),
-        writeTenantDataToFirebase(targetId, 'purchaseOrders', readClean<PurchaseOrder>('purchaseOrders', purchaseOrders)),
-        writeTenantDataToFirebase(targetId, 'supplierReturns', readClean<SupplierReturn>('supplierReturns', supplierReturns)),
-      ]);
-
+      // Strictly pull authoritative Cloud state — never overwrite Cloud with stale localStorage from this device!
+      await syncTenantCollectionsFromFirebase(targetId, {
+        forceFullRefresh: true,
+        replaceFromCloud: true,
+      });
       setFirebaseConnected(true);
     } catch (err) {
       console.error('Manual Firebase sync error:', err);
@@ -12203,14 +12080,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const restoredAtMs = Date.now();
     const restoredAtIso = new Date(restoredAtMs).toISOString();
 
-    // Helper to normalize Firebase RTDB numeric-keyed objects OR arrays back into clean arrays
+    // Helper to normalize Firebase RTDB numeric-keyed objects OR arrays back into deduplicated clean arrays
     const normalizeSnapshotArray = <T,>(raw: unknown): T[] => {
       if (!raw) return [];
-      if (Array.isArray(raw)) return raw.filter(Boolean) as T[];
-      if (typeof raw === 'object') {
-        return Object.values(raw as Record<string, T>).filter(Boolean);
+      const arr: T[] = Array.isArray(raw)
+        ? (raw.filter(Boolean) as T[])
+        : typeof raw === 'object'
+          ? Object.values(raw as Record<string, T>).filter(Boolean)
+          : [];
+      const seenIds = new Set<string>();
+      const deduped: T[] = [];
+      for (const entry of arr) {
+        const recId = (entry as any)?.id;
+        if (typeof recId === 'string' && recId) {
+          if (seenIds.has(recId)) continue;
+          seenIds.add(recId);
+        }
+        deduped.push(entry);
       }
-      return [];
+      return deduped;
     };
 
     const restoreMeta: RestoreMeta = {
@@ -12237,18 +12125,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     isFlushingRef.current = true;
     try {
       // 1. CRITICAL: Clear local flushMeta barrier & deletion tombstones FIRST — BEFORE sanitizing sites/users/sections!
-      //    Otherwise sanitizeTenantSites & sanitizeTenantUsers would strip pre-flush branches & users!
       clearTenantFlushMetaLocal(targetTenantId);
       persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
       saveTenantRestoreMetaLocal(targetTenantId, restoreMeta);
 
-      // Clear any stale temporary / legacy keys that could leak data from previous sessions or backups
+      // Wipe EVERY previous tenant & legacy localStorage key for workspace collections so zero stale data leaks across restores
+      const allRestoreKeys = [
+        'config', 'sites', 'users', 'items', 'teams', 'projects', 'projectTypes',
+        'mainStockEntries', 'stockRequests', 'teamIssues', 'teamReturns', 'projectUsages',
+        'crossProjectRequests', 'clientFreeIssues', 'branchReturns', 'damagedRestorations',
+        'suppliers', 'clients', 'purchaseOrders', 'supplierReturns',
+        'letterheadTemplates', 'digitalSignatures', 'auditLogs',
+      ];
       try {
         localStorage.removeItem(`apex_daily_auto_snapshot_${targetTenantId}`);
         localStorage.setItem(`${STORAGE_KEY_PREFIX}pruned_sections_keep_latest_nc_v1_${targetTenantId}`, '1');
+        allRestoreKeys.forEach((k) => {
+          localStorage.removeItem(getTenantStorageKey(targetTenantId, k));
+          if (isMaster) {
+            localStorage.removeItem(STORAGE_KEY_PREFIX + k);
+            localStorage.removeItem(`${STORAGE_KEY_PREFIX}tenant-comtec-main_${k}`);
+          }
+        });
       } catch {}
 
-      // 2. Build clean, exact, normalized workspace collections exclusively from THIS backup snapshot
+      // 2. Build clean, exact, normalized workspace collections EXCLUSIVELY from THIS backup snapshot (zero merging/resurrection)
       const restoredConfig: SystemConfig = {
         ...(snap.config || config),
         ncSectionCleanupV1Done: true,
@@ -12275,33 +12176,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const restoredTeams = normalizeSnapshotArray<Team>(snap.teams);
       const restoredProjects = normalizeSnapshotArray<Project>(snap.projects);
       const restoredProjectUsages = normalizeSnapshotArray<ProjectMaterialUsage>(snap.projectUsages);
-      const restoredProjectTypes: ProjectType[] = normalizeSnapshotArray<ProjectType>(snap.projectTypes).map((pt) => ({
-        ...pt,
-        templateItems: normalizeSnapshotArray<ProjectType['templateItems'][number]>(pt.templateItems),
-        customFields: pt.customFields
-          ? normalizeSnapshotArray<NonNullable<ProjectType['customFields']>[number]>(pt.customFields)
-          : undefined,
-      }));
-      // Self-heal older pre-fix backups: if projects, teams, or usages inside THIS backup reference a section ID
-      // that was stripped from snap.projectTypes by an older bug, reconstruct that section strictly from this backup.
-      const restoredSectionIds = new Set(restoredProjectTypes.map((pt) => pt.id));
-      const ensureSectionFromBackupRef = (ptId?: string, ptName?: string) => {
-        const cleanId = (ptId || '').trim();
-        const cleanName = (ptName || '').trim();
-        if (!cleanId || restoredSectionIds.has(cleanId)) return;
-        restoredSectionIds.add(cleanId);
-        restoredProjectTypes.push({
-          id: cleanId,
-          name: cleanName || cleanId,
-          description: 'Recovered from backup project/usage records',
-          templateItems: [],
-          createdAt: backup.createdAt || restoredAtIso,
-          isDeleted: false,
-        });
-      };
-      restoredProjects.forEach((p) => ensureSectionFromBackupRef(p.projectTypeId, p.projectTypeName));
-      restoredTeams.forEach((t) => ensureSectionFromBackupRef(t.projectTypeId, t.projectTypeName));
-      restoredProjectUsages.forEach((u) => ensureSectionFromBackupRef(u.projectTypeId, u.projectTypeName));
+      // Restore ONLY exact non-deleted Project Sections stored inside THIS backup snapshot (never resurrect deleted sections)
+      const restoredProjectTypes: ProjectType[] = normalizeSnapshotArray<ProjectType>(snap.projectTypes)
+        .filter((pt) => !pt.isDeleted)
+        .map((pt) => ({
+          ...pt,
+          templateItems: normalizeSnapshotArray<ProjectType['templateItems'][number]>(pt.templateItems),
+          customFields: pt.customFields
+            ? normalizeSnapshotArray<NonNullable<ProjectType['customFields']>[number]>(pt.customFields)
+            : undefined,
+        }));
 
       const restoredMainStockEntries = normalizeSnapshotArray<MainStockEntry>(snap.mainStockEntries);
       const restoredStockRequests = normalizeSnapshotArray<StockTransferRequest>(snap.stockRequests);
