@@ -51,12 +51,17 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     teamIssues,
     teamReturns,
     projectUsages,
+    crossProjectRequests,
+    clientFreeIssues,
     branchReturns,
+    damagedRestorations,
     suppliers,
+    clients,
     purchaseOrders,
     supplierReturns,
     letterheadTemplates,
     digitalSignatures,
+    auditLogs,
   } = useStock();
 
   const [activeTab, setActiveTab] = useState<'flush' | 'backups'>('backups');
@@ -205,7 +210,17 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
       createdBy: currentUser?.fullName || 'Tenant Admin',
       reason: 'Direct offline tenant safety download',
       itemCount: items.length,
-      transactionCount: mainStockEntries.length + stockRequests.length + teamIssues.length + teamReturns.length + projectUsages.length + branchReturns.length,
+      transactionCount:
+        mainStockEntries.length +
+        stockRequests.length +
+        teamIssues.length +
+        teamReturns.length +
+        projectUsages.length +
+        clientFreeIssues.length +
+        branchReturns.length +
+        damagedRestorations.length +
+        purchaseOrders.length +
+        supplierReturns.length,
       snapshot: {
         config,
         items,
@@ -219,12 +234,17 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
         teamIssues,
         teamReturns,
         projectUsages,
+        crossProjectRequests,
+        clientFreeIssues,
         branchReturns,
+        damagedRestorations,
         suppliers,
+        clients,
         purchaseOrders,
         supplierReturns,
         letterheadTemplates,
         digitalSignatures,
+        auditLogs,
       },
     };
 
@@ -253,7 +273,11 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
           teamIssues.length +
           teamReturns.length +
           projectUsages.length +
-          branchReturns.length,
+          clientFreeIssues.length +
+          branchReturns.length +
+          damagedRestorations.length +
+          purchaseOrders.length +
+          supplierReturns.length,
         snapshot: {
           config,
           items,
@@ -267,12 +291,17 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
           teamIssues,
           teamReturns,
           projectUsages,
+          crossProjectRequests,
+          clientFreeIssues,
           branchReturns,
+          damagedRestorations,
           suppliers,
+          clients,
           purchaseOrders,
           supplierReturns,
           letterheadTemplates,
           digitalSignatures,
+          auditLogs,
         },
       };
 
@@ -312,7 +341,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     reader.onload = (event) => {
       try {
         const json = JSON.parse(event.target?.result as string);
-        if (!json.snapshot || !json.snapshot.items) {
+        if (!json || typeof json.snapshot !== 'object' || json.snapshot === null) {
           setRestoreErrorMsg('Invalid backup file format. Expected StockBackup JSON structure.');
           return;
         }
