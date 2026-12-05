@@ -724,9 +724,29 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-4 text-[11px] text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg font-mono">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg font-mono">
                         <div>
                           Items: <strong className="text-slate-900">{b.itemCount}</strong>
+                        </div>
+                        <div>
+                          Branches:{' '}
+                          <strong className="text-slate-900">
+                            {Array.isArray(b.snapshot?.sites)
+                              ? b.snapshot.sites.length
+                              : b.snapshot?.sites && typeof b.snapshot.sites === 'object'
+                                ? Object.keys(b.snapshot.sites).length
+                                : 0}
+                          </strong>
+                        </div>
+                        <div>
+                          Sections:{' '}
+                          <strong className="text-slate-900">
+                            {Array.isArray(b.snapshot?.projectTypes)
+                              ? b.snapshot.projectTypes.length
+                              : b.snapshot?.projectTypes && typeof b.snapshot.projectTypes === 'object'
+                                ? Object.keys(b.snapshot.projectTypes).length
+                                : 0}
+                          </strong>
                         </div>
                         <div>
                           Transactions: <strong className="text-slate-900">{b.transactionCount}</strong>

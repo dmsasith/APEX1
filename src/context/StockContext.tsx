@@ -12274,6 +12274,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const restoredItems = normalizeSnapshotArray<Item>(snap.items);
       const restoredTeams = normalizeSnapshotArray<Team>(snap.teams);
       const restoredProjects = normalizeSnapshotArray<Project>(snap.projects);
+      const restoredProjectUsages = normalizeSnapshotArray<ProjectMaterialUsage>(snap.projectUsages);
       const restoredProjectTypes: ProjectType[] = normalizeSnapshotArray<ProjectType>(snap.projectTypes).map((pt) => ({
         ...pt,
         templateItems: normalizeSnapshotArray<ProjectType['templateItems'][number]>(pt.templateItems),
@@ -12281,11 +12282,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           ? normalizeSnapshotArray<NonNullable<ProjectType['customFields']>[number]>(pt.customFields)
           : undefined,
       }));
+      // Self-heal older pre-fix backups: if projects, teams, or usages inside THIS backup reference a section ID
+      // that was stripped from snap.projectTypes by an older bug, reconstruct that section strictly from this backup.
+      const restoredSectionIds = new Set(restoredProjectTypes.map((pt) => pt.id));
+      const ensureSectionFromBackupRef = (ptId?: string, ptName?: string) => {
+        const cleanId = (ptId || '').trim();
+        const cleanName = (ptName || '').trim();
+        if (!cleanId || restoredSectionIds.has(cleanId)) return;
+        restoredSectionIds.add(cleanId);
+        restoredProjectTypes.push({
+          id: cleanId,
+          name: cleanName || cleanId,
+          description: 'Recovered from backup project/usage records',
+          templateItems: [],
+          createdAt: backup.createdAt || restoredAtIso,
+          isDeleted: false,
+        });
+      };
+      restoredProjects.forEach((p) => ensureSectionFromBackupRef(p.projectTypeId, p.projectTypeName));
+      restoredTeams.forEach((t) => ensureSectionFromBackupRef(t.projectTypeId, t.projectTypeName));
+      restoredProjectUsages.forEach((u) => ensureSectionFromBackupRef(u.projectTypeId, u.projectTypeName));
+
       const restoredMainStockEntries = normalizeSnapshotArray<MainStockEntry>(snap.mainStockEntries);
       const restoredStockRequests = normalizeSnapshotArray<StockTransferRequest>(snap.stockRequests);
       const restoredTeamIssues = normalizeSnapshotArray<TeamIssue>(snap.teamIssues);
       const restoredTeamReturns = normalizeSnapshotArray<TeamReturn>(snap.teamReturns);
-      const restoredProjectUsages = normalizeSnapshotArray<ProjectMaterialUsage>(snap.projectUsages);
       const restoredCrossProjectRequests = normalizeSnapshotArray<CrossProjectOverrideRequest>(
         snap.crossProjectRequests
       );

@@ -100,8 +100,6 @@ interface ProjectMaterialUsageViewProps {
   onNavigate?: (tab: string) => void;
 }
 
-const DEFAULT_SEEDED_SECTION_IDS = new Set(['pt-tnc', 'pt-tcd', 'pt-mfr']);
-
 export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> = ({ onNavigate }) => {
   const {
     sites,
@@ -173,9 +171,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     '';
   const [selectedSiteId, setSelectedSiteId] = useState<string>(initialSiteId);
 
-  // User-registered Project Sections only (exclude legacy built-in seeded defaults)
+  // All active Project Sections (INITIAL_PROJECT_TYPES is empty, so every active section is user/backup-registered)
   const registeredSections = React.useMemo(
-    () => activeProjectTypes.filter((pt) => !DEFAULT_SEEDED_SECTION_IDS.has(pt.id)),
+    () => activeProjectTypes,
     [activeProjectTypes]
   );
 
