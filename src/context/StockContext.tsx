@@ -607,6 +607,7 @@ interface StockContextType {
     received: number;
     normalReceived: number;
     focReceived: number;
+    inTransit: number;
     returned: number;
     returnedFromSubSitesGood: number;
     issued: number;
@@ -10141,6 +10142,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const issueStockToTeam = (
     data: Omit<TeamIssue, 'id' | 'issueNoteNumber' | 'issueDate' | 'issuedBy'>
   ): TeamIssue => {
+    // STRICT STOCK ENFORCEMENT: Aggregate requested qty per item and verify against accepted available stock at this site
+    const requestedByItem = new Map<string, number>();
+    (data.items || []).forEach((row) => {
+      const q = Number(row.quantity || 0);
+      if (q > 0) {
+        requestedByItem.set(row.itemId, (requestedByItem.get(row.itemId) || 0) + q);
+      }
+    });
+    const sourceSiteName = sites.find((s) => s.id === data.siteId)?.name || 'this site';
+    for (const [itmId, reqQty] of requestedByItem.entries()) {
+      const avail = getSiteItemStock(data.siteId, itmId).availableBalance;
+      if (reqQty > avail) {
+        const itmObj = items.find((i) => i.id === itmId);
+        throw new Error(
+          `Insufficient accepted stock at ${sourceSiteName} for "${itmObj?.itemName || itmId}". Requested: ${reqQty} ${itmObj?.unit || 'units'}, Available: ${avail} ${itmObj?.unit || 'units'}.`
+        );
+      }
+    }
+
     const nextNum = getNextSequenceNumber(teamIssues.map((i) => i.issueNoteNumber));
     const issueNoteNumber = `IN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newIssue: TeamIssue = {
@@ -11289,9 +11309,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return createdBranchReturns;
   };
 
-  // Damaged Stock Calculations (only count returns bound to Central Main Warehouse)
+  // Damaged Stock Calculations (includes Branch damaged returns bound to Central HQ AND Main-Warehouse team damaged returns)
   const getDamagedStock = (itemId: string) => {
-    const totalDamagedReceived = branchReturns
+    const branchDamagedToMain = branchReturns
       .filter(
         (br) =>
           br.itemId === itemId &&
@@ -11299,11 +11319,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           br.condition === 'Damaged / Scrap' &&
           (!br.toSiteId || mainWarehouseSiteIdsSet.has(br.toSiteId))
       )
-      .reduce((sum, br) => sum + Number(br.quantity), 0);
+      .reduce((sum, br) => sum + Number(br.quantity || 0), 0);
+
+    const mainTeamDamagedReturns = teamReturns
+      .filter(
+        (ret) =>
+          mainWarehouseSiteIdsSet.has(ret.siteId) &&
+          ret.itemId === itemId &&
+          ret.condition === 'Damaged / Scrap'
+      )
+      .reduce((sum, ret) => sum + Number(ret.quantity || 0), 0);
+
+    const totalDamagedReceived = branchDamagedToMain + mainTeamDamagedReturns;
 
     const totalRestored = damagedRestorations
       .filter((dr) => dr.itemId === itemId && !dr.isDeleted)
-      .reduce((sum, dr) => sum + Number(dr.quantity), 0);
+      .reduce((sum, dr) => sum + Number(dr.quantity || 0), 0);
 
     const availableBalance = Math.max(0, totalDamagedReceived - totalRestored);
     const hasActivity = totalDamagedReceived > 0 || totalRestored > 0;
@@ -11858,9 +11889,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const companyReceived = loggedCompanyReceived + unloggedPoReceived;
 
+    // Exclude FOC vouchers stored directly at a non-main Site Branch (they are credited directly to that site, preventing 2x double-counting)
+    const nonMainSiteNamesLower = new Set(
+      sites
+        .filter((s) => !s.isMainWarehouse && !s.isDeleted && s.name)
+        .map((s) => s.name.trim().toLowerCase())
+    );
     const focClientsSet = new Set<string>();
     const focReceived = clientFreeIssues
-      .filter((entry) => !entry.isDeleted)
+      .filter((entry) => {
+        if (entry.isDeleted) return false;
+        const locLower = (entry.storageLocation || '').trim().toLowerCase();
+        if (locLower && nonMainSiteNamesLower.has(locLower)) return false;
+        return true;
+      })
       .reduce((sum, entry) => {
         const row = entry.items.find((it) => it.itemId === itemId);
         if (row && Number(row.quantity) > 0 && entry.clientName?.trim()) {
@@ -11917,7 +11959,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           ) || 0
         );
 
-        if (req.requestCategory === 'foc' || (companyReceived === 0 && focReceived > 0)) {
+        if (req.requestCategory === 'foc' || Boolean(req.focProjectId) || (companyReceived === 0 && focReceived > 0)) {
           focDispatched += qty;
         } else {
           companyDispatched += qty;
@@ -12010,6 +12052,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         received: mainStk.totalReceived,
         normalReceived: mainStk.companyReceived,
         focReceived: mainStk.focReceived,
+        inTransit: 0,
         returned: returnedFromMainTeams + goodBranchReturnsToMain,
         returnedFromSubSitesGood: 0,
         issued: mainStk.dispatched,
@@ -12026,8 +12069,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     let normalReceived = 0;
     let focReceived = 0;
+    let inTransit = 0;
 
-    // Count BOTH 'Approved / In-Transit' and 'Accepted' stock requests so approved stock immediately reflects at the Site Branch / Sub-Site
+    // Strict GRN Accounting: Only 'Accepted' stock requests credit the Site Branch's usable received & availableBalance.
+    // 'Approved / In-Transit' shipments are tracked separately in `inTransit` until physical receipt is confirmed.
     stockRequests
       .filter(
         (req) =>
@@ -12045,6 +12090,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               : (row.approvedQty ?? row.requestedQty)
           ) || 0
         );
+        if (req.status === 'Approved / In-Transit') {
+          inTransit += qty;
+          return;
+        }
         if (req.requestCategory === 'foc' || req.focProjectId) {
           focReceived += qty;
         } else {
@@ -12143,6 +12192,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
     const returnedToMain = goodReturnedToMain + excessDamagedFromGoodYard;
 
+    // Site Supplier Returns (RTV): exclude Draft, Cancelled, and Replacement Stock Received (1-for-1 replacement restores net site balance)
     const returnedToSuppliersFromSite = supplierReturns
       .filter(
         (sr) =>
@@ -12150,7 +12200,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           sr.siteId === siteId &&
           !sr.isDeleted &&
           sr.status !== 'Draft' &&
-          sr.status !== 'Cancelled'
+          sr.status !== 'Cancelled' &&
+          sr.status !== 'Replacement Stock Received'
       )
       .reduce((sum, sr) => {
         const row = sr.items.find((i) => i.itemId === itemId);
@@ -12169,17 +12220,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
     const hasActivity =
       received > 0 ||
+      inTransit > 0 ||
       returned > 0 ||
       returnedFromSubSitesGood > 0 ||
       issued > 0 ||
       issuedToSubSites > 0 ||
       returnedToMain > 0;
-    const isLowStock = hasActivity && availableBalance <= threshold;
+    const isLowStock = (received > 0 || returned > 0 || returnedFromSubSitesGood > 0 || issued > 0) && availableBalance <= threshold;
 
     return {
       received,
       normalReceived,
       focReceived,
+      inTransit,
       returned,
       returnedFromSubSitesGood,
       issued,
@@ -12492,7 +12545,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       });
     });
     return count;
-  }, [activeItems, activeSites, mainStockEntries, branchReturns, stockRequests, teamIssues, teamReturns, config.defaultLowStockThreshold]);
+  }, [activeItems, activeSites, getMainWarehouseStock, getSiteItemStock]);
 
   const pendingRequestsCount = useMemo(() => {
     return stockRequests.filter((r) => r.status === 'Pending Approval' || r.status === 'Approved / In-Transit').length;

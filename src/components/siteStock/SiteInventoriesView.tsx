@@ -338,26 +338,28 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         )
         .reduce((sum, br) => sum + Number(br.quantity || 0), 0);
 
-      // 5. Balance / Returnable Stock on Project Completion (Accounting for 3-Tier Sub-Site Dispatches & BRMs)
+      // 5. Balance / Returnable Stock on Project Completion (Accounting for 3-Tier Sub-Site Dispatches & BRMs without double-deduction)
       const clusterConsumed = stage4TotalConsumed + subSiteConsumed;
       const focConsumedAtSite =
         stage2SiteFocIssued > 0 ? Math.min(stage2SiteFocIssued, clusterConsumed) : 0;
-      const stage5SiteFocReturnableBalance = Math.max(
-        0,
-        stage2SiteFocIssued - focConsumedAtSite - upstreamReturnedGood
-      );
-      const stage5TotalClientReturnableBalance = Math.max(
-        0,
-        stage1InitialCentralFoc - focConsumedAtSite
-      );
       const normalConsumedAtSite = Math.max(0, clusterConsumed - focConsumedAtSite);
-      const stage5SiteNormalBalance = Math.max(
+      const normalPreUpstream = Math.max(
         0,
         stage2SiteNormalIssued -
           normalConsumedAtSite -
           sStock.issuedToSubSites +
-          sStock.returnedFromSubSitesGood -
-          upstreamReturnedGood
+          sStock.returnedFromSubSitesGood
+      );
+      const upstreamAppliedToNormal = Math.min(normalPreUpstream, upstreamReturnedGood);
+      const upstreamRemainingForFoc = Math.max(0, upstreamReturnedGood - upstreamAppliedToNormal);
+      const stage5SiteNormalBalance = Math.max(0, normalPreUpstream - upstreamAppliedToNormal);
+      const stage5SiteFocReturnableBalance = Math.max(
+        0,
+        stage2SiteFocIssued - focConsumedAtSite - upstreamRemainingForFoc
+      );
+      const stage5TotalClientReturnableBalance = Math.max(
+        0,
+        stage1InitialCentralFoc - focConsumedAtSite
       );
 
       const hasCentralFoc = stage2SiteFocIssued > 0;
@@ -687,7 +689,13 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const siteTotalVouchersCount = siteUsages.length;
   const siteTotalItemsConsumedCount = useMemo(() => {
     return siteUsages.reduce((acc, pu) => {
-      return acc + pu.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+      return (
+        acc +
+        pu.items.reduce(
+          (sum, item) => sum + (Number(item.quantity) || 0) + (Number(item.wastageQuantity) || 0),
+          0
+        )
+      );
     }, 0);
   }, [siteUsages]);
 
@@ -1873,6 +1881,11 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                 {stock.normalReceived > 0 && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-sans font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                                     {isSubSite(selectedSite) ? 'Parent' : 'Normal'}: +{formatNumber(stock.normalReceived)}
+                                  </span>
+                                )}
+                                {stock.inTransit > 0 && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-sans font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                    In-Transit: +{formatNumber(stock.inTransit)} (Pending GRN)
                                   </span>
                                 )}
                               </div>

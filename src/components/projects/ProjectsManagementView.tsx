@@ -4869,11 +4869,13 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                           <tr>
                             <th>Material &amp; Client</th>
                             <th className="text-right">Received Under Main</th>
+                            <th className="text-right">Dispatched to Sites</th>
                             {viewingEffectiveScope === 'sub' && (
                               <th className="text-right">Used by This Sub-Project</th>
                             )}
                             <th className="text-right">Total Used (Family)</th>
-                            <th className="text-right">Pool Remaining</th>
+                            <th className="text-right">HQ Undispatched</th>
+                            <th className="text-right">Project Remaining</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -4893,6 +4895,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                               <td className="text-right project-code-font font-semibold text-slate-800 whitespace-nowrap">
                                 {formatNumber(row.totalReceived)} {row.unit}
                               </td>
+                              <td className="text-right project-code-font font-semibold text-sky-700 whitespace-nowrap">
+                                {formatNumber(row.dispatchedToSites)} {row.unit}
+                              </td>
                               {viewingEffectiveScope === 'sub' && (
                                 <td className="text-right project-code-font font-semibold text-teal-700 whitespace-nowrap">
                                   {formatNumber(row.directUsed)} {row.unit}
@@ -4901,8 +4906,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                               <td className="text-right project-code-font font-semibold text-amber-700 whitespace-nowrap">
                                 {formatNumber(row.totalUsed)} {row.unit}
                               </td>
+                              <td className="text-right project-code-font font-semibold text-indigo-700 whitespace-nowrap">
+                                {formatNumber(row.centralWarehouseAvailable)} {row.unit}
+                              </td>
                               <td className="text-right project-code-font font-bold text-emerald-700 whitespace-nowrap">
-                                {formatNumber(row.remainingBalance)} {row.unit}
+                                {formatNumber(row.uninstalledProjectBalance)} {row.unit}
                               </td>
                             </tr>
                           ))}

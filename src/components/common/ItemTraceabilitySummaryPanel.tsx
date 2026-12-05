@@ -456,7 +456,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           )
           .forEach((req) => {
             const row = (req.items || []).find((r) => r.itemId === item.id);
-            if (!row) return;
+            if (!row || row.willNotIssue) return;
             const qty =
               req.status === 'Accepted'
                 ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
@@ -464,12 +464,12 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             if (qty <= 0) return;
 
             const isFromParent = Boolean(req.sourceSiteId && !mainWarehouseIds.has(req.sourceSiteId));
-            if (isFromParent) {
-              receivedFromParentBranch += qty;
-              if (req.status === 'Approved / In-Transit') inTransitFromParent += qty;
+            if (req.status === 'Approved / In-Transit') {
+              if (isFromParent) inTransitFromParent += qty;
+              else inTransitFromHq += qty;
             } else {
-              receivedFromHqOnly += qty;
-              if (req.status === 'Approved / In-Transit') inTransitFromHq += qty;
+              if (isFromParent) receivedFromParentBranch += qty;
+              else receivedFromHqOnly += qty;
             }
           });
 
@@ -526,12 +526,18 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           )
           .reduce((sum, br) => sum + Number(br.quantity || 0), 0);
 
-        const siteTeamsInHand = allTeamsInHandStock
-          .filter((ts) => ts.site?.id === site.id)
-          .reduce((sum, ts) => {
+        const siteTeamsInHand = allTeamsInHandStock.reduce((sum, ts) => {
+          const siteBreakdown = (ts.siteBreakdowns || []).find((sb) => sb.siteId === site.id);
+          if (siteBreakdown) {
+            const found = siteBreakdown.items.find((i) => i.itemId === item.id);
+            return sum + (found ? Number(found.currentInHand || 0) : 0);
+          }
+          if (ts.site?.id === site.id) {
             const found = ts.items.find((i) => i.itemId === item.id);
             return sum + (found ? Number(found.currentInHand || 0) : 0);
-          }, 0);
+          }
+          return sum;
+        }, 0);
 
         let siteUsedQty = 0;
         let siteWastedQty = 0;
@@ -681,7 +687,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
       .filter((req) => req.status === 'Accepted' || req.status === 'Approved / In-Transit')
       .forEach((req) => {
         const row = (req.items || []).find((i) => i.itemId === item.id);
-        if (!row) return;
+        if (!row || row.willNotIssue) return;
         const qty =
           req.status === 'Accepted'
             ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
@@ -932,10 +938,15 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           });
 
         const summaryObj = allTeamsInHandStock.find((ts) => ts.team.id === team.id);
-        const itemSummary = summaryObj?.items.find((i) => i.itemId === item.id);
+        const totalTeamInHandAcrossSites = summaryObj
+          ? (summaryObj.siteBreakdowns || []).reduce((sum, sb) => {
+              const found = sb.items.find((i) => i.itemId === item.id);
+              return sum + (found ? Number(found.currentInHand || 0) : 0);
+            }, 0)
+          : null;
         const inHandQty =
-          mode === 'central' && !focProjectId && itemSummary
-            ? itemSummary.currentInHand
+          mode === 'central' && !focProjectId && totalTeamInHandAcrossSites !== null
+            ? totalTeamInHandAcrossSites
             : Math.max(0, issuedQty - returnedGoodQty - returnedDamagedQty - usedQty - wastedQty);
 
         const hasActivity =
@@ -1141,8 +1152,9 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
       .filter(
         (rtv) =>
           !rtv.isDeleted &&
+          rtv.status !== 'Draft' &&
           rtv.status !== 'Cancelled' &&
-          (mode === 'central' || !siteId || rtv.siteId === siteId)
+          (mode === 'central' || !siteId || (rtv.locationType === 'Site Stock' && rtv.siteId === siteId))
       )
       .reduce((sum, rtv) => {
         const row = (rtv.items || []).find((i) => i.itemId === item.id);
@@ -1194,23 +1206,25 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
 
     const focConsumedAtSite =
       effectiveSiteFocIssued > 0 ? Math.min(effectiveSiteFocIssued, consumedForFoc) : 0;
-    const stage5SiteFocReturnableBalance = Math.max(
-      0,
-      effectiveSiteFocIssued - focConsumedAtSite - upstreamReturnedGood
-    );
-    const stage5TotalProjectReturnableToClient = Math.max(
-      0,
-      stage1InitialCentralFoc - consumedForFoc
-    );
-
     const normalConsumedAtSite = Math.max(0, consumedForFoc - focConsumedAtSite);
-    const siteNormalRemainingBalance = Math.max(
+    // Allocate upstream good returns cleanly between Normal and FOC without double-deducting the same units from both pools
+    const normalPreUpstream = Math.max(
       0,
       effectiveSiteNormalIssued -
         normalConsumedAtSite -
         (targetSiteBreakdownRow?.issuedToSubSites || 0) +
-        (targetSiteBreakdownRow?.returnedFromSubSitesGood || 0) -
-        upstreamReturnedGood
+        (targetSiteBreakdownRow?.returnedFromSubSitesGood || 0)
+    );
+    const upstreamAppliedToNormal = Math.min(normalPreUpstream, upstreamReturnedGood);
+    const upstreamRemainingForFoc = Math.max(0, upstreamReturnedGood - upstreamAppliedToNormal);
+    const siteNormalRemainingBalance = Math.max(0, normalPreUpstream - upstreamAppliedToNormal);
+    const stage5SiteFocReturnableBalance = Math.max(
+      0,
+      effectiveSiteFocIssued - focConsumedAtSite - upstreamRemainingForFoc
+    );
+    const stage5TotalProjectReturnableToClient = Math.max(
+      0,
+      stage1InitialCentralFoc - consumedForFoc
     );
 
     const hasFocFlow =
@@ -1223,12 +1237,19 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
       mainStock.availableBalance +
       regionalSitesYardInHand +
       subSitesYardInHand +
+      allSitesInTransit +
       allTeamsInHand;
+
+    const centralFocInHand = Math.min(
+      mainStock.availableBalance,
+      Math.max(0, mainStock.focReceived - mainStock.focDispatched)
+    );
+    const centralNormalInHand = Math.max(0, mainStock.availableBalance - centralFocInHand);
 
     return {
       centralInHand: mainStock.availableBalance,
-      centralNormalInHand: Math.max(0, mainStock.companyReceived - mainStock.companyDispatched),
-      centralFocInHand: Math.max(0, mainStock.focReceived - mainStock.focDispatched),
+      centralNormalInHand,
+      centralFocInHand,
       totalReceivedAtHq: mainStock.totalReceived,
       dispatchedFromHq: mainStock.dispatched,
       regionalSitesCount,

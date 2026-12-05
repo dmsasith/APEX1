@@ -761,11 +761,13 @@ export const ClientFreeIssueView: React.FC = () => {
             };
           });
 
-        // Stage 2: Site Issue Requisitions (Central -> Site Branch)
+        // Stage 2: Site Issue Requisitions (Central HQ -> Site Branch only; excludes Regional -> Sub-Site transfers)
+        const mainWhIdsSet = new Set(sites.filter((s) => s.isMainWarehouse).map((s) => s.id));
         const siteIssueRequisitions = (stockRequests || [])
           .filter((req) => {
             if (req.status !== 'Approved / In-Transit' && req.status !== 'Accepted') return false;
-            const hasItem = req.items.some((ri) => ri.itemId === it.itemId);
+            if (req.sourceSiteId && !mainWhIdsSet.has(req.sourceSiteId)) return false;
+            const hasItem = req.items.some((ri) => ri.itemId === it.itemId && !ri.willNotIssue);
             if (!hasItem) return false;
             if (req.focProjectId) {
               return familyIds.has(req.focProjectId);
@@ -788,10 +790,11 @@ export const ClientFreeIssueView: React.FC = () => {
           })
           .map((req) => {
             const row = req.items.find((ri) => ri.itemId === it.itemId)!;
-            const qty =
-              req.status === 'Accepted'
-                ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
-                : Number(row.approvedQty ?? row.requestedQty ?? 0);
+            const qty = row.willNotIssue
+              ? 0
+              : req.status === 'Accepted'
+              ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
+              : Number(row.approvedQty ?? row.requestedQty ?? 0);
             const sName = sites.find((s) => s.id === req.siteId)?.name || resolvedBranch.siteName || 'Site Branch';
             return {
               id: req.id,
@@ -830,6 +833,15 @@ export const ClientFreeIssueView: React.FC = () => {
               (!targetSiteId || ret.siteId === targetSiteId) &&
               ret.itemId === it.itemId &&
               ret.condition === 'Good / Restock'
+          )
+          .reduce((s, r) => s + (Number(r.quantity) || 0), 0);
+
+        const rawSiteTeamReturnedDamaged = (teamReturns || [])
+          .filter(
+            (ret) =>
+              (!targetSiteId || ret.siteId === targetSiteId) &&
+              ret.itemId === it.itemId &&
+              ret.condition === 'Damaged / Scrap'
           )
           .reduce((s, r) => s + (Number(r.quantity) || 0), 0);
 
@@ -877,7 +889,7 @@ export const ClientFreeIssueView: React.FC = () => {
         const stage3TeamReturnedGood = rawSiteTeamReturnedGood;
         const stage3TeamInHand = Math.max(
           0,
-          stage3TeamIssued - stage3TeamReturnedGood - stage4TotalConsumed
+          stage3TeamIssued - stage3TeamReturnedGood - rawSiteTeamReturnedDamaged - stage4TotalConsumed
         );
 
         // Stage 5: Balance / Returnable Stock on Project Completion

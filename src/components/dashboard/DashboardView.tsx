@@ -145,7 +145,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   );
 
   const totalInHandUnitsHeldByTeams = allTeamsInHandStock.reduce(
-    (sum, t) => sum + t.totalUnitsHeld,
+    (sum, t) => sum + t.totalUnitsHeld + (t.totalUnitsToReturnFromPreviousSites || 0),
     0
   );
 

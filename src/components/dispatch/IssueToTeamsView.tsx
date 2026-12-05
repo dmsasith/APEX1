@@ -229,17 +229,23 @@ export const IssueToTeamsView: React.FC = () => {
       }
     }
 
-    // Execute issuance
-    const newIssue = issueStockToTeam({
-      siteId: selectedSiteId,
-      teamId: selectedTeamId,
-      workOrderRef: workOrderRef.trim() || 'WO-GENERAL',
-      items: dispatchItemsList.map((r) => ({
-        itemId: r.itemId,
-        quantity: Number(r.quantity),
-      })),
-      notes: notes.trim(),
-    });
+    // Execute issuance with state-level stock validation guard
+    let newIssue;
+    try {
+      newIssue = issueStockToTeam({
+        siteId: selectedSiteId,
+        teamId: selectedTeamId,
+        workOrderRef: workOrderRef.trim() || 'WO-GENERAL',
+        items: dispatchItemsList.map((r) => ({
+          itemId: r.itemId,
+          quantity: Number(r.quantity),
+        })),
+        notes: notes.trim(),
+      });
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Insufficient accepted stock at this site to complete dispatch.');
+      return;
+    }
 
     setSuccessToast(`Stock successfully dispatched! Issue Note ${newIssue.issueNoteNumber} generated.`);
     setSelectedIssueForPrint(newIssue);
