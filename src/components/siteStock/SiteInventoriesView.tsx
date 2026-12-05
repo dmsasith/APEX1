@@ -69,6 +69,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     projects,
     getSiteItemStock,
     getSiteDamagedStock,
+    getPendingReservedStock,
     currentUser,
     stockRequests,
     acceptStockRequest,
@@ -1963,6 +1964,20 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                   unallocated={isUnallocated}
                                   isLow={stock.isLowStock}
                                 />
+                                {(() => {
+                                  const pendingInfo = getPendingReservedStock(item.id, {
+                                    sourceSiteId: selectedSiteId,
+                                  });
+                                  if (pendingInfo.pendingReserved <= 0) return null;
+                                  return (
+                                    <div
+                                      className="mt-1 text-[10px] font-mono font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5 inline-block"
+                                      title={`${pendingInfo.pendingRequestCount} Pending Sub-Site request(s) currently reserve ${formatNumber(pendingInfo.pendingReserved)} ${item.unit}. Net free stock: ${formatNumber(pendingInfo.freeAvailable)} ${item.unit}.`}
+                                    >
+                                      ⏳ Pending: {formatNumber(pendingInfo.pendingReserved)} · Free: {formatNumber(pendingInfo.freeAvailable)}
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </td>
 

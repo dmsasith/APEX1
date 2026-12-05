@@ -42,7 +42,15 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
   onlyAvailableStock = false,
   onToggleAvailableOnly,
 }) => {
-  const { sites, activeItems, getMainWarehouseStock, getSiteItemStock, getClientFreeStockBalance, config } = useStock();
+  const {
+    sites,
+    activeItems,
+    getMainWarehouseStock,
+    getSiteItemStock,
+    getClientFreeStockBalance,
+    getPendingReservedStock,
+    config,
+  } = useStock();
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState<'all' | 'Material' | 'Machinery'>(defaultClassification);
@@ -83,9 +91,13 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
 
     if (isParentBranchSupply && sourceSiteId) {
       const parentStock = getSiteItemStock(sourceSiteId, itemId);
+      const pendingInfo = getPendingReservedStock(itemId, { sourceSiteId });
       const focClient = focProjectId ? getClientFreeStockBalance(focProjectId, itemId).clientName : '';
       return {
-        available: parentStock.availableBalance,
+        available: pendingInfo.freeAvailable,
+        physicalAvailable: pendingInfo.physicalAvailable,
+        pendingReserved: pendingInfo.pendingReserved,
+        pendingRequestCount: pendingInfo.pendingRequestCount,
         totalFocReceived: 0,
         clientName: focClient,
         isLow: parentStock.isLowStock,
@@ -103,11 +115,18 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
       };
     } else if (focProjectId) {
       const focStock = getClientFreeStockBalance(focProjectId, itemId);
+      const pendingInfo = getPendingReservedStock(itemId, {
+        focProjectId,
+        requestCategory: 'foc',
+      });
       return {
-        available: focStock.centralWarehouseAvailable,
+        available: pendingInfo.freeAvailable,
+        physicalAvailable: pendingInfo.physicalAvailable,
+        pendingReserved: pendingInfo.pendingReserved,
+        pendingRequestCount: pendingInfo.pendingRequestCount,
         totalFocReceived: focStock.totalReceived,
         clientName: focStock.clientName,
-        isLow: focStock.totalReceived > 0 && focStock.centralWarehouseAvailable <= 0,
+        isLow: focStock.totalReceived > 0 && pendingInfo.freeAvailable <= 0,
         label: focStock.clientName ? `FOC Client: ${focStock.clientName}` : 'Project FOC HQ Pool',
         isFocMode: true,
         siteAvailable: reqSiteStk ? reqSiteStk.availableBalance : undefined,
@@ -120,6 +139,9 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
       const siteStock = getSiteItemStock(siteId, itemId);
       return {
         available: siteStock.availableBalance,
+        physicalAvailable: siteStock.availableBalance,
+        pendingReserved: 0,
+        pendingRequestCount: 0,
         totalFocReceived: 0,
         clientName: '',
         isLow: siteStock.isLowStock,
@@ -133,8 +155,19 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
       };
     } else {
       const mainStock = getMainWarehouseStock(itemId);
+      const pendingInfo = hasRequestingSite
+        ? getPendingReservedStock(itemId, { requestCategory: 'normal' })
+        : {
+            physicalAvailable: mainStock.availableBalance,
+            pendingReserved: 0,
+            freeAvailable: mainStock.availableBalance,
+            pendingRequestCount: 0,
+          };
       return {
-        available: mainStock.availableBalance,
+        available: pendingInfo.freeAvailable,
+        physicalAvailable: pendingInfo.physicalAvailable,
+        pendingReserved: pendingInfo.pendingReserved,
+        pendingRequestCount: pendingInfo.pendingRequestCount,
         totalFocReceived: 0,
         clientName: '',
         isLow: mainStock.isLowStock,
@@ -340,6 +373,14 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                         ? `${isParentBranchSupply ? 'Region Avl.' : 'Main Avl'}: ${formatNumber(stock.available)} ${selectedItem.unit}`
                         : `${formatNumber(stock.available)} ${selectedItem.unit}`}
                     </span>
+                    {stock.pendingReserved > 0 && (
+                      <span
+                        className="px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap"
+                        title={`Physical On-Hand: ${formatNumber(stock.physicalAvailable)} ${selectedItem.unit} · Reserved in ${stock.pendingRequestCount} Pending Approval Request(s): ${formatNumber(stock.pendingReserved)} ${selectedItem.unit}`}
+                      >
+                        ⏳ {formatNumber(stock.pendingReserved)} Reserved
+                      </span>
+                    )}
                     {stock.isFocMode && stock.clientName && (
                       <span
                         className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300 max-w-full truncate"
@@ -686,6 +727,11 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                             <div className={`text-[10px] mt-0.5 font-semibold ${stock.isFocMode && stock.clientName ? 'text-purple-700 font-bold' : 'text-slate-400'}`}>
                               {stock.label}
                             </div>
+                            {stock.pendingReserved > 0 && (
+                              <div className="text-[10px] mt-0.5 font-mono font-bold text-amber-700">
+                                ⏳ {formatNumber(stock.pendingReserved)} pending (Phys: {formatNumber(stock.physicalAvailable)})
+                              </div>
+                            )}
                           </div>
                         </div>
                       )}

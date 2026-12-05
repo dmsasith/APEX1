@@ -51,6 +51,7 @@ export const MainStockView: React.FC = () => {
     getDamagedStock,
     addMainStockEntry,
     getMainWarehouseStock,
+    getPendingReservedStock,
     currentUser,
     activeProjects,
     projects,
@@ -963,6 +964,18 @@ export const MainStockView: React.FC = () => {
                               threshold={stock.threshold}
                               unit={item.unit}
                             />
+                            {(() => {
+                              const pendingInfo = getPendingReservedStock(item.id, { requestCategory: 'normal' });
+                              if (pendingInfo.pendingReserved <= 0) return null;
+                              return (
+                                <div
+                                  className="mt-1 text-[10.5px] font-mono font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5 inline-block"
+                                  title={`${pendingInfo.pendingRequestCount} Pending Approval requisition(s) currently reserve ${formatNumber(pendingInfo.pendingReserved)} ${item.unit}. Net unreserved free stock: ${formatNumber(pendingInfo.freeAvailable)} ${item.unit}.`}
+                                >
+                                  ⏳ Res: {formatNumber(pendingInfo.pendingReserved)} · Free: {formatNumber(pendingInfo.freeAvailable)}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td
                             className="py-3.5 px-3.5 text-center whitespace-nowrap"

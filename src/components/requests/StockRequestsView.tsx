@@ -70,6 +70,7 @@ export const StockRequestsView: React.FC = () => {
     createStockRequest,
     approveStockRequest,
     getRequestSourceAvailableStock,
+    getPendingReservedStock,
     rejectStockRequest,
     acceptStockRequest,
     getMainWarehouseStock,
@@ -479,20 +480,24 @@ export const StockRequestsView: React.FC = () => {
       const scopeTag = meta.effectiveScope === 'main' ? 'Main Project' : 'Individual Project';
       setPurpose(`Client FOC Transfer (${scopeTag}): [${meta.project.projectId}] ${meta.project.projectName}`);
       if (meta.focList.length > 0) {
-        setRows(
-          meta.focList.map((focItm) => {
-            const availQty = effectiveParentId
-              ? getSiteItemStock(effectiveParentId, focItm.itemId).availableBalance
-              : focItm.centralWarehouseAvailable;
-            return {
-              itemId: focItm.itemId,
-              requestedQty:
-                availQty > 0
-                  ? Math.min(50, availQty)
-                  : Math.min(10, focItm.totalReceived || 10),
-            };
-          })
-        );
+        const mappedFocRows = meta.focList.map((focItm) => {
+          const availQty = getPendingReservedStock(focItm.itemId, {
+            sourceSiteId: effectiveParentId || undefined,
+            focProjectId: !effectiveParentId ? meta.project.id : undefined,
+            requestCategory: 'foc',
+          }).freeAvailable;
+          return {
+            itemId: focItm.itemId,
+            availQty,
+            requestedQty:
+              availQty > 0
+                ? Math.min(50, availQty)
+                : Math.min(10, focItm.totalReceived || 10),
+          };
+        });
+        const inStockFocRows = mappedFocRows.filter((r) => r.availQty > 0);
+        const rowsToLoad = inStockFocRows.length > 0 ? inStockFocRows : mappedFocRows;
+        setRows(rowsToLoad.map(({ itemId, requestedQty }) => ({ itemId, requestedQty })));
         setReqModalTab('Material');
       }
     }
@@ -623,6 +628,31 @@ export const StockRequestsView: React.FC = () => {
     const lockedSourceSiteName = isFormSubSite
       ? formParentSite!.name
       : mainWarehouseSite?.name || 'Main Central Warehouse';
+
+    // Validate combined quantities per item against net unreserved available stock before submitting
+    const combinedRequested = new Map<string, number>();
+    rows.forEach((r) => {
+      if (!r.itemId) return;
+      combinedRequested.set(r.itemId, (combinedRequested.get(r.itemId) || 0) + Math.max(0, Number(r.requestedQty || 0)));
+    });
+    for (const [itmId, totalQty] of combinedRequested.entries()) {
+      const availInfo = getPendingReservedStock(itmId, {
+        sourceSiteId: lockedSourceSiteId,
+        focProjectId: activeFocProj ? activeFocProj.project.id : undefined,
+        requestCategory: formRequestCategory,
+      });
+      const itmObj = items.find((i) => i.id === itmId);
+      const label = itmObj ? `${itmObj.itemCode} (${itmObj.itemName})` : itmId;
+      const unitStr = itmObj?.unit ? ` ${itmObj.unit}` : '';
+      if (availInfo.freeAvailable <= 0 || totalQty > availInfo.freeAvailable) {
+        setFormError(
+          availInfo.pendingReserved > 0
+            ? `Cannot Transmit: "${label}" requested ${formatNumber(totalQty)}${unitStr} exceeds unreserved stock (${formatNumber(availInfo.freeAvailable)}${unitStr}) at ${lockedSourceSiteName} — Physical: ${formatNumber(availInfo.physicalAvailable)}${unitStr}, Pending Reserved: ${formatNumber(availInfo.pendingReserved)}${unitStr}.`
+            : `Cannot Transmit: "${label}" requested ${formatNumber(totalQty)}${unitStr} exceeds available stock (${formatNumber(availInfo.freeAvailable)}${unitStr}) at ${lockedSourceSiteName}.`
+        );
+        return;
+      }
+    }
 
     try {
       createStockRequest({
@@ -2444,9 +2474,12 @@ export const StockRequestsView: React.FC = () => {
                                   const itm = items.find((i) => i.id === entry.itemId);
                                   if (!itm) return null;
                                   const isAlreadyAdded = rows.some((r) => r.itemId === entry.itemId);
-                                  const effectiveAvail = formParentSite
-                                    ? getSiteItemStock(formParentSite.id, entry.itemId).availableBalance
-                                    : entry.centralWarehouseAvailable;
+                                  const focPendingInfo = getPendingReservedStock(entry.itemId, {
+                                    sourceSiteId: formParentSite?.id,
+                                    focProjectId: !formParentSite ? selectedFocProjectMeta.project.id : undefined,
+                                    requestCategory: 'foc',
+                                  });
+                                  const effectiveAvail = focPendingInfo.freeAvailable;
                                   const showDistinctClient =
                                     entry.clientName &&
                                     selectedFocProjectMeta.clientName &&
@@ -2487,8 +2520,13 @@ export const StockRequestsView: React.FC = () => {
                                             {formatNumber(effectiveAvail)} {itm.unit}
                                           </span>
                                           <span className="text-[11px] text-slate-400 ml-1">
-                                            {formParentSite ? `at ${formParentSite.name}` : 'avail'}
+                                            {formParentSite ? `at ${formParentSite.name}` : 'free'}
                                           </span>
+                                          {focPendingInfo.pendingReserved > 0 && (
+                                            <div className="text-[10px] font-mono font-semibold text-amber-700">
+                                              ⏳ {formatNumber(focPendingInfo.pendingReserved)} reserved
+                                            </div>
+                                          )}
                                         </div>
 
                                         <button
@@ -2499,15 +2537,15 @@ export const StockRequestsView: React.FC = () => {
                                                 ...prev,
                                                 {
                                                   itemId: entry.itemId,
-                                                  requestedQty: Math.max(
-                                                    1,
-                                                    Math.min(10, effectiveAvail || 1)
-                                                  ),
+                                                  requestedQty:
+                                                    effectiveAvail > 0
+                                                      ? Math.max(1, Math.min(10, effectiveAvail))
+                                                      : 1,
                                                 },
                                               ]);
                                             }
                                           }}
-                                          disabled={isAlreadyAdded}
+                                          disabled={isAlreadyAdded || effectiveAvail <= 0}
                                           className={`no-glass-btn px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
                                             isAlreadyAdded
                                               ? 'bg-teal-50 text-teal-700 border border-teal-200/90 cursor-default'
@@ -2722,9 +2760,10 @@ export const StockRequestsView: React.FC = () => {
                           setRows(
                             siteLowStockItemsForForm.map((itm) => {
                               const sStk = getSiteItemStock(formSiteId, itm.id);
-                              const sourceAvail = formParentSite
-                                ? getSiteItemStock(formParentSite.id, itm.id).availableBalance
-                                : getMainWarehouseStock(itm.id).availableBalance;
+                              const sourceAvail = getPendingReservedStock(itm.id, {
+                                sourceSiteId: formParentSite?.id,
+                                requestCategory: 'normal',
+                              }).freeAvailable;
                               const needed = Math.max(10, (sStk.threshold || 10) * 2 - sStk.availableBalance);
                               return {
                                 itemId: itm.id,
@@ -2830,13 +2869,26 @@ export const StockRequestsView: React.FC = () => {
                               ? getClientFreeStockBalance(selectedFocProjectMeta.project.id, item.id)
                               : null;
                           const rowFocClientName = focBal?.clientName || selectedFocProjectMeta?.clientName || '';
-                          const availBalance = item
-                            ? formParentSite
-                              ? getSiteItemStock(formParentSite.id, item.id).availableBalance
-                              : focBal
-                              ? focBal.centralWarehouseAvailable
-                              : getMainWarehouseStock(item.id).availableBalance
-                            : 0;
+                          const availInfo = item
+                            ? getPendingReservedStock(item.id, {
+                                sourceSiteId: formParentSite?.id,
+                                focProjectId:
+                                  !formParentSite && formRequestCategory === 'foc' && selectedFocProjectMeta
+                                    ? selectedFocProjectMeta.project.id
+                                    : undefined,
+                                requestCategory: formRequestCategory,
+                              })
+                            : { physicalAvailable: 0, pendingReserved: 0, freeAvailable: 0, pendingRequestCount: 0 };
+                          const availBalance = availInfo.freeAvailable;
+                          const rowQtyNum = Number(row.requestedQty || 0);
+                          const combinedItemQty = rows
+                            .filter((r) => r.itemId === row.itemId)
+                            .reduce((s, r) => s + Math.max(0, Number(r.requestedQty || 0)), 0);
+                          const isOutOfSourceStock = Boolean(item) && availBalance <= 0;
+                          const isExceedingSource =
+                            Boolean(item) &&
+                            (isOutOfSourceStock || rowQtyNum > availBalance || combinedItemQty > availBalance);
+                          const isInvalidQty = !Number.isFinite(rowQtyNum) || rowQtyNum <= 0;
                           const siteStk = item && formSiteId ? getSiteItemStock(formSiteId, item.id) : null;
                           const isSiteLow = siteStk
                             ? siteStk.isLowStock || siteStk.availableBalance <= siteStk.threshold
@@ -2845,7 +2897,9 @@ export const StockRequestsView: React.FC = () => {
                           return (
                             <tr
                               key={originalIndex}
-                              className="hover:bg-slate-50/70 transition-colors relative"
+                              className={`transition-colors relative ${
+                                isExceedingSource ? 'bg-rose-50/40 hover:bg-rose-50/60' : 'hover:bg-slate-50/70'
+                              }`}
                               style={{ zIndex: 40 - originalIndex }}
                             >
                               <td className="py-3 px-3 sm:px-4 min-w-[290px]">
@@ -2933,7 +2987,7 @@ export const StockRequestsView: React.FC = () => {
                                 <span
                                   className={
                                     availBalance <= 0
-                                      ? 'text-rose-600'
+                                      ? 'text-rose-600 font-extrabold'
                                       : formRequestCategory === 'foc'
                                       ? 'text-indigo-700 font-extrabold'
                                       : 'text-slate-900'
@@ -2941,6 +2995,14 @@ export const StockRequestsView: React.FC = () => {
                                 >
                                   {formatNumber(availBalance)}
                                 </span>
+                                {availInfo.pendingReserved > 0 && (
+                                  <div
+                                    className="text-[10px] font-mono font-bold text-amber-700 mt-0.5"
+                                    title={`Physical Stock: ${formatNumber(availInfo.physicalAvailable)} · Reserved in ${availInfo.pendingRequestCount} Pending Approval Request(s): ${formatNumber(availInfo.pendingReserved)}`}
+                                  >
+                                    ⏳ {formatNumber(availInfo.pendingReserved)} pending
+                                  </div>
+                                )}
                                 {formParentSite ? (
                                   <div className="text-[10px] font-sans font-semibold text-sky-700 mt-0.5">
                                     Region: {formParentSite.name}
@@ -2951,20 +3013,44 @@ export const StockRequestsView: React.FC = () => {
                                   </div>
                                 ) : (
                                   <div className="text-[10px] font-sans text-slate-400 font-medium mt-0.5">
-                                    Main Stock
+                                    {availInfo.pendingReserved > 0
+                                      ? `Phys: ${formatNumber(availInfo.physicalAvailable)}`
+                                      : 'Main Stock'}
                                   </div>
                                 )}
                               </td>
-                              <td className="py-3 px-2 text-right whitespace-nowrap">
+                              <td className="py-3 px-2 text-right whitespace-nowrap align-top">
                                 <input
                                   type="number"
                                   min="1"
+                                  max={availBalance > 0 ? availBalance : undefined}
                                   step="any"
                                   value={row.requestedQty}
                                   onChange={(e) => handleRowChange(originalIndex, 'requestedQty', e.target.value)}
-                                  className="w-24 px-2.5 py-2 border border-slate-300 focus:border-slate-900 rounded-xl text-xs sm:text-sm font-mono font-bold text-right focus:ring-2 focus:ring-slate-900 bg-white shadow-2xs"
+                                  className={`w-24 px-2.5 py-2 border rounded-xl text-xs sm:text-sm font-mono font-bold text-right focus:outline-none focus:ring-2 shadow-2xs transition-colors ${
+                                    isExceedingSource || isInvalidQty
+                                      ? 'border-rose-500 bg-rose-50 text-rose-800 focus:border-rose-600 focus:ring-rose-500/25'
+                                      : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900 bg-white'
+                                  }`}
                                   required
                                 />
+                                {isOutOfSourceStock ? (
+                                  <div className="mt-1 text-[10px] font-bold text-rose-700 leading-tight max-w-[130px] ml-auto whitespace-normal text-right">
+                                    {availInfo.pendingReserved > 0
+                                      ? `⚠️ All reserved (${formatNumber(availInfo.pendingReserved)} pending)`
+                                      : '⚠️ Out of stock (0 avl)'}
+                                  </div>
+                                ) : isExceedingSource ? (
+                                  <div className="mt-1 text-[10px] font-bold text-rose-700 leading-tight max-w-[130px] ml-auto whitespace-normal text-right">
+                                    {combinedItemQty > availBalance && rowQtyNum <= availBalance
+                                      ? `⚠️ Total lines (${formatNumber(combinedItemQty)}) > Max ${formatNumber(availBalance)}`
+                                      : `⚠️ Exceeds stock (Max: ${formatNumber(availBalance)} ${item?.unit || ''})`}
+                                  </div>
+                                ) : isInvalidQty ? (
+                                  <div className="mt-1 text-[10px] font-bold text-rose-600 text-right">
+                                    ⚠️ Enter qty &gt; 0
+                                  </div>
+                                ) : null}
                               </td>
                               <td className="py-3 px-2 text-center w-12">
                                 {rows.length > 1 && (
@@ -2986,62 +3072,138 @@ export const StockRequestsView: React.FC = () => {
                   </table>
                 </div>
 
-                {/* Summary Badges in Form */}
-                <div className="flex flex-wrap items-center justify-between text-xs sm:text-sm text-slate-600 pt-2 border-t border-slate-200">
-                  <div className="flex items-center gap-3 font-medium">
-                    <span>
-                      Total Lines: <strong className="text-slate-900 font-bold">{rows.length}</strong>
-                    </span>
-                    <span>·</span>
-                    <span className="text-emerald-700 font-bold">
-                      Materials: {materialRowsWithIndex.length}
-                    </span>
-                    <span>·</span>
-                    <span className="text-amber-800 font-bold">
-                      Machinery: {machineryRowsWithIndex.length}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                {/* Live Stock Violation Warning & Summary Badges in Form */}
+                {(() => {
+                  const totalsByItem = new Map<string, number>();
+                  rows.forEach((r) => {
+                    if (!r.itemId) return;
+                    totalsByItem.set(r.itemId, (totalsByItem.get(r.itemId) || 0) + Math.max(0, Number(r.requestedQty || 0)));
+                  });
+                  const violations: string[] = [];
+                  for (const [itmId, totalQty] of totalsByItem.entries()) {
+                    const itmObj = items.find((i) => i.id === itmId);
+                    const availInfo = getPendingReservedStock(itmId, {
+                      sourceSiteId: formParentSite?.id,
+                      focProjectId:
+                        !formParentSite && formRequestCategory === 'foc' && selectedFocProjectMeta
+                          ? selectedFocProjectMeta.project.id
+                          : undefined,
+                      requestCategory: formRequestCategory,
+                    });
+                    const label = itmObj ? `${itmObj.itemCode} (${itmObj.itemName})` : itmId;
+                    const unit = itmObj?.unit ? ` ${itmObj.unit}` : '';
+                    if (availInfo.freeAvailable <= 0) {
+                      violations.push(
+                        availInfo.pendingReserved > 0
+                          ? `${label}: 0 unreserved stock (${formatNumber(availInfo.pendingReserved)}${unit} reserved in Pending Requests)`
+                          : `${label}: Out of Stock (0${unit} available)`
+                      );
+                    } else if (totalQty > availInfo.freeAvailable) {
+                      violations.push(
+                        `${label}: entered ${formatNumber(totalQty)}${unit} exceeds available ${formatNumber(availInfo.freeAvailable)}${unit}${
+                          availInfo.pendingReserved > 0
+                            ? ` (${formatNumber(availInfo.pendingReserved)}${unit} reserved in pending req)`
+                            : ''
+                        }`
+                      );
+                    }
+                  }
+                  const hasInvalidLine = rows.some((r) => !r.itemId || !Number.isFinite(Number(r.requestedQty)) || Number(r.requestedQty) <= 0);
+                  const isTransmitDisabled =
+                    isFormSubSiteMissingParent ||
+                    rows.length === 0 ||
+                    violations.length > 0 ||
+                    hasInvalidLine;
 
-              <div className="flex justify-between items-center pt-4 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={handleClearFormFields}
-                  className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Clear All Fields</span>
-                </button>
+                  return (
+                    <>
+                      {violations.length > 0 && (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs space-y-1">
+                          <div className="font-extrabold flex items-center gap-1.5 text-rose-800">
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                            <span>
+                              Requested quantity exceeds available stock at{' '}
+                              {formParentSite
+                                ? formParentSite.name
+                                : formRequestCategory === 'foc'
+                                ? 'Client FOC Main Pool'
+                                : mainWarehouseSite?.name || 'Main Central Warehouse'}
+                              — reduce quantity or remove out-of-stock item(s) to enable Transmit:
+                            </span>
+                          </div>
+                          <ul className="list-disc pl-5 space-y-0.5 text-[11.5px] font-semibold text-rose-800">
+                            {violations.map((v, idx) => (
+                              <li key={idx}>{v}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
 
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowSubmitModal(false)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isFormSubSiteMissingParent}
-                    className={`px-4 py-2 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs ${
-                      isFormSubSiteMissingParent
-                        ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
-                        : formRequestCategory === 'foc'
-                        ? 'bg-indigo-700 hover:bg-indigo-800 cursor-pointer'
-                        : 'bg-slate-900 hover:bg-slate-800 cursor-pointer'
-                    }`}
-                  >
-                    {isFormSubSiteMissingParent
-                      ? 'Parent Branch Required'
-                      : formParentSite
-                      ? `Transmit Requisition to ${formParentSite.name}`
-                      : formRequestCategory === 'foc'
-                      ? 'Transmit Client FOC Requisition'
-                      : 'Transmit Requisition'}
-                  </button>
-                </div>
+                      <div className="flex flex-wrap items-center justify-between text-xs sm:text-sm text-slate-600 pt-2 border-t border-slate-200">
+                        <div className="flex items-center gap-3 font-medium">
+                          <span>
+                            Total Lines: <strong className="text-slate-900 font-bold">{rows.length}</strong>
+                          </span>
+                          <span>·</span>
+                          <span className="text-emerald-700 font-bold">
+                            Materials: {materialRowsWithIndex.length}
+                          </span>
+                          <span>·</span>
+                          <span className="text-amber-800 font-bold">
+                            Machinery: {machineryRowsWithIndex.length}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-between items-center pt-4 border-t border-slate-200">
+                        <button
+                          type="button"
+                          onClick={handleClearFormFields}
+                          className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Clear All Fields</span>
+                        </button>
+
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowSubmitModal(false)}
+                            className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={isTransmitDisabled}
+                            title={
+                              violations.length > 0
+                                ? 'Cannot transmit: one or more items exceed available unreserved stock'
+                                : undefined
+                            }
+                            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors shadow-xs ${
+                              isTransmitDisabled
+                                ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed opacity-75'
+                                : formRequestCategory === 'foc'
+                                ? 'bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
+                            }`}
+                          >
+                            {isFormSubSiteMissingParent
+                              ? 'Parent Branch Required'
+                              : violations.length > 0
+                              ? 'Exceeds Available Stock — Blocked'
+                              : formParentSite
+                              ? `Transmit Requisition to ${formParentSite.name}`
+                              : formRequestCategory === 'foc'
+                              ? 'Transmit Client FOC Requisition'
+                              : 'Transmit Requisition'}
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </form>
           </div>

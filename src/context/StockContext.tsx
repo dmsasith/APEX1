@@ -443,6 +443,20 @@ interface StockContextType {
     approvalNotes?: string
   ) => void;
   getRequestSourceAvailableStock: (req: StockTransferRequest, itemId: string) => number;
+  getPendingReservedStock: (
+    itemId: string,
+    options?: {
+      sourceSiteId?: string;
+      focProjectId?: string;
+      requestCategory?: 'normal' | 'foc';
+      excludeRequestId?: string;
+    }
+  ) => {
+    physicalAvailable: number;
+    pendingReserved: number;
+    freeAvailable: number;
+    pendingRequestCount: number;
+  };
   rejectStockRequest: (requestId: string, notes?: string) => void;
   removeStockRequestItem: (requestId: string, itemId: string) => void;
   acceptStockRequest: (
@@ -9811,6 +9825,32 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       resolvedSourceSiteName = mainSite?.name || 'Main Central Warehouse';
     }
 
+    // Hard Stock & Pending-Reservation Guard: block any requisition exceeding unreserved available stock at the supplying warehouse (Normal, Regional Sub-Site, and Client FOC)
+    for (const line of consolidatedItems) {
+      const availInfo = getPendingReservedStock(line.itemId, {
+        sourceSiteId: resolvedSourceSiteId,
+        focProjectId: data.requestCategory === 'foc' ? data.focProjectId : undefined,
+        requestCategory: data.requestCategory,
+      });
+      const itmObj = items.find((i) => i.id === line.itemId);
+      const label = itmObj ? `${itmObj.itemCode} (${itmObj.itemName})` : line.itemId;
+      const unitStr = itmObj?.unit ? ` ${itmObj.unit}` : '';
+      if (availInfo.freeAvailable <= 0) {
+        throw new Error(
+          availInfo.pendingReserved > 0
+            ? `Cannot Submit: "${label}" has 0 unreserved stock at ${resolvedSourceSiteName} (Physical: ${availInfo.physicalAvailable}${unitStr}, Reserved in ${availInfo.pendingRequestCount} Pending Request(s): ${availInfo.pendingReserved}${unitStr}).`
+            : `Cannot Submit: "${label}" is Out of Stock (0${unitStr} available) at ${resolvedSourceSiteName}.`
+        );
+      }
+      if (line.requestedQty > availInfo.freeAvailable) {
+        throw new Error(
+          availInfo.pendingReserved > 0
+            ? `Cannot Submit: Requested ${line.requestedQty}${unitStr} of "${label}" exceeds unreserved available stock (${availInfo.freeAvailable}${unitStr}) at ${resolvedSourceSiteName} — Physical: ${availInfo.physicalAvailable}${unitStr}, Reserved in Pending Requests: ${availInfo.pendingReserved}${unitStr}.`
+            : `Cannot Submit: Requested ${line.requestedQty}${unitStr} of "${label}" exceeds available stock (${availInfo.freeAvailable}${unitStr}) at ${resolvedSourceSiteName}.`
+        );
+      }
+    }
+
     const reqFp = consolidatedItems
       .map((r) => `${r.itemId}:${r.requestedQty}`)
       .sort()
@@ -12720,6 +12760,121 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [sites, getSiteItemStock, getClientFreeStockBalance, getMainWarehouseStock]
   );
 
+  // Soft-Allocation / Pending Reservation Engine:
+  // Computes physical available stock, quantities currently held by Pending Approval requisitions, and net unreserved free stock
+  // without altering physical warehouse balances until an Admin actually approves/dispatches the request.
+  const getPendingReservedStock = useCallback(
+    (
+      itemId: string,
+      options?: {
+        sourceSiteId?: string;
+        focProjectId?: string;
+        requestCategory?: 'normal' | 'foc';
+        excludeRequestId?: string;
+      }
+    ) => {
+      const excludeId = options?.excludeRequestId;
+      const sourceSiteId = options?.sourceSiteId;
+      const sourceSite = sourceSiteId ? sites.find((s) => s.id === sourceSiteId) : undefined;
+      const isRegionalSource = Boolean(sourceSiteId && sourceSite && !sourceSite.isMainWarehouse);
+
+      const sumReqItemQty = (req: StockTransferRequest) =>
+        (req.items || [])
+          .filter((r) => r.itemId === itemId && !r.willNotIssue)
+          .reduce((s, r) => s + Math.max(0, Number(r.requestedQty || 0)), 0);
+
+      // Case 1: Regional Branch supplying child Sub-Sites
+      if (isRegionalSource && sourceSiteId) {
+        const physicalAvailable = Math.max(0, getSiteItemStock(sourceSiteId, itemId).availableBalance);
+        let pendingReserved = 0;
+        let pendingRequestCount = 0;
+        stockRequests.forEach((req) => {
+          if (req.status !== 'Pending Approval' || req.id === excludeId) return;
+          if (req.sourceSiteId !== sourceSiteId) return;
+          const q = sumReqItemQty(req);
+          if (q > 0) {
+            pendingReserved += q;
+            pendingRequestCount += 1;
+          }
+        });
+        const freeAvailable = Math.max(0, physicalAvailable - pendingReserved);
+        return { physicalAvailable, pendingReserved, freeAvailable, pendingRequestCount };
+      }
+
+      // Case 2: Main Central Warehouse — Client FOC Pool (scoped to project family + HQ overall stock)
+      const mainPhysical = Math.max(0, getMainWarehouseStock(itemId).availableBalance);
+      let allHqPendingReserved = 0;
+      let allHqPendingCount = 0;
+      stockRequests.forEach((req) => {
+        if (req.status !== 'Pending Approval' || req.id === excludeId) return;
+        const isHqSourced = !req.sourceSiteId || mainWarehouseSiteIdsSet.has(req.sourceSiteId);
+        if (!isHqSourced) return;
+        const q = sumReqItemQty(req);
+        if (q > 0) {
+          allHqPendingReserved += q;
+          allHqPendingCount += 1;
+        }
+      });
+
+      const focProjectId = options?.focProjectId;
+      if ((options?.requestCategory === 'foc' || Boolean(focProjectId)) && focProjectId) {
+        const focPhysical = Math.max(0, getClientFreeStockBalance(focProjectId, itemId).centralWarehouseAvailable);
+        const physicalAvailable = Math.min(focPhysical, mainPhysical);
+
+        const targetProj = projects.find((p) => p.id === focProjectId);
+        const rootId = targetProj?.parentProjectId || focProjectId;
+        const familyIds = new Set<string>([focProjectId, rootId]);
+        projects.forEach((p) => {
+          if (!p.isDeleted && p.parentProjectId === rootId) familyIds.add(p.id);
+        });
+
+        let focPendingReserved = 0;
+        let focPendingCount = 0;
+        stockRequests.forEach((req) => {
+          if (req.status !== 'Pending Approval' || req.id === excludeId) return;
+          const isHqSourced = !req.sourceSiteId || mainWarehouseSiteIdsSet.has(req.sourceSiteId);
+          if (!isHqSourced) return;
+          if (!(req.requestCategory === 'foc' || Boolean(req.focProjectId))) return;
+          if (!req.focProjectId || !familyIds.has(req.focProjectId)) return;
+          const q = sumReqItemQty(req);
+          if (q > 0) {
+            focPendingReserved += q;
+            focPendingCount += 1;
+          }
+        });
+
+        const freeFromFocPool = Math.max(0, focPhysical - focPendingReserved);
+        const freeFromMainHq = Math.max(0, mainPhysical - allHqPendingReserved);
+        const freeAvailable = Math.max(0, Math.min(freeFromFocPool, freeFromMainHq));
+        const effectiveReserved = Math.max(focPendingReserved, Math.max(0, physicalAvailable - freeAvailable));
+        return {
+          physicalAvailable,
+          pendingReserved: effectiveReserved,
+          freeAvailable,
+          pendingRequestCount: focPendingCount > 0 ? focPendingCount : allHqPendingCount,
+        };
+      }
+
+      // Case 3: Main Central Warehouse — Normal Stock
+      const freeAvailable = Math.max(0, mainPhysical - allHqPendingReserved);
+      return {
+        physicalAvailable: mainPhysical,
+        pendingReserved: allHqPendingReserved,
+        freeAvailable,
+        pendingRequestCount: allHqPendingCount,
+      };
+    },
+    [
+      sites,
+      projects,
+      stockRequests,
+      mainWarehouseSiteIdsSet,
+      getSiteItemStock,
+      getClientFreeStockBalance,
+      getMainWarehouseStock,
+    ]
+  );
+
   const computeTeamInHandStock = (teamId: string, filterSiteId?: string): TeamInHandSummary => {
     const team = teams.find((t) => t.id === teamId) || {
       id: teamId,
@@ -13080,6 +13235,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         issueStockToSubSite,
         approveStockRequest,
         getRequestSourceAvailableStock,
+        getPendingReservedStock,
         rejectStockRequest,
         removeStockRequestItem,
         acceptStockRequest,
