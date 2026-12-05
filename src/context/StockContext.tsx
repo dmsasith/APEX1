@@ -1006,6 +1006,28 @@ function mergeRemoteTenantDeletedRecordIds(
   return set;
 }
 
+function replaceTenantDeletedRecordIdsLocal(
+  tenantId: string,
+  remoteData: string[] | Record<string, any> | null | undefined
+): Set<string> {
+  const targetId = tenantId || DEFAULT_TENANT.id;
+  const freshSet = new Set<string>();
+  if (remoteData) {
+    const list: string[] = Array.isArray(remoteData)
+      ? remoteData
+      : typeof remoteData === 'object'
+        ? Object.values(remoteData).map((v) => String(v))
+        : [];
+    list.forEach((id) => {
+      if (typeof id === 'string' && id.trim()) {
+        freshSet.add(id);
+      }
+    });
+  }
+  persistTenantDeletedRecordIdsLocal(targetId, freshSet);
+  return freshSet;
+}
+
 function clearTenantDeletedRecordIds(tenantId: string): void {
   const targetId = tenantId || DEFAULT_TENANT.id;
   persistTenantDeletedRecordIdsLocal(targetId, new Set<string>());
@@ -2100,16 +2122,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       }
 
-      if (remoteDeletedRecordIds && !effectiveReplaceFromCloud) {
-        mergeRemoteTenantDeletedRecordIds(targetTenantId, remoteDeletedRecordIds);
+      if (remoteDeletedRecordIds !== null && remoteDeletedRecordIds !== undefined) {
+        // Cloud deletedRecordIds is authoritative so unmarking a record or restoring a backup clears stale local tombstones
+        replaceTenantDeletedRecordIdsLocal(targetTenantId, remoteDeletedRecordIds);
       } else if (effectiveReplaceFromCloud) {
-        const freshDeleted = new Set<string>();
-        if (Array.isArray(remoteDeletedRecordIds)) {
-          remoteDeletedRecordIds.forEach((id) => {
-            if (typeof id === 'string' && id) freshDeleted.add(id);
-          });
-        }
-        persistTenantDeletedRecordIdsLocal(targetTenantId, freshDeleted);
+        persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
       }
 
       if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
@@ -2380,8 +2397,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       activeTenantId,
       'deletedRecordIds',
       (remoteDeleted) => {
-        if (remoteDeleted && currentTenantIdRef.current === activeTenantId && !isFlushingRef.current) {
-          const deletedSet = mergeRemoteTenantDeletedRecordIds(activeTenantId, remoteDeleted);
+        if (currentTenantIdRef.current === activeTenantId && !isFlushingRef.current) {
+          const prevDeleted = getTenantDeletedRecordIds(activeTenantId);
+          const deletedSet = replaceTenantDeletedRecordIdsLocal(activeTenantId, remoteDeleted);
+          const anyTombstoneRemoved = Array.from(prevDeleted).some((id) => !deletedSet.has(id));
+          if (anyTombstoneRemoved && !isHydratingTenantRef.current) {
+            // Tombstones were cleared in cloud (e.g. restore or unmark) — refresh cleanly from cloud
+            syncTenantCollectionsFromFirebase(activeTenantId, {
+              forceFullRefresh: true,
+              replaceFromCloud: true,
+            }).catch(() => {});
+          }
           if (deletedSet.size > 0) {
             const purgeCollection = <T extends { id: string }>(
               key: string,
@@ -2539,9 +2565,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         !isFlushingRef.current
       ) {
         // Real-time Backup Restore detection via whitelisted config.lastRestoredAtMs
+        // Guard against an older restore timestamp overwriting a newer Flush barrier!
         if (typeof remoteConfig.lastRestoredAtMs === 'number' && remoteConfig.lastRestoredAtMs > 0) {
           const localRestore = getTenantRestoreMeta(activeTenantId);
-          if (!localRestore || remoteConfig.lastRestoredAtMs > localRestore.restoredAtMs) {
+          const localFlush = getTenantFlushMeta(activeTenantId);
+          const isNewerThanFlush = !localFlush || remoteConfig.lastRestoredAtMs > localFlush.flushedAtMs;
+          if (isNewerThanFlush && (!localRestore || remoteConfig.lastRestoredAtMs > localRestore.restoredAtMs)) {
             saveTenantRestoreMetaLocal(activeTenantId, {
               restoreId: `restore-${remoteConfig.lastRestoredAtMs}`,
               restoredAt: remoteConfig.lastRestoredAt || new Date(remoteConfig.lastRestoredAtMs).toISOString(),
@@ -2587,6 +2616,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const unsubPOs = subscribeOperationalCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders);
     const unsubSupplierReturns = subscribeOperationalCollection<SupplierReturn>('supplierReturns', setSupplierReturns);
     const unsubAuditLogs = subscribeOperationalCollection<AuditLogEntry>('auditLogs', setAuditLogs);
+    const unsubBackups = subscribeOperationalCollection<StockBackup>('backups', setBackups);
+    const unsubTemplates = subscribeOperationalCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates);
+    const unsubSignatures = subscribeOperationalCollection<DigitalSignature>('digitalSignatures', setDigitalSignatures);
 
     return () => {
       if (unsubDeletedRecords) unsubDeletedRecords();
@@ -2612,6 +2644,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (unsubPOs) unsubPOs();
       if (unsubSupplierReturns) unsubSupplierReturns();
       if (unsubAuditLogs) unsubAuditLogs();
+      if (unsubBackups) unsubBackups();
+      if (unsubTemplates) unsubTemplates();
+      if (unsubSignatures) unsubSignatures();
     };
   }, [activeTenantId, isAuthenticated]);
 
@@ -3113,35 +3148,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const cleanLocal = sanitizeTenantUsers(t.id, localUsers, allTenants);
       let found = cleanLocal.find(matchesUserTerm);
 
-      // Verify/fetch from Firebase RTDB for the target tenant so newly created users or updated passwords/sites are never missed
+      // Verify/fetch from Firebase RTDB for the target tenant authoritatively so stale local users never resurrect
       const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
       if (remoteUsers && Array.isArray(remoteUsers) && remoteUsers.length > 0) {
         const cleanRemoteList = filterPostFlushRecords(t.id, 'users', remoteUsers);
-        const mergedWithProtection = mergeListsById(
-          filterPostFlushRecords(t.id, 'users', cleanLocal),
-          cleanRemoteList
-        ).map((mergedUser) => {
-          // Ensure a local seeded DEFAULT_MASTER_VERIFIER_HASH never overrides a custom password saved in Firebase
-          const remoteEquivalent = cleanRemoteList.find((r) => r && r.id === mergedUser.id);
-          if (
-            remoteEquivalent &&
-            remoteEquivalent.password &&
-            remoteEquivalent.password !== DEFAULT_MASTER_VERIFIER_HASH &&
-            mergedUser.password === DEFAULT_MASTER_VERIFIER_HASH
-          ) {
-            return { ...mergedUser, password: remoteEquivalent.password, updatedAt: remoteEquivalent.updatedAt || mergedUser.updatedAt };
-          }
-          return mergedUser;
-        });
-        const cleanRemote = sanitizeTenantUsers(
-          t.id,
-          mergedWithProtection,
-          allTenants
-        );
-        saveTenantDataLocalOnly(t.id, 'users', cleanRemote);
-        const remoteMatch = cleanRemote.find(matchesUserTerm);
-        if (remoteMatch) {
-          found = remoteMatch;
+        if (cleanRemoteList.length > 0) {
+          const cleanRemote = sanitizeTenantUsers(
+            t.id,
+            cleanRemoteList,
+            allTenants
+          );
+          saveTenantDataLocalOnly(t.id, 'users', cleanRemote);
+          found = cleanRemote.find(matchesUserTerm);
         }
       }
       return found;
@@ -3675,14 +3693,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         t.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
       );
       const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
+      const cleanRemoteUsers = remoteUsers && remoteUsers.length > 0 ? filterPostFlushRecords(t.id, 'users', remoteUsers) : [];
       const mergedUsers = sanitizeTenantUsers(
         t.id,
-        remoteUsers && remoteUsers.length > 0
-          ? mergeListsById(
-              filterPostFlushRecords(t.id, 'users', localUsers),
-              filterPostFlushRecords(t.id, 'users', remoteUsers)
-            )
-          : localUsers,
+        cleanRemoteUsers.length > 0 ? cleanRemoteUsers : localUsers,
         allTenants
       );
       if (mergedUsers.length > 0) {
@@ -3804,14 +3818,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         t.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
       );
       const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
+      const cleanRemoteUsers = remoteUsers && remoteUsers.length > 0 ? filterPostFlushRecords(t.id, 'users', remoteUsers) : [];
       const mergedUsers = sanitizeTenantUsers(
         t.id,
-        remoteUsers && remoteUsers.length > 0
-          ? mergeListsById(
-              filterPostFlushRecords(t.id, 'users', localUsers),
-              filterPostFlushRecords(t.id, 'users', remoteUsers)
-            )
-          : localUsers,
+        cleanRemoteUsers.length > 0 ? cleanRemoteUsers : localUsers,
         allTenants
       );
 
@@ -4839,14 +4849,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     let itemsCreditedCount = 0;
 
     if (batchReceipt && Array.isArray(batchReceipt.items)) {
-      // Partial or custom batch receipt mode
+      // Consolidate duplicate itemId entries in batch payload so each item receives a single unique GRN entry
+      const consolidatedBatchMap = new Map<string, number>();
       batchReceipt.items.forEach((batchItem) => {
-        const itemIdx = updatedItems.findIndex((it) => it.itemId === batchItem.itemId);
+        if (!batchItem?.itemId) return;
+        const qty = Math.max(0, Number(batchItem.quantityToReceive) || 0);
+        if (qty > 0) {
+          consolidatedBatchMap.set(batchItem.itemId, (consolidatedBatchMap.get(batchItem.itemId) || 0) + qty);
+        }
+      });
+
+      // Partial or custom batch receipt mode
+      consolidatedBatchMap.forEach((requestedReceive, batchItemId) => {
+        const itemIdx = updatedItems.findIndex((it) => it.itemId === batchItemId);
         if (itemIdx >= 0) {
           const currentItem = updatedItems[itemIdx];
           const prevReceived = currentItem.receivedQuantity || 0;
           const maxRemaining = Math.max(0, currentItem.quantity - prevReceived);
-          const requestedReceive = Math.max(0, Number(batchItem.quantityToReceive) || 0);
 
           // Cap at remaining quantity to prevent accidental over-receiving
           const actualReceive = Math.min(requestedReceive, maxRemaining);
@@ -5446,6 +5465,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     itemCode?: string,
     quantityChanged?: number
   ) => {
+    const safeDetails =
+      typeof details === 'string' && details.length > 3900
+        ? `${details.slice(0, 3897)}...`
+        : details || '';
     const newEntry: AuditLogEntry = {
       id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       timestamp: new Date().toISOString(),
@@ -5453,7 +5476,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       referenceNo,
       siteName,
       performedBy: actorDisplayName,
-      details,
+      details: safeDetails,
       itemCode,
       quantityChanged,
     };
@@ -5743,9 +5766,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     addAuditLog('OTHER', id, 'System', `Deleted Digital Signature`);
   };
 
-  // Auto-clean any legacy persisted sample templates ("Comtec", "Apex Engineering", "Arthur Vance") and sample signatures
+  // Auto-clean ONLY explicit legacy hardcoded sample templates ("Comtec", "Apex Engineering", "Arthur Vance") and sample signatures
   useEffect(() => {
-    if (isFlushingRef.current) return;
+    if (isFlushingRef.current || isHydratingTenantRef.current || isApplyingRemoteRef.current) return;
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
 
@@ -5767,62 +5790,64 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       });
     }
 
-    const hasLegacySampleTemplates =
-      letterheadTemplates.length > 1 ||
-      letterheadTemplates.some(
-        (t) =>
-          t.id === 'tpl-apex-eng' ||
-          t.id === 'tpl-apex-developer-default' ||
-          isLegacySampleString(t.companyName) ||
-          isLegacySampleString(t.templateName)
-      );
+    const isExplicitLegacySampleTemplate = (t: LetterheadTemplate): boolean =>
+      t.id === 'tpl-apex-eng' ||
+      t.id === 'tpl-apex-developer-default' ||
+      (Boolean(t.companyName?.trim()) && isLegacySampleString(t.companyName)) ||
+      (Boolean(t.templateName?.trim()) && isLegacySampleString(t.templateName));
+
+    const hasLegacySampleTemplates = letterheadTemplates.some(isExplicitLegacySampleTemplate);
 
     if (hasLegacySampleTemplates && letterheadTemplates.length > 0) {
       setLetterheadTemplates((prev) => {
-        const primary = prev.find((t) => t.id === activeTemplateId) || prev[0];
-        const cleanCompanyName =
-          (!isLegacySampleString(primary.companyName) ? primary.companyName : '') ||
-          currentTenant?.companyName ||
-          config?.companyName ||
-          '';
-        const cleanTel =
-          (!isLegacySampleString(primary.tel) ? primary.tel : '') ||
-          currentTenant?.contactPhone ||
-          config?.phone ||
-          '';
-        const cleanEmail =
-          (!isLegacySampleString(primary.email) ? primary.email : '') ||
-          currentTenant?.contactEmail ||
-          config?.email ||
-          '';
-        const cleanAddress =
-          (!isLegacySampleString(primary.address) ? primary.address : '') ||
-          config?.address ||
-          'Head Office & Central Warehouse Operations';
+        const next = prev.map((tpl) => {
+          if (!isExplicitLegacySampleTemplate(tpl)) return tpl;
+          const cleanCompanyName =
+            (tpl.companyName?.trim() && !isLegacySampleString(tpl.companyName) ? tpl.companyName : '') ||
+            currentTenant?.companyName ||
+            config?.companyName ||
+            '';
+          const cleanTel =
+            (tpl.tel?.trim() && !isLegacySampleString(tpl.tel) ? tpl.tel : '') ||
+            currentTenant?.contactPhone ||
+            config?.phone ||
+            '';
+          const cleanEmail =
+            (tpl.email?.trim() && !isLegacySampleString(tpl.email) ? tpl.email : '') ||
+            currentTenant?.contactEmail ||
+            config?.email ||
+            '';
+          const cleanAddress =
+            (tpl.address?.trim() && !isLegacySampleString(tpl.address) ? tpl.address : '') ||
+            config?.address ||
+            'Head Office & Central Warehouse Operations';
 
-        const unifiedIsoTemplate: LetterheadTemplate = {
-          ...DEFAULT_LETTERHEAD_TEMPLATES[0],
-          ...primary,
-          id: 'tpl-iso-9001-standard',
-          templateName: 'ISO 9001:2015 Standard Controlled Format',
-          companyName: cleanCompanyName,
-          subtitle:
-            !isLegacySampleString(primary.subtitle) &&
-            !primary.subtitle?.toLowerCase().includes('software engineering, enterprise stock')
-              ? primary.subtitle
-              : 'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document',
-          tel: cleanTel,
-          fax: !isLegacySampleString(primary.fax) ? primary.fax : '',
-          email: cleanEmail,
-          address: cleanAddress,
-          logoText: deriveCompanyMonogram(cleanCompanyName),
-          preparedBy: !isLegacySampleString(primary.preparedBy) ? primary.preparedBy : currentUser?.fullName || '',
-          reviewedBy: !isLegacySampleString(primary.reviewedBy) ? primary.reviewedBy : currentUser?.fullName || '',
-          approvedBy: !isLegacySampleString(primary.approvedBy) ? primary.approvedBy : currentUser?.fullName || '',
-        };
-        const next = [unifiedIsoTemplate];
+          return {
+            ...DEFAULT_LETTERHEAD_TEMPLATES[0],
+            ...tpl,
+            id: tpl.id === 'tpl-apex-eng' || tpl.id === 'tpl-apex-developer-default' ? 'tpl-iso-9001-standard' : tpl.id,
+            templateName:
+              tpl.templateName?.trim() && !isLegacySampleString(tpl.templateName)
+                ? tpl.templateName
+                : 'ISO 9001:2015 Standard Controlled Format',
+            companyName: cleanCompanyName,
+            subtitle:
+              tpl.subtitle?.trim() &&
+              !isLegacySampleString(tpl.subtitle) &&
+              !tpl.subtitle.toLowerCase().includes('software engineering, enterprise stock')
+                ? tpl.subtitle
+                : 'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document',
+            tel: cleanTel,
+            fax: tpl.fax?.trim() && !isLegacySampleString(tpl.fax) ? tpl.fax : '',
+            email: cleanEmail,
+            address: cleanAddress,
+            logoText: deriveCompanyMonogram(cleanCompanyName),
+            preparedBy: tpl.preparedBy?.trim() && !isLegacySampleString(tpl.preparedBy) ? tpl.preparedBy : currentUser?.fullName || '',
+            reviewedBy: tpl.reviewedBy?.trim() && !isLegacySampleString(tpl.reviewedBy) ? tpl.reviewedBy : currentUser?.fullName || '',
+            approvedBy: tpl.approvedBy?.trim() && !isLegacySampleString(tpl.approvedBy) ? tpl.approvedBy : currentUser?.fullName || '',
+          };
+        });
         saveTenantData(targetTenantId, 'letterheadTemplates', next);
-        setActiveTemplateIdState(unifiedIsoTemplate.id);
         return next;
       });
     }
@@ -5853,9 +5878,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Auto-sync any active Site Branches that still have an unlinked custom supervisor name (e.g. "SUSIL PERERA")
   // by linking to an existing active user or auto-creating a Branch Admin system user account.
   useEffect(() => {
-    if (isFlushingRef.current || sites.length === 0 || users.length === 0) return;
-
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    if (
+      isFlushingRef.current ||
+      isHydratingTenantRef.current ||
+      isApplyingRemoteRef.current ||
+      !hydratedTenantsRef.current.has(targetTenantId) ||
+      sites.length === 0 ||
+      users.length === 0
+    ) {
+      return;
+    }
+
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     const userIdSet = new Set(users.filter((u) => !u.isDeleted).map((u) => u.id));
 
@@ -8353,6 +8387,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Auto-promote temporary teams whose pending clearance stock on their previous site has now dropped to 0
   useEffect(() => {
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    if (
+      isFlushingRef.current ||
+      isHydratingTenantRef.current ||
+      isApplyingRemoteRef.current ||
+      !hydratedTenantsRef.current.has(activeTenantId)
+    ) {
+      return;
+    }
     const teamsToPromote = teams.filter((t) => {
       if (t.isDeleted) return false;
       if (t.assignmentStatus !== 'Temporary') return false;
@@ -12506,11 +12548,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       backupNumber,
     };
 
+    // Strip any prior restore markers from config so a subsequent Flush is never overridden by an older restore timestamp
+    const cleanFlushedConfig: SystemConfig = {
+      ...config,
+      lastRestoredAtMs: undefined,
+      lastRestoredAt: undefined,
+      lastRestoredBy: undefined,
+      lastRestoredBackupId: undefined,
+      lastRestoredBackupNumber: undefined,
+      lastRestoredBackupName: undefined,
+      updatedAt: flushIso,
+    };
+
     // Pause background useEffect writers while atomic local + cloud wipe executes
     isFlushingRef.current = true;
     try {
-      // 3. Persist flushMeta locally FIRST so no listener or reload can resurrect stale records
+      // 3. Persist flushMeta locally FIRST and clear stale restoreMeta + deletedRecordIds
       saveTenantFlushMetaLocal(targetTenantId, flushMeta);
+      clearTenantRestoreMetaLocal(targetTenantId);
+      persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
 
       // 4. Purge all tenant, legacy, and comtec localStorage keys cleanly
       const clearedArrayKeys = [
@@ -12547,12 +12603,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             localStorage.setItem(STORAGE_KEY_PREFIX + k, JSON.stringify([]));
           }
         });
+        localStorage.setItem(getTenantStorageKey(targetTenantId, 'config'), JSON.stringify(cleanFlushedConfig));
         localStorage.setItem(getTenantStorageKey(targetTenantId, 'sites'), JSON.stringify([cleanMainSite]));
         localStorage.setItem(getTenantStorageKey(targetTenantId, 'users'), JSON.stringify([cleanAdminUser]));
         localStorage.setItem(getTenantStorageKey(targetTenantId, 'projectTypes'), JSON.stringify(INITIAL_PROJECT_TYPES));
         localStorage.setItem(getTenantStorageKey(targetTenantId, 'auditLogs'), JSON.stringify([flushLog]));
         localStorage.setItem(getTenantStorageKey(targetTenantId, 'backups'), JSON.stringify(newBackups));
         if (isMaster) {
+          localStorage.setItem(STORAGE_KEY_PREFIX + 'config', JSON.stringify(cleanFlushedConfig));
           localStorage.setItem(STORAGE_KEY_PREFIX + 'sites', JSON.stringify([cleanMainSite]));
           localStorage.setItem(STORAGE_KEY_PREFIX + 'users', JSON.stringify([cleanAdminUser]));
           localStorage.setItem(STORAGE_KEY_PREFIX + 'projectTypes', JSON.stringify(INITIAL_PROJECT_TYPES));
@@ -12564,6 +12622,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
 
       // 5. Update in-memory React state immediately
+      setConfig(cleanFlushedConfig);
       setBackups(newBackups);
       setSites([cleanMainSite]);
       setUsers([cleanAdminUser]);
@@ -12593,7 +12652,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         isMasterTenant: isMaster,
         cleanSite: cleanMainSite,
         cleanUser: cleanAdminUser,
-        cleanConfig: config,
+        cleanConfig: cleanFlushedConfig,
         cleanProjectTypes: INITIAL_PROJECT_TYPES,
         flushLog,
         backups: newBackups,

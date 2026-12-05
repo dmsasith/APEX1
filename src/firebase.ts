@@ -1187,14 +1187,48 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     flushMeta,
   } = payload;
 
+  const safeConfig: SystemConfig = {
+    ...cleanConfig,
+    companyName:
+      typeof cleanConfig?.companyName === 'string' && cleanConfig.companyName.trim().length > 0
+        ? cleanConfig.companyName.trim().slice(0, 195)
+        : 'Apex Developer',
+    lastRestoredAtMs: undefined,
+    lastRestoredAt: undefined,
+    lastRestoredBy: undefined,
+    lastRestoredBackupId: undefined,
+    lastRestoredBackupNumber: undefined,
+    lastRestoredBackupName: undefined,
+  };
+  const safeSite: Site = {
+    ...cleanSite,
+    name: String(cleanSite?.name || cleanSite?.id || 'Main Central Warehouse').slice(0, 155),
+  };
+  const safeUser: User = {
+    ...cleanUser,
+    username: String(cleanUser?.username || cleanUser?.id || 'admin').slice(0, 155),
+    role: cleanUser?.role || 'Super Admin Central',
+  };
+  const safeFlushLog: AuditLogEntry = {
+    ...flushLog,
+    details: typeof flushLog?.details === 'string' ? flushLog.details.slice(0, 3900) : '',
+  };
+  const safeProjectTypes = Array.isArray(cleanProjectTypes)
+    ? cleanProjectTypes.filter((pt) => pt && typeof pt.id === 'string' && pt.id.length > 0)
+    : [];
+  const safeBackups = Array.isArray(backups)
+    ? backups.filter((b) => b && typeof b.id === 'string' && b.id.length > 0)
+    : [];
+
   const updates: Record<string, unknown> = {
-    [`tenantsData/${tenantId}/sites`]: [sanitizeData(cleanSite)],
-    [`tenantsData/${tenantId}/users`]: [sanitizeData(cleanUser)],
-    [`tenantsData/${tenantId}/config`]: sanitizeData(cleanConfig),
-    [`tenantsData/${tenantId}/projectTypes`]: sanitizeData(cleanProjectTypes),
-    [`tenantsData/${tenantId}/auditLogs`]: [sanitizeData(flushLog)],
-    [`tenantsData/${tenantId}/backups`]: sanitizeData(backups),
+    [`tenantsData/${tenantId}/sites`]: [sanitizeData(safeSite)],
+    [`tenantsData/${tenantId}/users`]: [sanitizeData(safeUser)],
+    [`tenantsData/${tenantId}/config`]: sanitizeData(safeConfig),
+    [`tenantsData/${tenantId}/projectTypes`]: safeProjectTypes.length > 0 ? sanitizeData(safeProjectTypes) : null,
+    [`tenantsData/${tenantId}/auditLogs`]: [sanitizeData(safeFlushLog)],
+    [`tenantsData/${tenantId}/backups`]: safeBackups.length > 0 ? sanitizeData(safeBackups) : null,
     [`tenantsData/${tenantId}/flushMeta`]: sanitizeData(flushMeta),
+    [`tenantsData/${tenantId}/deletedRecordIds`]: null,
     [`tenantsData/${tenantId}/items`]: null,
     [`tenantsData/${tenantId}/teams`]: null,
     [`tenantsData/${tenantId}/projects`]: null,
@@ -1214,12 +1248,12 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
   };
 
   if (isMasterTenant) {
-    updates['sites'] = [sanitizeData(cleanSite)];
-    updates['users'] = [sanitizeData(cleanUser)];
-    updates['config'] = sanitizeData(cleanConfig);
-    updates['projectTypes'] = sanitizeData(cleanProjectTypes);
-    updates['auditLogs'] = [sanitizeData(flushLog)];
-    updates['backups'] = sanitizeData(backups);
+    updates['sites'] = [sanitizeData(safeSite)];
+    updates['users'] = [sanitizeData(safeUser)];
+    updates['config'] = sanitizeData(safeConfig);
+    updates['projectTypes'] = safeProjectTypes.length > 0 ? sanitizeData(safeProjectTypes) : null;
+    updates['auditLogs'] = [sanitizeData(safeFlushLog)];
+    updates['backups'] = safeBackups.length > 0 ? sanitizeData(safeBackups) : null;
     updates['flushMeta'] = sanitizeData(flushMeta);
     updates['items'] = null;
     updates['teams'] = null;
@@ -1239,7 +1273,22 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     updates['supplierReturns'] = null;
   }
 
-  await update(ref(rtdb), updates);
+  try {
+    await update(ref(rtdb), updates);
+  } catch (atomicErr) {
+    console.warn('Atomic multi-path flush failed, falling back to per-path Firebase writes:', atomicErr);
+    // Write flushMeta FIRST so connected devices enforce the flush barrier immediately
+    await set(ref(rtdb, `tenantsData/${tenantId}/flushMeta`), sanitizeData(flushMeta));
+    if (isMasterTenant) {
+      await set(ref(rtdb, 'flushMeta'), sanitizeData(flushMeta)).catch(() => {});
+    }
+    const remainingEntries = Object.entries(updates).filter(
+      ([path]) => !path.endsWith('/flushMeta') && path !== 'flushMeta'
+    );
+    await Promise.allSettled(
+      remainingEntries.map(([path, value]) => set(ref(rtdb, path), value))
+    );
+  }
 }
 
 export interface AtomicRestorePayload {
@@ -1629,6 +1678,69 @@ export function subscribeToFirebaseTenantData<T>(
   return unsubscribe;
 }
 
+function enforceRtdbSchemaForKey(key: string, data: unknown): unknown {
+  if (data === null || data === undefined) return data;
+  if (key === 'config' && typeof data === 'object' && !Array.isArray(data)) {
+    const cfg = data as Record<string, any>;
+    const safeName =
+      typeof cfg.companyName === 'string' && cfg.companyName.trim().length > 0
+        ? cfg.companyName.trim().slice(0, 195)
+        : 'Apex Developer';
+    return { ...cfg, companyName: safeName };
+  }
+  if (!Array.isArray(data)) return data;
+  if (key === 'deletedRecordIds') {
+    return data.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+  }
+  if (key === 'auditLogs') {
+    return data
+      .filter((a: any) => a && typeof a.id === 'string' && a.id.length > 0 && typeof a.action === 'string')
+      .map((a: any) => ({
+        ...a,
+        details: typeof a.details === 'string' && a.details.length > 3900 ? `${a.details.slice(0, 3897)}...` : a.details || '',
+      }));
+  }
+  if (key === 'items') {
+    return data
+      .filter((it: any) => it && typeof it.id === 'string' && it.id.length > 0)
+      .map((it: any) => ({
+        ...it,
+        itemCode: String(it.itemCode || it.id).slice(0, 75),
+        itemName: String(it.itemName || it.itemCode || 'Item').slice(0, 235),
+      }));
+  }
+  if (key === 'sites') {
+    return data
+      .filter((s: any) => s && typeof s.id === 'string' && s.id.length > 0)
+      .map((s: any) => ({
+        ...s,
+        name: String(s.name || s.id).slice(0, 155),
+      }));
+  }
+  if (key === 'teams') {
+    return data
+      .filter((t: any) => t && typeof t.id === 'string' && t.id.length > 0)
+      .map((t: any) => ({
+        ...t,
+        teamName: String(t.teamName || t.id).slice(0, 155),
+      }));
+  }
+  if (key === 'users') {
+    return data
+      .filter((u: any) => u && typeof u.id === 'string' && u.id.length > 0)
+      .map((u: any) => ({
+        ...u,
+        username: String(u.username || u.id).slice(0, 155),
+        role: String(u.role || 'Site Store In-Charge'),
+      }));
+  }
+  if (key === 'tenants') {
+    return data.filter((t: any) => t && typeof t.id === 'string' && typeof t.companyName === 'string' && typeof t.slug === 'string');
+  }
+  // All other record arrays require a string `id` per database.rules.json
+  return data.filter((rec: any) => rec && typeof rec.id === 'string' && rec.id.length > 0);
+}
+
 export async function writeTenantDataToFirebase<T>(
   tenantId: string,
   key: string,
@@ -1637,7 +1749,9 @@ export async function writeTenantDataToFirebase<T>(
   try {
     if (!tenantId) return;
     const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
-    await set(dataRef, sanitizeData(data));
+    const schemaSafe = enforceRtdbSchemaForKey(key, data);
+    const payload = Array.isArray(schemaSafe) && schemaSafe.length === 0 ? null : sanitizeData(schemaSafe);
+    await set(dataRef, payload);
   } catch (err) {
     console.error(`Failed to write ${key} for tenant ${tenantId} to Firebase:`, err);
   }
