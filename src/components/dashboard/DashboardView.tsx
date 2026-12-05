@@ -264,44 +264,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="relative z-10 my-2.5">
-            <div className="grid grid-cols-3 gap-1.5">
-              <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200 truncate">
-                  Meters (m)
-                </div>
-                <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
-                  {formatNumber(mainMetersQty)}
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 truncate">
-                  Pieces (pcs)
-                </div>
-                <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
-                  {formatNumber(mainPcsQty)}
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-200 truncate">
-                  Machinery
-                </div>
-                <div className="text-lg sm:text-[19px] font-extrabold text-white tabular-nums leading-tight mt-0.5 truncate">
-                  {formatNumber(mainMachineryQty)}
-                </div>
-              </div>
+          <div className="relative z-10 my-2 space-y-1.5">
+            <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-1.5 flex items-center justify-between gap-3">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-sky-200 whitespace-nowrap shrink-0">
+                Meters (m)
+              </span>
+              <span
+                className="text-[15px] font-extrabold text-white tabular-nums tracking-tight leading-none whitespace-nowrap"
+                title={`${formatNumber(mainMetersQty)} m`}
+              >
+                {formatNumber(mainMetersQty)}
+              </span>
             </div>
+
+            <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-1.5 flex items-center justify-between gap-3">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-200 whitespace-nowrap shrink-0">
+                Pieces (pcs)
+              </span>
+              <span
+                className="text-[15px] font-extrabold text-white tabular-nums tracking-tight leading-none whitespace-nowrap"
+                title={`${formatNumber(mainPcsQty)} pcs`}
+              >
+                {formatNumber(mainPcsQty)}
+              </span>
+            </div>
+
+            <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-1.5 flex items-center justify-between gap-3">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-amber-200 whitespace-nowrap shrink-0">
+                Machinery
+              </span>
+              <span
+                className="text-[15px] font-extrabold text-white tabular-nums tracking-tight leading-none whitespace-nowrap"
+                title={`${formatNumber(mainMachineryQty)} units`}
+              >
+                {formatNumber(mainMachineryQty)}
+              </span>
+            </div>
+
             {otherMaterialUnitEntries.length > 0 && (
-              <div className="mt-1.5 text-[10.5px] font-semibold text-indigo-100/90 truncate tabular-nums">
+              <div
+                className="pt-0.5 text-[10.5px] font-semibold text-indigo-100/90 leading-snug tabular-nums"
+                title={otherMaterialUnitEntries.map(([u, q]) => `${formatNumber(q)} ${u}`).join(' · ')}
+              >
                 Other Units: {otherMaterialUnitEntries.map(([u, q]) => `${formatNumber(q)} ${u}`).join(' · ')}
               </div>
             )}
           </div>
 
-          <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between gap-2 w-full text-xs">
-            <span className="font-mono text-indigo-100 font-semibold tabular-nums truncate">
+          <div className="relative z-10 pt-2.5 border-t border-white/15 flex items-center justify-between gap-2 w-full text-xs">
+            <span
+              className="font-mono text-[11.5px] text-indigo-100 font-semibold tabular-nums whitespace-nowrap"
+              title={`${config.currencySymbol}${formatNumber(Math.round(totalMainStockValue))} Est.`}
+            >
               {config.currencySymbol}{formatNumber(Math.round(totalMainStockValue))} Est.
             </span>
             <span className="text-white font-bold whitespace-nowrap inline-flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
