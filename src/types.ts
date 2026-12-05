@@ -879,6 +879,14 @@ export function isTelecomNewConnectionSection(
 
 export type ProjectScope = 'individual' | 'main' | 'sub';
 
+export type ProjectApprovalStage = 'Approved' | 'Passed' | 'Ready to Implement';
+
+export const PROJECT_APPROVAL_STAGES: ProjectApprovalStage[] = [
+  'Approved',
+  'Passed',
+  'Ready to Implement',
+];
+
 export interface Project {
   id: string;
   projectId: string; // e.g. PRJ-2026-001 or Site ID / Order No / NC Number
@@ -901,6 +909,8 @@ export interface Project {
   projectTypeId?: string; // Link to ProjectType
   projectTypeName?: string; // Display name
   referenceNo: string;
+  approvalStage?: ProjectApprovalStage; // Officially cleared implementation stage: Approved / Passed / Ready to Implement
+  approvalConfirmed?: boolean; // Explicit registration confirmation that project is cleared with official reference
   district: string;
   subArea: string;
   status?: 'Active' | 'Completed' | 'On-Hold';

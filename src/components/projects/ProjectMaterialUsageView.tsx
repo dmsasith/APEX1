@@ -42,6 +42,8 @@ import {
   ProjectMaterialUsage,
   ProjectUsageItemRow,
   ProjectType,
+  ProjectApprovalStage,
+  PROJECT_APPROVAL_STAGES,
   Team,
   Item,
   isSuperAdmin,
@@ -279,6 +281,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   const [entryCustomerName, setEntryCustomerName] = useState('');
   const [entryCustomerPhone, setEntryCustomerPhone] = useState('');
   const [entrySiteId, setEntrySiteId] = useState('');
+  const [entryReferenceNo, setEntryReferenceNo] = useState('');
+  const [entryApprovalStage, setEntryApprovalStage] = useState<ProjectApprovalStage | ''>('');
   const [entryDistrict, setEntryDistrict] = useState('');
   const [entrySubArea, setEntrySubArea] = useState('');
   const [existingProjectFocClientId, setExistingProjectFocClientId] = useState('');
@@ -417,6 +421,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   const [showQuickAddNcMainModal, setShowQuickAddNcMainModal] = useState<boolean>(false);
   const [quickNcMainName, setQuickNcMainName] = useState<string>('');
   const [quickNcMainSiteId, setQuickNcMainSiteId] = useState<string>('ALL_AREAS');
+  const [quickNcMainReferenceNo, setQuickNcMainReferenceNo] = useState<string>('');
+  const [quickNcMainApprovalStage, setQuickNcMainApprovalStage] = useState<ProjectApprovalStage | ''>('');
 
   const targetProject = projects.find((p) => p.id === selectedProjectId) || activeProjects.find((p) => p.id === selectedProjectId);
 
@@ -912,12 +918,29 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     getProjectFreeStockList,
   ]);
 
-  // Quick-add a New Connection Main Project with ONLY Main Project Name + ALL AREAS / Site Area (No Customer or DP fields!)
+  // Quick-add a New Connection Main Project (Strictly enforces Section + Approved/Passed/Ready to Implement Stage + Official Ref No)
   const handleQuickCreateNcMainProject = () => {
     setErrorMsg('');
+    if (!selectedSectionId) {
+      setErrorMsg('Please select a Project Section first before registering a Main Project.');
+      return;
+    }
     const cleanMainName = quickNcMainName.trim();
     if (!cleanMainName) {
       setErrorMsg('Please enter the Main Project Name.');
+      return;
+    }
+    if (!quickNcMainApprovalStage || !PROJECT_APPROVAL_STAGES.includes(quickNcMainApprovalStage)) {
+      setErrorMsg(
+        'Only Approved, Passed, or Ready to Implement projects can be registered. Please select the Approval Stage.'
+      );
+      return;
+    }
+    const cleanMainRef = quickNcMainReferenceNo.trim();
+    if (!cleanMainRef || cleanMainRef.length < 2) {
+      setErrorMsg(
+        'Official Reference / Approval No is mandatory when registering a Main Project.'
+      );
       return;
     }
     const activeSec = activeProjectTypes.find((pt) => pt.id === selectedSectionId);
@@ -939,7 +962,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       customerName: cleanMainName,
       projectTypeId: selectedSectionId || undefined,
       projectTypeName: activeSec?.name || 'Telecom New Connection',
-      referenceNo: `REF-MAJ-${String(mainCount + 1).padStart(4, '0')}`,
+      referenceNo: cleanMainRef,
+      approvalStage: quickNcMainApprovalStage,
+      approvalConfirmed: true,
       district: isAllAreasMain ? 'ALL AREAS' : assignedBranchObj?.location || assignedSiteName,
       subArea: assignedSiteName,
       status: 'Active',
@@ -965,7 +990,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       exchangeArea: subAreaDisplay,
       projectTypeId: selectedSectionId || undefined,
       projectTypeName: activeSec?.name || 'Telecom New Connection',
-      referenceNo: subCode,
+      referenceNo: cleanMainRef,
+      approvalStage: quickNcMainApprovalStage,
+      approvalConfirmed: true,
       district: selectedSiteObj?.location || subAreaDisplay,
       subArea: subAreaDisplay,
       status: 'Active',
@@ -974,9 +1001,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     setNcParentMainProjectId(createdMain.id);
     setSelectedProjectId(createdAreaSub.id);
     setQuickNcMainName('');
+    setQuickNcMainReferenceNo('');
+    setQuickNcMainApprovalStage('');
     setShowQuickAddNcMainModal(false);
     setSuccessToast(
-      `Main Project [${createdMain.projectId}] "${createdMain.projectName}" (${assignedSiteName}) registered & Site Area Sub-Project [${createdAreaSub.projectId}] "${subAreaDisplay}" auto-selected!`
+      `Main Project [${createdMain.projectId}] "${createdMain.projectName}" (Ref: ${cleanMainRef} · ${quickNcMainApprovalStage}) registered & Site Area Sub-Project auto-selected!`
     );
   };
 
@@ -1151,6 +1180,14 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         return;
       }
     } else if (projectEntryMode === 'new') {
+      if (!selectedSectionId) {
+        setErrorMsg('Please select a Project Section first before registering a new project.');
+        return;
+      }
+      const chosenParentForNew =
+        newProjectScope === 'sub' && newParentProjectId
+          ? projects.find((p) => p.id === newParentProjectId)
+          : undefined;
       if (newProjectScope === 'sub') {
         if (!newParentProjectId) {
           setErrorMsg('Please select the Parent Major / Main Project for this Sub-Project.');
@@ -1162,6 +1199,22 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         }
       } else if (!entryCustomerName.trim() && !ncEntryCustomerName.trim()) {
         setErrorMsg('Please enter the Project or Customer Name.');
+        return;
+      }
+      const effectiveNewStage =
+        entryApprovalStage || (newProjectScope === 'sub' ? chosenParentForNew?.approvalStage : '') || '';
+      const effectiveNewRef =
+        entryReferenceNo.trim() || (newProjectScope === 'sub' ? chosenParentForNew?.referenceNo?.trim() : '') || '';
+      if (!effectiveNewStage || !PROJECT_APPROVAL_STAGES.includes(effectiveNewStage as ProjectApprovalStage)) {
+        setErrorMsg(
+          'Approval Stage is mandatory: Only projects in "Approved", "Passed", or "Ready to Implement" stage can be registered.'
+        );
+        return;
+      }
+      if (!effectiveNewRef || effectiveNewRef.length < 2) {
+        setErrorMsg(
+          'Official Reference / Approval No is mandatory when registering a new project.'
+        );
         return;
       }
     } else {
@@ -1310,6 +1363,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
             projectTypeId: selectedSectionId || undefined,
             projectTypeName: activeSec?.name || 'Telecom New Connection',
             referenceNo: ncParentObj?.referenceNo || expectedAreaSubProjectCode,
+            approvalStage: ncParentObj?.approvalStage,
+            approvalConfirmed: ncParentObj?.approvalConfirmed,
             district: selectedSiteObj?.location || siteAreaDisplay,
             subArea: siteAreaDisplay,
             status: 'Active',
@@ -1362,6 +1417,12 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           resolvedProjectName;
         const resolvedCustomerPhone =
           ncEntryCustomerMobile.trim() || entryCustomerPhone.trim() || parentMainObj?.customerPhone || undefined;
+        const resolvedNewRef =
+          entryReferenceNo.trim() || (newProjectScope === 'sub' ? parentMainObj?.referenceNo?.trim() : '') || '';
+        const resolvedNewStage = (entryApprovalStage ||
+          (newProjectScope === 'sub' ? parentMainObj?.approvalStage : undefined)) as
+          | ProjectApprovalStage
+          | undefined;
 
         const registeredProject = addProject({
           projectId: generatedProjId,
@@ -1381,7 +1442,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
           exchangeArea: ncEntryExchangeArea.trim() || entrySubArea.trim() || ncSessionArea.trim() || undefined,
           projectTypeId: selectedSectionId || parentMainObj?.projectTypeId || undefined,
           projectTypeName: activeSec?.name || parentMainObj?.projectTypeName,
-          referenceNo: parentMainObj?.referenceNo || `REF-${String(projects.length + 1).padStart(4, '0')}`,
+          referenceNo: resolvedNewRef,
+          approvalStage: resolvedNewStage,
+          approvalConfirmed: true,
           district:
             entryDistrict.trim() ||
             parentMainObj?.district ||
@@ -1515,6 +1578,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       setEntryCustomerName('');
       setEntryCustomerPhone('');
       setEntrySiteId('');
+      setEntryReferenceNo('');
+      setEntryApprovalStage('');
       setNcEntryNumber('');
       setEntryCustomFieldValues({});
       setNcEntryOntSerial('');
@@ -2836,11 +2901,16 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                   <div className="space-y-2.5">
                     {(showQuickAddNcMainModal || ncCandidateMainProjects.length === 0) && (
                       <div className="p-3 bg-slate-900/95 border border-sky-400/80 rounded-xl space-y-2.5">
-                        <div className="text-xs font-extrabold text-sky-300 uppercase tracking-wider">
-                          🏢 Quick Add Main Project ({targetSection?.name || 'New Connections'})
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-extrabold text-sky-300 uppercase tracking-wider">
+                            🏢 Quick Add Approved Main Project ({targetSection?.name || 'New Connections'})
+                          </div>
+                          <span className="text-[10.5px] font-bold text-amber-300">
+                            Only Approved / Passed / Ready to Implement with Official Ref No
+                          </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                          <div className="sm:col-span-6">
+                          <div className="sm:col-span-4">
                             <label className="block text-[11px] font-bold text-slate-200 mb-1">
                               Main Project Name *
                             </label>
@@ -2848,20 +2918,49 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               type="text"
                               value={quickNcMainName}
                               onChange={(e) => setQuickNcMainName(e.target.value)}
-                              placeholder={`e.g. ${targetSection?.code || 'FTTH'} NEW CONNECTION PROJECT - ALL AREA`}
+                              placeholder={`e.g. ${targetSection?.code || 'FTTH'} NEW CONNECTION PROJECT`}
                               className="w-full px-3 py-2 text-xs font-bold border border-white/80 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-400"
                             />
                           </div>
-                          <div className="sm:col-span-4">
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-bold text-amber-300 mb-1">
+                              Approval Stage *
+                            </label>
+                            <select
+                              value={quickNcMainApprovalStage}
+                              onChange={(e) => setQuickNcMainApprovalStage(e.target.value as ProjectApprovalStage | '')}
+                              className="w-full px-2.5 py-2 text-xs font-bold border border-amber-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                            >
+                              <option value="">-- Stage * --</option>
+                              {PROJECT_APPROVAL_STAGES.map((stage) => (
+                                <option key={stage} value={stage}>
+                                  {stage}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-bold text-amber-300 mb-1">
+                              Official Ref No *
+                            </label>
+                            <input
+                              type="text"
+                              value={quickNcMainReferenceNo}
+                              onChange={(e) => setQuickNcMainReferenceNo(e.target.value)}
+                              placeholder="e.g. WO-2026-412"
+                              className="w-full px-2.5 py-2 text-xs font-mono font-bold border border-amber-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
                             <label className="block text-[11px] font-bold text-slate-200 mb-1">
                               Assigned Area *
                             </label>
                             <select
                               value={quickNcMainSiteId}
                               onChange={(e) => setQuickNcMainSiteId(e.target.value)}
-                              className="w-full px-3 py-2 text-xs font-extrabold border border-emerald-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                              className="w-full px-2.5 py-2 text-xs font-extrabold border border-emerald-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                             >
-                              <option value="ALL_AREAS">🌐 ALL AREAS (All Site Branches)</option>
+                              <option value="ALL_AREAS">🌐 ALL AREAS</option>
                               {sortSitesHierarchically(activeSites.filter((s) => !s.isMainWarehouse)).map((s) => (
                                 <option key={s.id} value={s.id}>
                                   {formatSiteHierarchyLabel(s, activeSites, true)}
@@ -2909,9 +3008,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                   mp.siteId === 'ALL_AREAS' || mp.siteName === 'ALL AREAS'
                                     ? '🌐 ALL AREAS'
                                     : `🏢 ${mp.siteName || 'Assigned Area'}`;
+                                const refTag = mp.referenceNo ? ` · Ref: ${mp.referenceNo}` : '';
+                                const stageTag = mp.approvalStage ? ` · ${mp.approvalStage}` : '';
                                 return (
                                   <option key={mp.id} value={mp.id}>
-                                    🏢 [{mp.projectId}] {mp.projectName} ({areaBadge})
+                                    🏢 [{mp.projectId}] {mp.projectName}{refTag}{stageTag} ({areaBadge})
                                     {focItems.length > 0
                                       ? ` — 🎁 ${focItems.length} FOC Item(s)${clientLabel ? ` [Client: ${clientLabel}]` : ''}`
                                       : ' — Company Stock'}
@@ -2922,19 +3023,34 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                             </>
                           )}
                         </select>
-                        {effectiveNcMainProjectObj && projectFreeMaterials.length > 0 && (() => {
-                          const activeFocClients = Array.from(
-                            new Set(
-                              projectFreeMaterials.flatMap((fi) => fi.clientNames || (fi.clientName ? [fi.clientName] : []))
-                            )
-                          ).join(', ') || effectiveNcMainProjectObj.customerName;
-                          if (!activeFocClients) return null;
-                          return (
-                            <div className="mt-1 text-[11px] font-extrabold text-purple-900 bg-purple-50 border border-purple-200 rounded px-2 py-0.5 inline-flex items-center gap-1 self-start">
-                              <span>🎁 FOC Client: {activeFocClients}</span>
-                            </div>
-                          );
-                        })()}
+                        {effectiveNcMainProjectObj && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                            {effectiveNcMainProjectObj.referenceNo && (
+                              <span className="font-mono font-bold text-slate-800 bg-slate-100 border border-slate-200 rounded px-2 py-0.5">
+                                Ref: {effectiveNcMainProjectObj.referenceNo}
+                              </span>
+                            )}
+                            {effectiveNcMainProjectObj.approvalStage && (
+                              <span className="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-0.5 inline-flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span>{effectiveNcMainProjectObj.approvalStage}</span>
+                              </span>
+                            )}
+                            {projectFreeMaterials.length > 0 && (() => {
+                              const activeFocClients = Array.from(
+                                new Set(
+                                  projectFreeMaterials.flatMap((fi) => fi.clientNames || (fi.clientName ? [fi.clientName] : []))
+                                )
+                              ).join(', ') || effectiveNcMainProjectObj.customerName;
+                              if (!activeFocClients) return null;
+                              return (
+                                <span className="font-extrabold text-purple-900 bg-purple-50 border border-purple-200 rounded px-2 py-0.5 inline-flex items-center gap-1">
+                                  <span>🎁 FOC Client: {activeFocClients}</span>
+                                </span>
+                              );
+                            })()}
+                          </div>
+                        )}
                       </div>
 
                       <div className="lg:col-span-6 flex flex-col justify-center bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 min-h-[58px]">
@@ -2999,6 +3115,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               const parentObj = projects.find((p) => p.id === e.target.value);
                               if (parentObj?.customerName) setEntryCustomerName(parentObj.customerName);
                               if (parentObj?.district) setEntryDistrict(parentObj.district);
+                              if (parentObj?.referenceNo) setEntryReferenceNo(parentObj.referenceNo);
+                              if (parentObj?.approvalStage) setEntryApprovalStage(parentObj.approvalStage);
                             }}
                             className="w-full text-xs font-bold px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                             required={newProjectScope === 'sub'}
@@ -3014,9 +3132,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                 new Set(mpFoc.flatMap((fi) => fi.clientNames || (fi.clientName ? [fi.clientName] : [])))
                               ).join(', ');
                               const clientDisplay = mpFocClients || mp.customerName || '';
+                              const refTag = mp.referenceNo ? ` · Ref: ${mp.referenceNo}` : '';
+                              const stageTag = mp.approvalStage ? ` · ${mp.approvalStage}` : '';
                               return (
                                 <option key={mp.id} value={mp.id}>
-                                  🏢 [{mp.projectId}] {mp.projectName}
+                                  🏢 [{mp.projectId}] {mp.projectName}{refTag}{stageTag}
                                   {mpFoc.length > 0 ? ` — 🎁 ${mpFoc.length} FOC` : ''}
                                   {clientDisplay ? ` [Client: ${clientDisplay}]` : ''}
                                 </option>
@@ -3057,6 +3177,49 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         </select>
                       </div>
                     )}
+
+                    {/* Mandatory Approval Stage & Official Reference Gate for New Inline Registration */}
+                    <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-lg space-y-2">
+                      <div className="text-[11px] font-bold text-amber-950 flex items-center gap-1.5">
+                        <Shield className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                        <span>
+                          Register <strong>only</strong> Approved / Passed / Ready to Implement projects with a verified Official Reference No.
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-extrabold text-amber-950 mb-1">
+                            Approval / Implementation Stage *
+                          </label>
+                          <select
+                            value={entryApprovalStage}
+                            onChange={(e) => setEntryApprovalStage(e.target.value as ProjectApprovalStage | '')}
+                            required
+                            className="w-full text-xs font-bold px-2.5 py-1.5 border border-amber-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          >
+                            <option value="">-- Select Verified Stage * --</option>
+                            {PROJECT_APPROVAL_STAGES.map((stage) => (
+                              <option key={stage} value={stage}>
+                                {stage}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-extrabold text-amber-950 mb-1">
+                            Official Reference / Approval No *
+                          </label>
+                          <input
+                            type="text"
+                            value={entryReferenceNo}
+                            onChange={(e) => setEntryReferenceNo(e.target.value)}
+                            required
+                            placeholder="e.g. WO-2026-0412, PO/EST/884"
+                            className="w-full text-xs font-mono font-bold px-2.5 py-1.5 border border-amber-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-2 bg-white/95 p-3 rounded-xl border border-white/80 text-slate-900">
@@ -3121,6 +3284,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         {mainProjectsList.map((mp) => (
                           <option key={mp.id} value={mp.id}>
                             🏢 [{mp.projectId}] {mp.projectName}
+                            {mp.referenceNo ? ` · Ref: ${mp.referenceNo}` : ''}
+                            {mp.approvalStage ? ` · ${mp.approvalStage}` : ''}
                           </option>
                         ))}
                       </select>
@@ -3152,27 +3317,58 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                             const pFocClients = Array.from(
                               new Set(pFoc.flatMap((fi) => fi.clientNames || (fi.clientName ? [fi.clientName] : [])))
                             ).join(', ') || p.customerName || '';
+                            const refTag = p.referenceNo ? ` · Ref: ${p.referenceNo}` : '';
+                            const stageTag = p.approvalStage ? ` · ${p.approvalStage}` : '';
                             return (
                               <option key={p.id} value={p.id}>
-                                {prefix} [{p.projectId}] {p.projectName}{pBranch.siteName ? ` — [Site: ${pBranch.siteName}]` : ''}{pFoc.length > 0 ? ` [🎁 FOC Client: ${pFocClients || 'Client'}]` : ''}
+                                {prefix} [{p.projectId}] {p.projectName}{refTag}{stageTag}{pBranch.siteName ? ` — [Site: ${pBranch.siteName}]` : ''}{pFoc.length > 0 ? ` [🎁 FOC Client: ${pFocClients || 'Client'}]` : ''}
                               </option>
                             );
                           })
                         )}
                       </select>
-                      {activeTargetProject && projectFreeMaterials.length > 0 && (() => {
-                        const selFocClients = Array.from(
-                          new Set(
-                            projectFreeMaterials.flatMap((fi) => fi.clientNames || (fi.clientName ? [fi.clientName] : []))
-                          )
-                        ).join(', ') || activeTargetProject.customerName;
-                        if (!selFocClients) return null;
-                        return (
-                          <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-100 border border-purple-300 text-purple-900 text-[11px] font-extrabold">
-                            <span>🎁 Active FOC Client: {selFocClients}</span>
-                          </div>
-                        );
-                      })()}
+
+                      {/* Transparent Project Identity & Approval Verification Strip */}
+                      {activeTargetProject && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                          <span className="font-mono font-extrabold text-slate-900">
+                            {activeTargetProject.projectId}
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          <span className="font-semibold text-slate-700">
+                            Section: <strong className="text-slate-900">{activeTargetProject.projectTypeName || targetSection?.name || 'Registered'}</strong>
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          {activeTargetProject.referenceNo ? (
+                            <span className="font-mono font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">
+                              Ref: {activeTargetProject.referenceNo}
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
+                              Legacy Project (No Ref Recorded)
+                            </span>
+                          )}
+                          {activeTargetProject.approvalStage && (
+                            <span className="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              <span>{activeTargetProject.approvalStage}</span>
+                            </span>
+                          )}
+                          {projectFreeMaterials.length > 0 && (() => {
+                            const selFocClients = Array.from(
+                              new Set(
+                                projectFreeMaterials.flatMap((fi) => fi.clientNames || (fi.clientName ? [fi.clientName] : []))
+                              )
+                            ).join(', ') || activeTargetProject.customerName;
+                            if (!selFocClients) return null;
+                            return (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-100 border border-purple-300 text-purple-900 font-extrabold">
+                                <span>🎁 FOC Client: {selFocClients}</span>
+                              </span>
+                            );
+                          })()}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

@@ -46,6 +46,7 @@ import {
   Printer,
   PenTool,
   ChevronRight,
+  ShieldCheck,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { SplitActionButton } from '../common/SplitActionButton';
@@ -53,6 +54,8 @@ import { RibbonButton } from '../common/RibbonButton';
 import {
   Project,
   ProjectScope,
+  ProjectApprovalStage,
+  PROJECT_APPROVAL_STAGES,
   ProjectType,
   ProjectTypeTemplateItem,
   SectionIndustryPreset,
@@ -493,6 +496,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   const [exchangeArea, setExchangeArea] = useState('');
   const [projectTypeId, setProjectTypeId] = useState('');
   const [referenceNo, setReferenceNo] = useState('');
+  const [approvalStage, setApprovalStage] = useState<ProjectApprovalStage | ''>('');
+  const [approvalConfirmed, setApprovalConfirmed] = useState(false);
   const [district, setDistrict] = useState('');
   const [subArea, setSubArea] = useState('');
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
@@ -742,11 +747,14 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     const cleanSiteId = (isModalNewConnection ? ncNumber : siteIdentifier).trim().toLowerCase();
     const cleanProjId = (isModalNewConnection ? ncNumber : projectId).trim().toLowerCase();
     const cleanName = (isModalNewConnection ? customerName : projectName).trim().toLowerCase();
+    const cleanRef = referenceNo.trim().toLowerCase();
 
-    if (!cleanPhone && !cleanSiteId && !cleanProjId && !cleanName) return [];
+    if (!cleanPhone && !cleanSiteId && !cleanProjId && !cleanName && !cleanRef) return [];
 
     return activeProjects.filter((p) => {
       if (editingProject && p.id === editingProject.id) return false;
+      // Allow sub-projects to share their parent Main Project's official reference without flagging parent as duplicate
+      if (projectScope === 'sub' && parentProjectId && p.id === parentProjectId) return false;
       const matchPhone = cleanPhone && p.customerPhone && p.customerPhone.trim().toLowerCase() === cleanPhone;
       const matchSiteId =
         cleanSiteId &&
@@ -754,9 +762,14 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           (p.ncNumber && p.ncNumber.trim().toLowerCase() === cleanSiteId));
       const matchProjId = cleanProjId && p.projectId.trim().toLowerCase() === cleanProjId;
       const matchName = cleanName && p.projectName.trim().toLowerCase() === cleanName;
-      return matchPhone || matchSiteId || matchProjId || matchName;
+      const matchRef =
+        cleanRef &&
+        projectScope !== 'sub' &&
+        p.referenceNo &&
+        p.referenceNo.trim().toLowerCase() === cleanRef;
+      return matchPhone || matchSiteId || matchProjId || matchName || matchRef;
     });
-  }, [showAddModal, isModalNewConnection, ncNumber, customerName, customerPhone, siteIdentifier, projectId, projectName, activeProjects, editingProject]);
+  }, [showAddModal, isModalNewConnection, ncNumber, customerName, customerPhone, siteIdentifier, projectId, projectName, referenceNo, projectScope, parentProjectId, activeProjects, editingProject]);
 
   const getNextMainProjectSeq = () => {
     const year = new Date().getFullYear();
@@ -829,7 +842,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setCustomerPhone('');
       setSiteIdentifier('');
       setProjectTypeId(candidateMain?.projectTypeId ?? targetSec);
-      setReferenceNo(candidateMain?.referenceNo || `REF-${String(activeProjects.length + 1).padStart(4, '0')}`);
+      setReferenceNo(candidateMain?.referenceNo || '');
+      setApprovalStage(candidateMain?.approvalStage || '');
+      setApprovalConfirmed(false);
       setDistrict('');
       setSubArea('');
       setNcNumber('');
@@ -851,7 +866,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setCustomerAddress('');
       setExchangeArea('');
       setProjectTypeId(targetSec);
-      setReferenceNo(nextMain.referenceNo);
+      setReferenceNo('');
+      setApprovalStage('');
+      setApprovalConfirmed(false);
       setDistrict('');
       setSubArea('');
     } else {
@@ -868,7 +885,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setCustomerAddress('');
       setExchangeArea('');
       setProjectTypeId(targetSec);
-      setReferenceNo(nextInd.referenceNo);
+      setReferenceNo('');
+      setApprovalStage('');
+      setApprovalConfirmed(false);
       setDistrict('');
       setSubArea('');
     }
@@ -904,6 +923,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             : autoSub.districtName || parentObj.district || ''
         );
         if (parentObj.referenceNo) setReferenceNo(parentObj.referenceNo);
+        if (parentObj.approvalStage) setApprovalStage(parentObj.approvalStage);
       }
     }
   };
@@ -926,6 +946,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setExchangeArea(p.exchangeArea || p.subArea || '');
     setProjectTypeId(p.projectTypeId || '');
     setReferenceNo(p.referenceNo || '');
+    setApprovalStage(p.approvalStage || '');
+    setApprovalConfirmed(p.approvalConfirmed ?? Boolean(p.approvalStage && p.referenceNo?.trim()));
     setDistrict(p.district || '');
     setSubArea(p.subArea || '');
     setCustomFieldValues(p.customFieldValues ? { ...p.customFieldValues } : {});
@@ -1048,6 +1070,29 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     if (effectiveProjectId !== projectId) setProjectId(effectiveProjectId);
     if (effectiveProjectName !== projectName) setProjectName(effectiveProjectName);
 
+    // STRICT APPROVAL GATE: Only Approved / Passed / Ready to Implement projects with Official Reference No allowed
+    if (!approvalStage || !PROJECT_APPROVAL_STAGES.includes(approvalStage)) {
+      setFormError(
+        'Approval Stage is mandatory: Only projects in "Approved", "Passed", or "Ready to Implement" stage can be registered.'
+      );
+      return;
+    }
+
+    const cleanReferenceNo = referenceNo.trim();
+    if (!cleanReferenceNo || cleanReferenceNo.length < 2) {
+      setFormError(
+        'Official Reference / Approval No is mandatory (e.g., PO, Work Order, Estimate, or Approval Ref No) to guarantee project transparency.'
+      );
+      return;
+    }
+
+    if (!editingProject && !approvalConfirmed) {
+      setFormError(
+        'Please tick the confirmation checkbox verifying that this project is officially Approved / Passed / Ready to Implement with a valid Reference No.'
+      );
+      return;
+    }
+
     const requiresDistrictAndSubArea = !isNcMode && projectScope === 'individual';
     if (requiresDistrictAndSubArea) {
       if (!district.trim()) {
@@ -1108,7 +1153,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         siteIdentifier: !isNcMode && siteIdentifier.trim() ? siteIdentifier.trim().toUpperCase() : undefined,
         projectTypeId: projectTypeId || undefined,
         projectTypeName: pTypeName || undefined,
-        referenceNo: referenceNo.trim(),
+        referenceNo: cleanReferenceNo,
+        approvalStage,
+        approvalConfirmed: true,
         district: requiresDistrictAndSubArea
           ? district.trim()
           : district.trim() ||
@@ -1133,7 +1180,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           });
       }
 
-      showToast(`Project "${effectiveProjectName}" updated successfully (Assigned Branch: ${resolvedBranchName || 'Updated'}).`);
+      showToast(`Project "${effectiveProjectName}" updated successfully (Ref: ${cleanReferenceNo} · ${approvalStage}).`);
     } else {
       const createdMainOrProj = addProject({
         projectId: effectiveProjectId.toUpperCase(),
@@ -1149,7 +1196,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         siteIdentifier: !isNcMode && siteIdentifier.trim() ? siteIdentifier.trim().toUpperCase() : undefined,
         projectTypeId: projectTypeId || undefined,
         projectTypeName: pTypeName || undefined,
-        referenceNo: referenceNo.trim(),
+        referenceNo: cleanReferenceNo,
+        approvalStage,
+        approvalConfirmed: true,
         district: requiresDistrictAndSubArea
           ? district.trim()
           : district.trim() ||
@@ -1182,7 +1231,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             siteIdentifier: sp.siteId.trim().toUpperCase() || undefined,
             projectTypeId: projectTypeId || undefined,
             projectTypeName: pTypeName || undefined,
-            referenceNo: referenceNo.trim(),
+            referenceNo: cleanReferenceNo,
+            approvalStage,
+            approvalConfirmed: true,
             district:
               district.trim() ||
               (isAllAreasBranch ? 'ALL AREAS' : selectedBranchObj?.location || selectedBranchObj?.name || ''),
@@ -1395,11 +1446,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   // Download Sample CSV Template
   const handleDownloadSampleCsv = () => {
     const csvContent =
-      'Project ID,Project Name,Section Name,Reference No,District,Sub Area,Scope (individual/main/sub),Parent Project ID\n' +
-      'MAJ-2026-100,Kandy District Fiber Rollout Phase 1,Telecom Cable Development,REF-MAJ-8800,Kandy,Kandy Metro,main,\n' +
-      'MAJ-2026-100-SUB-01,Peradeniya Feeder Sector A,Telecom Cable Development,REF-MAJ-8800,Kandy,Peradeniya,sub,MAJ-2026-100\n' +
-      'MAJ-2026-100-SUB-02,Katugastota Spur Sector B,Telecom Cable Development,REF-MAJ-8800,Kandy,Katugastota,sub,MAJ-2026-100\n' +
-      'PRJ-2026-104,Dehiwala Standalone Rectification,Maintenance & Fault Rectification,REF-MDC-9210,Colombo,Dehiwala Base,individual,';
+      'Project ID,Project Name,Section Name,Reference No,District,Sub Area,Scope (individual/main/sub),Parent Project ID,Approval Stage (Approved/Passed/Ready to Implement)\n' +
+      'MAJ-2026-100,Kandy District Fiber Rollout Phase 1,Telecom Cable Development,WO-2026-8800,Kandy,Kandy Metro,main,,Approved\n' +
+      'MAJ-2026-100-SUB-01,Peradeniya Feeder Sector A,Telecom Cable Development,WO-2026-8800,Kandy,Peradeniya,sub,MAJ-2026-100,Ready to Implement\n' +
+      'MAJ-2026-100-SUB-02,Katugastota Spur Sector B,Telecom Cable Development,WO-2026-8800,Kandy,Katugastota,sub,MAJ-2026-100,Passed\n' +
+      'PRJ-2026-104,Dehiwala Standalone Rectification,Maintenance & Fault Rectification,EST-APP-9210,Colombo,Dehiwala Base,individual,,Approved';
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1424,6 +1475,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       'Structure Type',
       'Parent Main Project',
       'Section / Type',
+      'Approval Stage',
       'Reference No',
       'District',
       'Sub Area',
@@ -1437,6 +1489,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         `"${effScope === 'main' ? 'Major / Main Project' : effScope === 'sub' ? 'Sub-Project' : 'Individual Project'}"`,
         `"${(p.parentProjectName || p.parentProjectCode || '').replace(/"/g, '""')}"`,
         `"${(p.projectTypeName || 'Standard').replace(/"/g, '""')}"`,
+        `"${(p.approvalStage || 'Legacy / Unspecified').replace(/"/g, '""')}"`,
         `"${(p.referenceNo || '').replace(/"/g, '""')}"`,
         `"${(p.district || '').replace(/"/g, '""')}"`,
         `"${(p.subArea || '').replace(/"/g, '""')}"`,
@@ -1455,7 +1508,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     document.body.removeChild(link);
   };
 
-  // Import from CSV
+  // Import from CSV (strictly validates Registered Section, Official Reference No, and Approved/Passed/Ready to Implement Stage)
   const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1480,7 +1533,18 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         headerLine.includes('project id') || headerLine.includes('project name');
 
       const parsedRows: Array<Omit<Project, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>> = [];
+      let skippedCount = 0;
       const startIndex = hasExpectedCols ? 1 : 0;
+
+      const normalizeStage = (raw: string): ProjectApprovalStage | null => {
+        const lower = raw.trim().toLowerCase();
+        if (lower === 'approved') return 'Approved';
+        if (lower === 'passed') return 'Passed';
+        if (lower === 'ready to implement' || lower === 'ready_to_implement' || lower === 'ready') {
+          return 'Ready to Implement';
+        }
+        return null;
+      };
 
       for (let i = startIndex; i < lines.length; i++) {
         const rawLine = lines[i];
@@ -1509,41 +1573,57 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         const pSub = (cols[5] || '').replace(/^"|"$/g, '').trim();
         const pScopeRaw = (cols[6] || '').replace(/^"|"$/g, '').trim().toLowerCase();
         const pParentCode = (cols[7] || '').replace(/^"|"$/g, '').trim().toUpperCase();
+        const pStageRaw = (cols[8] || '').replace(/^"|"$/g, '').trim();
 
-        if (pId && pName) {
-          const matchType = activeProjectTypes.find(
-            (pt) => pt.name.toLowerCase() === pSectionName.toLowerCase()
-          );
-          const scopeVal: ProjectScope =
-            pScopeRaw === 'main' ? 'main' : pScopeRaw === 'sub' ? 'sub' : 'individual';
-          const matchedParent = pParentCode
-            ? activeProjects.find((ap) => ap.projectId.toUpperCase() === pParentCode)
-            : undefined;
+        const matchType = activeProjectTypes.find(
+          (pt) => pt.name.toLowerCase() === pSectionName.toLowerCase()
+        );
+        const validStage = normalizeStage(pStageRaw);
 
-          parsedRows.push({
-            projectId: pId.toUpperCase(),
-            projectName: pName,
-            projectScope: scopeVal,
-            parentProjectId: matchedParent?.id,
-            parentProjectCode: matchedParent?.projectId || (pParentCode || undefined),
-            parentProjectName: matchedParent?.projectName,
-            projectTypeId: matchType?.id,
-            projectTypeName: matchType?.name || (pSectionName || undefined),
-            referenceNo: pRef,
-            district: pDist,
-            subArea: pSub,
-            status: 'Active',
-          });
+        // Enforce: Project ID, Project Name, valid registered Section, Official Reference No, and Approved/Passed/Ready to Implement Stage
+        if (!pId || !pName || !matchType || !pRef || pRef.length < 2 || !validStage) {
+          skippedCount++;
+          continue;
         }
+
+        const scopeVal: ProjectScope =
+          pScopeRaw === 'main' ? 'main' : pScopeRaw === 'sub' ? 'sub' : 'individual';
+        const matchedParent = pParentCode
+          ? activeProjects.find((ap) => ap.projectId.toUpperCase() === pParentCode)
+          : undefined;
+
+        parsedRows.push({
+          projectId: pId.toUpperCase(),
+          projectName: pName,
+          projectScope: scopeVal,
+          parentProjectId: matchedParent?.id,
+          parentProjectCode: matchedParent?.projectId || (pParentCode || undefined),
+          parentProjectName: matchedParent?.projectName,
+          projectTypeId: matchType.id,
+          projectTypeName: matchType.name,
+          referenceNo: pRef,
+          approvalStage: validStage,
+          approvalConfirmed: true,
+          district: pDist,
+          subArea: pSub,
+          status: 'Active',
+        });
       }
 
       if (parsedRows.length === 0) {
-        showToast('Could not find valid project rows. Please check template format.');
+        showToast(
+          'No valid rows imported. Every CSV row must include a registered Section Name, Official Reference No, and Approval Stage (Approved / Passed / Ready to Implement).'
+        );
+        if (fileInputRef.current) fileInputRef.current.value = '';
         return;
       }
 
       const result = bulkImportProjects(parsedRows);
-      showToast(`Imported ${result.added} new projects, updated ${result.updated} existing.`);
+      showToast(
+        skippedCount > 0
+          ? `Imported ${result.added} new / updated ${result.updated} projects. Skipped ${skippedCount} row(s) missing valid Section, Reference No, or Approved/Passed/Ready to Implement stage.`
+          : `Imported ${result.added} new projects, updated ${result.updated} existing.`
+      );
       if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
@@ -2848,9 +2928,15 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                               {p.referenceNo && (
                                 <div className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
                                   <span>Ref</span>
-                                  <span className="project-code-font text-slate-600 font-medium">
+                                  <span className="project-code-font text-slate-700 font-semibold">
                                     {p.referenceNo}
                                   </span>
+                                </div>
+                              )}
+                              {p.approvalStage && (
+                                <div className="inline-flex items-center gap-1 text-[10.5px] font-bold text-emerald-700">
+                                  <ShieldCheck className="w-3 h-3 shrink-0 text-emerald-600" />
+                                  <span>{p.approvalStage}</span>
                                 </div>
                               )}
                             </div>
@@ -3475,7 +3561,6 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       const nextMain = getNextMainProjectSeq();
                       setParentProjectId('');
                       setProjectId(nextMain.projectId);
-                      setReferenceNo(nextMain.referenceNo);
                       setAssignedSiteId('ALL_AREAS');
                       setDistrict('');
                       setSubArea('');
@@ -3540,7 +3625,6 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         const nextMain = getNextMainProjectSeq();
                         setParentProjectId('');
                         setProjectId(nextMain.projectId);
-                        setReferenceNo(nextMain.referenceNo);
                         setAssignedSiteId('ALL_AREAS');
                         setDistrict('');
                         setSubArea('');
@@ -3602,7 +3686,6 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         const nextInd = getNextIndividualProjectSeq();
                         setParentProjectId('');
                         setProjectId(nextInd.projectId);
-                        setReferenceNo(nextInd.referenceNo);
                         setAssignedSiteId('ALL_AREAS');
                         setDistrict('');
                         setSubArea('');
@@ -3753,35 +3836,100 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {projectScope === 'main'
-                        ? 'Main Project ID *'
-                        : projectScope === 'sub'
-                        ? 'Sub-Project (Area) ID *'
-                        : 'Project ID *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={projectId}
-                      onChange={(e) => setProjectId(e.target.value.toUpperCase())}
-                      placeholder="e.g. MAJ-2026-0001"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold focus:ring-2 focus:ring-slate-900 focus:outline-none uppercase"
-                    />
+                {/* MANDATORY APPROVAL / IMPLEMENTATION READINESS GATE & OFFICIAL REFERENCE */}
+                <div className="p-3.5 bg-amber-50/75 border-2 border-amber-300 rounded-xl space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="text-xs text-amber-950 leading-snug">
+                      <span className="font-extrabold">Approved Projects Only Policy:</span> Register{' '}
+                      <strong>only</strong> projects that are officially{' '}
+                      <strong>Approved</strong>, <strong>Passed</strong>, or{' '}
+                      <strong>Ready to Implement</strong> with a verified{' '}
+                      <strong>Official Reference No</strong>. Do not register draft or unapproved jobs — this keeps Material Usage selection accurate and transparent.
+                    </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Reference / Contract No</label>
-                    <input
-                      type="text"
-                      value={referenceNo}
-                      onChange={(e) => setReferenceNo(e.target.value)}
-                      placeholder="e.g. REF-0001"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                    />
+                    <label className="block text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-1.5">
+                      Official Approval / Implementation Stage *
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {PROJECT_APPROVAL_STAGES.map((stage) => {
+                        const isSelected = approvalStage === stage;
+                        return (
+                          <button
+                            key={stage}
+                            type="button"
+                            onClick={() => setApprovalStage(stage)}
+                            className={`px-3 py-2 rounded-lg border text-left transition cursor-pointer flex items-center gap-2 ${
+                              isSelected
+                                ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs ring-2 ring-emerald-500/30'
+                                : 'bg-white hover:bg-amber-50 text-slate-800 border-amber-200'
+                            }`}
+                          >
+                            <CheckCircle2
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isSelected ? 'text-emerald-200' : 'text-slate-300'
+                              }`}
+                            />
+                            <span className="text-xs font-extrabold">{stage}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                        {projectScope === 'main'
+                          ? 'Main Project ID *'
+                          : projectScope === 'sub'
+                          ? 'Sub-Project (Area) ID *'
+                          : 'Project ID *'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={projectId}
+                        onChange={(e) => setProjectId(e.target.value.toUpperCase())}
+                        placeholder="e.g. MAJ-2026-0001"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none uppercase"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold text-amber-950 mb-1">
+                        Official Reference / Approval No *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={referenceNo}
+                        onChange={(e) => setReferenceNo(e.target.value)}
+                        placeholder="e.g. WO-2026-0412, PO/EST/884"
+                        className="w-full px-3 py-2 border-2 border-amber-400 rounded-lg text-xs font-mono font-bold bg-white text-slate-900 focus:ring-2 focus:ring-amber-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {!editingProject && (
+                    <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={approvalConfirmed}
+                        onChange={(e) => setApprovalConfirmed(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded border-amber-400 text-emerald-700 focus:ring-emerald-600 cursor-pointer"
+                      />
+                      <span className="text-[11px] font-bold text-slate-800 leading-snug">
+                        I confirm this project is officially{' '}
+                        <span className="text-emerald-800">
+                          {approvalStage || 'Approved / Passed / Ready to Implement'}
+                        </span>{' '}
+                        and the Reference Number entered above is valid for field material usage tracking. *
+                      </span>
+                    </label>
+                  )}
                 </div>
 
                 <div>
@@ -5444,8 +5592,13 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                     : 'INDIVIDUAL'}
                                 </div>
                                 {p.referenceNo && (
-                                  <div className="text-[10px] text-slate-500 project-code-font mt-0.5">
+                                  <div className="text-[10px] text-slate-600 project-code-font mt-0.5 font-semibold">
                                     Ref: {p.referenceNo}
+                                  </div>
+                                )}
+                                {p.approvalStage && (
+                                  <div className="text-[10px] text-emerald-700 font-bold mt-0.5">
+                                    ✓ {p.approvalStage}
                                   </div>
                                 )}
                               </div>
