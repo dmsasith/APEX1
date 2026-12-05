@@ -595,18 +595,26 @@ export const ProcurementView: React.FC = () => {
     setOrderItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Calculations & PO Integrity Checks
+  // Calculations & PO Integrity Checks (Discount deducted FIRST, then VAT/Tax calculated on Taxable Subtotal)
   const calculatedSubtotal = useMemo(() => {
     return orderItems.reduce((acc, row) => acc + (row.lineTotal || 0), 0);
   }, [orderItems]);
 
+  const calculatedDiscount = useMemo(() => {
+    return Math.max(0, Number(discountAmount || 0));
+  }, [discountAmount]);
+
+  const calculatedTaxableAmount = useMemo(() => {
+    return Math.max(0, calculatedSubtotal - calculatedDiscount);
+  }, [calculatedSubtotal, calculatedDiscount]);
+
   const calculatedTaxAmount = useMemo(() => {
-    return (calculatedSubtotal * Number(taxPercent || 0)) / 100;
-  }, [calculatedSubtotal, taxPercent]);
+    return calculatedTaxableAmount * (Number(taxPercent || 0) / 100);
+  }, [calculatedTaxableAmount, taxPercent]);
 
   const calculatedGrandTotal = useMemo(() => {
-    return Math.max(0, calculatedSubtotal + calculatedTaxAmount - Number(discountAmount || 0));
-  }, [calculatedSubtotal, calculatedTaxAmount, discountAmount]);
+    return calculatedTaxableAmount + calculatedTaxAmount;
+  }, [calculatedTaxableAmount, calculatedTaxAmount]);
 
   const poValidationState = useMemo(() => {
     if (!selectedSupplier) {
@@ -691,9 +699,10 @@ export const ProcurementView: React.FC = () => {
         status,
         items: normalizedOrderItems,
         subtotal: calculatedSubtotal,
+        discountAmount: calculatedDiscount,
+        taxableAmount: calculatedTaxableAmount,
         taxRatePercent: Number(taxPercent || 0),
         taxAmount: calculatedTaxAmount,
-        discountAmount: Number(discountAmount || 0),
         grandTotal: calculatedGrandTotal,
         notes: orderNotes,
         preparedBy: actorDisplayName,
@@ -866,8 +875,10 @@ REQUESTED MATERIALS:
 ${itemsFormatted}
 
 FINANCIAL SUMMARY:
-- Subtotal: ${currency} ${formatNumber(po.subtotal)}
-- Tax / VAT: ${currency} ${formatNumber(po.taxAmount || 0)}
+- Subtotal: ${currency} ${formatNumber(po.subtotal)}${
+      po.discountAmount ? `\n- Discount: - ${currency} ${formatNumber(po.discountAmount)}` : ''
+    }
+- VAT / Tax${po.taxRatePercent ? ` (${po.taxRatePercent}%)` : ''}: ${currency} ${formatNumber(po.taxAmount || 0)}
 - Grand Total: ${currency} ${formatNumber(po.grandTotal)}
 
 DELIVERY & PACKAGING INSTRUCTIONS:
@@ -2827,33 +2838,11 @@ Email: ${tenantEmail}`;
                   />
                 </div>
 
-                <div className="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+                <div className="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between text-slate-600 font-semibold">
                     <span>Subtotal:</span>
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-mono tabular-nums font-bold text-slate-900">
                       {config.currencySymbol} {formatNumber(calculatedSubtotal)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span className="flex items-center gap-1.5">
-                      <span>VAT / Tax:</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="any"
-                        value={taxPercent}
-                        onChange={(e) =>
-                          setTaxPercent(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))
-                        }
-                        className="w-14 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-center text-xs font-bold"
-                        placeholder="0"
-                      />
-                      <span>%</span>
-                    </span>
-                    <span className="font-mono font-bold text-slate-900">
-                      {config.currencySymbol} {formatNumber(calculatedTaxAmount)}
                     </span>
                   </div>
 
@@ -2871,15 +2860,42 @@ Email: ${tenantEmail}`;
                             e.target.value === '' ? '' : Math.max(0, Number(e.target.value))
                           )
                         }
-                        className="w-24 px-2 py-0.5 bg-white border border-slate-200 rounded text-right text-xs font-mono font-bold"
+                        className="w-24 px-2 py-0.5 bg-white border border-slate-200 rounded text-right text-xs font-mono tabular-nums font-bold text-slate-900"
                         placeholder="0"
                       />
                     </span>
                   </div>
 
+                  <div className="flex items-center justify-between gap-2 text-slate-600">
+                    <span className="flex items-center flex-wrap gap-1.5">
+                      <span>VAT / Tax:</span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        value={taxPercent}
+                        onChange={(e) =>
+                          setTaxPercent(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))
+                        }
+                        className="w-14 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-center text-xs font-mono tabular-nums font-bold text-slate-900"
+                        placeholder="0"
+                      />
+                      <span>%</span>
+                      {calculatedDiscount > 0 && (
+                        <span className="text-[11px] text-slate-400 font-mono tabular-nums">
+                          (on {config.currencySymbol} {formatNumber(calculatedTaxableAmount)})
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-mono tabular-nums font-bold text-slate-900 shrink-0">
+                      {config.currencySymbol} {formatNumber(calculatedTaxAmount)}
+                    </span>
+                  </div>
+
                   <div className="pt-2 border-t border-slate-200 flex items-baseline justify-between text-sm font-black">
                     <span className="text-slate-900">Grand Total:</span>
-                    <span className="text-base font-black text-emerald-700 font-mono">
+                    <span className="text-base font-black text-emerald-700 font-mono tabular-nums">
                       {config.currencySymbol} {formatNumber(calculatedGrandTotal)}
                     </span>
                   </div>
@@ -3068,17 +3084,31 @@ Email: ${tenantEmail}`;
                   <tfoot className="bg-slate-50 border-t border-slate-200 font-bold">
                     <tr>
                       <td colSpan={6} className="py-2 px-3 text-right text-slate-600">Subtotal:</td>
-                      <td className="py-2 px-3 text-right font-mono">{config.currencySymbol} {formatNumber(viewingOrder.subtotal)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(viewingOrder.subtotal)}</td>
                     </tr>
+                    {viewingOrder.discountAmount ? (
+                      <tr>
+                        <td colSpan={6} className="py-1 px-3 text-right text-slate-600">Discount:</td>
+                        <td className="py-1 px-3 text-right font-mono tabular-nums text-rose-700">- {config.currencySymbol} {formatNumber(viewingOrder.discountAmount)}</td>
+                      </tr>
+                    ) : null}
                     {viewingOrder.taxAmount ? (
                       <tr>
-                        <td colSpan={6} className="py-1 px-3 text-right text-slate-600">Tax/VAT ({viewingOrder.taxRatePercent}%):</td>
-                        <td className="py-1 px-3 text-right font-mono">{config.currencySymbol} {formatNumber(viewingOrder.taxAmount)}</td>
+                        <td colSpan={6} className="py-1 px-3 text-right text-slate-600">
+                          VAT / Tax ({viewingOrder.taxRatePercent || 0}%)
+                          {viewingOrder.discountAmount ? (
+                            <span className="text-[11px] font-normal text-slate-400 ml-1">
+                              (on {config.currencySymbol} {formatNumber(viewingOrder.taxableAmount ?? Math.max(0, viewingOrder.subtotal - (viewingOrder.discountAmount || 0)))})
+                            </span>
+                          ) : null}
+                          :
+                        </td>
+                        <td className="py-1 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(viewingOrder.taxAmount)}</td>
                       </tr>
                     ) : null}
                     <tr>
                       <td colSpan={6} className="py-2 px-3 text-right text-slate-900 text-sm">Grand Total:</td>
-                      <td className="py-2 px-3 text-right font-mono text-sm text-emerald-700">{config.currencySymbol} {formatNumber(viewingOrder.grandTotal)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums text-sm text-emerald-700">{config.currencySymbol} {formatNumber(viewingOrder.grandTotal)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -3707,23 +3737,30 @@ Email: ${tenantEmail}`;
                 <tfoot className="border-t border-slate-300 bg-slate-50 font-bold">
                   <tr>
                     <td colSpan={5} className="py-2 px-3 text-right text-slate-600">SUBTOTAL</td>
-                    <td className="py-2 px-3 text-right font-mono">{config.currencySymbol} {formatNumber(printingOrder.subtotal)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(printingOrder.subtotal)}</td>
                   </tr>
-                  {printingOrder.taxAmount ? (
-                    <tr>
-                      <td colSpan={5} className="py-1 px-3 text-right text-slate-600">VAT / TAX ({printingOrder.taxRatePercent}%)</td>
-                      <td className="py-1 px-3 text-right font-mono">{config.currencySymbol} {formatNumber(printingOrder.taxAmount)}</td>
-                    </tr>
-                  ) : null}
                   {printingOrder.discountAmount ? (
                     <tr>
                       <td colSpan={5} className="py-1 px-3 text-right text-slate-600">DISCOUNT</td>
-                      <td className="py-1 px-3 text-right font-mono">- {config.currencySymbol} {formatNumber(printingOrder.discountAmount)}</td>
+                      <td className="py-1 px-3 text-right font-mono tabular-nums">- {config.currencySymbol} {formatNumber(printingOrder.discountAmount)}</td>
+                    </tr>
+                  ) : null}
+                  {printingOrder.taxAmount ? (
+                    <tr>
+                      <td colSpan={5} className="py-1 px-3 text-right text-slate-600">
+                        VAT / TAX ({printingOrder.taxRatePercent || 0}%)
+                        {printingOrder.discountAmount ? (
+                          <span className="text-[10px] font-normal text-slate-500 ml-1">
+                            (on {config.currencySymbol} {formatNumber(printingOrder.taxableAmount ?? Math.max(0, printingOrder.subtotal - (printingOrder.discountAmount || 0)))})
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-1 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(printingOrder.taxAmount)}</td>
                     </tr>
                   ) : null}
                   <tr className="border-t-2 border-slate-400 text-sm">
                     <td colSpan={5} className="py-2.5 px-3 text-right font-black text-slate-900">GRAND TOTAL</td>
-                    <td className="py-2.5 px-3 text-right font-mono font-black text-slate-900">{config.currencySymbol} {formatNumber(printingOrder.grandTotal)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-black text-slate-900">{config.currencySymbol} {formatNumber(printingOrder.grandTotal)}</td>
                   </tr>
                 </tfoot>
               </table>

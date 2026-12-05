@@ -1328,9 +1328,10 @@ export interface PurchaseOrder {
   status: PurchaseOrderStatus;
   items: PurchaseOrderItem[];
   subtotal: number;
+  discountAmount?: number;
+  taxableAmount?: number;
   taxRatePercent?: number;
   taxAmount?: number;
-  discountAmount?: number;
   grandTotal: number;
   notes?: string;
   preparedBy: string;

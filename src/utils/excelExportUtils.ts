@@ -173,6 +173,7 @@ export function exportBackupToExcel(backup: StockBackup, filename?: string) {
       'Order Date': po.orderDate || '',
       'Status': po.status || '',
       'Subtotal': po.subtotal || 0,
+      'Discount Amount': po.discountAmount || 0,
       'Tax Amount': po.taxAmount || 0,
       'Grand Total': po.grandTotal || 0,
       'Prepared By': po.preparedBy || '',

@@ -4597,8 +4597,32 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       seenItemIds.add(row.itemId);
     }
 
+    const normalizedItems: PurchaseOrder['items'] = poData.items.map((row) => {
+      const qty = Number(row.quantity || 0);
+      const price = Number(row.unitPrice || 0);
+      return {
+        ...row,
+        quantity: qty,
+        unitPrice: price,
+        lineTotal: qty * price,
+      };
+    });
+    const computedSubtotal = normalizedItems.reduce((sum, row) => sum + row.lineTotal, 0);
+    const computedDiscount = Math.max(0, Number(poData.discountAmount || 0));
+    const computedTaxableAmount = Math.max(0, computedSubtotal - computedDiscount);
+    const computedTaxRate = Math.max(0, Number(poData.taxRatePercent || 0));
+    const computedTaxAmount = computedTaxableAmount * (computedTaxRate / 100);
+    const computedGrandTotal = computedTaxableAmount + computedTaxAmount;
+
     const newPo: PurchaseOrder = {
       ...poData,
+      items: normalizedItems,
+      subtotal: computedSubtotal,
+      discountAmount: computedDiscount,
+      taxableAmount: computedTaxableAmount,
+      taxRatePercent: computedTaxRate,
+      taxAmount: computedTaxAmount,
+      grandTotal: computedGrandTotal,
       id: `po-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       createdAt: new Date().toISOString(),
     };
