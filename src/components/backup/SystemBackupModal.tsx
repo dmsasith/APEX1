@@ -75,6 +75,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
   const [deleteConfirmBackup, setDeleteConfirmBackup] = useState<StockBackup | null>(null);
   const [restoreSuccessMsg, setRestoreSuccessMsg] = useState<string | null>(null);
   const [restoreErrorMsg, setRestoreErrorMsg] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   if (!isOpen) return null;
 
@@ -167,15 +168,21 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     }
   };
 
-  const handleConfirmRestore = (b: StockBackup) => {
+  const handleConfirmRestore = async (b: StockBackup) => {
+    if (isRestoring) return;
+    setIsRestoring(true);
     try {
       setRestoreErrorMsg(null);
-      restoreBackup(b);
+      await restoreBackup(b);
       setRestoreConfirmBackup(null);
-      setRestoreSuccessMsg(`System restored successfully to "${b.name}" (Backup #${b.backupNumber}).`);
-      setTimeout(() => setRestoreSuccessMsg(null), 5000);
+      setRestoreSuccessMsg(
+        `System restored to "${b.name}" (Backup #${b.backupNumber}) and synced to all connected devices in real time.`
+      );
+      setTimeout(() => setRestoreSuccessMsg(null), 6000);
     } catch (err: unknown) {
       setRestoreErrorMsg(err instanceof Error ? err.message : 'Restore failed');
+    } finally {
+      setIsRestoring(false);
     }
   };
 
@@ -751,17 +758,19 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
               <button
                 type="button"
+                disabled={isRestoring}
                 onClick={() => setRestoreConfirmBackup(null)}
-                className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                disabled={isRestoring}
                 onClick={() => handleConfirmRestore(restoreConfirmBackup)}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 disabled:cursor-not-allowed text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
               >
-                Yes, Restore This Version
+                {isRestoring ? 'Restoring & Syncing...' : 'Yes, Restore This Version'}
               </button>
             </div>
           </div>

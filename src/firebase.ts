@@ -35,12 +35,17 @@ import {
   Project,
   ProjectType,
   ProjectMaterialUsage,
+  CrossProjectOverrideRequest,
+  ClientFreeIssueEntry,
   BranchReturn,
+  DamagedStockRestoration,
   StockBackup,
   FlushMeta,
+  RestoreMeta,
   LetterheadTemplate,
   DigitalSignature,
   Supplier,
+  Client,
   PurchaseOrder,
   SupplierReturn,
   Tenant,
@@ -1190,6 +1195,7 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     [`tenantsData/${tenantId}/auditLogs`]: [sanitizeData(flushLog)],
     [`tenantsData/${tenantId}/backups`]: sanitizeData(backups),
     [`tenantsData/${tenantId}/flushMeta`]: sanitizeData(flushMeta),
+    [`tenantsData/${tenantId}/restoreMeta`]: null,
     [`tenantsData/${tenantId}/items`]: null,
     [`tenantsData/${tenantId}/teams`]: null,
     [`tenantsData/${tenantId}/projects`]: null,
@@ -1216,6 +1222,7 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     updates['auditLogs'] = [sanitizeData(flushLog)];
     updates['backups'] = sanitizeData(backups);
     updates['flushMeta'] = sanitizeData(flushMeta);
+    updates['restoreMeta'] = null;
     updates['items'] = null;
     updates['teams'] = null;
     updates['projects'] = null;
@@ -1233,6 +1240,98 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     updates['purchaseOrders'] = null;
     updates['supplierReturns'] = null;
   }
+
+  await update(ref(rtdb), updates);
+}
+
+export interface AtomicRestorePayload {
+  tenantId: string;
+  isMasterTenant: boolean;
+  restoreMeta: RestoreMeta;
+  snapshot: {
+    config?: SystemConfig;
+    sites?: Site[];
+    users?: User[];
+    items?: Item[];
+    teams?: Team[];
+    projects?: Project[];
+    projectTypes?: ProjectType[];
+    mainStockEntries?: MainStockEntry[];
+    stockRequests?: StockTransferRequest[];
+    teamIssues?: TeamIssue[];
+    teamReturns?: TeamReturn[];
+    projectUsages?: ProjectMaterialUsage[];
+    crossProjectRequests?: CrossProjectOverrideRequest[];
+    clientFreeIssues?: ClientFreeIssueEntry[];
+    branchReturns?: BranchReturn[];
+    damagedRestorations?: DamagedStockRestoration[];
+    suppliers?: Supplier[];
+    clients?: Client[];
+    purchaseOrders?: PurchaseOrder[];
+    supplierReturns?: SupplierReturn[];
+    letterheadTemplates?: LetterheadTemplate[];
+    digitalSignatures?: DigitalSignature[];
+    auditLogs?: AuditLogEntry[];
+  };
+}
+
+/**
+ * Single atomic multi-path Firebase RTDB backup restore so flushMeta & deletedRecordIds are cleared,
+ * all restored collections are written simultaneously, and restoreMeta notifies all connected devices
+ * (mobile & desktop) to immediately pull the restored state in real time.
+ */
+export async function atomicRestoreWorkspaceInFirebase(
+  payload: AtomicRestorePayload
+): Promise<void> {
+  const { tenantId, isMasterTenant, restoreMeta, snapshot } = payload;
+
+  const updates: Record<string, unknown> = {
+    [`tenantsData/${tenantId}/flushMeta`]: null,
+    [`tenantsData/${tenantId}/deletedRecordIds`]: null,
+    [`tenantsData/${tenantId}/restoreMeta`]: sanitizeData(restoreMeta),
+  };
+
+  if (isMasterTenant) {
+    updates['flushMeta'] = null;
+    updates['restoreMeta'] = sanitizeData(restoreMeta);
+  }
+
+  const setKey = (key: string, value: unknown, mirrorToRoot = true) => {
+    if (value === undefined) return;
+    const sanitized = Array.isArray(value)
+      ? value.length > 0
+        ? sanitizeData(value)
+        : null
+      : sanitizeData(value);
+    updates[`tenantsData/${tenantId}/${key}`] = sanitized;
+    if (isMasterTenant && mirrorToRoot) {
+      updates[key] = sanitized;
+    }
+  };
+
+  setKey('config', snapshot.config);
+  setKey('sites', snapshot.sites);
+  setKey('users', snapshot.users);
+  setKey('items', snapshot.items);
+  setKey('teams', snapshot.teams);
+  setKey('projects', snapshot.projects);
+  setKey('projectTypes', snapshot.projectTypes);
+  setKey('mainStockEntries', snapshot.mainStockEntries);
+  setKey('stockRequests', snapshot.stockRequests);
+  setKey('teamIssues', snapshot.teamIssues);
+  setKey('teamReturns', snapshot.teamReturns);
+  setKey('projectUsages', snapshot.projectUsages);
+  setKey('crossProjectRequests', snapshot.crossProjectRequests);
+  setKey('clientFreeIssues', snapshot.clientFreeIssues);
+  setKey('branchReturns', snapshot.branchReturns);
+  setKey('damagedRestorations', snapshot.damagedRestorations);
+  setKey('suppliers', snapshot.suppliers);
+  setKey('clients', snapshot.clients);
+  setKey('purchaseOrders', snapshot.purchaseOrders);
+  setKey('supplierReturns', snapshot.supplierReturns);
+  setKey('letterheadTemplates', snapshot.letterheadTemplates);
+  setKey('digitalSignatures', snapshot.digitalSignatures);
+  setKey('auditLogs', snapshot.auditLogs);
 
   await update(ref(rtdb), updates);
 }
@@ -1397,7 +1496,7 @@ export async function deleteTenantInFirebase(
   }
 }
 
-const TENANT_OBJECT_KEYS = new Set<string>(['config', 'flushMeta', 'platformPricing']);
+const TENANT_OBJECT_KEYS = new Set<string>(['config', 'flushMeta', 'restoreMeta', 'platformPricing']);
 
 /**
  * Realtime sync functions for Tenant-specific Data (Users, Sites, Items, Teams, Config, etc.)
@@ -1418,6 +1517,8 @@ export function subscribeToFirebaseTenantData<T>(
       if (val === null || val === undefined) {
         if (!isObjectKey) {
           onData([] as unknown as T);
+        } else if (key === 'flushMeta' || key === 'restoreMeta') {
+          onData(null as unknown as T);
         }
         return;
       }

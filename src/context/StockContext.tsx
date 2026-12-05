@@ -23,6 +23,7 @@ import {
   DamagedStockRestoration,
   StockBackup,
   FlushMeta,
+  RestoreMeta,
   LetterheadTemplate,
   DigitalSignature,
   Supplier,
@@ -178,6 +179,7 @@ import {
   writeSupplierReturnsToFirebase,
   clearAllFirebaseData,
   atomicFlushWorkspaceInFirebase,
+  atomicRestoreWorkspaceInFirebase,
   clearFlushMetaInFirebase,
   subscribeToFirebaseFlushMeta,
   firebaseConfig,
@@ -595,7 +597,7 @@ interface StockContextType {
   };
 
   // Versioned Pre-Flush Backups & Admin System Flush
-  restoreBackup: (backupOrId: string | StockBackup) => void;
+  restoreBackup: (backupOrId: string | StockBackup) => Promise<void>;
   deleteBackup: (backupId: string) => void;
   flushSystemWithBackup: (
     adminPassword: string,
@@ -818,6 +820,53 @@ function clearTenantFlushMetaLocal(tenantId: string): void {
     }
   } catch (e) {
     console.warn('Failed clearing flushMeta locally:', e);
+  }
+}
+
+function getTenantRestoreMeta(tenantId: string): RestoreMeta | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = localStorage.getItem(`${STORAGE_KEY_PREFIX}${tenantId}_restoreMeta`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.restoredAtMs === 'number') {
+        return parsed as RestoreMeta;
+      }
+    }
+    if (tenantId === DEFAULT_TENANT.id || tenantId === 'tenant-apex-main') {
+      const rootRaw = localStorage.getItem(`${STORAGE_KEY_PREFIX}restoreMeta`);
+      if (rootRaw) {
+        const parsed = JSON.parse(rootRaw);
+        if (parsed && typeof parsed.restoredAtMs === 'number') {
+          return parsed as RestoreMeta;
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveTenantRestoreMetaLocal(tenantId: string, meta: RestoreMeta): void {
+  try {
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}${tenantId}_restoreMeta`, JSON.stringify(meta));
+    if (tenantId === DEFAULT_TENANT.id || tenantId === 'tenant-apex-main') {
+      localStorage.setItem(`${STORAGE_KEY_PREFIX}restoreMeta`, JSON.stringify(meta));
+    }
+  } catch (e) {
+    console.warn('Failed saving restoreMeta locally:', e);
+  }
+}
+
+function clearTenantRestoreMetaLocal(tenantId: string): void {
+  try {
+    localStorage.removeItem(`${STORAGE_KEY_PREFIX}${tenantId}_restoreMeta`);
+    if (tenantId === DEFAULT_TENANT.id || tenantId === 'tenant-apex-main') {
+      localStorage.removeItem(`${STORAGE_KEY_PREFIX}restoreMeta`);
+    }
+  } catch (e) {
+    console.warn('Failed clearing restoreMeta locally:', e);
   }
 }
 
@@ -1860,6 +1909,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return;
     }
     saveTenantFlushMetaLocal(targetTenantId, remoteMeta);
+    const localRestore = getTenantRestoreMeta(targetTenantId);
+    if (localRestore && localRestore.restoredAtMs < remoteMeta.flushedAtMs) {
+      clearTenantRestoreMetaLocal(targetTenantId);
+    }
 
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     const clearedKeys = [
@@ -1895,7 +1948,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const wasFlushing = isFlushingRef.current;
     isFlushingRef.current = true;
     setSites((prev) => {
-      return sanitizeTenantSites(targetTenantId, prev, tenantsRef.current);
+      return sanitizeTenantSites(
+        targetTenantId,
+        filterPostFlushRecords(targetTenantId, 'sites', prev),
+        tenantsRef.current
+      );
     });
     setUsers((prev) => {
       const filtered = sanitizeTenantUsers(
@@ -1960,12 +2017,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // so we do NOT also run get() on operational collections during normal mount/switch — cutting initial downloads by 50%!
   const syncTenantCollectionsFromFirebase = async (
     targetTenantId: string,
-    options?: { forceFullRefresh?: boolean }
+    options?: { forceFullRefresh?: boolean; replaceFromCloud?: boolean }
   ): Promise<void> => {
     if (!targetTenantId || isFlushingRef.current) return;
     if (targetTenantId !== DEFAULT_TENANT.id && getDeletedTenantIds().has(targetTenantId)) return;
 
-    const forceFullRefresh = options?.forceFullRefresh === true;
+    let effectiveForceFullRefresh = options?.forceFullRefresh === true;
+    let effectiveReplaceFromCloud = options?.replaceFromCloud === true;
     const now = Date.now();
     const lastSyncMs = lastStaticSyncTimestampRef.current[targetTenantId] || 0;
 
@@ -1973,7 +2031,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const hasLocalCatalog =
       loadTenantData<Site[]>(targetTenantId, 'sites', []).length > 0 &&
       loadTenantData<User[]>(targetTenantId, 'users', []).length > 0;
-    if (!forceFullRefresh && now - lastSyncMs < STATIC_CACHE_TTL_MS && hasLocalCatalog) {
+    if (!effectiveForceFullRefresh && now - lastSyncMs < STATIC_CACHE_TTL_MS && hasLocalCatalog) {
       hydratedTenantsRef.current.add(targetTenantId);
       return;
     }
@@ -1981,18 +2039,60 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const seq = ++hydrationSeqRef.current;
     isHydratingTenantRef.current = true;
     try {
-      // 1. Fetch flushMeta AND deletedRecordIds FIRST before merging any collection so pre-flush or permanently deleted records can never resurrect
-      const [remoteFlushMeta, remoteDeletedRecordIds] = await Promise.all([
+      // 1. Fetch flushMeta, restoreMeta AND deletedRecordIds FIRST before merging any collection
+      const [remoteFlushMeta, remoteRestoreMeta, remoteDeletedRecordIds] = await Promise.all([
         fetchTenantDataFromFirebase<FlushMeta>(targetTenantId, 'flushMeta'),
+        fetchTenantDataFromFirebase<RestoreMeta>(targetTenantId, 'restoreMeta'),
         fetchTenantDataFromFirebase<string[] | Record<string, any>>(targetTenantId, 'deletedRecordIds'),
       ]);
       if (targetTenantId !== DEFAULT_TENANT.id && getDeletedTenantIds().has(targetTenantId)) return;
-      if (remoteDeletedRecordIds) {
-        mergeRemoteTenantDeletedRecordIds(targetTenantId, remoteDeletedRecordIds);
-      }
-      if (remoteFlushMeta && typeof remoteFlushMeta.flushedAtMs === 'number') {
+
+      const hadLocalFlushMeta = !!getTenantFlushMeta(targetTenantId);
+      const localRestoreMeta = getTenantRestoreMeta(targetTenantId);
+      const hasNewerRestoreMeta =
+        !!remoteRestoreMeta &&
+        typeof remoteRestoreMeta.restoredAtMs === 'number' &&
+        (!localRestoreMeta || remoteRestoreMeta.restoredAtMs > localRestoreMeta.restoredAtMs);
+
+      if (
+        remoteFlushMeta &&
+        typeof remoteFlushMeta.flushedAtMs === 'number' &&
+        !(
+          remoteRestoreMeta &&
+          typeof remoteRestoreMeta.restoredAtMs === 'number' &&
+          remoteRestoreMeta.restoredAtMs > remoteFlushMeta.flushedAtMs
+        )
+      ) {
         applyRemoteFlushBarrier(targetTenantId, remoteFlushMeta);
+      } else {
+        // Cloud has NO active flush barrier (e.g. an admin restored a backup on another device).
+        // Immediately clear any stale local flushMeta so restored historical records are never filtered out!
+        if (hadLocalFlushMeta) {
+          clearTenantFlushMetaLocal(targetTenantId);
+          effectiveForceFullRefresh = true;
+          effectiveReplaceFromCloud = true;
+        }
+        if (hasNewerRestoreMeta && remoteRestoreMeta) {
+          saveTenantRestoreMetaLocal(targetTenantId, remoteRestoreMeta);
+          clearTenantFlushMetaLocal(targetTenantId);
+          persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
+          effectiveForceFullRefresh = true;
+          effectiveReplaceFromCloud = true;
+        }
       }
+
+      if (remoteDeletedRecordIds && !effectiveReplaceFromCloud) {
+        mergeRemoteTenantDeletedRecordIds(targetTenantId, remoteDeletedRecordIds);
+      } else if (effectiveReplaceFromCloud) {
+        const freshDeleted = new Set<string>();
+        if (Array.isArray(remoteDeletedRecordIds)) {
+          remoteDeletedRecordIds.forEach((id) => {
+            if (typeof id === 'string' && id) freshDeleted.add(id);
+          });
+        }
+        persistTenantDeletedRecordIdsLocal(targetTenantId, freshDeleted);
+      }
+
       if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
 
       const syncUsersTask = fetchTenantDataFromFirebase<User[]>(targetTenantId, 'users').then((remoteUsers) => {
@@ -2005,11 +2105,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           runWithRemoteGuard(() => {
             setUsers((prev) => {
               const cleanPrev = filterPostFlushRecords(targetTenantId, 'users', prev);
-              const merged = sanitizeTenantUsers(
-                targetTenantId,
-                mergeListsById(cleanPrev, cleanRemote),
-                tenantsRef.current
-              );
+              const baseList = effectiveReplaceFromCloud ? cleanRemote : mergeListsById(cleanPrev, cleanRemote);
+              const merged = sanitizeTenantUsers(targetTenantId, baseList, tenantsRef.current);
               saveTenantDataLocalOnly(targetTenantId, 'users', merged);
               return merged;
             });
@@ -2036,7 +2133,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         runWithRemoteGuard(() => {
           setSites((prev) => {
             const cleanPrev = filterPostFlushRecords(targetTenantId, 'sites', prev);
-            const merged = mergeListsById(cleanPrev, cleanRemote);
+            const merged = effectiveReplaceFromCloud
+              ? cleanRemote
+              : mergeListsById(cleanPrev, cleanRemote);
             const finalSites = sanitizeTenantSites(targetTenantId, merged, tenantsRef.current);
             saveTenantDataLocalOnly(targetTenantId, 'sites', finalSites);
             const remoteHadMain = cleanRemote.some((s) => s && s.isMainWarehouse === true);
@@ -2055,10 +2154,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             setConfig((prev) => {
               const localMs = prev?.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
               const remoteMs = remoteConfig?.updatedAt ? new Date(remoteConfig.updatedAt).getTime() : 0;
-              const merged =
-                localMs > 0 && (remoteMs === 0 || localMs > remoteMs)
-                  ? { ...remoteConfig, ...prev }
-                  : { ...prev, ...remoteConfig };
+              const merged = effectiveReplaceFromCloud
+                ? { ...prev, ...remoteConfig }
+                : localMs > 0 && (remoteMs === 0 || localMs > remoteMs)
+                ? { ...remoteConfig, ...prev }
+                : { ...prev, ...remoteConfig };
               saveTenantDataLocalOnly(targetTenantId, 'config', merged);
               return merged;
             });
@@ -2080,7 +2180,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             runWithRemoteGuard(() => {
               setter((prev) => {
                 const cleanPrev = filterPostFlushRecords(targetTenantId, key, prev);
-                const merged = mergeListsById(cleanPrev, cleanRemote);
+                const merged = effectiveReplaceFromCloud
+                  ? cleanRemote
+                  : mergeListsById(cleanPrev, cleanRemote);
                 saveTenantDataLocalOnly(targetTenantId, key, merged);
                 return merged;
               });
@@ -2088,9 +2190,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           } else {
             runWithRemoteGuard(() => {
               setter((prev) => {
-                const cleanPrev = filterPostFlushRecords(targetTenantId, key, prev);
-                saveTenantDataLocalOnly(targetTenantId, key, cleanPrev);
-                return cleanPrev;
+                const nextList = effectiveReplaceFromCloud
+                  ? ([] as T[])
+                  : filterPostFlushRecords(targetTenantId, key, prev);
+                saveTenantDataLocalOnly(targetTenantId, key, nextList);
+                return nextList;
               });
             });
           }
@@ -2128,9 +2232,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       })();
 
-      // Only download heavy operational collections via get() when explicitly forced (e.g. Manual Cloud Sync button),
-      // or perform a one-time-per-session prune check on `backups` to reclaim any legacy [Daily Auto-Backup] space in Firebase.
-      if (forceFullRefresh) {
+      // Only download heavy operational collections via get() when explicitly forced (e.g. Manual Cloud Sync button
+      // or remote backup restore / flush-barrier cleared), or perform one-time-per-session backup check.
+      if (effectiveForceFullRefresh) {
         tasks.push(
           syncCollection<Team>('teams', setTeams),
           syncCollection<MainStockEntry>('mainStockEntries', setMainStockEntries),
@@ -2257,17 +2361,51 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     );
 
-    const unsubFlushMeta = subscribeToFirebaseTenantData<FlushMeta>(
+    const unsubFlushMeta = subscribeToFirebaseTenantData<FlushMeta | null>(
       activeTenantId,
       'flushMeta',
       (remoteMeta) => {
+        if (currentTenantIdRef.current !== activeTenantId) return;
         if (
           remoteMeta &&
           typeof remoteMeta === 'object' &&
-          typeof remoteMeta.flushedAtMs === 'number' &&
-          currentTenantIdRef.current === activeTenantId
+          typeof remoteMeta.flushedAtMs === 'number'
         ) {
           applyRemoteFlushBarrier(activeTenantId, remoteMeta);
+        } else if (remoteMeta === null) {
+          // Flush barrier was explicitly cleared in cloud (e.g., backup restore on another device).
+          // Immediately remove local flushMeta and pull all restored collections in real time!
+          if (getTenantFlushMeta(activeTenantId)) {
+            clearTenantFlushMetaLocal(activeTenantId);
+            syncTenantCollectionsFromFirebase(activeTenantId, {
+              forceFullRefresh: true,
+              replaceFromCloud: true,
+            }).catch(() => {});
+          }
+        }
+      }
+    );
+
+    const unsubRestoreMeta = subscribeToFirebaseTenantData<RestoreMeta | null>(
+      activeTenantId,
+      'restoreMeta',
+      (remoteRestore) => {
+        if (currentTenantIdRef.current !== activeTenantId) return;
+        if (
+          remoteRestore &&
+          typeof remoteRestore === 'object' &&
+          typeof remoteRestore.restoredAtMs === 'number'
+        ) {
+          const localRestore = getTenantRestoreMeta(activeTenantId);
+          if (!localRestore || remoteRestore.restoredAtMs > localRestore.restoredAtMs) {
+            saveTenantRestoreMetaLocal(activeTenantId, remoteRestore);
+            clearTenantFlushMetaLocal(activeTenantId);
+            persistTenantDeletedRecordIdsLocal(activeTenantId, new Set<string>());
+            syncTenantCollectionsFromFirebase(activeTenantId, {
+              forceFullRefresh: true,
+              replaceFromCloud: true,
+            }).catch(() => {});
+          }
         }
       }
     );
@@ -2349,6 +2487,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     });
 
+    const unsubConfig = subscribeToFirebaseTenantData<SystemConfig>(activeTenantId, 'config', (remoteConfig) => {
+      setFirebaseConnected(true);
+      if (
+        remoteConfig &&
+        typeof remoteConfig === 'object' &&
+        remoteConfig.companyName &&
+        currentTenantIdRef.current === activeTenantId &&
+        !isFlushingRef.current
+      ) {
+        runWithRemoteGuard(() => {
+          setConfig((prev) => {
+            const merged = { ...prev, ...remoteConfig };
+            saveTenantDataLocalOnly(activeTenantId, 'config', merged);
+            return merged;
+          });
+        });
+      }
+    });
+
     const unsubItems = subscribeOperationalCollection<Item>('items', setItems);
     const unsubProjectTypes = subscribeOperationalCollection<ProjectType>('projectTypes', setProjectTypes);
     const unsubTeams = subscribeOperationalCollection<Team>('teams', setTeams);
@@ -2362,14 +2519,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const unsubClientFreeIssues = subscribeOperationalCollection<ClientFreeIssueEntry>('clientFreeIssues', setClientFreeIssues);
     const unsubBranchReturns = subscribeOperationalCollection<BranchReturn>('branchReturns', setBranchReturns);
     const unsubRestorations = subscribeOperationalCollection<DamagedStockRestoration>('damagedRestorations', setDamagedRestorations);
+    const unsubSuppliers = subscribeOperationalCollection<Supplier>('suppliers', setSuppliers);
+    const unsubClients = subscribeOperationalCollection<Client>('clients', setClients);
     const unsubPOs = subscribeOperationalCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders);
     const unsubSupplierReturns = subscribeOperationalCollection<SupplierReturn>('supplierReturns', setSupplierReturns);
+    const unsubAuditLogs = subscribeOperationalCollection<AuditLogEntry>('auditLogs', setAuditLogs);
 
     return () => {
       if (unsubDeletedRecords) unsubDeletedRecords();
       if (unsubFlushMeta) unsubFlushMeta();
+      if (unsubRestoreMeta) unsubRestoreMeta();
       if (unsubUsers) unsubUsers();
       if (unsubSites) unsubSites();
+      if (unsubConfig) unsubConfig();
       if (unsubItems) unsubItems();
       if (unsubProjectTypes) unsubProjectTypes();
       if (unsubTeams) unsubTeams();
@@ -2383,8 +2545,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (unsubClientFreeIssues) unsubClientFreeIssues();
       if (unsubBranchReturns) unsubBranchReturns();
       if (unsubRestorations) unsubRestorations();
+      if (unsubSuppliers) unsubSuppliers();
+      if (unsubClients) unsubClients();
       if (unsubPOs) unsubPOs();
       if (unsubSupplierReturns) unsubSupplierReturns();
+      if (unsubAuditLogs) unsubAuditLogs();
     };
   }, [activeTenantId, isAuthenticated]);
 
@@ -12015,7 +12180,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   // Versioned Pre-Flush Backups & Admin Password Protected Full System Flush
-  const restoreBackup = (backupOrId: string | StockBackup) => {
+  const restoreBackup = async (backupOrId: string | StockBackup): Promise<void> => {
     if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
       throw new Error('Access Denied: Restoring backups is strictly restricted to Central Super Admin.');
     }
@@ -12029,128 +12194,162 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const targetTenantId = currentTenantIdRef.current;
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
-
-    // Clear flushMeta barrier and deletion tombstones so intentionally restored historical records are never wiped on next sync
-    clearTenantFlushMetaLocal(targetTenantId);
-    clearFlushMetaInFirebase(targetTenantId, isMaster).catch(() => {});
-    clearTenantDeletedRecordIds(targetTenantId);
-
     const snap = backup.snapshot;
-    if (snap.config) {
-      setConfig(snap.config);
-      saveToStorage('config', snap.config);
-      saveTenantData(targetTenantId, 'config', snap.config);
-    }
-    if (snap.sites) {
-      setSites(snap.sites);
-      saveToStorage('sites', snap.sites);
-      saveTenantData(targetTenantId, 'sites', snap.sites);
-    }
-    if (snap.users) {
-      setUsers(snap.users);
-      saveToStorage('users', snap.users);
-      saveTenantData(targetTenantId, 'users', snap.users);
-      if (isMaster) {
-        writeUsersToFirebase(snap.users).catch(console.warn);
-      }
-    }
-    if (snap.items) {
-      setItems(snap.items);
-      saveToStorage('items', snap.items);
-      saveTenantData(targetTenantId, 'items', snap.items);
-    }
-    if (snap.teams) {
-      setTeams(snap.teams);
-      saveToStorage('teams', snap.teams);
-      saveTenantData(targetTenantId, 'teams', snap.teams);
-    }
-    if (snap.projects) {
-      setProjects(snap.projects);
-      saveToStorage('projects', snap.projects);
-      saveTenantData(targetTenantId, 'projects', snap.projects);
-    }
-    if (snap.projectTypes) {
-      setProjectTypes(snap.projectTypes);
-      saveToStorage('projectTypes', snap.projectTypes);
-      saveTenantData(targetTenantId, 'projectTypes', snap.projectTypes);
-    }
-    if (snap.mainStockEntries) {
-      setMainStockEntries(snap.mainStockEntries);
-      saveToStorage('mainStockEntries', snap.mainStockEntries);
-      saveTenantData(targetTenantId, 'mainStockEntries', snap.mainStockEntries);
-    }
-    if (snap.stockRequests) {
-      setStockRequests(snap.stockRequests);
-      saveToStorage('stockRequests', snap.stockRequests);
-      saveTenantData(targetTenantId, 'stockRequests', snap.stockRequests);
-    }
-    if (snap.teamIssues) {
-      setTeamIssues(snap.teamIssues);
-      saveToStorage('teamIssues', snap.teamIssues);
-      saveTenantData(targetTenantId, 'teamIssues', snap.teamIssues);
-    }
-    if (snap.teamReturns) {
-      setTeamReturns(snap.teamReturns);
-      saveToStorage('teamReturns', snap.teamReturns);
-      saveTenantData(targetTenantId, 'teamReturns', snap.teamReturns);
-    }
-    if (snap.projectUsages) {
-      setProjectUsages(snap.projectUsages);
-      saveToStorage('projectUsages', snap.projectUsages);
-      saveTenantData(targetTenantId, 'projectUsages', snap.projectUsages);
-    }
-    if (snap.crossProjectRequests) {
-      setCrossProjectRequests(snap.crossProjectRequests);
-      saveToStorage('crossProjectRequests', snap.crossProjectRequests);
-      saveTenantData(targetTenantId, 'crossProjectRequests', snap.crossProjectRequests);
-    }
-    if (snap.clientFreeIssues) {
-      setClientFreeIssues(snap.clientFreeIssues);
-      saveToStorage('clientFreeIssues', snap.clientFreeIssues);
-      saveTenantData(targetTenantId, 'clientFreeIssues', snap.clientFreeIssues);
-    }
-    if (snap.branchReturns) {
-      setBranchReturns(snap.branchReturns);
-      saveToStorage('branchReturns', snap.branchReturns);
-      saveTenantData(targetTenantId, 'branchReturns', snap.branchReturns);
-    }
-    if (snap.damagedRestorations) {
-      setDamagedRestorations(snap.damagedRestorations);
-      saveToStorage('damagedRestorations', snap.damagedRestorations);
-      saveTenantData(targetTenantId, 'damagedRestorations', snap.damagedRestorations);
-    }
-    if (snap.suppliers) {
-      setSuppliers(snap.suppliers);
-      saveToStorage('suppliers', snap.suppliers);
-      saveTenantData(targetTenantId, 'suppliers', snap.suppliers);
-    }
-    if (snap.clients) {
-      setClients(snap.clients);
-      saveToStorage('clients', snap.clients);
-      saveTenantData(targetTenantId, 'clients', snap.clients);
-    }
-    if (snap.purchaseOrders) {
-      setPurchaseOrders(snap.purchaseOrders);
-      saveToStorage('purchaseOrders', snap.purchaseOrders);
-      saveTenantData(targetTenantId, 'purchaseOrders', snap.purchaseOrders);
-    }
-    if (snap.supplierReturns) {
-      setSupplierReturns(snap.supplierReturns);
-      saveToStorage('supplierReturns', snap.supplierReturns);
-      saveTenantData(targetTenantId, 'supplierReturns', snap.supplierReturns);
-    }
-    if (snap.auditLogs) {
-      setAuditLogs(snap.auditLogs);
-      saveToStorage('auditLogs', snap.auditLogs);
-      saveTenantData(targetTenantId, 'auditLogs', snap.auditLogs);
-    }
+    const restoredAtMs = Date.now();
+    const restoredAtIso = new Date(restoredAtMs).toISOString();
 
-    addAuditLog(
-      'BACKUP_RESTORED',
-      `RESTORE-#${backup.backupNumber}`,
-      'Main Central Warehouse',
-      `Restored complete system state from backup: "${backup.name}" (Backup #${backup.backupNumber}) taken on ${new Date(backup.createdAt).toLocaleString()}`
-    );
+    const restoreMeta: RestoreMeta = {
+      restoreId: `restore-${restoredAtMs}-${Math.random().toString(36).substring(2, 6)}`,
+      restoredAt: restoredAtIso,
+      restoredAtMs,
+      restoredBy: actorDisplayName,
+      backupId: backup.id,
+      backupNumber: backup.backupNumber,
+      backupName: backup.name,
+    };
+
+    const restoreAuditEntry: AuditLogEntry = {
+      id: `aud-${restoredAtMs}-${Math.random().toString(36).substring(2, 6)}`,
+      timestamp: restoredAtIso,
+      action: 'BACKUP_RESTORED',
+      referenceNo: `RESTORE-#${backup.backupNumber}`,
+      siteName: 'Main Central Warehouse',
+      performedBy: actorDisplayName,
+      details: `Restored complete system state from backup: "${backup.name}" (Backup #${backup.backupNumber}) taken on ${new Date(backup.createdAt).toLocaleString()}`,
+    };
+
+    const restoredConfig = snap.config ? { ...snap.config, updatedAt: restoredAtIso } : undefined;
+    const restoredSites = snap.sites ? sanitizeTenantSites(targetTenantId, snap.sites, tenantsRef.current) : undefined;
+    const restoredUsers = snap.users ? sanitizeTenantUsers(targetTenantId, snap.users, tenantsRef.current) : undefined;
+    const restoredItems = snap.items ?? [];
+    const restoredTeams = snap.teams ?? [];
+    const restoredProjects = snap.projects ?? [];
+    const restoredProjectTypes = snap.projectTypes ?? INITIAL_PROJECT_TYPES;
+    const restoredMainStockEntries = snap.mainStockEntries ?? [];
+    const restoredStockRequests = snap.stockRequests ?? [];
+    const restoredTeamIssues = snap.teamIssues ?? [];
+    const restoredTeamReturns = snap.teamReturns ?? [];
+    const restoredProjectUsages = snap.projectUsages ?? [];
+    const restoredCrossProjectRequests = snap.crossProjectRequests ?? [];
+    const restoredClientFreeIssues = snap.clientFreeIssues ?? [];
+    const restoredBranchReturns = snap.branchReturns ?? [];
+    const restoredDamagedRestorations = snap.damagedRestorations ?? [];
+    const restoredSuppliers = snap.suppliers ?? [];
+    const restoredClients = snap.clients ?? [];
+    const restoredPurchaseOrders = snap.purchaseOrders ?? [];
+    const restoredSupplierReturns = snap.supplierReturns ?? [];
+    const restoredLetterheadTemplates = snap.letterheadTemplates;
+    const restoredDigitalSignatures = snap.digitalSignatures;
+    const restoredAuditLogs = [restoreAuditEntry, ...(snap.auditLogs || [])];
+
+    // Pause background useEffect writers while atomic local + cloud restore executes
+    isFlushingRef.current = true;
+    try {
+      // 1. Clear local flushMeta barrier & deletion tombstones and stamp local restoreMeta FIRST
+      clearTenantFlushMetaLocal(targetTenantId);
+      persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
+      saveTenantRestoreMetaLocal(targetTenantId, restoreMeta);
+
+      // 2. Persist all restored collections cleanly to localStorage
+      const persistLocalKey = (key: string, val: unknown) => {
+        if (val === undefined) return;
+        saveTenantDataLocalOnly(targetTenantId, key, val);
+      };
+
+      if (restoredConfig) {
+        setConfig(restoredConfig);
+        persistLocalKey('config', restoredConfig);
+      }
+      if (restoredSites) {
+        setSites(restoredSites);
+        persistLocalKey('sites', restoredSites);
+      }
+      if (restoredUsers) {
+        setUsers(restoredUsers);
+        persistLocalKey('users', restoredUsers);
+      }
+      setItems(restoredItems);
+      persistLocalKey('items', restoredItems);
+      setTeams(restoredTeams);
+      persistLocalKey('teams', restoredTeams);
+      setProjects(restoredProjects);
+      persistLocalKey('projects', restoredProjects);
+      setProjectTypes(restoredProjectTypes);
+      persistLocalKey('projectTypes', restoredProjectTypes);
+      setMainStockEntries(restoredMainStockEntries);
+      persistLocalKey('mainStockEntries', restoredMainStockEntries);
+      setStockRequests(restoredStockRequests);
+      persistLocalKey('stockRequests', restoredStockRequests);
+      setTeamIssues(restoredTeamIssues);
+      persistLocalKey('teamIssues', restoredTeamIssues);
+      setTeamReturns(restoredTeamReturns);
+      persistLocalKey('teamReturns', restoredTeamReturns);
+      setProjectUsages(restoredProjectUsages);
+      persistLocalKey('projectUsages', restoredProjectUsages);
+      setCrossProjectRequests(restoredCrossProjectRequests);
+      persistLocalKey('crossProjectRequests', restoredCrossProjectRequests);
+      setClientFreeIssues(restoredClientFreeIssues);
+      persistLocalKey('clientFreeIssues', restoredClientFreeIssues);
+      setBranchReturns(restoredBranchReturns);
+      persistLocalKey('branchReturns', restoredBranchReturns);
+      setDamagedRestorations(restoredDamagedRestorations);
+      persistLocalKey('damagedRestorations', restoredDamagedRestorations);
+      setSuppliers(restoredSuppliers);
+      persistLocalKey('suppliers', restoredSuppliers);
+      setClients(restoredClients);
+      persistLocalKey('clients', restoredClients);
+      setPurchaseOrders(restoredPurchaseOrders);
+      persistLocalKey('purchaseOrders', restoredPurchaseOrders);
+      setSupplierReturns(restoredSupplierReturns);
+      persistLocalKey('supplierReturns', restoredSupplierReturns);
+      if (restoredLetterheadTemplates) {
+        setLetterheadTemplates(restoredLetterheadTemplates);
+        persistLocalKey('letterheadTemplates', restoredLetterheadTemplates);
+      }
+      if (restoredDigitalSignatures) {
+        setDigitalSignatures(restoredDigitalSignatures);
+        persistLocalKey('digitalSignatures', restoredDigitalSignatures);
+      }
+      setAuditLogs(restoredAuditLogs);
+      persistLocalKey('auditLogs', restoredAuditLogs);
+
+      // 3. Execute single atomic multi-path restore on Firebase RTDB so flushMeta is cleared,
+      // all restored data lands together, and all connected mobile/desktop devices sync immediately!
+      await atomicRestoreWorkspaceInFirebase({
+        tenantId: targetTenantId,
+        isMasterTenant: isMaster,
+        restoreMeta,
+        snapshot: {
+          config: restoredConfig,
+          sites: restoredSites,
+          users: restoredUsers,
+          items: restoredItems,
+          teams: restoredTeams,
+          projects: restoredProjects,
+          projectTypes: restoredProjectTypes,
+          mainStockEntries: restoredMainStockEntries,
+          stockRequests: restoredStockRequests,
+          teamIssues: restoredTeamIssues,
+          teamReturns: restoredTeamReturns,
+          projectUsages: restoredProjectUsages,
+          crossProjectRequests: restoredCrossProjectRequests,
+          clientFreeIssues: restoredClientFreeIssues,
+          branchReturns: restoredBranchReturns,
+          damagedRestorations: restoredDamagedRestorations,
+          suppliers: restoredSuppliers,
+          clients: restoredClients,
+          purchaseOrders: restoredPurchaseOrders,
+          supplierReturns: restoredSupplierReturns,
+          letterheadTemplates: restoredLetterheadTemplates,
+          digitalSignatures: restoredDigitalSignatures,
+          auditLogs: restoredAuditLogs,
+        },
+      });
+    } finally {
+      setTimeout(() => {
+        isFlushingRef.current = false;
+      }, 250);
+    }
   };
 
   const deleteBackup = (backupId: string) => {

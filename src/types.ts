@@ -1087,6 +1087,8 @@ export interface StockBackup {
     users: User[];
     auditLogs: AuditLogEntry[];
     config: SystemConfig;
+    letterheadTemplates?: LetterheadTemplate[];
+    digitalSignatures?: DigitalSignature[];
   };
 }
 
@@ -1096,6 +1098,16 @@ export interface FlushMeta {
   flushedAtMs: number;
   flushedBy: string;
   backupNumber: number;
+}
+
+export interface RestoreMeta {
+  restoreId: string;
+  restoredAt: string;
+  restoredAtMs: number;
+  restoredBy: string;
+  backupId: string;
+  backupNumber: number;
+  backupName: string;
 }
 
 export interface RecycleBinItem {
