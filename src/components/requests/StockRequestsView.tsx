@@ -2780,7 +2780,7 @@ export const StockRequestsView: React.FC = () => {
                         <th className="py-3 px-2 text-right w-24 whitespace-nowrap">Site Avl.</th>
                         <th className="py-3 px-2 text-right w-24 whitespace-nowrap">
                           {formParentSite
-                            ? 'Parent Avail.'
+                            ? 'Region Avl.'
                             : formRequestCategory === 'foc'
                             ? 'FOC Main'
                             : 'Main Avail.'}
@@ -2943,7 +2943,7 @@ export const StockRequestsView: React.FC = () => {
                                 </span>
                                 {formParentSite ? (
                                   <div className="text-[10px] font-sans font-semibold text-sky-700 mt-0.5">
-                                    Parent: {formParentSite.name}
+                                    Region: {formParentSite.name}
                                   </div>
                                 ) : formRequestCategory === 'foc' ? (
                                   <div className="text-[10px] font-sans font-extrabold text-purple-800 mt-0.5">

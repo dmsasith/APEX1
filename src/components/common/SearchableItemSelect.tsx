@@ -93,7 +93,7 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
           ? `${sourceSiteName} Stock`
           : resolvedSourceSite?.name
           ? `${resolvedSourceSite.name} Stock`
-          : 'Parent Branch Stock',
+          : 'Regional Branch Stock',
         isFocMode: false,
         siteAvailable: reqSiteStk ? reqSiteStk.availableBalance : undefined,
         siteThreshold: reqSiteStk ? reqSiteStk.threshold : undefined,
@@ -254,7 +254,7 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
             }
           }
         }}
-        className={`w-full min-h-[54px] px-3.5 py-2.5 border rounded-xl text-xs bg-white flex items-center justify-between cursor-pointer transition-all min-w-0 shadow-2xs ${
+        className={`w-full min-h-[54px] px-3 py-2.5 border rounded-xl text-xs bg-white flex items-center justify-between gap-2.5 cursor-pointer transition-all min-w-0 shadow-2xs ${
           disabled
             ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
             : isOpen
@@ -263,20 +263,20 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
         }`}
       >
         {selectedItem ? (
-          <div className="flex items-center gap-3 pr-2 min-w-0 flex-1">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1 overflow-hidden">
             {selectedItem.imageUrl ? (
               <img
                 src={selectedItem.imageUrl}
                 alt={selectedItem.itemName}
-                className="w-10 h-10 rounded-lg object-cover border border-slate-300 bg-white shrink-0 shadow-2xs"
+                className="w-10 h-10 rounded-lg object-cover border border-slate-300 bg-white shrink-0 shadow-2xs mt-0.5"
               />
             ) : (
-              <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 text-slate-400">
+              <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 text-slate-400 mt-0.5">
                 <Package className="w-4 h-4" />
               </div>
             )}
             <div className="flex flex-col gap-1 min-w-0 flex-1">
-              {/* Top Row: Item Code, Classification Badge, Unit, and Stock Badges */}
+              {/* Row 1: Item Code, Classification Badge, Unit */}
               <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                 <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md text-xs shrink-0 border border-slate-200">
                   {selectedItem.itemCode}
@@ -293,70 +293,71 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                 <span className="text-slate-500 text-[11px] shrink-0 font-semibold">
                   Unit: <strong className="text-slate-700">{selectedItem.unit}</strong>
                 </span>
-
-                {showStockBadge && (() => {
-                  const stock = getItemStockInfo(selectedItem.id);
-                  return (
-                    <div className="ml-auto flex items-center gap-1.5 flex-wrap shrink-0">
-                      {hasRequestingSite && stock.siteAvailable !== undefined && (
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold ${
-                            stock.siteIsLowActive || stock.siteAvailable === 0
-                              ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                              : stock.siteIsLowOrZero
-                              ? 'bg-amber-50/70 text-amber-700 border border-amber-200'
-                              : 'bg-blue-50 text-blue-700 border border-blue-200'
-                          }`}
-                          title={`Site Available Stock: ${formatNumber(stock.siteAvailable)} ${selectedItem.unit} (Min Threshold: ${stock.siteThreshold ?? 0})`}
-                        >
-                          {stock.siteIsLowOrZero ? '⚠️ ' : ''}Site Avl: {formatNumber(stock.siteAvailable)} {selectedItem.unit}
-                        </span>
-                      )}
-                      {stock.isFocMode && stock.clientName && (
-                        <span
-                          className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300"
-                          title={`Supplied by FOC Client: ${stock.clientName}`}
-                        >
-                          🎁 Client: {stock.clientName}
-                        </span>
-                      )}
-                      <span
-                        className={`px-2 py-0.5 rounded-md font-mono text-xs font-bold ${
-                          stock.available === 0
-                            ? 'bg-red-50 text-red-600 border border-red-200'
-                            : stock.isFocMode
-                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                            : stock.isLow
-                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        }`}
-                        title={`${stock.label}: ${formatNumber(stock.available)} ${selectedItem.unit}`}
-                      >
-                        {stock.isFocMode
-                          ? `FOC Avl: ${formatNumber(stock.available)} ${selectedItem.unit}`
-                          : hasRequestingSite
-                          ? `${isParentBranchSupply ? 'Parent Avl' : 'Main Avl'}: ${formatNumber(stock.available)} ${selectedItem.unit}`
-                          : `${formatNumber(stock.available)} ${selectedItem.unit}`}
-                      </span>
-                    </div>
-                  );
-                })()}
               </div>
 
-              {/* Bottom Row (Underneath Item Code): Full Item Name clearly visible */}
+              {/* Row 2: Full Item Name clearly visible */}
               <div
                 className="text-slate-900 font-extrabold text-xs sm:text-sm leading-snug break-words"
                 title={`${selectedItem.itemName}${selectedItem.description ? ` (${selectedItem.description})` : ''}`}
               >
                 {selectedItem.itemName}
               </div>
+
+              {/* Row 3: Stock & FOC Badges (dedicated wrapping row so badges never collide with Scan/Chevron controls) */}
+              {showStockBadge && (() => {
+                const stock = getItemStockInfo(selectedItem.id);
+                return (
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0 pt-0.5">
+                    {hasRequestingSite && stock.siteAvailable !== undefined && (
+                      <span
+                        className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold whitespace-nowrap ${
+                          stock.siteIsLowActive || stock.siteAvailable === 0
+                            ? 'bg-amber-50 text-amber-800 border border-amber-300'
+                            : stock.siteIsLowOrZero
+                            ? 'bg-amber-50/70 text-amber-700 border border-amber-200'
+                            : 'bg-blue-50 text-blue-700 border border-blue-200'
+                        }`}
+                        title={`Site Available Stock: ${formatNumber(stock.siteAvailable)} ${selectedItem.unit} (Min Threshold: ${stock.siteThreshold ?? 0})`}
+                      >
+                        {stock.siteIsLowOrZero ? '⚠️ ' : ''}Site Avl: {formatNumber(stock.siteAvailable)} {selectedItem.unit}
+                      </span>
+                    )}
+                    <span
+                      className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold whitespace-nowrap ${
+                        stock.available === 0
+                          ? 'bg-red-50 text-red-600 border border-red-200'
+                          : stock.isFocMode
+                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                          : stock.isLow
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}
+                      title={`${stock.label}: ${formatNumber(stock.available)} ${selectedItem.unit}`}
+                    >
+                      {stock.isFocMode
+                        ? `FOC Avl: ${formatNumber(stock.available)} ${selectedItem.unit}`
+                        : hasRequestingSite
+                        ? `${isParentBranchSupply ? 'Region Avl.' : 'Main Avl'}: ${formatNumber(stock.available)} ${selectedItem.unit}`
+                        : `${formatNumber(stock.available)} ${selectedItem.unit}`}
+                    </span>
+                    {stock.isFocMode && stock.clientName && (
+                      <span
+                        className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300 max-w-full truncate"
+                        title={`Supplied by FOC Client: ${stock.clientName}`}
+                      >
+                        🎁 Client: {stock.clientName}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         ) : (
           <span className="text-slate-400 select-none truncate flex-1 min-w-0 text-xs sm:text-sm">{placeholder}</span>
         )}
 
-        <div className="flex items-center gap-1.5 shrink-0 text-slate-400 ml-2">
+        <div className="flex items-center gap-1 shrink-0 text-slate-400 pl-2 border-l border-slate-100 self-center">
           {barcodeEnabled && !disabled && (
             <button
               type="button"
@@ -365,10 +366,10 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                 setIsOpen(false);
                 setShowScannerModal(true);
               }}
-              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer shadow-2xs"
+              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer shadow-2xs whitespace-nowrap"
               title="Scan Barcode via USB Gun or Mobile Phone Camera"
             >
-              <Barcode className="w-3.5 h-3.5 text-emerald-400" />
+              <Barcode className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span className="hidden sm:inline">Scan</span>
             </button>
           )}
@@ -379,14 +380,14 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                 e.stopPropagation();
                 if (activeItems[0]) onSelectItem(activeItems[0]);
               }}
-              className="p-1 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors"
+              className="p-1 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
               title="Clear selection"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
           <ChevronDown
-            className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180 text-slate-900' : ''}`}
+            className={`w-4 h-4 shrink-0 transition-transform ${isOpen ? 'rotate-180 text-slate-900' : ''}`}
           />
         </div>
       </div>
@@ -679,7 +680,7 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                               {stock.isFocMode
                                 ? `FOC Avl: ${formatNumber(stock.available)} ${item.unit}`
                                 : hasRequestingSite
-                                ? `${isParentBranchSupply ? 'Parent Avl' : 'Main Avl'}: ${formatNumber(stock.available)} ${item.unit}`
+                                ? `${isParentBranchSupply ? 'Region Avl.' : 'Main Avl'}: ${formatNumber(stock.available)} ${item.unit}`
                                 : `${formatNumber(stock.available)} ${item.unit}`}
                             </span>
                             <div className={`text-[10px] mt-0.5 font-semibold ${stock.isFocMode && stock.clientName ? 'text-purple-700 font-bold' : 'text-slate-400'}`}>
