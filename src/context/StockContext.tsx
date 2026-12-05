@@ -1908,8 +1908,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (localMeta && localMeta.flushedAtMs >= remoteMeta.flushedAtMs) {
       return;
     }
-    saveTenantFlushMetaLocal(targetTenantId, remoteMeta);
     const localRestore = getTenantRestoreMeta(targetTenantId);
+    if (localRestore && localRestore.restoredAtMs >= remoteMeta.flushedAtMs) {
+      // Never let a stale older cloud flushMeta wipe a newer backup restore on this device
+      return;
+    }
+    saveTenantFlushMetaLocal(targetTenantId, remoteMeta);
     if (localRestore && localRestore.restoredAtMs < remoteMeta.flushedAtMs) {
       clearTenantRestoreMetaLocal(targetTenantId);
     }
@@ -2039,41 +2043,56 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const seq = ++hydrationSeqRef.current;
     isHydratingTenantRef.current = true;
     try {
-      // 1. Fetch flushMeta, restoreMeta AND deletedRecordIds FIRST before merging any collection
-      const [remoteFlushMeta, remoteRestoreMeta, remoteDeletedRecordIds] = await Promise.all([
+      // 1. Fetch flushMeta, config (which carries lastRestoredAtMs) AND deletedRecordIds FIRST
+      //    All three keys are explicitly whitelisted in database.rules.json!
+      const [remoteFlushMeta, remoteConfigMeta, remoteDeletedRecordIds] = await Promise.all([
         fetchTenantDataFromFirebase<FlushMeta>(targetTenantId, 'flushMeta'),
-        fetchTenantDataFromFirebase<RestoreMeta>(targetTenantId, 'restoreMeta'),
+        fetchTenantDataFromFirebase<SystemConfig>(targetTenantId, 'config'),
         fetchTenantDataFromFirebase<string[] | Record<string, any>>(targetTenantId, 'deletedRecordIds'),
       ]);
       if (targetTenantId !== DEFAULT_TENANT.id && getDeletedTenantIds().has(targetTenantId)) return;
 
       const hadLocalFlushMeta = !!getTenantFlushMeta(targetTenantId);
       const localRestoreMeta = getTenantRestoreMeta(targetTenantId);
-      const hasNewerRestoreMeta =
-        !!remoteRestoreMeta &&
-        typeof remoteRestoreMeta.restoredAtMs === 'number' &&
-        (!localRestoreMeta || remoteRestoreMeta.restoredAtMs > localRestoreMeta.restoredAtMs);
+      const remoteRestoredAtMs =
+        remoteConfigMeta && typeof remoteConfigMeta.lastRestoredAtMs === 'number'
+          ? remoteConfigMeta.lastRestoredAtMs
+          : 0;
+      const hasNewerRestore =
+        remoteRestoredAtMs > 0 && (!localRestoreMeta || remoteRestoredAtMs > localRestoreMeta.restoredAtMs);
+
+      const localRestoreNewerThanFlush = !!(
+        localRestoreMeta &&
+        remoteFlushMeta &&
+        typeof remoteFlushMeta.flushedAtMs === 'number' &&
+        localRestoreMeta.restoredAtMs > remoteFlushMeta.flushedAtMs
+      );
 
       if (
         remoteFlushMeta &&
         typeof remoteFlushMeta.flushedAtMs === 'number' &&
-        !(
-          remoteRestoreMeta &&
-          typeof remoteRestoreMeta.restoredAtMs === 'number' &&
-          remoteRestoreMeta.restoredAtMs > remoteFlushMeta.flushedAtMs
-        )
+        !(remoteRestoredAtMs > remoteFlushMeta.flushedAtMs) &&
+        !localRestoreNewerThanFlush
       ) {
         applyRemoteFlushBarrier(targetTenantId, remoteFlushMeta);
       } else {
-        // Cloud has NO active flush barrier (e.g. an admin restored a backup on another device).
+        // Cloud has NO active flush barrier (or this device has a newer local restore).
         // Immediately clear any stale local flushMeta so restored historical records are never filtered out!
         if (hadLocalFlushMeta) {
           clearTenantFlushMetaLocal(targetTenantId);
           effectiveForceFullRefresh = true;
           effectiveReplaceFromCloud = true;
         }
-        if (hasNewerRestoreMeta && remoteRestoreMeta) {
-          saveTenantRestoreMetaLocal(targetTenantId, remoteRestoreMeta);
+        if (hasNewerRestore && remoteConfigMeta) {
+          saveTenantRestoreMetaLocal(targetTenantId, {
+            restoreId: `restore-${remoteRestoredAtMs}`,
+            restoredAt: remoteConfigMeta.lastRestoredAt || new Date(remoteRestoredAtMs).toISOString(),
+            restoredAtMs: remoteRestoredAtMs,
+            restoredBy: remoteConfigMeta.lastRestoredBy || 'Super Admin',
+            backupId: remoteConfigMeta.lastRestoredBackupId || 'backup',
+            backupNumber: remoteConfigMeta.lastRestoredBackupNumber || 0,
+            backupName: remoteConfigMeta.lastRestoredBackupName || 'Restored Backup',
+          });
           clearTenantFlushMetaLocal(targetTenantId);
           persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
           effectiveForceFullRefresh = true;
@@ -2095,13 +2114,71 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
 
+      // Split-brain self-heal: if Cloud is NOT flushed (or holds a stale flushMeta older than this
+      // device's restore) and Cloud `items` is empty while THIS device holds valid local restored data
+      // (e.g. Laptop after restore), automatically republish this device's full workspace to Firebase
+      // so Mobile receives it immediately!
+      if ((!remoteFlushMeta || localRestoreNewerThanFlush) && !effectiveReplaceFromCloud) {
+        const localItemsSnap = loadTenantData<Item[]>(targetTenantId, 'items', []);
+        if (localItemsSnap.length > 0) {
+          const remoteItemsCheck = await fetchTenantDataFromFirebase<Item[]>(targetTenantId, 'items');
+          if (
+            currentTenantIdRef.current === targetTenantId &&
+            !isFlushingRef.current &&
+            (localRestoreNewerThanFlush || !Array.isArray(remoteItemsCheck) || remoteItemsCheck.length === 0)
+          ) {
+            const healMs = Date.now();
+            const healIso = new Date(healMs).toISOString();
+            const isMasterTenant =
+              targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
+            const healMeta: RestoreMeta = {
+              restoreId: `restore-heal-${healMs}`,
+              restoredAt: healIso,
+              restoredAtMs: healMs,
+              restoredBy: actorDisplayName,
+              backupId: 'local-cloud-sync',
+              backupNumber: 0,
+              backupName: 'Automatic Cloud Recovery Sync',
+            };
+            saveTenantRestoreMetaLocal(targetTenantId, healMeta);
+            await atomicRestoreWorkspaceInFirebase({
+              tenantId: targetTenantId,
+              isMasterTenant,
+              restoreMeta: healMeta,
+              snapshot: {
+                config: loadTenantData<SystemConfig>(targetTenantId, 'config', config),
+                sites: loadTenantData<Site[]>(targetTenantId, 'sites', []),
+                users: loadTenantData<User[]>(targetTenantId, 'users', []),
+                items: localItemsSnap,
+                teams: loadTenantData<Team[]>(targetTenantId, 'teams', []),
+                projects: loadTenantData<Project[]>(targetTenantId, 'projects', []),
+                projectTypes: loadTenantData<ProjectType[]>(targetTenantId, 'projectTypes', INITIAL_PROJECT_TYPES),
+                mainStockEntries: loadTenantData<MainStockEntry[]>(targetTenantId, 'mainStockEntries', []),
+                stockRequests: loadTenantData<StockTransferRequest[]>(targetTenantId, 'stockRequests', []),
+                teamIssues: loadTenantData<TeamIssue[]>(targetTenantId, 'teamIssues', []),
+                teamReturns: loadTenantData<TeamReturn[]>(targetTenantId, 'teamReturns', []),
+                projectUsages: loadTenantData<ProjectMaterialUsage[]>(targetTenantId, 'projectUsages', []),
+                crossProjectRequests: loadTenantData<CrossProjectOverrideRequest[]>(targetTenantId, 'crossProjectRequests', []),
+                clientFreeIssues: loadTenantData<ClientFreeIssueEntry[]>(targetTenantId, 'clientFreeIssues', []),
+                branchReturns: loadTenantData<BranchReturn[]>(targetTenantId, 'branchReturns', []),
+                damagedRestorations: loadTenantData<DamagedStockRestoration[]>(targetTenantId, 'damagedRestorations', []),
+                suppliers: loadTenantData<Supplier[]>(targetTenantId, 'suppliers', []),
+                clients: loadTenantData<Client[]>(targetTenantId, 'clients', []),
+                purchaseOrders: loadTenantData<PurchaseOrder[]>(targetTenantId, 'purchaseOrders', []),
+                supplierReturns: loadTenantData<SupplierReturn[]>(targetTenantId, 'supplierReturns', []),
+                letterheadTemplates: loadTenantData<LetterheadTemplate[]>(targetTenantId, 'letterheadTemplates', DEFAULT_LETTERHEAD_TEMPLATES),
+                digitalSignatures: loadTenantData<DigitalSignature[]>(targetTenantId, 'digitalSignatures', DEFAULT_DIGITAL_SIGNATURES),
+                auditLogs: loadTenantData<AuditLogEntry[]>(targetTenantId, 'auditLogs', []),
+              },
+            }).catch((healErr) => console.warn('Auto cloud recovery sync failed:', healErr));
+          }
+        }
+      }
+
       const syncUsersTask = fetchTenantDataFromFirebase<User[]>(targetTenantId, 'users').then((remoteUsers) => {
         if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
         if (remoteUsers && Array.isArray(remoteUsers) && remoteUsers.length > 0) {
           const cleanRemote = filterPostFlushRecords(targetTenantId, 'users', remoteUsers);
-          if (cleanRemote.length < remoteUsers.length) {
-            writeTenantDataToFirebase(targetTenantId, 'users', cleanRemote).catch(() => {});
-          }
           runWithRemoteGuard(() => {
             setUsers((prev) => {
               const cleanPrev = filterPostFlushRecords(targetTenantId, 'users', prev);
@@ -2138,16 +2215,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               : mergeListsById(cleanPrev, cleanRemote);
             const finalSites = sanitizeTenantSites(targetTenantId, merged, tenantsRef.current);
             saveTenantDataLocalOnly(targetTenantId, 'sites', finalSites);
-            const remoteHadMain = cleanRemote.some((s) => s && s.isMainWarehouse === true);
-            if (!remoteHadMain || cleanRemote.length !== remoteList.length) {
-              writeTenantDataToFirebase(targetTenantId, 'sites', finalSites).catch(() => {});
-            }
             return finalSites;
           });
         });
       });
 
-      const syncConfigTask = fetchTenantDataFromFirebase<SystemConfig>(targetTenantId, 'config').then((remoteConfig) => {
+      const syncConfigTask = Promise.resolve(remoteConfigMeta).then((remoteConfig) => {
         if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
         if (remoteConfig && remoteConfig.companyName) {
           runWithRemoteGuard(() => {
@@ -2174,9 +2247,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
           if (remote && Array.isArray(remote) && remote.length > 0) {
             const cleanRemote = filterPostFlushRecords(targetTenantId, key, remote);
-            if (cleanRemote.length < remote.length) {
-              writeTenantDataToFirebase(targetTenantId, key, cleanRemote).catch(() => {});
-            }
             runWithRemoteGuard(() => {
               setter((prev) => {
                 const cleanPrev = filterPostFlushRecords(targetTenantId, key, prev);
@@ -2386,30 +2456,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     );
 
-    const unsubRestoreMeta = subscribeToFirebaseTenantData<RestoreMeta | null>(
-      activeTenantId,
-      'restoreMeta',
-      (remoteRestore) => {
-        if (currentTenantIdRef.current !== activeTenantId) return;
-        if (
-          remoteRestore &&
-          typeof remoteRestore === 'object' &&
-          typeof remoteRestore.restoredAtMs === 'number'
-        ) {
-          const localRestore = getTenantRestoreMeta(activeTenantId);
-          if (!localRestore || remoteRestore.restoredAtMs > localRestore.restoredAtMs) {
-            saveTenantRestoreMetaLocal(activeTenantId, remoteRestore);
-            clearTenantFlushMetaLocal(activeTenantId);
-            persistTenantDeletedRecordIdsLocal(activeTenantId, new Set<string>());
-            syncTenantCollectionsFromFirebase(activeTenantId, {
-              forceFullRefresh: true,
-              replaceFromCloud: true,
-            }).catch(() => {});
-          }
-        }
-      }
-    );
-
     // Helper for subscribing to active operational tenant collections in real time
     const subscribeOperationalCollection = <T extends { id: string; updatedAt?: string }>(
       key: string,
@@ -2496,6 +2542,27 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         currentTenantIdRef.current === activeTenantId &&
         !isFlushingRef.current
       ) {
+        // Real-time Backup Restore detection via whitelisted config.lastRestoredAtMs
+        if (typeof remoteConfig.lastRestoredAtMs === 'number' && remoteConfig.lastRestoredAtMs > 0) {
+          const localRestore = getTenantRestoreMeta(activeTenantId);
+          if (!localRestore || remoteConfig.lastRestoredAtMs > localRestore.restoredAtMs) {
+            saveTenantRestoreMetaLocal(activeTenantId, {
+              restoreId: `restore-${remoteConfig.lastRestoredAtMs}`,
+              restoredAt: remoteConfig.lastRestoredAt || new Date(remoteConfig.lastRestoredAtMs).toISOString(),
+              restoredAtMs: remoteConfig.lastRestoredAtMs,
+              restoredBy: remoteConfig.lastRestoredBy || 'Super Admin',
+              backupId: remoteConfig.lastRestoredBackupId || 'backup',
+              backupNumber: remoteConfig.lastRestoredBackupNumber || 0,
+              backupName: remoteConfig.lastRestoredBackupName || 'Restored Backup',
+            });
+            clearTenantFlushMetaLocal(activeTenantId);
+            persistTenantDeletedRecordIdsLocal(activeTenantId, new Set<string>());
+            syncTenantCollectionsFromFirebase(activeTenantId, {
+              forceFullRefresh: true,
+              replaceFromCloud: true,
+            }).catch(() => {});
+          }
+        }
         runWithRemoteGuard(() => {
           setConfig((prev) => {
             const merged = { ...prev, ...remoteConfig };
@@ -2528,7 +2595,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return () => {
       if (unsubDeletedRecords) unsubDeletedRecords();
       if (unsubFlushMeta) unsubFlushMeta();
-      if (unsubRestoreMeta) unsubRestoreMeta();
       if (unsubUsers) unsubUsers();
       if (unsubSites) unsubSites();
       if (unsubConfig) unsubConfig();
@@ -3488,6 +3554,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       console.warn('Could not save auth/tenant state:', e);
     }
 
+    // Clear any in-memory static sync throttle so every fresh login pulls the latest cloud state immediately
+    delete lastStaticSyncTimestampRef.current[matchedTenant.id];
     loadTenantStateIntoMemory(matchedTenant.id);
     setCurrentUser(matchedUser);
     // Setting isAuthenticated to true automatically triggers the useEffect([activeTenantId, isAuthenticated]) hook
@@ -12218,7 +12286,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       details: `Restored complete system state from backup: "${backup.name}" (Backup #${backup.backupNumber}) taken on ${new Date(backup.createdAt).toLocaleString()}`,
     };
 
-    const restoredConfig = snap.config ? { ...snap.config, updatedAt: restoredAtIso } : undefined;
+    const restoredConfig: SystemConfig = {
+      ...(snap.config || config),
+      lastRestoredAtMs: restoredAtMs,
+      lastRestoredAt: restoredAtIso,
+      lastRestoredBy: actorDisplayName,
+      lastRestoredBackupId: backup.id,
+      lastRestoredBackupNumber: backup.backupNumber,
+      lastRestoredBackupName: backup.name,
+      updatedAt: restoredAtIso,
+    };
     const restoredSites = snap.sites ? sanitizeTenantSites(targetTenantId, snap.sites, tenantsRef.current) : undefined;
     const restoredUsers = snap.users ? sanitizeTenantUsers(targetTenantId, snap.users, tenantsRef.current) : undefined;
     const restoredItems = snap.items ?? [];

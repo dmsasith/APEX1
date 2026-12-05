@@ -129,6 +129,12 @@ export interface SystemConfig {
   barcodePrefix?: string;
   usbScanMaxLatencyMs?: number;
   ncSectionCleanupV1Done?: boolean;
+  lastRestoredAtMs?: number;
+  lastRestoredAt?: string;
+  lastRestoredBy?: string;
+  lastRestoredBackupId?: string;
+  lastRestoredBackupNumber?: number;
+  lastRestoredBackupName?: string;
   updatedAt?: string;
 }
 

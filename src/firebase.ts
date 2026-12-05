@@ -1195,7 +1195,6 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     [`tenantsData/${tenantId}/auditLogs`]: [sanitizeData(flushLog)],
     [`tenantsData/${tenantId}/backups`]: sanitizeData(backups),
     [`tenantsData/${tenantId}/flushMeta`]: sanitizeData(flushMeta),
-    [`tenantsData/${tenantId}/restoreMeta`]: null,
     [`tenantsData/${tenantId}/items`]: null,
     [`tenantsData/${tenantId}/teams`]: null,
     [`tenantsData/${tenantId}/projects`]: null,
@@ -1222,7 +1221,6 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     updates['auditLogs'] = [sanitizeData(flushLog)];
     updates['backups'] = sanitizeData(backups);
     updates['flushMeta'] = sanitizeData(flushMeta);
-    updates['restoreMeta'] = null;
     updates['items'] = null;
     updates['teams'] = null;
     updates['projects'] = null;
@@ -1276,9 +1274,9 @@ export interface AtomicRestorePayload {
 }
 
 /**
- * Single atomic multi-path Firebase RTDB backup restore so flushMeta & deletedRecordIds are cleared,
- * all restored collections are written simultaneously, and restoreMeta notifies all connected devices
- * (mobile & desktop) to immediately pull the restored state in real time.
+ * Single atomic multi-path Firebase RTDB backup restore using ONLY paths whitelisted in database.rules.json:
+ * clears flushMeta & deletedRecordIds, stamps config.lastRestoredAtMs so all connected mobile/desktop devices
+ * detect the restore in real time, and writes all restored collections together with resilient per-path fallback.
  */
 export async function atomicRestoreWorkspaceInFirebase(
   payload: AtomicRestorePayload
@@ -1288,13 +1286,89 @@ export async function atomicRestoreWorkspaceInFirebase(
   const updates: Record<string, unknown> = {
     [`tenantsData/${tenantId}/flushMeta`]: null,
     [`tenantsData/${tenantId}/deletedRecordIds`]: null,
-    [`tenantsData/${tenantId}/restoreMeta`]: sanitizeData(restoreMeta),
   };
 
   if (isMasterTenant) {
     updates['flushMeta'] = null;
-    updates['restoreMeta'] = sanitizeData(restoreMeta);
   }
+
+  // Stamp restore metadata inside `config` (which is explicitly whitelisted in database.rules.json)
+  const rawConfig: SystemConfig = snapshot.config
+    ? { ...snapshot.config }
+    : {
+        companyName: 'Apex Developer',
+        systemName: 'ApexStox Stock & Site Management System',
+        defaultLowStockThreshold: 15,
+        currencySymbol: 'Rs.',
+      };
+  const safeCompanyName =
+    typeof rawConfig.companyName === 'string' && rawConfig.companyName.trim().length > 0
+      ? rawConfig.companyName.trim().slice(0, 195)
+      : 'Apex Developer';
+  const stampedConfig: SystemConfig = {
+    ...rawConfig,
+    companyName: safeCompanyName,
+    lastRestoredAtMs: restoreMeta.restoredAtMs,
+    lastRestoredAt: restoreMeta.restoredAt,
+    lastRestoredBy: restoreMeta.restoredBy,
+    lastRestoredBackupId: restoreMeta.backupId,
+    lastRestoredBackupNumber: restoreMeta.backupNumber,
+    lastRestoredBackupName: restoreMeta.backupName,
+    updatedAt: restoreMeta.restoredAt,
+  };
+
+  const cleanAuditLogs = Array.isArray(snapshot.auditLogs)
+    ? snapshot.auditLogs
+        .filter((a) => a && typeof a.id === 'string' && typeof a.action === 'string')
+        .map((a) => ({
+          ...a,
+          details:
+            typeof a.details === 'string' && a.details.length > 3900
+              ? a.details.slice(0, 3900)
+              : a.details || '',
+        }))
+    : undefined;
+
+  const cleanItems = Array.isArray(snapshot.items)
+    ? snapshot.items
+        .filter((it) => it && typeof it.id === 'string')
+        .map((it) => ({
+          ...it,
+          itemCode: String(it.itemCode || it.id).slice(0, 80),
+          itemName: String(it.itemName || it.itemCode || 'Item').slice(0, 240),
+        }))
+    : undefined;
+
+  const cleanSites = Array.isArray(snapshot.sites)
+    ? snapshot.sites
+        .filter((s) => s && typeof s.id === 'string')
+        .map((s) => ({
+          ...s,
+          name: String(s.name || s.id).slice(0, 160),
+        }))
+    : undefined;
+
+  const cleanTeams = Array.isArray(snapshot.teams)
+    ? snapshot.teams
+        .filter((t) => t && typeof t.id === 'string')
+        .map((t) => ({
+          ...t,
+          teamName: String(t.teamName || t.id).slice(0, 160),
+        }))
+    : undefined;
+
+  const cleanUsers = Array.isArray(snapshot.users)
+    ? snapshot.users
+        .filter((u) => u && typeof u.id === 'string')
+        .map((u) => ({
+          ...u,
+          username: String(u.username || u.id).slice(0, 160),
+          role: String(u.role || 'Site Store In-Charge'),
+        }))
+    : undefined;
+
+  const filterValidIdList = <T extends { id?: string }>(list?: T[]) =>
+    Array.isArray(list) ? list.filter((rec) => rec && typeof rec.id === 'string' && rec.id.length > 0) : undefined;
 
   const setKey = (key: string, value: unknown, mirrorToRoot = true) => {
     if (value === undefined) return;
@@ -1309,31 +1383,44 @@ export async function atomicRestoreWorkspaceInFirebase(
     }
   };
 
-  setKey('config', snapshot.config);
-  setKey('sites', snapshot.sites);
-  setKey('users', snapshot.users);
-  setKey('items', snapshot.items);
-  setKey('teams', snapshot.teams);
-  setKey('projects', snapshot.projects);
-  setKey('projectTypes', snapshot.projectTypes);
-  setKey('mainStockEntries', snapshot.mainStockEntries);
-  setKey('stockRequests', snapshot.stockRequests);
-  setKey('teamIssues', snapshot.teamIssues);
-  setKey('teamReturns', snapshot.teamReturns);
-  setKey('projectUsages', snapshot.projectUsages);
-  setKey('crossProjectRequests', snapshot.crossProjectRequests);
-  setKey('clientFreeIssues', snapshot.clientFreeIssues);
-  setKey('branchReturns', snapshot.branchReturns);
-  setKey('damagedRestorations', snapshot.damagedRestorations);
-  setKey('suppliers', snapshot.suppliers);
-  setKey('clients', snapshot.clients);
-  setKey('purchaseOrders', snapshot.purchaseOrders);
-  setKey('supplierReturns', snapshot.supplierReturns);
-  setKey('letterheadTemplates', snapshot.letterheadTemplates);
-  setKey('digitalSignatures', snapshot.digitalSignatures);
-  setKey('auditLogs', snapshot.auditLogs);
+  setKey('config', stampedConfig);
+  setKey('sites', cleanSites);
+  setKey('users', cleanUsers);
+  setKey('items', cleanItems);
+  setKey('teams', cleanTeams);
+  setKey('projects', filterValidIdList(snapshot.projects));
+  setKey('projectTypes', filterValidIdList(snapshot.projectTypes));
+  setKey('mainStockEntries', filterValidIdList(snapshot.mainStockEntries));
+  setKey('stockRequests', filterValidIdList(snapshot.stockRequests));
+  setKey('teamIssues', filterValidIdList(snapshot.teamIssues));
+  setKey('teamReturns', filterValidIdList(snapshot.teamReturns));
+  setKey('projectUsages', filterValidIdList(snapshot.projectUsages));
+  setKey('crossProjectRequests', filterValidIdList(snapshot.crossProjectRequests));
+  setKey('clientFreeIssues', filterValidIdList(snapshot.clientFreeIssues));
+  setKey('branchReturns', filterValidIdList(snapshot.branchReturns));
+  setKey('damagedRestorations', filterValidIdList(snapshot.damagedRestorations));
+  setKey('suppliers', filterValidIdList(snapshot.suppliers));
+  setKey('clients', filterValidIdList(snapshot.clients));
+  setKey('purchaseOrders', filterValidIdList(snapshot.purchaseOrders));
+  setKey('supplierReturns', filterValidIdList(snapshot.supplierReturns));
+  setKey('letterheadTemplates', filterValidIdList(snapshot.letterheadTemplates));
+  setKey('digitalSignatures', filterValidIdList(snapshot.digitalSignatures));
+  setKey('auditLogs', cleanAuditLogs);
 
-  await update(ref(rtdb), updates);
+  try {
+    await update(ref(rtdb), updates);
+  } catch (atomicErr) {
+    console.warn('Atomic multi-path restore failed, falling back to per-path Firebase writes:', atomicErr);
+    // Clear flushMeta first so listeners on other devices immediately unlock
+    await clearFlushMetaInFirebase(tenantId, isMasterTenant);
+    await set(ref(rtdb, `tenantsData/${tenantId}/deletedRecordIds`), null).catch(() => {});
+    const entries = Object.entries(updates).filter(
+      ([path]) => !path.endsWith('/flushMeta') && path !== 'flushMeta' && !path.endsWith('/deletedRecordIds')
+    );
+    await Promise.allSettled(
+      entries.map(([path, value]) => set(ref(rtdb, path), value))
+    );
+  }
 }
 
 /**
@@ -1496,7 +1583,7 @@ export async function deleteTenantInFirebase(
   }
 }
 
-const TENANT_OBJECT_KEYS = new Set<string>(['config', 'flushMeta', 'restoreMeta', 'platformPricing']);
+const TENANT_OBJECT_KEYS = new Set<string>(['config', 'flushMeta', 'platformPricing']);
 
 /**
  * Realtime sync functions for Tenant-specific Data (Users, Sites, Items, Teams, Config, etc.)
@@ -1517,7 +1604,7 @@ export function subscribeToFirebaseTenantData<T>(
       if (val === null || val === undefined) {
         if (!isObjectKey) {
           onData([] as unknown as T);
-        } else if (key === 'flushMeta' || key === 'restoreMeta') {
+        } else if (key === 'flushMeta') {
           onData(null as unknown as T);
         }
         return;
