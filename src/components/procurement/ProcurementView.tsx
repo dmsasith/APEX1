@@ -65,6 +65,7 @@ import { SupplierReturnModal } from './SupplierReturnModal';
 import { DebitNoteModal } from './DebitNoteModal';
 import { SettleReturnModal } from './SettleReturnModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
+import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
@@ -169,6 +170,18 @@ export const ProcurementView: React.FC = () => {
     onConfirm: () => {},
   });
 
+  // ------------------ SUPPLIED CATALOG HELPERS ------------------
+  const getSupplierActiveItems = (supplier: Supplier | undefined) => {
+    if (!supplier || !supplier.suppliedItemIds) return [];
+    const rawIds = Array.isArray(supplier.suppliedItemIds)
+      ? supplier.suppliedItemIds
+      : typeof supplier.suppliedItemIds === 'object'
+      ? Object.values(supplier.suppliedItemIds as Record<string, string>)
+      : [];
+    const idSet = new Set(rawIds);
+    return activeItems.filter((item) => idSet.has(item.id));
+  };
+
   // ------------------ SUPPLIER FORM STATE ------------------
   const [supName, setSupName] = useState('');
   const [supContact, setSupContact] = useState('');
@@ -179,9 +192,38 @@ export const ProcurementView: React.FC = () => {
   const [supTerms, setSupTerms] = useState('Net 30');
   const [supCategory, setSupCategory] = useState('');
   const [supNotes, setSupNotes] = useState('');
+  const [supSuppliedItemIds, setSupSuppliedItemIds] = useState<string[]>([]);
+  const [supItemSearch, setSupItemSearch] = useState('');
+  const [supItemTypeFilter, setSupItemTypeFilter] = useState<'all' | 'Material' | 'Machinery'>('all');
   const [supError, setSupError] = useState('');
+  const [returnToOrderModalAfterSupplierSave, setReturnToOrderModalAfterSupplierSave] = useState(false);
 
-  const openAddSupplier = () => {
+  const supplierModalFilteredCatalog = useMemo(() => {
+    const q = supItemSearch.toLowerCase().trim();
+    return activeItems.filter((item) => {
+      const isMach = isMachineryItem(item);
+      if (supItemTypeFilter === 'Material' && isMach) return false;
+      if (supItemTypeFilter === 'Machinery' && !isMach) return false;
+      if (!q) return true;
+      return (
+        item.itemCode.toLowerCase().includes(q) ||
+        item.itemName.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.barcode && item.barcode.toLowerCase().includes(q)) ||
+        (item.description && item.description.toLowerCase().includes(q))
+      );
+    });
+  }, [activeItems, supItemSearch, supItemTypeFilter]);
+
+  const toggleSuppliedItemId = (itemId: string) => {
+    setSupError('');
+    setSupSuppliedItemIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+  };
+
+  const openAddSupplier = (fromOrderModal: boolean | unknown = false) => {
+    const shouldReturn = fromOrderModal === true;
     setEditingSupplier(null);
     setSupName('');
     setSupContact('');
@@ -192,11 +234,17 @@ export const ProcurementView: React.FC = () => {
     setSupTerms('Net 30');
     setSupCategory('');
     setSupNotes('');
+    setSupSuppliedItemIds([]);
+    setSupItemSearch('');
+    setSupItemTypeFilter('all');
     setSupError('');
+    setReturnToOrderModalAfterSupplierSave(shouldReturn);
+    if (shouldReturn) setShowOrderModal(false);
     setShowSupplierModal(true);
   };
 
-  const openEditSupplier = (s: Supplier) => {
+  const openEditSupplier = (s: Supplier, fromOrderModal = false) => {
+    const existingActiveIds = getSupplierActiveItems(s).map((i) => i.id);
     setEditingSupplier(s);
     setSupName(s.name);
     setSupContact(s.contactPerson || '');
@@ -207,12 +255,27 @@ export const ProcurementView: React.FC = () => {
     setSupTerms(s.paymentTerms || 'Net 30');
     setSupCategory(s.category || '');
     setSupNotes(s.notes || '');
+    setSupSuppliedItemIds(existingActiveIds);
+    setSupItemSearch('');
+    setSupItemTypeFilter('all');
     setSupError('');
+    setReturnToOrderModalAfterSupplierSave(fromOrderModal);
+    if (fromOrderModal) setShowOrderModal(false);
     setShowSupplierModal(true);
+  };
+
+  const closeSupplierModal = () => {
+    setShowSupplierModal(false);
+    if (returnToOrderModalAfterSupplierSave) {
+      setReturnToOrderModalAfterSupplierSave(false);
+      setShowOrderModal(true);
+    }
   };
 
   const handleSaveSupplier = (e: React.FormEvent) => {
     e.preventDefault();
+    setSupError('');
+
     if (!supName.trim()) {
       setSupError('Supplier Company Name is required.');
       return;
@@ -221,35 +284,107 @@ export const ProcurementView: React.FC = () => {
       setSupError('Supplier Email is required for automated PO dispatch.');
       return;
     }
-
-    if (editingSupplier) {
-      updateSupplier(editingSupplier.id, {
-        name: supName.trim(),
-        contactPerson: supContact.trim(),
-        email: supEmail.trim(),
-        phone: supPhone.trim(),
-        address: supAddress.trim(),
-        businessRegNo: supTaxNo.trim(),
-        paymentTerms: supTerms.trim(),
-        category: supCategory.trim(),
-        notes: supNotes.trim(),
-      });
-      showToast(`Supplier "${supName.trim()}" updated successfully.`);
-    } else {
-      addSupplier({
-        name: supName.trim(),
-        contactPerson: supContact.trim(),
-        email: supEmail.trim(),
-        phone: supPhone.trim(),
-        address: supAddress.trim(),
-        businessRegNo: supTaxNo.trim(),
-        paymentTerms: supTerms.trim(),
-        category: supCategory.trim(),
-        notes: supNotes.trim(),
-      });
-      showToast(`New Supplier "${supName.trim()}" registered.`);
+    const validSelectedIds = supSuppliedItemIds.filter((id) =>
+      activeItems.some((item) => item.id === id)
+    );
+    if (validSelectedIds.length === 0) {
+      setSupError('Please select at least one item supplied by this supplier from the catalog list.');
+      return;
     }
-    setShowSupplierModal(false);
+
+    try {
+      if (editingSupplier) {
+        updateSupplier(editingSupplier.id, {
+          name: supName.trim(),
+          contactPerson: supContact.trim(),
+          email: supEmail.trim(),
+          phone: supPhone.trim(),
+          address: supAddress.trim(),
+          businessRegNo: supTaxNo.trim(),
+          paymentTerms: supTerms.trim(),
+          category: supCategory.trim(),
+          suppliedItemIds: validSelectedIds,
+          notes: supNotes.trim(),
+        });
+        showToast(
+          `Supplier "${supName.trim()}" updated (${validSelectedIds.length} supplied ${
+            validSelectedIds.length === 1 ? 'item' : 'items'
+          }).`
+        );
+
+        if (returnToOrderModalAfterSupplierSave && selectedSupplierId === editingSupplier.id) {
+          const validIdSet = new Set(validSelectedIds);
+          setOrderItems((prev) => {
+            const kept = prev.filter((row) => row.itemId && validIdSet.has(row.itemId));
+            if (kept.length > 0) return kept;
+            const firstItem = activeItems.find((it) => validIdSet.has(it.id));
+            if (!firstItem) return [];
+            return [
+              {
+                itemId: firstItem.id,
+                itemCode: firstItem.itemCode,
+                itemName: firstItem.itemName,
+                category: firstItem.category,
+                unit: firstItem.unit,
+                quantity: 10,
+                unitPrice: firstItem.unitPrice || 0,
+                lineTotal: (firstItem.unitPrice || 0) * 10,
+              },
+            ];
+          });
+          setOrderError('');
+        }
+      } else {
+        const created = addSupplier({
+          name: supName.trim(),
+          contactPerson: supContact.trim(),
+          email: supEmail.trim(),
+          phone: supPhone.trim(),
+          address: supAddress.trim(),
+          businessRegNo: supTaxNo.trim(),
+          paymentTerms: supTerms.trim(),
+          category: supCategory.trim(),
+          suppliedItemIds: validSelectedIds,
+          notes: supNotes.trim(),
+        });
+        showToast(
+          `New Supplier "${supName.trim()}" registered with ${validSelectedIds.length} supplied ${
+            validSelectedIds.length === 1 ? 'item' : 'items'
+          }.`
+        );
+
+        if (returnToOrderModalAfterSupplierSave) {
+          setSelectedSupplierId(created.id);
+          setPaymentTerms(created.paymentTerms || 'Net 30');
+          const firstItem = activeItems.find((it) => validSelectedIds.includes(it.id));
+          setOrderItems(
+            firstItem
+              ? [
+                  {
+                    itemId: firstItem.id,
+                    itemCode: firstItem.itemCode,
+                    itemName: firstItem.itemName,
+                    category: firstItem.category,
+                    unit: firstItem.unit,
+                    quantity: 10,
+                    unitPrice: firstItem.unitPrice || 0,
+                    lineTotal: (firstItem.unitPrice || 0) * 10,
+                  },
+                ]
+              : []
+          );
+          setOrderError('');
+        }
+      }
+
+      setShowSupplierModal(false);
+      if (returnToOrderModalAfterSupplierSave) {
+        setReturnToOrderModalAfterSupplierSave(false);
+        setShowOrderModal(true);
+      }
+    } catch (err: any) {
+      setSupError(err?.message || 'Unable to save supplier. Please check required fields.');
+    }
   };
 
   const handleDeleteSupplier = (s: Supplier) => {
@@ -289,68 +424,128 @@ export const ProcurementView: React.FC = () => {
   >([]);
   const [orderError, setOrderError] = useState('');
 
-  const openCreateOrder = () => {
+  const selectedSupplier = useMemo(
+    () => activeSuppliers.find((s) => s.id === selectedSupplierId),
+    [activeSuppliers, selectedSupplierId]
+  );
+
+  const selectedSupplierItems = useMemo(
+    () => getSupplierActiveItems(selectedSupplier),
+    [selectedSupplier, activeItems]
+  );
+
+  const selectedSupplierItemIds = useMemo(
+    () => selectedSupplierItems.map((i) => i.id),
+    [selectedSupplierItems]
+  );
+
+  const selectedSupplierItemIdSet = useMemo(
+    () => new Set(selectedSupplierItemIds),
+    [selectedSupplierItemIds]
+  );
+
+  const buildOrderRowFromItem = (item: typeof activeItems[number], qty = 10) => ({
+    itemId: item.id,
+    itemCode: item.itemCode,
+    itemName: item.itemName,
+    category: item.category,
+    unit: item.unit,
+    quantity: qty as number | '',
+    unitPrice: (item.unitPrice || 0) as number | '',
+    lineTotal: (item.unitPrice || 0) * qty,
+  });
+
+  const openCreateOrder = (preselectedSupplierId?: string | unknown) => {
+    const requestedSupId = typeof preselectedSupplierId === 'string' ? preselectedSupplierId : undefined;
     setPoNumber(generateNextPoNumber());
     setPoReservedProjectId('none');
-    const defaultSup = activeSuppliers[0];
+
+    const defaultSup =
+      (requestedSupId ? activeSuppliers.find((s) => s.id === requestedSupId) : undefined) ||
+      activeSuppliers.find((s) => getSupplierActiveItems(s).length > 0) ||
+      activeSuppliers[0];
+
     if (defaultSup) {
       setSelectedSupplierId(defaultSup.id);
       setPaymentTerms(defaultSup.paymentTerms || 'Net 30');
+      const supItems = getSupplierActiveItems(defaultSup);
+      setOrderItems(supItems.length > 0 ? [buildOrderRowFromItem(supItems[0], 10)] : []);
     } else {
       setSelectedSupplierId('');
       setPaymentTerms('Net 30');
+      setOrderItems([]);
     }
+
     setOrderDate(getCountryTodayIsoDate());
     setExpectedDate(getCountryOffsetIsoDate(7));
     setDeliveryLocation('Central Main Warehouse Logistics Yard, Himbutana, Mulleriyawa');
     setOrderNotes('Goods to be delivered in sound packaging with original delivery note & test certificates.');
     setTaxPercent(0);
     setDiscountAmount(0);
-    setOrderItems([
-      {
-        itemId: activeItems[0]?.id || '',
-        itemCode: activeItems[0]?.itemCode || '',
-        itemName: activeItems[0]?.itemName || '',
-        category: activeItems[0]?.category || '',
-        unit: activeItems[0]?.unit || 'pcs',
-        quantity: 10,
-        unitPrice: activeItems[0]?.unitPrice || 0,
-        lineTotal: (activeItems[0]?.unitPrice || 0) * 10,
-      },
-    ]);
     setOrderError('');
     setShowOrderModal(true);
   };
 
   const handleSupplierSelectChange = (supId: string) => {
     setSelectedSupplierId(supId);
+    setOrderError('');
     const sup = activeSuppliers.find((s) => s.id === supId);
     if (sup && sup.paymentTerms) {
       setPaymentTerms(sup.paymentTerms);
     }
+
+    const allowedItems = getSupplierActiveItems(sup);
+    const allowedIdSet = new Set(allowedItems.map((i) => i.id));
+
+    setOrderItems((prev) => {
+      const compatible = prev.filter((row) => row.itemId && allowedIdSet.has(row.itemId));
+      const hadIncompatible = prev.some((row) => row.itemId && !allowedIdSet.has(row.itemId));
+      if (hadIncompatible && sup) {
+        showToast(
+          `Switched to "${sup.name}" — items not supplied by this vendor were cleared from the order.`
+        );
+      }
+      if (compatible.length > 0) {
+        return compatible;
+      }
+      return allowedItems.length > 0 ? [buildOrderRowFromItem(allowedItems[0], 10)] : [];
+    });
   };
 
   const handleAddItemRow = () => {
-    const firstItem = activeItems[0];
-    const newItem: PurchaseOrderItem = {
-      itemId: firstItem?.id || '',
-      itemCode: firstItem?.itemCode || '',
-      itemName: firstItem?.itemName || '',
-      category: firstItem?.category || '',
-      unit: firstItem?.unit || 'pcs',
-      quantity: 1,
-      unitPrice: firstItem?.unitPrice || 0,
-      lineTotal: firstItem?.unitPrice || 0,
-    };
-    setOrderItems((prev) => [...prev, newItem]);
+    if (!selectedSupplier || selectedSupplierItems.length === 0) {
+      setOrderError('Selected supplier has no linked catalog items. Please link supplied items first.');
+      return;
+    }
+    const usedIds = new Set(orderItems.map((r) => r.itemId).filter(Boolean));
+    const nextItem = selectedSupplierItems.find((i) => !usedIds.has(i.id));
+    if (!nextItem) {
+      showToast(
+        `All ${selectedSupplierItems.length} items supplied by "${selectedSupplier.name}" are already added. Use "Manage Supplier Items" to link more.`
+      );
+      return;
+    }
+    setOrderError('');
+    setOrderItems((prev) => [...prev, buildOrderRowFromItem(nextItem, 1)]);
   };
 
   const handleItemChange = (index: number, itemId: string) => {
-    const catalogItem = activeItems.find((i) => i.id === itemId);
+    if (!selectedSupplierItemIdSet.has(itemId)) {
+      setOrderError(
+        `This item is not assigned to "${selectedSupplier?.name || 'selected supplier'}". Only authorized vendor items can be selected.`
+      );
+      return;
+    }
+    if (orderItems.some((row, i) => i !== index && row.itemId === itemId)) {
+      setOrderError('This item is already listed on another row in this Purchase Order.');
+      return;
+    }
+    const catalogItem = selectedSupplierItems.find((i) => i.id === itemId);
+    setOrderError('');
     setOrderItems((prev) => {
       const updated = [...prev];
       if (catalogItem) {
-        const nextPrice = catalogItem.unitPrice || Number(updated[index].unitPrice || 0);
+        const nextPrice = catalogItem.unitPrice || 0;
         updated[index] = {
           ...updated[index],
           itemId: catalogItem.id,
@@ -392,28 +587,6 @@ export const ProcurementView: React.FC = () => {
     });
   };
 
-  const handleItemCustomNameChange = (index: number, name: string) => {
-    setOrderItems((prev) => {
-      const updated = [...prev];
-      updated[index] = {
-        ...updated[index],
-        itemName: name,
-      };
-      return updated;
-    });
-  };
-
-  const handleItemUnitChange = (index: number, unit: string) => {
-    setOrderItems((prev) => {
-      const updated = [...prev];
-      updated[index] = {
-        ...updated[index],
-        unit,
-      };
-      return updated;
-    });
-  };
-
   const handleRemoveItemRow = (index: number) => {
     if (orderItems.length <= 1) {
       showToast('A Purchase Order must contain at least one line item.');
@@ -422,7 +595,7 @@ export const ProcurementView: React.FC = () => {
     setOrderItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Calculations
+  // Calculations & PO Integrity Checks
   const calculatedSubtotal = useMemo(() => {
     return orderItems.reduce((acc, row) => acc + (row.lineTotal || 0), 0);
   }, [orderItems]);
@@ -435,7 +608,43 @@ export const ProcurementView: React.FC = () => {
     return Math.max(0, calculatedSubtotal + calculatedTaxAmount - Number(discountAmount || 0));
   }, [calculatedSubtotal, calculatedTaxAmount, discountAmount]);
 
+  const poValidationState = useMemo(() => {
+    if (!selectedSupplier) {
+      return { valid: false, reason: 'Please select a registered supplier.' };
+    }
+    if (selectedSupplierItems.length === 0) {
+      return {
+        valid: false,
+        reason: `"${selectedSupplier.name}" has no assigned items. Link at least one supplied item before issuing a PO.`,
+      };
+    }
+    if (orderItems.length === 0) {
+      return { valid: false, reason: 'Add at least one authorized supplier item to the Purchase Order.' };
+    }
+    const seen = new Set<string>();
+    for (const row of orderItems) {
+      if (!row.itemId || !selectedSupplierItemIdSet.has(row.itemId)) {
+        return {
+          valid: false,
+          reason: `Item "${row.itemName || 'Unselected'}" is not supplied by "${selectedSupplier.name}".`,
+        };
+      }
+      if (seen.has(row.itemId)) {
+        return {
+          valid: false,
+          reason: `Duplicate item "${row.itemName}" found. Combine quantities into a single row.`,
+        };
+      }
+      if (Number(row.quantity || 0) <= 0) {
+        return { valid: false, reason: `Enter a quantity greater than 0 for "${row.itemName}".` };
+      }
+      seen.add(row.itemId);
+    }
+    return { valid: true, reason: '' };
+  }, [selectedSupplier, selectedSupplierItems.length, orderItems, selectedSupplierItemIdSet]);
+
   const handleSaveOrder = (status: PurchaseOrderStatus = 'Order Sent') => {
+    setOrderError('');
     if (!poNumber.trim()) {
       setOrderError('PO Receipt Number is required.');
       return;
@@ -445,48 +654,59 @@ export const ProcurementView: React.FC = () => {
       setOrderError('Please select a registered supplier.');
       return;
     }
-    if (orderItems.length === 0 || orderItems.some((i) => !i.itemName.trim() || Number(i.quantity || 0) <= 0)) {
-      setOrderError('Please verify line items. All materials must have a name and quantity > 0.');
+    if (!poValidationState.valid) {
+      setOrderError(poValidationState.reason);
       return;
     }
 
-    const normalizedOrderItems: PurchaseOrderItem[] = orderItems.map((row) => ({
-      ...row,
-      quantity: Number(row.quantity || 0),
-      unitPrice: Number(row.unitPrice || 0),
-      lineTotal: Number(row.quantity || 0) * Number(row.unitPrice || 0),
-    }));
+    const normalizedOrderItems: PurchaseOrderItem[] = orderItems.map((row) => {
+      const authoritativeItem = selectedSupplierItems.find((it) => it.id === row.itemId);
+      return {
+        ...row,
+        itemCode: authoritativeItem?.itemCode || row.itemCode,
+        itemName: authoritativeItem?.itemName || row.itemName,
+        category: authoritativeItem?.category || row.category,
+        unit: authoritativeItem?.unit || row.unit,
+        quantity: Number(row.quantity || 0),
+        unitPrice: Number(row.unitPrice || 0),
+        lineTotal: Number(row.quantity || 0) * Number(row.unitPrice || 0),
+      };
+    });
 
     const selectedProj = activeProjects.find((p) => p.id === poReservedProjectId) || projects.find((p) => p.id === poReservedProjectId);
 
-    const newOrder = addPurchaseOrder({
-      poNumber: poNumber.trim(),
-      supplierId: sup.id,
-      supplierName: sup.name,
-      supplierEmail: sup.email,
-      supplierPhone: sup.phone,
-      supplierAddress: sup.address,
-      supplierTaxNo: sup.businessRegNo,
-      orderDate,
-      expectedDeliveryDate: expectedDate,
-      deliveryLocation,
-      paymentTerms,
-      status,
-      items: normalizedOrderItems,
-      subtotal: calculatedSubtotal,
-      taxRatePercent: Number(taxPercent || 0),
-      taxAmount: calculatedTaxAmount,
-      discountAmount: Number(discountAmount || 0),
-      grandTotal: calculatedGrandTotal,
-      notes: orderNotes,
-      preparedBy: actorDisplayName,
-      reservedProjectId: poReservedProjectId !== 'none' ? poReservedProjectId : undefined,
-      reservedProjectName: poReservedProjectId !== 'none' ? (selectedProj?.projectName || selectedProj?.projectId) : undefined,
-    });
+    try {
+      const newOrder = addPurchaseOrder({
+        poNumber: poNumber.trim(),
+        supplierId: sup.id,
+        supplierName: sup.name,
+        supplierEmail: sup.email,
+        supplierPhone: sup.phone,
+        supplierAddress: sup.address,
+        supplierTaxNo: sup.businessRegNo,
+        orderDate,
+        expectedDeliveryDate: expectedDate,
+        deliveryLocation,
+        paymentTerms,
+        status,
+        items: normalizedOrderItems,
+        subtotal: calculatedSubtotal,
+        taxRatePercent: Number(taxPercent || 0),
+        taxAmount: calculatedTaxAmount,
+        discountAmount: Number(discountAmount || 0),
+        grandTotal: calculatedGrandTotal,
+        notes: orderNotes,
+        preparedBy: actorDisplayName,
+        reservedProjectId: poReservedProjectId !== 'none' ? poReservedProjectId : undefined,
+        reservedProjectName: poReservedProjectId !== 'none' ? (selectedProj?.projectName || selectedProj?.projectId) : undefined,
+      });
 
-    setShowOrderModal(false);
-    showToast(`Purchase Order #${newOrder.poNumber} created successfully!`);
-    setViewingOrder(newOrder);
+      setShowOrderModal(false);
+      showToast(`Purchase Order #${newOrder.poNumber} created successfully!`);
+      setViewingOrder(newOrder);
+    } catch (err: any) {
+      setOrderError(err?.message || 'Unable to create Purchase Order. Please verify supplier items.');
+    }
   };
 
   // Keep viewingOrder synchronized with purchaseOrders updates
@@ -725,16 +945,22 @@ Email: ${tenantEmail}`;
   }, [activePurchaseOrders, searchQuery, statusFilter]);
 
   const filteredSuppliers = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return activeSuppliers;
     return activeSuppliers.filter((s) => {
+      const supplied = getSupplierActiveItems(s);
       return (
-        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (s.contactPerson && s.contactPerson.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        s.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.phone.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (s.category && s.category.toLowerCase().includes(searchQuery.toLowerCase()))
+        s.name.toLowerCase().includes(q) ||
+        (s.contactPerson && s.contactPerson.toLowerCase().includes(q)) ||
+        s.email.toLowerCase().includes(q) ||
+        s.phone.toLowerCase().includes(q) ||
+        (s.category && s.category.toLowerCase().includes(q)) ||
+        supplied.some(
+          (it) => it.itemName.toLowerCase().includes(q) || it.itemCode.toLowerCase().includes(q)
+        )
       );
     });
-  }, [activeSuppliers, searchQuery]);
+  }, [activeSuppliers, activeItems, searchQuery]);
 
   const filteredReturns = useMemo(() => {
     return activeSupplierReturns.filter((r) => {
@@ -1041,7 +1267,7 @@ Email: ${tenantEmail}`;
                   ? 'Search PO #, supplier, material...'
                   : activeTab === 'returns'
                   ? 'Search RTV #, supplier, gate pass, item...'
-                  : 'Search supplier name, phone, email...'
+                  : 'Search supplier name, phone, email, or supplied item...'
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1577,6 +1803,7 @@ Email: ${tenantEmail}`;
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {suppliersPagination.paginatedItems.map((s) => {
                 const supplierPoCount = activePurchaseOrders.filter((po) => po.supplierId === s.id).length;
+                const supplierCatalogItems = getSupplierActiveItems(s);
 
                 return (
                   <div
@@ -1637,6 +1864,46 @@ Email: ${tenantEmail}`;
                         </div>
                       </div>
 
+                      {/* Supplied Items Catalog Summary */}
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between gap-2 text-[11px] mb-1">
+                          <span className="font-semibold text-slate-700">
+                            Supplied Catalog
+                          </span>
+                          <span
+                            className={`font-mono tabular-nums font-bold ${
+                              supplierCatalogItems.length > 0 ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {supplierCatalogItems.length}{' '}
+                            {supplierCatalogItems.length === 1 ? 'item' : 'items'}
+                          </span>
+                        </div>
+                        {supplierCatalogItems.length > 0 ? (
+                          <div className="text-[11px] text-slate-600 leading-relaxed">
+                            {supplierCatalogItems.slice(0, 3).map((it, idx) => (
+                              <span key={it.id}>
+                                <span className="font-mono text-[10px] font-semibold text-slate-500">
+                                  {it.itemCode}
+                                </span>{' '}
+                                <span className="text-slate-800 font-medium">{it.itemName}</span>
+                                {idx < Math.min(supplierCatalogItems.length, 3) - 1 ? ' · ' : ''}
+                              </span>
+                            ))}
+                            {supplierCatalogItems.length > 3 && (
+                              <span className="text-slate-500 font-medium">
+                                {' '}
+                                · +{supplierCatalogItems.length - 3} more
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 font-medium">
+                            No items linked yet. Assign supplied items to enable PO creation.
+                          </div>
+                        )}
+                      </div>
+
                       {s.notes && (
                         <p className="text-[11px] text-slate-500 italic mt-2 line-clamp-2">
                           "{s.notes}"
@@ -1645,15 +1912,16 @@ Email: ${tenantEmail}`;
                     </div>
 
                     {/* Actions */}
-                    <div className="mt-4 pt-3 flex items-center justify-between border-t border-slate-100">
-                      <div className="flex items-center gap-1.5">
+                    <div className="mt-4 pt-3 flex items-center justify-between gap-2 border-t border-slate-100">
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditSupplier(s)}
-                          className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition cursor-pointer"
-                          title="Edit Supplier"
+                          className="py-1.5 px-2.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                          title="Edit Supplier & Manage Supplied Items"
                         >
                           <Edit className="w-3.5 h-3.5" />
+                          <span>Edit / Items</span>
                         </button>
                         <button
                           type="button"
@@ -1667,10 +1935,7 @@ Email: ${tenantEmail}`;
 
                       <button
                         type="button"
-                        onClick={() => {
-                          openCreateOrder();
-                          handleSupplierSelectChange(s.id);
-                        }}
+                        onClick={() => openCreateOrder(s.id)}
                         className="py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -1699,174 +1964,374 @@ Email: ${tenantEmail}`;
 
       {/* ------------------ MODAL: REGISTER / EDIT SUPPLIER ------------------ */}
       {showSupplierModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center shrink-0">
                   <Building2 className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {editingSupplier ? 'Edit Supplier' : 'Register New Supplier'}
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-900 truncate">
+                    {editingSupplier ? `Edit Supplier — ${editingSupplier.name}` : 'Register New Supplier'}
                   </h3>
-                  <p className="text-xs text-slate-500">Main Warehouse Approved Vendor Directory</p>
+                  <p className="text-xs text-slate-500">
+                    Main Warehouse Approved Vendor Directory & Authorized Item Catalog
+                  </p>
                 </div>
               </div>
               <button
-                onClick={() => setShowSupplierModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                type="button"
+                onClick={closeSupplierModal}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {supError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{supError}</span>
-              </div>
-            )}
+            <form onSubmit={handleSaveSupplier} className="flex flex-col flex-1 min-h-0">
+              <div className="overflow-y-auto flex-1 px-6 py-4 space-y-4">
+                {supError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2 font-medium">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{supError}</span>
+                  </div>
+                )}
 
-            <form onSubmit={handleSaveSupplier} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Supplier / Company Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Lanka Cables PLC / ACL Cables / Sinwa Hardware"
-                  value={supName}
-                  onChange={(e) => setSupName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Contact Person</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Ruwan Wickramasinghe (Sales Manager)"
-                    value={supContact}
-                    onChange={(e) => setSupContact(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  />
-                </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Email Address <span className="text-rose-500">*</span>
+                    Supplier / Company Name <span className="text-rose-500">*</span>
                   </label>
                   <input
-                    type="email"
+                    type="text"
                     required
-                    placeholder="e.g. sales@vendor.com"
-                    value={supEmail}
-                    onChange={(e) => setSupEmail(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    placeholder="e.g. Lanka Cables PLC / ACL Cables / Sinwa Hardware"
+                    value={supName}
+                    onChange={(e) => setSupName(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <label className="block text-xs font-bold text-slate-700">Phone / Mobile</label>
-                    <PhoneCountryBadge value={supPhone} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Contact Person</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Ruwan Wickramasinghe (Sales Manager)"
+                      value={supContact}
+                      onChange={(e) => setSupContact(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
                   </div>
-                  <input
-                    type="tel"
-                    placeholder={detectActivePhoneCountry({ phoneValue: supPhone }).localPlaceholder}
-                    value={supPhone}
-                    onChange={(e) => setSupPhone(enforceCountryPhoneInput(e.target.value))}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Email Address <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="e.g. sales@vendor.com"
+                      value={supEmail}
+                      onChange={(e) => setSupEmail(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tax No. / BRN</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. PV-12345 / VAT 11442233"
-                    value={supTaxNo}
-                    onChange={(e) => setSupTaxNo(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="block text-xs font-bold text-slate-700">Phone / Mobile</label>
+                      <PhoneCountryBadge value={supPhone} />
+                    </div>
+                    <input
+                      type="tel"
+                      placeholder={detectActivePhoneCountry({ phoneValue: supPhone }).localPlaceholder}
+                      value={supPhone}
+                      onChange={(e) => setSupPhone(enforceCountryPhoneInput(e.target.value))}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Tax No. / BRN</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. PV-12345 / VAT 11442233"
+                      value={supTaxNo}
+                      onChange={(e) => setSupTaxNo(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Payment Terms</label>
+                    <select
+                      value={supTerms}
+                      onChange={(e) => setSupTerms(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    >
+                      <option value="Net 30">Net 30 Days</option>
+                      <option value="Net 15">Net 15 Days</option>
+                      <option value="Net 60">Net 60 Days</option>
+                      <option value="Advance 50%">Advance 50% / Balance on Delivery</option>
+                      <option value="Cash on Delivery">Cash on Delivery (COD)</option>
+                      <option value="Immediate">Immediate Bank Transfer</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Category Supplied</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Power Cables, HDPE Conduits, Fasteners"
+                      value={supCategory}
+                      onChange={(e) => setSupCategory(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
+                </div>
+
+                {/* MANDATORY SUPPLIED ITEMS CATALOG PICKER */}
+                <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-900">
+                        Supplied Catalog Items <span className="text-rose-500">*</span>
+                      </label>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Select at least one item this vendor supplies. Purchase Orders for this supplier will strictly list only these items. You can add or update items anytime later.
+                      </p>
+                    </div>
+                    <span
+                      className={`text-xs font-mono tabular-nums font-bold shrink-0 ${
+                        supSuppliedItemIds.length > 0 ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {supSuppliedItemIds.length} selected
+                    </span>
+                  </div>
+
+                  {editingSupplier && (
+                    <p className="text-[11px] text-slate-500">
+                      Removing an item only prevents future Purchase Orders for that item; past POs and GRNs remain unaffected.
+                    </p>
+                  )}
+
+                  {/* Selected items quick review bar */}
+                  {supSuppliedItemIds.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 max-h-24 overflow-y-auto">
+                      {supSuppliedItemIds.map((id) => {
+                        const it = activeItems.find((x) => x.id === id);
+                        if (!it) return null;
+                        return (
+                          <span
+                            key={id}
+                            className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-800 max-w-[240px]"
+                          >
+                            <span className="font-mono font-semibold text-slate-500 shrink-0">
+                              {it.itemCode}
+                            </span>
+                            <span className="truncate font-medium">{it.itemName}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleSuppliedItemId(id)}
+                              className="p-0.5 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer shrink-0"
+                              title={`Remove ${it.itemName}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {activeItems.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                      No catalog items exist yet. Please register at least one item in the Master Item Catalog before registering a supplier.
+                    </div>
+                  ) : (
+                    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                      {/* Search & Filter Toolbar */}
+                      <div className="p-2.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <div className="relative flex-1 min-w-0">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            placeholder="Search items by code, name, barcode, category..."
+                            value={supItemSearch}
+                            onChange={(e) => setSupItemSearch(e.target.value)}
+                            className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                          />
+                          {supItemSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setSupItemSearch('')}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 p-0.5 bg-slate-200/70 rounded-lg shrink-0">
+                          {(['all', 'Material', 'Machinery'] as const).map((typeOpt) => (
+                            <button
+                              key={typeOpt}
+                              type="button"
+                              onClick={() => setSupItemTypeFilter(typeOpt)}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                                supItemTypeFilter === typeOpt
+                                  ? 'bg-white text-slate-900 shadow-2xs'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {typeOpt === 'all' ? 'All' : typeOpt === 'Material' ? 'Materials' : 'Machinery'}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const visibleIds = supplierModalFilteredCatalog.map((i) => i.id);
+                              setSupSuppliedItemIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+                              setSupError('');
+                            }}
+                            className="px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 rounded-md transition cursor-pointer whitespace-nowrap"
+                          >
+                            Select Visible
+                          </button>
+                          {supSuppliedItemIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setSupSuppliedItemIds([])}
+                              className="px-2 py-1 text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer whitespace-nowrap"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Scrollable Multi-Select Item List */}
+                      <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
+                        {supplierModalFilteredCatalog.length === 0 ? (
+                          <div className="p-6 text-center text-xs text-slate-400">
+                            No catalog items match &ldquo;{supItemSearch}&rdquo;.
+                          </div>
+                        ) : (
+                          supplierModalFilteredCatalog.map((item) => {
+                            const isChecked = supSuppliedItemIds.includes(item.id);
+                            const isMach = isMachineryItem(item);
+                            return (
+                              <label
+                                key={item.id}
+                                className={`flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
+                                  isChecked ? 'bg-emerald-50/60' : 'hover:bg-slate-50'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => toggleSuppliedItemId(item.id)}
+                                    className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0 cursor-pointer"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span className="font-mono text-[11px] font-bold text-slate-600 shrink-0">
+                                        {item.itemCode}
+                                      </span>
+                                      <span className="text-xs font-semibold text-slate-900 truncate">
+                                        {item.itemName}
+                                      </span>
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                      <span>{isMach ? 'Machinery' : 'Material'}</span>
+                                      <span aria-hidden="true"> · </span>
+                                      <span>{item.category}</span>
+                                      <span aria-hidden="true"> · </span>
+                                      <span>Unit: {item.unit}</span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="text-right shrink-0">
+                                  {item.unitPrice > 0 && (
+                                    <div className="text-[11px] font-mono tabular-nums font-semibold text-slate-600">
+                                      {config.currencySymbol} {formatNumber(item.unitPrice)}
+                                    </div>
+                                  )}
+                                </div>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Physical / Delivery Address</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. No. 45, Industrial Zone, Ekala, Ja-Ela"
+                      value={supAddress}
+                      onChange={(e) => setSupAddress(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Internal Notes</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Preferred vendor for 33kV ABC conductor fittings"
+                      value={supNotes}
+                      onChange={(e) => setSupNotes(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Payment Terms</label>
-                  <select
-                    value={supTerms}
-                    onChange={(e) => setSupTerms(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3 shrink-0">
+                <div className="text-[11px] text-slate-500">
+                  {supSuppliedItemIds.length === 0 ? (
+                    <span className="text-amber-700 font-semibold">
+                      Select at least 1 supplied item to continue
+                    </span>
+                  ) : (
+                    <span>
+                      Ready with <strong className="text-slate-800 font-mono tabular-nums">{supSuppliedItemIds.length}</strong> authorized{' '}
+                      {supSuppliedItemIds.length === 1 ? 'item' : 'items'}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={closeSupplierModal}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200/70 transition cursor-pointer whitespace-nowrap"
                   >
-                    <option value="Net 30">Net 30 Days</option>
-                    <option value="Net 15">Net 15 Days</option>
-                    <option value="Net 60">Net 60 Days</option>
-                    <option value="Advance 50%">Advance 50% / Balance on Delivery</option>
-                    <option value="Cash on Delivery">Cash on Delivery (COD)</option>
-                    <option value="Immediate">Immediate Bank Transfer</option>
-                  </select>
-                  <p className="mt-1 text-[11px] text-slate-500 italic">
-                    {supTerms === 'Net 30' && 'ℹ️ Full payment due 30 days after goods receipt / GRN approval.'}
-                    {supTerms === 'Net 15' && 'ℹ️ Short credit term: Full payment due 15 days after delivery.'}
-                    {supTerms === 'Net 60' && 'ℹ️ Extended credit term: Full payment due 60 days after delivery.'}
-                    {supTerms === 'Advance 50%' && 'ℹ️ 50% advance upfront on PO, 50% balance paid upon delivery/GRN.'}
-                    {supTerms === 'Cash on Delivery' && 'ℹ️ Payment settled in cash or cheque immediately upon goods delivery.'}
-                    {supTerms === 'Immediate' && 'ℹ️ Payment transferred immediately upon invoice approval or prior to dispatch.'}
-                  </p>
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={supSuppliedItemIds.length === 0}
+                    className={`px-5 py-2 rounded-xl text-xs font-bold transition shadow-sm whitespace-nowrap ${
+                      supSuppliedItemIds.length === 0
+                        ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95'
+                    }`}
+                  >
+                    {editingSupplier ? 'Update Supplier' : 'Save Supplier'}
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Category Supplied</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Power Cables, HDPE Conduits, Fasteners"
-                    value={supCategory}
-                    onChange={(e) => setSupCategory(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Physical / Delivery Address</label>
-                <input
-                  type="text"
-                  placeholder="e.g. No. 45, Industrial Zone, Ekala, Ja-Ela"
-                  value={supAddress}
-                  onChange={(e) => setSupAddress(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Internal Notes</label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Preferred vendor for 33kV ABC conductor fittings"
-                  value={supNotes}
-                  onChange={(e) => setSupNotes(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 resize-none"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowSupplierModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-sm active:scale-95"
-                >
-                  {editingSupplier ? 'Update Supplier' : 'Save Supplier'}
-                </button>
               </div>
             </form>
           </div>
@@ -1926,20 +2391,28 @@ Email: ${tenantEmail}`;
                 </div>
 
                 <div className="sm:col-span-2">
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between gap-2 mb-1">
                     <label className="block text-xs font-bold text-slate-700">
                       Select Supplier <span className="text-rose-500">*</span>
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowOrderModal(false);
-                        openAddSupplier();
-                      }}
-                      className="text-[11px] font-bold text-emerald-700 hover:underline"
-                    >
-                      + Register New
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {selectedSupplier && (
+                        <button
+                          type="button"
+                          onClick={() => openEditSupplier(selectedSupplier, true)}
+                          className="text-[11px] font-bold text-slate-700 hover:text-emerald-700 hover:underline cursor-pointer whitespace-nowrap"
+                        >
+                          Manage Supplier Items ({selectedSupplierItems.length})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openAddSupplier(true)}
+                        className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        + Register New
+                      </button>
+                    </div>
                   </div>
                   <select
                     value={selectedSupplierId}
@@ -1949,11 +2422,14 @@ Email: ${tenantEmail}`;
                     {activeSuppliers.length === 0 ? (
                       <option value="">No suppliers available. Please register a supplier first.</option>
                     ) : (
-                      activeSuppliers.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.email}) — Terms: {s.paymentTerms || 'Net 30'}
-                        </option>
-                      ))
+                      activeSuppliers.map((s) => {
+                        const count = getSupplierActiveItems(s).length;
+                        return (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({s.email}) — {count > 0 ? `${count} supplied ${count === 1 ? 'item' : 'items'}` : '0 items — setup required'} · {s.paymentTerms || 'Net 30'}
+                          </option>
+                        );
+                      })
                     )}
                   </select>
                 </div>
@@ -2025,261 +2501,315 @@ Email: ${tenantEmail}`;
               </div>
 
               {/* Line Items Section */}
-              <div className="pt-2">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                    <Package className="w-4 h-4 text-emerald-600" />
-                    <span>Requested Materials / Items</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAddItemRow}
-                    className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer active:scale-95"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>+ Add Material Row</span>
-                  </button>
-                </div>
-
-                {/* 1. Mobile Item Cards Layout (Shown on small screens to prevent right-side clipping) */}
-                <div className="space-y-3 md:hidden">
-                  {orderItems.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-slate-50/90 border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-2xs"
-                    >
-                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/80">
-                        <span className="font-bold text-xs text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200">
-                          Item #{idx + 1}
+              <div className="pt-2 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Package className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>Requested Materials / Items</span>
+                      {selectedSupplier && (
+                        <span className="text-[11px] font-normal text-slate-500">
+                          · Restricted to <strong className="text-slate-800">{selectedSupplier.name}</strong> catalog (
+                          <span className="font-mono tabular-nums">{selectedSupplierItems.length}</span>{' '}
+                          {selectedSupplierItems.length === 1 ? 'item' : 'items'})
                         </span>
-                        {orderItems.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItemRow(idx)}
-                            className="p-1 text-rose-600 hover:bg-rose-100 rounded-md transition cursor-pointer flex items-center gap-1 text-xs font-semibold"
-                            title="Remove item"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Remove</span>
-                          </button>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Material / Description
-                        </label>
-                        {activeItems.length > 0 ? (
-                          <div className="space-y-1.5 relative" style={{ zIndex: 40 - idx }}>
-                            <SearchableItemSelect
-                              selectedItemId={item.itemId}
-                              onSelectItem={(selected) => handleItemChange(idx, selected.id)}
-                              placeholder="Search item by code, name, category..."
-                              showStockBadge={true}
-                            />
-                            <input
-                              type="text"
-                              placeholder="Or enter custom item description"
-                              value={item.itemName}
-                              onChange={(e) => handleItemCustomNameChange(idx, e.target.value)}
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700"
-                            />
-                          </div>
-                        ) : (
-                          <input
-                            type="text"
-                            placeholder="Material Description"
-                            value={item.itemName}
-                            onChange={(e) => handleItemCustomNameChange(idx, e.target.value)}
-                            className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-800"
-                          />
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2">
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase">
-                            Qty *
-                          </label>
-                          <input
-                            type="number"
-                            min="0.01"
-                            step="any"
-                            value={item.quantity}
-                            onChange={(e) =>
-                              handleItemQuantityChange(
-                                idx,
-                                e.target.value === '' ? '' : Number(e.target.value)
-                              )
-                            }
-                            placeholder="0"
-                            className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 text-center"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase">
-                            Unit
-                          </label>
-                          <input
-                            type="text"
-                            value={item.unit}
-                            onChange={(e) => handleItemUnitChange(idx, e.target.value)}
-                            placeholder="pcs"
-                            className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 text-center"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase truncate">
-                            Unit Price ({config.currencySymbol})
-                          </label>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={item.unitPrice}
-                            onChange={(e) =>
-                              handleItemPriceChange(
-                                idx,
-                                e.target.value === '' ? '' : Number(e.target.value)
-                              )
-                            }
-                            placeholder="0.00"
-                            className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800 text-right"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-200 text-xs">
-                        <span className="text-slate-500 font-semibold">Line Total:</span>
-                        <span className="font-mono font-black text-emerald-700 text-sm">
-                          {config.currencySymbol} {formatNumber(item.lineTotal)}
-                        </span>
-                      </div>
+                      )}
                     </div>
-                  ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {selectedSupplier && (
+                      <button
+                        type="button"
+                        onClick={() => openEditSupplier(selectedSupplier, true)}
+                        className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                      >
+                        Add Items to Supplier
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleAddItemRow}
+                      disabled={
+                        !selectedSupplier ||
+                        selectedSupplierItems.length === 0 ||
+                        orderItems.length >= selectedSupplierItems.length
+                      }
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition whitespace-nowrap ${
+                        !selectedSupplier ||
+                        selectedSupplierItems.length === 0 ||
+                        orderItems.length >= selectedSupplierItems.length
+                          ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                          : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer active:scale-95'
+                      }`}
+                      title={
+                        selectedSupplierItems.length > 0 && orderItems.length >= selectedSupplierItems.length
+                          ? 'All items supplied by this vendor are already in the order'
+                          : 'Add another supplied item row'
+                      }
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Material Row</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* 2. Desktop Table Layout (Shown on md+ screens with proper horizontal scroll protection & deep dropdown area) */}
-                <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto shadow-2xs min-h-[380px] pb-64">
-                  <table className="w-full text-left text-xs min-w-[940px] no-stripe-table">
-                    <thead className="bg-slate-100/90 text-slate-700 font-bold border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-3 w-10 text-center">#</th>
-                        <th className="py-2.5 px-3 min-w-[400px] lg:min-w-[520px]">Material / Catalog Item</th>
-                        <th className="py-2.5 px-3 w-32 min-w-[110px]">Qty *</th>
-                        <th className="py-2.5 px-3 w-28 min-w-[90px]">Unit</th>
-                        <th className="py-2.5 px-3 w-40 min-w-[140px]">Unit Price ({config.currencySymbol})</th>
-                        <th className="py-2.5 px-3 w-36 min-w-[130px] text-right">Line Total</th>
-                        <th className="py-2.5 px-2 w-12 text-center"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {orderItems.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50/70" style={{ zIndex: 40 - idx }}>
-                          <td className="py-2.5 px-3 text-slate-400 font-bold text-center">{idx + 1}</td>
+                {/* Empty / Unlinked Supplier Guard Callout */}
+                {!selectedSupplier ? (
+                  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                    <p className="text-xs font-semibold text-slate-700">
+                      Register and select a supplier before adding Purchase Order items.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openAddSupplier(true)}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Register Supplier</span>
+                    </button>
+                  </div>
+                ) : selectedSupplierItems.length === 0 ? (
+                  <div className="p-6 rounded-xl bg-amber-50 border border-amber-200 text-center space-y-2.5">
+                    <AlertCircle className="w-6 h-6 text-amber-600 mx-auto" />
+                    <div className="text-xs font-bold text-amber-900">
+                      No catalog items are linked to &ldquo;{selectedSupplier.name}&rdquo; yet
+                    </div>
+                    <p className="text-xs text-amber-800 max-w-md mx-auto">
+                      To prevent issuing a Purchase Order to the wrong supplier, assign the materials or machinery this vendor supplies first.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openEditSupplier(selectedSupplier, true)}
+                      className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Link Supplied Items Now</span>
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {/* 1. Mobile Item Cards Layout */}
+                    <div className="space-y-3 md:hidden">
+                      {orderItems.map((item, idx) => {
+                        const otherSelectedIds = orderItems
+                          .filter((_, i) => i !== idx)
+                          .map((r) => r.itemId)
+                          .filter(Boolean);
+                        return (
+                          <div
+                            key={idx}
+                            className="bg-slate-50/90 border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-2xs"
+                          >
+                            <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/80">
+                              <span className="font-bold text-xs text-slate-700 font-mono tabular-nums">
+                                Item #{idx + 1}
+                              </span>
+                              {orderItems.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveItemRow(idx)}
+                                  className="p-1 text-rose-600 hover:bg-rose-100 rounded-md transition cursor-pointer flex items-center gap-1 text-xs font-semibold"
+                                  title="Remove item"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Remove</span>
+                                </button>
+                              )}
+                            </div>
 
-                          {/* Item Selector with Search Bar / Custom input */}
-                          <td className="py-2.5 px-3 min-w-[400px] lg:min-w-[520px]">
-                            {activeItems.length > 0 ? (
-                              <div className="space-y-1.5 relative" style={{ zIndex: 40 - idx }}>
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                Authorized Supplier Item
+                              </label>
+                              <div className="relative" style={{ zIndex: 40 - idx }}>
                                 <SearchableItemSelect
                                   selectedItemId={item.itemId}
                                   onSelectItem={(selected) => handleItemChange(idx, selected.id)}
-                                  placeholder="Search item by code, name, category..."
+                                  placeholder={`Select item supplied by ${selectedSupplier.name}...`}
                                   showStockBadge={true}
+                                  compactTrigger={true}
+                                  allowedItemIds={selectedSupplierItemIds}
+                                  excludedItemIds={otherSelectedIds}
+                                  filterContextLabel={`Authorized catalog: ${selectedSupplier.name}`}
+                                  emptyFilterMessage={`No additional items linked to ${selectedSupplier.name}.`}
                                 />
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-bold text-slate-500 uppercase shrink-0">
-                                    Item Name:
-                                  </span>
-                                  <input
-                                    type="text"
-                                    placeholder="Selected item name or custom description"
-                                    value={item.itemName}
-                                    onChange={(e) => handleItemCustomNameChange(idx, e.target.value)}
-                                    className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-                                  />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                  Qty *
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0.01"
+                                  step="any"
+                                  value={item.quantity}
+                                  onChange={(e) =>
+                                    handleItemQuantityChange(
+                                      idx,
+                                      e.target.value === '' ? '' : Number(e.target.value)
+                                    )
+                                  }
+                                  placeholder="0"
+                                  className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono tabular-nums font-bold text-slate-900 text-right"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                  Unit
+                                </label>
+                                <div className="w-full px-2 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 text-center">
+                                  {item.unit || '—'}
                                 </div>
                               </div>
-                            ) : (
-                              <input
-                                type="text"
-                                placeholder="Material Description"
-                                value={item.itemName}
-                                onChange={(e) => handleItemCustomNameChange(idx, e.target.value)}
-                                className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-800"
-                              />
-                            )}
-                          </td>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-600 mb-1 truncate">
+                                  Unit Price ({config.currencySymbol})
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.unitPrice}
+                                  onChange={(e) =>
+                                    handleItemPriceChange(
+                                      idx,
+                                      e.target.value === '' ? '' : Number(e.target.value)
+                                    )
+                                  }
+                                  placeholder="0.00"
+                                  className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono tabular-nums font-bold text-slate-800 text-right"
+                                />
+                              </div>
+                            </div>
 
-                          {/* Quantity */}
-                          <td className="py-2.5 px-3 w-32 min-w-[110px]">
-                            <input
-                              type="number"
-                              min="0.01"
-                              step="any"
-                              value={item.quantity}
-                              onChange={(e) =>
-                                handleItemQuantityChange(
-                                  idx,
-                                  e.target.value === '' ? '' : Number(e.target.value)
-                                )
-                              }
-                              className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-emerald-500 rounded-lg text-xs font-bold text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-center"
-                              placeholder="0"
-                            />
-                          </td>
+                            <div className="flex items-center justify-between pt-1 border-t border-slate-200 text-xs">
+                              <span className="text-slate-500 font-semibold">Line Total</span>
+                              <span className="font-mono tabular-nums font-black text-emerald-700 text-sm">
+                                {config.currencySymbol} {formatNumber(item.lineTotal)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
 
-                          {/* Unit */}
-                          <td className="py-2.5 px-3 w-28 min-w-[90px]">
-                            <input
-                              type="text"
-                              value={item.unit}
-                              onChange={(e) => handleItemUnitChange(idx, e.target.value)}
-                              placeholder="Pcs"
-                              className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-emerald-500 rounded-lg text-xs font-semibold text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-center"
-                            />
-                          </td>
+                    {/* 2. Desktop Table Layout */}
+                    <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto shadow-2xs min-h-[260px] pb-56">
+                      <table className="w-full text-left text-xs min-w-[900px] no-stripe-table">
+                        <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                          <tr>
+                            <th className="py-2.5 px-3 w-10 text-center">#</th>
+                            <th className="py-2.5 px-3 min-w-[380px] lg:min-w-[460px]">
+                              Authorized Supplier Item
+                            </th>
+                            <th className="py-2.5 px-3 w-24 text-center">Unit</th>
+                            <th className="py-2.5 px-3 w-32 text-right">Qty *</th>
+                            <th className="py-2.5 px-3 w-40 text-right">
+                              Unit Price ({config.currencySymbol})
+                            </th>
+                            <th className="py-2.5 px-3 w-36 text-right">Line Total</th>
+                            <th className="py-2.5 px-2 w-12 text-center"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {orderItems.map((item, idx) => {
+                            const otherSelectedIds = orderItems
+                              .filter((_, i) => i !== idx)
+                              .map((r) => r.itemId)
+                              .filter(Boolean);
+                            return (
+                              <tr key={idx} className="hover:bg-slate-50/70" style={{ zIndex: 40 - idx }}>
+                                <td className="py-3 px-3 text-slate-400 font-mono tabular-nums font-semibold text-center align-middle">
+                                  {idx + 1}
+                                </td>
 
-                          {/* Unit Price */}
-                          <td className="py-2.5 px-3 w-40 min-w-[140px]">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={item.unitPrice}
-                              onChange={(e) =>
-                                handleItemPriceChange(
-                                  idx,
-                                  e.target.value === '' ? '' : Number(e.target.value)
-                                )
-                              }
-                              className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-emerald-500 rounded-lg text-xs font-mono font-bold text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-right"
-                              placeholder="0.00"
-                            />
-                          </td>
+                                {/* Strictly Scoped Supplier Item Selector */}
+                                <td className="py-3 px-3 min-w-[380px] lg:min-w-[460px] align-middle">
+                                  <div className="relative" style={{ zIndex: 40 - idx }}>
+                                    <SearchableItemSelect
+                                      selectedItemId={item.itemId}
+                                      onSelectItem={(selected) => handleItemChange(idx, selected.id)}
+                                      placeholder={`Search items supplied by ${selectedSupplier.name}...`}
+                                      showStockBadge={true}
+                                      compactTrigger={true}
+                                      allowedItemIds={selectedSupplierItemIds}
+                                      excludedItemIds={otherSelectedIds}
+                                      filterContextLabel={`Authorized catalog: ${selectedSupplier.name}`}
+                                      emptyFilterMessage={`No additional items linked to ${selectedSupplier.name}.`}
+                                    />
+                                  </div>
+                                </td>
 
-                          {/* Line Total */}
-                          <td className="py-2.5 px-3 w-36 min-w-[130px] text-right font-mono font-black text-slate-900 text-sm">
-                            {formatNumber(item.lineTotal)}
-                          </td>
+                                {/* Read-Only Catalog Unit */}
+                                <td className="py-3 px-3 w-24 text-center align-middle">
+                                  <span className="text-xs font-medium text-slate-700">
+                                    {item.unit || '—'}
+                                  </span>
+                                </td>
 
-                          {/* Delete */}
-                          <td className="py-2.5 px-2 w-12 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveItemRow(idx)}
-                              className="p-1 text-slate-400 hover:text-rose-600 rounded-md transition cursor-pointer"
-                              title="Remove item row"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                                {/* Quantity */}
+                                <td className="py-3 px-3 w-32 align-middle">
+                                  <input
+                                    type="number"
+                                    min="0.01"
+                                    step="any"
+                                    value={item.quantity}
+                                    onChange={(e) =>
+                                      handleItemQuantityChange(
+                                        idx,
+                                        e.target.value === '' ? '' : Number(e.target.value)
+                                      )
+                                    }
+                                    className="w-full h-10 px-3 bg-white border border-slate-300 focus:border-emerald-500 rounded-lg text-xs font-mono tabular-nums font-bold text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-right"
+                                    placeholder="0"
+                                  />
+                                </td>
+
+                                {/* Unit Price */}
+                                <td className="py-3 px-3 w-40 align-middle">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={item.unitPrice}
+                                    onChange={(e) =>
+                                      handleItemPriceChange(
+                                        idx,
+                                        e.target.value === '' ? '' : Number(e.target.value)
+                                      )
+                                    }
+                                    className="w-full h-10 px-3 bg-white border border-slate-300 focus:border-emerald-500 rounded-lg text-xs font-mono tabular-nums font-bold text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-right"
+                                    placeholder="0.00"
+                                  />
+                                </td>
+
+                                {/* Line Total */}
+                                <td className="py-3 px-3 w-36 text-right font-mono tabular-nums font-bold text-slate-900 text-sm align-middle">
+                                  {formatNumber(item.lineTotal)}
+                                </td>
+
+                                {/* Delete */}
+                                <td className="py-3 px-2 w-12 text-center align-middle">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveItemRow(idx)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer"
+                                    title="Remove item row"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Financial Calculations & Notes */}
@@ -2361,8 +2891,13 @@ Email: ${tenantEmail}`;
             <div className="pt-3 border-t border-slate-200 shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               <button
                 type="button"
+                disabled={!poValidationState.valid}
                 onClick={() => handleSaveOrder('Draft')}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer text-center"
+                className={`w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold transition text-center whitespace-nowrap ${
+                  !poValidationState.valid
+                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer'
+                }`}
               >
                 Save as Draft
               </button>
@@ -2371,14 +2906,20 @@ Email: ${tenantEmail}`;
                 <button
                   type="button"
                   onClick={() => setShowOrderModal(false)}
-                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition cursor-pointer text-center"
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition cursor-pointer text-center whitespace-nowrap"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
+                  disabled={!poValidationState.valid}
                   onClick={() => handleSaveOrder('Order Sent')}
-                  className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-sm active:scale-95 text-center"
+                  title={!poValidationState.valid ? poValidationState.reason : undefined}
+                  className={`flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-xs font-bold transition shadow-sm text-center whitespace-nowrap ${
+                    !poValidationState.valid
+                      ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95'
+                  }`}
                 >
                   Create & Issue PO
                 </button>

@@ -24,6 +24,10 @@ interface SearchableItemSelectProps {
   defaultClassification?: 'all' | 'Material' | 'Machinery';
   onlyAvailableStock?: boolean;
   onToggleAvailableOnly?: (val: boolean) => void;
+  allowedItemIds?: string[]; // When provided, restricts selectable items & barcode scans strictly to these IDs (e.g. supplier catalog)
+  excludedItemIds?: string[]; // Optional item IDs already used in other rows (prevents duplicate line items)
+  filterContextLabel?: string; // Subtle dropdown header notice (e.g. "Showing items supplied by Vendor X")
+  emptyFilterMessage?: string; // Custom message when allowedItemIds yields 0 items
 }
 
 export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
@@ -43,6 +47,10 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
   defaultClassification = 'all',
   onlyAvailableStock = false,
   onToggleAvailableOnly,
+  allowedItemIds,
+  excludedItemIds,
+  filterContextLabel,
+  emptyFilterMessage,
 }) => {
   const {
     sites,
@@ -79,10 +87,14 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
     }
   }, [onlyAvailableStock]);
 
-  const selectedItem = activeItems.find((i) => i.id === selectedItemId);
+  const allowedIdSet = allowedItemIds !== undefined ? new Set(allowedItemIds) : null;
+  const excludedIdSet = excludedItemIds && excludedItemIds.length > 0 ? new Set(excludedItemIds) : null;
+  const baseItems = allowedIdSet ? activeItems.filter((i) => allowedIdSet.has(i.id)) : activeItems;
 
-  const materialsCount = activeItems.filter((i) => !isMachineryItem(i)).length;
-  const machineryCount = activeItems.filter((i) => isMachineryItem(i)).length;
+  const selectedItem = baseItems.find((i) => i.id === selectedItemId) || activeItems.find((i) => i.id === selectedItemId);
+
+  const materialsCount = baseItems.filter((i) => !isMachineryItem(i)).length;
+  const machineryCount = baseItems.filter((i) => isMachineryItem(i)).length;
 
   const getItemStockInfo = (itemId: string) => {
     const reqSiteStk =
@@ -186,7 +198,7 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
 
   // Filter items based on query (including barcode!), type tab, and stock availability
   // When requestingSiteId is provided, automatically sort Site Low Stock items to the very top!
-  const filteredItems = activeItems
+  const filteredItems = baseItems
     .filter((i) => {
       const isMach = isMachineryItem(i);
       if (selectedType === 'Material' && isMach) return false;
@@ -248,14 +260,15 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
       return 0;
     });
 
-  // Listen to USB HID scanner when dropdown is open
+  // Listen to USB HID scanner when dropdown is open (strictly scoped to baseItems & non-excluded items)
   useUsbBarcodeScanner({
     enabled: isOpen && barcodeEnabled && config.usbScannerEnabled !== false,
     maxLatencyMs: config.usbScanMaxLatencyMs || 60,
     captureInInputs: true,
     onScan: (code) => {
-      const found = matchItemByScannedCode(code, activeItems);
-      if (found) {
+      const found = matchItemByScannedCode(code, baseItems);
+      const isExcluded = Boolean(found && excludedIdSet && excludedIdSet.has(found.id) && found.id !== selectedItemId);
+      if (found && !isExcluded) {
         playScanBeep('success', config.barcodeBeepEnabled !== false);
         onSelectItem(found);
         setIsOpen(false);
@@ -496,6 +509,15 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
       {/* Dropdown Menu - Extra Wide & Tall for Clear Item Name Visibility */}
       {isOpen && (
         <div className="absolute z-50 left-0 w-full min-w-[350px] sm:min-w-[580px] md:min-w-[680px] lg:min-w-[760px] max-w-[94vw] mt-1.5 bg-white border border-slate-300 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in-50 zoom-in-95 duration-100 ring-1 ring-slate-900/10">
+          {filterContextLabel && (
+            <div className="px-3.5 py-2 bg-emerald-50/90 border-b border-emerald-200/80 text-[11px] font-semibold text-emerald-900 flex items-center justify-between gap-2">
+              <span className="truncate">{filterContextLabel}</span>
+              <span className="font-mono tabular-nums text-emerald-700 shrink-0">
+                {baseItems.length} {baseItems.length === 1 ? 'item' : 'items'}
+              </span>
+            </div>
+          )}
+
           {/* Classification Selection Tabs */}
           <div className="p-2 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 text-xs font-bold">
             <button
@@ -529,7 +551,7 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                   : 'text-slate-600 hover:bg-slate-200'
               }`}
             >
-              All ({activeItems.length})
+              All ({baseItems.length})
             </button>
           </div>
 
@@ -584,19 +606,28 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && searchQuery.trim()) {
-                  const exactMatch = matchItemByScannedCode(searchQuery.trim(), activeItems);
-                  if (exactMatch) {
+                  const exactMatch = matchItemByScannedCode(searchQuery.trim(), baseItems);
+                  const isExactExcluded = Boolean(
+                    exactMatch && excludedIdSet && excludedIdSet.has(exactMatch.id) && exactMatch.id !== selectedItemId
+                  );
+                  if (exactMatch && !isExactExcluded) {
                     e.preventDefault();
                     playScanBeep('success', config.barcodeBeepEnabled !== false);
                     onSelectItem(exactMatch);
                     setIsOpen(false);
                     setSearchQuery('');
                   } else if (filteredItems.length === 1) {
-                    e.preventDefault();
-                    playScanBeep('success', config.barcodeBeepEnabled !== false);
-                    onSelectItem(filteredItems[0]);
-                    setIsOpen(false);
-                    setSearchQuery('');
+                    const candidate = filteredItems[0];
+                    const isCandidateExcluded = Boolean(
+                      excludedIdSet && excludedIdSet.has(candidate.id) && candidate.id !== selectedItemId
+                    );
+                    if (!isCandidateExcluded) {
+                      e.preventDefault();
+                      playScanBeep('success', config.barcodeBeepEnabled !== false);
+                      onSelectItem(candidate);
+                      setIsOpen(false);
+                      setSearchQuery('');
+                    }
                   }
                 }
               }}
@@ -630,12 +661,15 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
           {/* Items List - Deep Scrollable Area */}
           <div className="overflow-y-auto divide-y divide-slate-100 flex-1 max-h-[420px] min-h-[280px]">
             {filteredItems.length === 0 ? (
-              <div className="p-4 text-center text-xs text-slate-400">
-                No matching {selectedType === 'Machinery' ? 'machinery' : selectedType === 'Material' ? 'materials' : 'items'} found for &ldquo;{searchQuery}&rdquo;.
+              <div className="p-6 text-center text-xs text-slate-500">
+                {baseItems.length === 0 && emptyFilterMessage
+                  ? emptyFilterMessage
+                  : `No matching ${selectedType === 'Machinery' ? 'machinery' : selectedType === 'Material' ? 'materials' : 'items'} found${searchQuery ? ` for "${searchQuery}"` : ''}.`}
               </div>
             ) : (
               filteredItems.map((item) => {
                 const isSelected = item.id === selectedItemId;
+                const isExcluded = Boolean(excludedIdSet && excludedIdSet.has(item.id) && !isSelected);
                 const stock = getItemStockInfo(item.id);
                 const isMach = isMachineryItem(item);
 
@@ -643,16 +677,19 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                   <div
                     key={item.id}
                     onClick={() => {
+                      if (isExcluded) return;
                       onSelectItem(item);
                       setIsOpen(false);
                       setSearchQuery('');
                     }}
-                    className={`p-3.5 hover:bg-slate-100/90 cursor-pointer flex items-start justify-between gap-3 transition-colors ${
-                      isSelected
-                        ? 'bg-emerald-50/70 font-medium'
+                    className={`p-3.5 flex items-start justify-between gap-3 transition-colors ${
+                      isExcluded
+                        ? 'opacity-50 bg-slate-50 cursor-not-allowed'
+                        : isSelected
+                        ? 'bg-emerald-50/70 font-medium cursor-pointer hover:bg-emerald-50'
                         : hasRequestingSite && stock.siteIsLowOrZero
-                        ? 'bg-amber-50/35'
-                        : ''
+                        ? 'bg-amber-50/35 cursor-pointer hover:bg-slate-100/90'
+                        : 'cursor-pointer hover:bg-slate-100/90'
                     }`}
                   >
                     {item.imageUrl ? (
@@ -784,6 +821,12 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
                         </div>
                       )}
 
+                      {isExcluded && (
+                        <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
+                          Already in list
+                        </span>
+                      )}
+
                       {isSelected && (
                         <Check className="w-5 h-5 text-emerald-600 shrink-0" />
                       )}
@@ -802,6 +845,14 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
         mode="select"
         siteId={siteId}
         onScanItem={(item) => {
+          if (allowedIdSet && !allowedIdSet.has(item.id)) {
+            playScanBeep('error', config.barcodeBeepEnabled !== false);
+            return;
+          }
+          if (excludedIdSet && excludedIdSet.has(item.id) && item.id !== selectedItemId) {
+            playScanBeep('error', config.barcodeBeepEnabled !== false);
+            return;
+          }
           onSelectItem(item);
           setIsOpen(false);
           setSearchQuery('');

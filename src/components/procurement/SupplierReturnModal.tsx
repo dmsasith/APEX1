@@ -141,6 +141,31 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
 
   const currentSupplier: Supplier | undefined = activeSuppliers.find((s) => s.id === selectedSupplierId);
 
+  // Eligible items for return to this supplier: current supplied catalog UNION any items from past POs with this vendor
+  const getSupplierEligibleItemIds = (sup: Supplier | undefined): string[] => {
+    if (!sup) return [];
+    const idSet = new Set<string>();
+    const rawSupplied = Array.isArray(sup.suppliedItemIds)
+      ? sup.suppliedItemIds
+      : sup.suppliedItemIds && typeof sup.suppliedItemIds === 'object'
+      ? Object.values(sup.suppliedItemIds as Record<string, string>)
+      : [];
+    rawSupplied.forEach((id) => {
+      if (typeof id === 'string' && id.trim()) idSet.add(id.trim());
+    });
+    activePurchaseOrders
+      .filter((po) => po.supplierId === sup.id)
+      .forEach((po) => {
+        po.items.forEach((it) => {
+          if (it.itemId) idSet.add(it.itemId);
+        });
+      });
+    return Array.from(idSet);
+  };
+
+  const currentSupplierEligibleItemIds = getSupplierEligibleItemIds(currentSupplier);
+  const hasScopedSupplierItems = currentSupplierEligibleItemIds.length > 0;
+
   // Available stock helper for current location
   const getAvailableStockForItem = (itemId: string): number => {
     if (locationType === 'Main Stock') {
@@ -385,7 +410,16 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                 </label>
                 <select
                   value={selectedSupplierId}
-                  onChange={(e) => setSelectedSupplierId(e.target.value)}
+                  onChange={(e) => {
+                    const nextSupId = e.target.value;
+                    setSelectedSupplierId(nextSupId);
+                    const nextSup = activeSuppliers.find((s) => s.id === nextSupId);
+                    const nextEligible = getSupplierEligibleItemIds(nextSup);
+                    if (nextEligible.length > 0) {
+                      const eligibleSet = new Set(nextEligible);
+                      setReturnItems((prev) => prev.filter((r) => eligibleSet.has(r.itemId)));
+                    }
+                  }}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   required
                 >
@@ -521,6 +555,14 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                   onSelectItem={(item: Item) => handleAddItem(item)}
                   siteId={locationType === 'Main Stock' ? undefined : selectedSiteId}
                   placeholder="+ Search & Add Item to Return..."
+                  compactTrigger={true}
+                  allowedItemIds={hasScopedSupplierItems ? currentSupplierEligibleItemIds : undefined}
+                  excludedItemIds={returnItems.map((r) => r.itemId)}
+                  filterContextLabel={
+                    hasScopedSupplierItems && currentSupplier
+                      ? `Items supplied by ${currentSupplier.name}`
+                      : undefined
+                  }
                 />
               </div>
             </div>

@@ -1267,6 +1267,7 @@ export interface Supplier {
   businessRegNo?: string;
   paymentTerms?: string;
   category?: string;
+  suppliedItemIds?: string[]; // Master catalog item IDs supplied by this vendor
   notes?: string;
   createdAt: string;
   updatedAt?: string;

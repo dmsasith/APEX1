@@ -4419,12 +4419,39 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const activePurchaseOrders = useMemo(() => purchaseOrders.filter((po) => !po.isDeleted), [purchaseOrders]);
   const activeSupplierReturns = useMemo(() => supplierReturns.filter((r) => !r.isDeleted), [supplierReturns]);
 
+  // Helper to safely normalize supplier item ID arrays (handles Firebase object maps & deduplication)
+  const normalizeSuppliedItemIds = (rawIds: unknown, validItemIdSet?: Set<string>): string[] => {
+    const rawList = Array.isArray(rawIds)
+      ? rawIds
+      : rawIds && typeof rawIds === 'object'
+      ? Object.values(rawIds as Record<string, unknown>)
+      : [];
+    const seen = new Set<string>();
+    const normalized: string[] = [];
+    for (const entry of rawList) {
+      if (typeof entry !== 'string') continue;
+      const trimmed = entry.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      if (validItemIdSet && !validItemIdSet.has(trimmed)) continue;
+      seen.add(trimmed);
+      normalized.push(trimmed);
+    }
+    return normalized;
+  };
+
   // Supplier Management (CRUD)
   const addSupplier = (
     supplierData: Omit<Supplier, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>
   ): Supplier => {
+    const activeItemIdSet = new Set(activeItems.map((i) => i.id));
+    const normalizedItemIds = normalizeSuppliedItemIds(supplierData.suppliedItemIds, activeItemIdSet);
+    if (normalizedItemIds.length === 0) {
+      throw new Error('Please select and assign at least one catalog item supplied by this supplier.');
+    }
+
     const newSupplier: Supplier = {
       ...supplierData,
+      suppliedItemIds: normalizedItemIds,
       id: `sup-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       createdAt: new Date().toISOString(),
     };
@@ -4438,8 +4465,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateSupplier = (id: string, updates: Partial<Supplier>) => {
     const nowIso = new Date().toISOString();
+    let sanitizedUpdates: Partial<Supplier> = { ...updates };
+    if (updates.suppliedItemIds !== undefined) {
+      const activeItemIdSet = new Set(activeItems.map((i) => i.id));
+      const normalizedItemIds = normalizeSuppliedItemIds(updates.suppliedItemIds, activeItemIdSet);
+      if (normalizedItemIds.length === 0) {
+        throw new Error('Each supplier must have at least one active catalog item assigned.');
+      }
+      sanitizedUpdates = { ...sanitizedUpdates, suppliedItemIds: normalizedItemIds };
+    }
     setSuppliers((prev) => {
-      const next = prev.map((s) => (s.id === id ? { ...s, ...updates, updatedAt: nowIso } : s));
+      const next = prev.map((s) => (s.id === id ? { ...s, ...sanitizedUpdates, updatedAt: nowIso } : s));
       saveTenantData(currentTenantIdRef.current, 'suppliers', next);
       return next;
     });
@@ -4527,6 +4563,40 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addPurchaseOrder = (
     poData: Omit<PurchaseOrder, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>
   ): PurchaseOrder => {
+    const supplier = suppliers.find((s) => s.id === poData.supplierId && !s.isDeleted);
+    if (!supplier) {
+      throw new Error('Selected supplier does not exist or has been removed.');
+    }
+
+    const allowedItemIdSet = new Set(normalizeSuppliedItemIds(supplier.suppliedItemIds));
+    if (allowedItemIdSet.size === 0) {
+      throw new Error(
+        `Supplier "${supplier.name}" has no assigned items yet. Link at least one supplied item to this vendor before creating a Purchase Order.`
+      );
+    }
+
+    if (!Array.isArray(poData.items) || poData.items.length === 0) {
+      throw new Error('Purchase Order must contain at least one authorized supplier item.');
+    }
+
+    const seenItemIds = new Set<string>();
+    for (const row of poData.items) {
+      if (!row.itemId || !allowedItemIdSet.has(row.itemId)) {
+        throw new Error(
+          `Item "${row.itemName || row.itemCode || 'Unknown'}" is not listed in "${supplier.name}"'s supplied catalog. Only authorized vendor items can be ordered.`
+        );
+      }
+      if (seenItemIds.has(row.itemId)) {
+        throw new Error(
+          `Duplicate item "${row.itemName}" detected in Purchase Order. Combine quantities into a single line item.`
+        );
+      }
+      if (Number(row.quantity || 0) <= 0) {
+        throw new Error(`Quantity for "${row.itemName}" must be greater than zero.`);
+      }
+      seenItemIds.add(row.itemId);
+    }
+
     const newPo: PurchaseOrder = {
       ...poData,
       id: `po-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
