@@ -148,6 +148,8 @@ export const ProcurementView: React.FC = () => {
   const [grnReceiptDate, setGrnReceiptDate] = useState(() => getCountryTodayIsoDate());
   const [grnItemInputs, setGrnItemInputs] = useState<Record<string, number | ''>>({});
   const [grnError, setGrnError] = useState('');
+  const [isSubmittingGrn, setIsSubmittingGrn] = useState(false);
+  const grnSubmitLockRef = useRef(false);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const showToast = (msg: string) => {
@@ -730,7 +732,10 @@ export const ProcurementView: React.FC = () => {
 
   // ------------------ GOODS RECEIPT NOTE (GRN) HANDLERS ------------------
   const openGrnModal = (order: PurchaseOrder) => {
-    setReceivingOrder(order);
+    const latestOrder = purchaseOrders.find((p) => p.id === order.id) || order;
+    grnSubmitLockRef.current = false;
+    setIsSubmittingGrn(false);
+    setReceivingOrder(latestOrder);
     setGrnDeliveryNote('');
     setGrnNotes('');
     setGrnReceivedBy(actorDisplayName || 'Central Store In-Charge');
@@ -739,7 +744,7 @@ export const ProcurementView: React.FC = () => {
 
     // Pre-populate each item input with remaining balance
     const inputs: Record<string, number> = {};
-    order.items.forEach((it) => {
+    latestOrder.items.forEach((it) => {
       const prevRec = it.receivedQuantity || 0;
       const remaining = Math.max(0, it.quantity - prevRec);
       inputs[it.itemId] = remaining;
@@ -776,12 +781,13 @@ export const ProcurementView: React.FC = () => {
 
   const handleConfirmGrnReceipt = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!receivingOrder) return;
+    if (!receivingOrder || grnSubmitLockRef.current) return;
 
+    const latestOrder = purchaseOrders.find((p) => p.id === receivingOrder.id) || receivingOrder;
     const batchItems: Array<{ itemId: string; quantityToReceive: number }> = [];
     let totalBatchQty = 0;
 
-    for (const it of receivingOrder.items) {
+    for (const it of latestOrder.items) {
       const prevRec = it.receivedQuantity || 0;
       const remaining = Math.max(0, it.quantity - prevRec);
       const inputVal = Number(grnItemInputs[it.itemId]) || 0;
@@ -811,21 +817,31 @@ export const ProcurementView: React.FC = () => {
       return;
     }
 
-    const res = receivePurchaseOrderToMainStock(receivingOrder.id, {
-      receivedBy: grnReceivedBy.trim() || actorDisplayName || 'Central Store In-Charge',
-      deliveryNoteNo: grnDeliveryNote.trim(),
-      notes: grnNotes.trim(),
-      receiptDate: resolveTimestampForDateInput(grnReceiptDate),
-      items: batchItems,
-    });
+    grnSubmitLockRef.current = true;
+    setIsSubmittingGrn(true);
+    setGrnError('');
 
-    if (res.success) {
-      showToast(res.message);
-      setShowGrnModal(false);
-      const updated = purchaseOrders.find((p) => p.id === receivingOrder.id);
-      if (updated) setViewingOrder(updated);
-    } else {
-      setGrnError(res.message);
+    try {
+      const res = receivePurchaseOrderToMainStock(latestOrder.id, {
+        receivedBy: grnReceivedBy.trim() || actorDisplayName || 'Central Store In-Charge',
+        deliveryNoteNo: grnDeliveryNote.trim(),
+        notes: grnNotes.trim(),
+        receiptDate: resolveTimestampForDateInput(grnReceiptDate),
+        items: batchItems,
+      });
+
+      if (res.success) {
+        showToast(res.message);
+        setShowGrnModal(false);
+        setReceivingOrder(null);
+        const updated = purchaseOrders.find((p) => p.id === latestOrder.id);
+        if (updated) setViewingOrder(updated);
+      } else {
+        setGrnError(res.message);
+        grnSubmitLockRef.current = false;
+      }
+    } finally {
+      setIsSubmittingGrn(false);
     }
   };
 
@@ -3550,17 +3566,23 @@ Email: ${tenantEmail}`;
               <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setShowGrnModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  disabled={isSubmittingGrn}
+                  onClick={() => {
+                    grnSubmitLockRef.current = false;
+                    setIsSubmittingGrn(false);
+                    setShowGrnModal(false);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-sm active:scale-95 flex items-center gap-2"
+                  disabled={isSubmittingGrn}
+                  className="px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 disabled:cursor-not-allowed text-white transition cursor-pointer shadow-sm active:scale-95 flex items-center gap-2"
                 >
                   <Boxes className="w-4 h-4" />
-                  <span>Confirm Goods Receipt (GRN)</span>
+                  <span>{isSubmittingGrn ? 'Recording Receipt...' : 'Confirm Goods Receipt (GRN)'}</span>
                 </button>
               </div>
             </form>

@@ -4677,7 +4677,26 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const nowIso = batchReceipt?.receiptDate
       ? resolveTimestampForDateInput(batchReceipt.receiptDate, undefined, currentTenant?.country)
       : new Date().toISOString();
-    const batchGrnNumber = `GRN-${po.poNumber}-${String((po.receiptHistory?.length || 0) + 1).padStart(4, '0')}`;
+
+    // Compute next GRN sequence defensively across both PO history and existing mainStockEntries
+    const escapedPoNo = po.poNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const grnSeqRegex = new RegExp(`GRN-${escapedPoNo}-(\\d+)`, 'i');
+    let maxExistingSeq = po.receiptHistory?.length || 0;
+    (po.receiptHistory || []).forEach((h) => {
+      const m = (h.grnNumber || '').match(grnSeqRegex);
+      if (m) {
+        const seqNum = parseInt(m[1], 10);
+        if (!Number.isNaN(seqNum) && seqNum > maxExistingSeq) maxExistingSeq = seqNum;
+      }
+    });
+    mainStockEntries.forEach((e) => {
+      const m = (e.referenceNo || '').match(grnSeqRegex);
+      if (m) {
+        const seqNum = parseInt(m[1], 10);
+        if (!Number.isNaN(seqNum) && seqNum > maxExistingSeq) maxExistingSeq = seqNum;
+      }
+    });
+    const batchGrnNumber = `GRN-${po.poNumber}-${String(maxExistingSeq + 1).padStart(4, '0')}`;
 
     const updatedItems = [...po.items];
     const grnReceivedItems: Array<{
@@ -4694,7 +4713,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     if (batchReceipt && Array.isArray(batchReceipt.items)) {
       // Partial or custom batch receipt mode
-      batchReceipt.items.forEach((batchItem, batchIdx) => {
+      batchReceipt.items.forEach((batchItem) => {
         const itemIdx = updatedItems.findIndex((it) => it.itemId === batchItem.itemId);
         if (itemIdx >= 0) {
           const currentItem = updatedItems[itemIdx];
@@ -4713,7 +4732,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             };
 
             newMainStockBatchEntries.push({
-              id: `mse-${Date.now()}-${batchIdx}-${Math.random().toString(36).substring(2, 7)}`,
+              id: `mse-grn-${po.id}-${batchGrnNumber}-${currentItem.itemId}`,
               timestamp: nowIso,
               receivedBy: receiverName,
               entryType: 'Purchase',
@@ -4752,7 +4771,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           };
 
           newMainStockBatchEntries.push({
-            id: `mse-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`,
+            id: `mse-grn-${po.id}-${batchGrnNumber}-${it.itemId}`,
             timestamp: nowIso,
             receivedBy: receiverName,
             entryType: 'Purchase',
@@ -4788,16 +4807,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       };
     }
 
-    // Atomically insert all received PO line items into Central Main Stock in a single batch
+    // Atomically & synchronously persist received PO line items into Central Main Stock BEFORE updating PO status
     if (newMainStockBatchEntries.length > 0) {
       setMainStockEntries((prev) => {
-        const next = [...newMainStockBatchEntries, ...prev];
-        setTimeout(() => {
-          saveTenantData(currentTenantIdRef.current, 'mainStockEntries', next);
-          if (isMasterWorkspaceActive()) {
-            writeMainStockEntriesToFirebase(next).catch(() => {});
-          }
-        }, 0);
+        const existingIds = new Set(prev.map((e) => e.id));
+        const existingGrnItemKeys = new Set(
+          prev
+            .filter((e) => e.referenceNo && /GRN-PO-/i.test(e.referenceNo))
+            .map((e) => `${e.itemId}::${e.referenceNo!.trim().toUpperCase()}`)
+        );
+        const dedupedNew = newMainStockBatchEntries.filter((e) => {
+          const refKey = `${e.itemId}::${(e.referenceNo || '').trim().toUpperCase()}`;
+          return !existingIds.has(e.id) && !existingGrnItemKeys.has(refKey);
+        });
+        if (dedupedNew.length === 0) return prev;
+        const next = [...dedupedNew, ...prev];
+        saveTenantData(currentTenantIdRef.current, 'mainStockEntries', next);
+        if (isMasterWorkspaceActive()) {
+          writeMainStockEntriesToFirebase(next).catch(() => {});
+        }
         return next;
       });
     }
@@ -4813,7 +4841,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       : po.status;
 
     const newGrnRecord: GoodsReceiptRecord = {
-      id: `grn-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      id: `grn-${po.id}-${batchGrnNumber}`,
       grnNumber: batchGrnNumber,
       receiptDate: nowIso,
       receivedBy: receiverName,
@@ -4854,84 +4882,111 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
   };
 
-  // Auto-reconcile any received Purchase Order line items that may have been dropped due to earlier same-millisecond ID collisions
+  // Self-healing deduplication: safely remove any duplicate PO GRN mainStockEntries caused by the retired
+  // mse-po-sync auto-reconcile race condition (e.g., Batch 1 GRN-0001 appearing twice with different IDs).
   useEffect(() => {
-    if (isFlushingRef.current || !purchaseOrders || purchaseOrders.length === 0) return;
-
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
-    const deletedIds = getTenantDeletedRecordIds(targetTenantId);
-    const missingEntriesToRestore: MainStockEntry[] = [];
+    if (
+      !targetTenantId ||
+      loadedTenantIdRef.current !== targetTenantId ||
+      isFlushingRef.current ||
+      isHydratingTenantRef.current ||
+      !Array.isArray(mainStockEntries) ||
+      mainStockEntries.length === 0
+    ) {
+      return;
+    }
 
-    purchaseOrders.forEach((po) => {
-      if (po.isDeleted || deletedIds.has(po.id)) return;
-      if (po.status !== 'Received into Main Stock' && po.status !== 'Partially Received') return;
+    const duplicateIdsToRemove = new Set<string>();
 
-      (po.items || []).forEach((poItem, idx) => {
-        const syncId = `mse-po-sync-${po.id}-${poItem.itemId}-${idx}`;
-        const clearedMarker = `po-receipt-cleared-${po.id}-${poItem.itemId}`;
-        if (deletedIds.has(syncId) || deletedIds.has(clearedMarker)) return;
-
-        const expectedReceived =
-          Number(
-            poItem.receivedQuantity !== undefined
-              ? poItem.receivedQuantity
-              : po.status === 'Received into Main Stock'
-              ? poItem.quantity
-              : 0
-          ) || 0;
-
-        if (expectedReceived <= 0) return;
-
-        // Sum existing mainStockEntries linked to this PO and this itemId
-        const loggedForPoItem = mainStockEntries
-          .filter(
-            (e) =>
-              e.itemId === poItem.itemId &&
-              e.referenceNo &&
-              e.referenceNo.toUpperCase().includes(po.poNumber.toUpperCase())
-          )
-          .reduce((sum, e) => sum + Number(e.quantity || 0), 0);
-
-        const missingQty = expectedReceived - loggedForPoItem;
-        if (missingQty > 0) {
-          const grnRef =
-            po.receiptHistory && po.receiptHistory.length > 0
-              ? po.receiptHistory[0].grnNumber
-              : `GRN-${po.poNumber}-0001`;
-          missingEntriesToRestore.push({
-            id: syncId,
-            timestamp: po.receivedDate || po.createdAt || new Date().toISOString(),
-            receivedBy: po.receivedBy || 'Central Store In-Charge',
-            entryType: 'Purchase',
-            referenceNo: `${po.poNumber} (${grnRef})`,
-            supplier: po.supplierName,
-            itemId: poItem.itemId,
-            quantity: missingQty,
-            unitCost: poItem.unitPrice || 0,
-            notes: `Goods receipt against PO #${po.poNumber} (${grnRef}).`,
-            reservedProjectId: po.reservedProjectId,
-            reservedProjectName: po.reservedProjectName,
-          });
-        }
-      });
+    // Pass 1: Group PO GRN entries by exact (itemId + normalized referenceNo containing GRN-PO-...)
+    // Every valid GRN batch (GRN-PO-xxxx-0001, 0002, 0003) has a unique referenceNo per itemId.
+    const grnGroups = new Map<string, MainStockEntry[]>();
+    mainStockEntries.forEach((entry) => {
+      if (!entry || !entry.id || !entry.itemId || !entry.referenceNo) return;
+      if (!/\(GRN-PO-[^)]+\)/i.test(entry.referenceNo)) return;
+      const key = `${entry.itemId}::${entry.referenceNo.trim().toUpperCase()}`;
+      const list = grnGroups.get(key) || [];
+      list.push(entry);
+      grnGroups.set(key, list);
     });
 
-    if (missingEntriesToRestore.length > 0) {
+    const getEntryPriority = (e: MainStockEntry): number => {
+      if (e.id.startsWith('mse-grn-')) return 3;
+      if (!e.id.startsWith('mse-po-sync-')) return 2;
+      return 1;
+    };
+
+    grnGroups.forEach((group) => {
+      if (group.length <= 1) return;
+      const sorted = [...group].sort((a, b) => {
+        const prioDiff = getEntryPriority(b) - getEntryPriority(a);
+        if (prioDiff !== 0) return prioDiff;
+        return new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime();
+      });
+      // Keep strictly the single canonical record (sorted[0]) and remove all duplicates
+      for (let i = 1; i < sorted.length; i++) {
+        duplicateIdsToRemove.add(sorted[i].id);
+      }
+    });
+
+    // Pass 2: Prune any remaining synthetic mse-po-sync-* entry if real (non-sync) entries for that PO + item
+    // already satisfy or exceed the PO item's recorded receivedQuantity.
+    if (Array.isArray(purchaseOrders) && purchaseOrders.length > 0) {
+      mainStockEntries.forEach((entry) => {
+        if (!entry || !entry.id || duplicateIdsToRemove.has(entry.id)) return;
+        if (!entry.id.startsWith('mse-po-sync-')) return;
+
+        const matchingPo = purchaseOrders.find(
+          (po) =>
+            !po.isDeleted &&
+            (entry.id.startsWith(`mse-po-sync-${po.id}-`) ||
+              (entry.referenceNo && entry.referenceNo.toUpperCase().includes(po.poNumber.toUpperCase())))
+        );
+        if (!matchingPo) return;
+
+        const poItem = (matchingPo.items || []).find((it) => it.itemId === entry.itemId);
+        if (!poItem) return;
+
+        const expectedReceived = Number(
+          poItem.receivedQuantity !== undefined
+            ? poItem.receivedQuantity
+            : matchingPo.status === 'Received into Main Stock'
+            ? poItem.quantity
+            : 0
+        );
+        const realLoggedForPoItem = mainStockEntries
+          .filter(
+            (other) =>
+              other &&
+              !other.id.startsWith('mse-po-sync-') &&
+              !duplicateIdsToRemove.has(other.id) &&
+              other.itemId === entry.itemId &&
+              other.referenceNo &&
+              other.referenceNo.toUpperCase().includes(matchingPo.poNumber.toUpperCase())
+          )
+          .reduce((sum, other) => sum + Number(other.quantity || 0), 0);
+
+        if (realLoggedForPoItem >= expectedReceived && expectedReceived > 0) {
+          duplicateIdsToRemove.add(entry.id);
+        }
+      });
+    }
+
+    if (duplicateIdsToRemove.size > 0) {
+      const removedIds = Array.from(duplicateIdsToRemove);
+      markTenantRecordsDeleted(targetTenantId, removedIds);
       setMainStockEntries((prev) => {
-        const existingIds = new Set(prev.map((e) => e.id));
-        const uniqueNew = missingEntriesToRestore.filter((e) => !existingIds.has(e.id) && !deletedIds.has(e.id));
-        if (uniqueNew.length === 0) return prev;
-        const next = [...uniqueNew, ...prev];
-        setTimeout(() => {
-          saveTenantData(currentTenantIdRef.current, 'mainStockEntries', next);
-          if (isMasterWorkspaceActive()) {
-            writeMainStockEntriesToFirebase(next).catch(() => {});
-          }
-        }, 0);
+        const next = prev.filter((e) => !duplicateIdsToRemove.has(e.id));
+        if (next.length === prev.length) return prev;
+        saveTenantData(targetTenantId, 'mainStockEntries', next);
+        if (isMasterWorkspaceActive()) {
+          writeMainStockEntriesToFirebase(next).catch(() => {});
+        }
         return next;
       });
     }
-  }, [purchaseOrders, mainStockEntries]);
+  }, [mainStockEntries, purchaseOrders]);
 
   const closePurchaseOrderRemainder = (
     poId: string,
