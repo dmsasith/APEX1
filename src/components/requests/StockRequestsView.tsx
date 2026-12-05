@@ -2614,140 +2614,108 @@ export const StockRequestsView: React.FC = () => {
                 />
               </div>
 
-              {/* Dynamic Items Table with Material & Machinery Dedicated Tabs */}
-              <div className={`border rounded-2xl p-4 space-y-4 flex-1 ${
-                formRequestCategory === 'foc'
-                  ? 'border-indigo-200 bg-indigo-50/30'
-                  : 'border-slate-200 bg-slate-50/70'
-              }`}>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-                  <div>
-                    <label className="text-sm font-bold text-slate-900 block">
-                      {formRequestCategory === 'foc'
-                        ? `Requested Client FOC Items (${selectedFocProjectMeta ? selectedFocProjectMeta.project.projectId : 'Select Project'})`
-                        : 'Requested Items & Equipment'}
-                    </label>
-                    <span className="text-xs text-slate-500">
+              {/* Requested Items Section — Clean Enterprise Data Grid */}
+              <div className="border border-slate-200 rounded-2xl bg-white overflow-visible flex-1">
+                {/* Unified Header Toolbar */}
+                <div className="px-4 py-3.5 border-b border-slate-200 bg-slate-50/70 rounded-t-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        {formRequestCategory === 'foc'
+                          ? `Requested Client FOC Items`
+                          : 'Requested Items & Equipment'}
+                      </h4>
+                      {formRequestCategory === 'foc' && selectedFocProjectMeta && (
+                        <span className="font-mono text-xs font-semibold text-indigo-700">
+                          · {selectedFocProjectMeta.project.projectId}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {formParentSite
-                        ? `Showing live available stock strictly from Parent Regional Branch (${formParentSite.name})`
+                        ? `Live unreserved stock from Parent Regional Branch (${formParentSite.name})`
                         : formRequestCategory === 'foc'
-                        ? 'Showing Client Free Stock (FOC) Central Pool availability for the selected Main or Individual Project'
-                        : 'Select items with clear dropdown visibility — switch tabs to separate Materials and Machinery'}
-                    </span>
+                        ? 'Live unreserved Client FOC pool availability for the selected project'
+                        : 'Live unreserved stock from Central Main Warehouse'}
+                    </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 py-1">
-                    {/* Available Stock Only Toggle */}
-                    <RibbonButton
-                      size="sm"
-                      tone="emerald"
-                      icon={CheckCircle}
-                      active={onlyAvailableInModal}
+                  {/* Single-Row Segmented Controls & Available Filter */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
                       onClick={() => setOnlyAvailableInModal(!onlyAvailableInModal)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        onlyAvailableInModal
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
                       title={
                         formParentSite
-                          ? `Filter dropdown to show only items available at Parent Regional Branch (${formParentSite.name})`
+                          ? `Show only items available at ${formParentSite.name}`
                           : formRequestCategory === 'foc'
-                          ? 'Filter dropdown to show only items available in this Project’s Central FOC Pool'
-                          : 'Filter dropdown to show only items with available stock in Central Main Warehouse'
+                          ? 'Show only items available in this project FOC pool'
+                          : 'Show only items with available stock'
                       }
                     >
-                      {formParentSite
-                        ? `Available at ${formParentSite.name} Only`
-                        : formRequestCategory === 'foc'
-                        ? 'Available Project FOC Only'
-                        : 'Available Stock Only'}
-                    </RibbonButton>
+                      <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {formParentSite
+                          ? `${formParentSite.name} In-Stock`
+                          : formRequestCategory === 'foc'
+                          ? 'In-Stock FOC Only'
+                          : 'In-Stock Only'}
+                      </span>
+                    </button>
 
-                    {/* Category Filter Ribbon Switcher */}
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <RibbonButton
-                        size="sm"
-                        tone="emerald"
-                        icon={Package}
-                        active={reqModalTab === 'Material'}
-                        badge={materialRowsWithIndex.length}
+                    <div className="inline-flex items-center p-0.5 bg-slate-200/75 rounded-lg border border-slate-200/80 shrink-0">
+                      <button
+                        type="button"
                         onClick={() => setReqModalTab('Material')}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                          reqModalTab === 'Material'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        Materials
-                      </RibbonButton>
-
-                      <RibbonButton
-                        size="sm"
-                        tone="amber"
-                        icon={Wrench}
-                        active={reqModalTab === 'Machinery'}
-                        badge={machineryRowsWithIndex.length}
+                        Materials <span className="font-mono tabular-nums text-slate-400 ml-0.5">({materialRowsWithIndex.length})</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setReqModalTab('Machinery')}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                          reqModalTab === 'Machinery'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        Machinery
-                      </RibbonButton>
-
-                      <RibbonButton
-                        size="sm"
-                        tone="theme"
-                        icon={Layers}
-                        active={reqModalTab === 'all'}
-                        badge={rows.length}
+                        Machinery <span className="font-mono tabular-nums text-slate-400 ml-0.5">({machineryRowsWithIndex.length})</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setReqModalTab('all')}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                          reqModalTab === 'all'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        All
-                      </RibbonButton>
+                        All <span className="font-mono tabular-nums text-slate-400 ml-0.5">({rows.length})</span>
+                      </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Available Stock Active Banner */}
-                {onlyAvailableInModal && (
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2 flex items-center justify-between text-xs text-emerald-800 animate-in fade-in">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>
-                        {formParentSite ? (
-                          <>
-                            <strong>Parent Branch Stock Filter Active:</strong> Only items with positive available stock at{' '}
-                            <strong>{formParentSite.name}</strong> are shown in dropdowns.
-                          </>
-                        ) : formRequestCategory === 'foc' ? (
-                          <>
-                            <strong>Project FOC Pool Filter Active:</strong> Only items with available Client Free Stock for{' '}
-                            <strong>{selectedFocProjectMeta?.project.projectName || 'the selected project'}</strong> are shown in dropdowns.
-                          </>
-                        ) : (
-                          <>
-                            <strong>Available Stock Filter Active:</strong> Only items with positive stock in Central Warehouse are shown in dropdowns.
-                          </>
-                        )}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setOnlyAvailableInModal(false)}
-                      className="text-[11px] font-bold text-emerald-700 hover:underline shrink-0"
-                    >
-                      Show All Items
-                    </button>
-                  </div>
-                )}
-
-                {/* Tab Context Helper & Add Buttons */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs sm:text-sm">
-                    {reqModalTab === 'Material' && (
-                      <span className="text-emerald-800 font-semibold flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Consumables, raw materials, pipes, cables & fitting supplies
-                      </span>
-                    )}
-                    {reqModalTab === 'Machinery' && (
-                      <span className="text-amber-800 font-semibold flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                        Excavators, compactors, generators, welding plants, power tools & heavy machinery
-                      </span>
-                    )}
-                    {reqModalTab === 'all' && (
-                      <span className="text-slate-600 font-medium">
-                        Combined requisition: {materialRowsWithIndex.length} materials, {machineryRowsWithIndex.length} machinery
+                {/* Slim Context & Quick-Add Action Bar */}
+                <div className="px-4 py-2.5 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-slate-500 font-medium">
+                    {reqModalTab === 'Material' && 'Consumables, raw materials, pipes, cables & fittings'}
+                    {reqModalTab === 'Machinery' && 'Excavators, compactors, generators, power tools & plant'}
+                    {reqModalTab === 'all' &&
+                      `${materialRowsWithIndex.length} material line(s) · ${machineryRowsWithIndex.length} machinery line(s)`}
+                    {onlyAvailableInModal && (
+                      <span className="ml-2 text-emerald-700 font-semibold">
+                        · Filtered to available stock
                       </span>
                     )}
                   </div>
@@ -2776,10 +2744,11 @@ export const StockRequestsView: React.FC = () => {
                           );
                           setReqModalTab('all');
                         }}
-                        className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                        title="Automatically load all items that are currently Low Stock or 0 Stock at this Site Branch"
+                        className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        title="Load all items currently Low Stock or 0 Stock at this Site Branch"
                       >
-                        <span>⚠️ Load Site Low Stock ({siteLowStockItemsForForm.length})</span>
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>Load Low Stock ({siteLowStockItemsForForm.length})</span>
                       </button>
                     )}
 
@@ -2787,10 +2756,10 @@ export const StockRequestsView: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleAddMaterialRow}
-                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <Plus className="w-4 h-4 text-emerald-200" />
-                        <span>+ Add Material Item</span>
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                        <span>Add Material</span>
                       </button>
                     )}
 
@@ -2798,72 +2767,69 @@ export const StockRequestsView: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleAddMachineryRow}
-                        className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <Plus className="w-4 h-4 text-amber-200" />
-                        <span>+ Add Machinery / Plant / Tool</span>
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                        <span>Add Machinery</span>
                       </button>
                     )}
                   </div>
                 </div>
 
-                {/* Table of items with comfortable height to let dropdown unfold fully */}
-                <div className="border border-slate-200 rounded-xl overflow-x-auto bg-white min-h-[500px] pb-64 shadow-2xs">
-                  <table className="w-full text-xs text-left min-w-[700px]">
-                    <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
+                {/* Clean High-Density Request Lines Table */}
+                <div className="overflow-x-auto bg-white min-h-[260px] pb-52">
+                  <table className="w-full text-xs text-left min-w-[720px]">
+                    <thead className="bg-slate-50/90 text-slate-500 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider">
                       <tr>
-                        <th className="py-3 px-3 sm:px-4">
-                          Item Description & Classification
-                        </th>
-                        <th className="py-3 px-2 text-center w-16 whitespace-nowrap">Unit</th>
-                        <th className="py-3 px-2 text-right w-24 whitespace-nowrap">Site Avl.</th>
-                        <th className="py-3 px-2 text-right w-24 whitespace-nowrap">
+                        <th className="py-2.5 pl-4 pr-3">Item</th>
+                        <th className="py-2.5 px-2.5 text-center w-16 whitespace-nowrap">Unit</th>
+                        <th className="py-2.5 px-2.5 text-right w-28 whitespace-nowrap">Site Avl.</th>
+                        <th className="py-2.5 px-2.5 text-right w-36 whitespace-nowrap">
                           {formParentSite
                             ? 'Region Avl.'
                             : formRequestCategory === 'foc'
                             ? 'FOC Main'
-                            : 'Main Avail.'}
+                            : 'Main Avl.'}
                         </th>
-                        <th className="py-3 px-2 text-right w-28 font-bold text-slate-900 whitespace-nowrap">Required Qty *</th>
-                        <th className="py-3 px-2 text-center w-12 whitespace-nowrap">Del</th>
+                        <th className="py-2.5 px-2.5 text-right w-32 font-bold text-slate-800 whitespace-nowrap">Required Qty *</th>
+                        <th className="py-2.5 pl-1 pr-3 text-center w-11 whitespace-nowrap"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {displayedRows.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="py-16 text-center">
+                          <td colSpan={6} className="py-14 text-center">
                             {reqModalTab === 'Material' ? (
-                              <div className="space-y-3">
-                                <p className="text-sm font-medium text-slate-500">No material items added to this requisition yet.</p>
+                              <div className="space-y-2.5">
+                                <p className="text-xs font-medium text-slate-500">No material items added to this requisition yet.</p>
                                 <button
                                   type="button"
                                   onClick={handleAddMaterialRow}
-                                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                                 >
-                                  <Plus className="w-4 h-4" />
-                                  <span>Add First Material Item</span>
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Add First Material</span>
                                 </button>
                               </div>
                             ) : reqModalTab === 'Machinery' ? (
-                              <div className="space-y-3">
-                                <p className="text-sm font-medium text-slate-500">No machinery or equipment added to this requisition yet.</p>
+                              <div className="space-y-2.5">
+                                <p className="text-xs font-medium text-slate-500">No machinery or equipment added to this requisition yet.</p>
                                 <button
                                   type="button"
                                   onClick={handleAddMachineryRow}
-                                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                                  className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                                 >
-                                  <Plus className="w-4 h-4" />
-                                  <span>Add First Machinery Item</span>
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Add First Machinery</span>
                                 </button>
                               </div>
                             ) : (
-                              <p className="text-sm text-slate-500">No items in requisition.</p>
+                              <p className="text-xs text-slate-500">No items in requisition.</p>
                             )}
                           </td>
                         </tr>
                       ) : (
                         displayedRows.map(({ row, index: originalIndex, item }) => {
-                          const isMach = item ? isMachineryItem(item) : false;
                           const focBal =
                             item && formRequestCategory === 'foc' && selectedFocProjectMeta
                               ? getClientFreeStockBalance(selectedFocProjectMeta.project.id, item.id)
@@ -2898,128 +2864,91 @@ export const StockRequestsView: React.FC = () => {
                             <tr
                               key={originalIndex}
                               className={`transition-colors relative ${
-                                isExceedingSource ? 'bg-rose-50/40 hover:bg-rose-50/60' : 'hover:bg-slate-50/70'
+                                isExceedingSource ? 'bg-rose-50/40 hover:bg-rose-50/60' : 'hover:bg-slate-50/60'
                               }`}
                               style={{ zIndex: 40 - originalIndex }}
                             >
-                              <td className="py-3 px-3 sm:px-4 min-w-[290px]">
-                                <div className="space-y-1.5">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    {isMach ? (
-                                      <span className="px-2 py-0.5 rounded-md text-[11px] font-black bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs">
-                                        🚜 Machinery / Plant
-                                      </span>
-                                    ) : (
-                                      <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-2xs">
-                                        📦 Material / Consumable
-                                      </span>
-                                    )}
-                                    {isSiteLow && (
-                                      <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
-                                        ⚠️ {siteStk?.isLowStock ? 'Low Site Stock' : 'Site Avl: 0 / Low'}
-                                      </span>
-                                    )}
-                                    {formRequestCategory === 'foc' && (
-                                      <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300">
-                                        🎁 Client FOC{rowFocClientName ? `: ${rowFocClientName}` : ' Pool'}
-                                      </span>
-                                    )}
-                                    {item && (
-                                      <span className="text-xs text-slate-500 font-semibold">
-                                        Category: <strong className="text-slate-700 font-medium">{item.category}</strong>
-                                      </span>
-                                    )}
+                              <td className="py-3 pl-4 pr-3 min-w-[300px] align-middle">
+                                <SearchableItemSelect
+                                  selectedItemId={row.itemId}
+                                  onSelectItem={(selected) => handleRowChange(originalIndex, 'itemId', selected.id)}
+                                  requestingSiteId={formSiteId}
+                                  sourceSiteId={formParentSite?.id}
+                                  sourceSiteName={formParentSite?.name}
+                                  showStockBadge={true}
+                                  compactTrigger={true}
+                                  defaultClassification={reqModalTab === 'Machinery' ? 'Machinery' : 'Material'}
+                                  onlyAvailableStock={onlyAvailableInModal}
+                                  focProjectId={formRequestCategory === 'foc' ? selectedFocProjectMeta?.project.id : undefined}
+                                  placeholder={
+                                    formRequestCategory === 'foc'
+                                      ? 'Search & select project Client FOC item...'
+                                      : reqModalTab === 'Machinery'
+                                      ? 'Search & select machinery / equipment...'
+                                      : 'Search & select material item...'
+                                  }
+                                />
+                              </td>
+
+                              <td className="py-3 px-2.5 text-center text-slate-600 font-semibold whitespace-nowrap text-xs align-middle">
+                                {item?.unit || 'Nos'}
+                              </td>
+
+                              <td className="py-3 px-2.5 text-right whitespace-nowrap align-middle">
+                                <div
+                                  className={`font-mono tabular-nums text-[13px] font-bold ${
+                                    isSiteLow ? 'text-amber-700' : 'text-slate-800'
+                                  }`}
+                                >
+                                  {formatNumber(siteStk?.availableBalance ?? 0)}
+                                </div>
+                                {siteStk && (
+                                  <div
+                                    className={`text-[10.5px] font-medium mt-0.5 ${
+                                      isSiteLow ? 'text-amber-600' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {isSiteLow ? 'Low · ' : ''}Min {formatNumber(siteStk.threshold)}
                                   </div>
-                                  <SearchableItemSelect
-                                    selectedItemId={row.itemId}
-                                    onSelectItem={(selected) => handleRowChange(originalIndex, 'itemId', selected.id)}
-                                    requestingSiteId={formSiteId}
-                                    sourceSiteId={formParentSite?.id}
-                                    sourceSiteName={formParentSite?.name}
-                                    showStockBadge={true}
-                                    defaultClassification={reqModalTab === 'Machinery' ? 'Machinery' : 'Material'}
-                                    onlyAvailableStock={onlyAvailableInModal}
-                                    focProjectId={formRequestCategory === 'foc' ? selectedFocProjectMeta?.project.id : undefined}
-                                    placeholder={
-                                      formRequestCategory === 'foc'
-                                        ? 'Search & select project Client Free (FOC) item...'
-                                        : reqModalTab === 'Machinery'
-                                        ? 'Search & select machinery / equipment...'
-                                        : 'Search & select material item...'
-                                    }
-                                  />
-                                  {item && (
-                                    <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/90 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                      <div className="min-w-0 flex-1">
-                                        <span className="font-mono font-bold text-slate-700 mr-1.5">[{item.itemCode}]</span>
-                                        <span className="font-extrabold text-slate-900 break-words">{item.itemName}</span>
-                                        {item.description && (
-                                          <span className="text-slate-500 ml-1.5 text-[11px]">— {item.description}</span>
-                                        )}
-                                      </div>
-                                      <span className="text-[11px] font-semibold text-slate-500 shrink-0">
-                                        Unit: <strong className="text-slate-800">{item.unit}</strong>
-                                      </span>
-                                    </div>
+                                )}
+                              </td>
+
+                              <td className="py-3 px-2.5 text-right whitespace-nowrap align-middle">
+                                <div
+                                  className={`font-mono tabular-nums text-[13px] font-bold ${
+                                    availBalance <= 0
+                                      ? 'text-rose-600'
+                                      : formRequestCategory === 'foc'
+                                      ? 'text-indigo-700'
+                                      : 'text-slate-900'
+                                  }`}
+                                >
+                                  {formatNumber(availBalance)}
+                                </div>
+                                {availInfo.pendingReserved > 0 && (
+                                  <div
+                                    className="text-[10.5px] font-mono tabular-nums font-semibold text-amber-700 mt-0.5"
+                                    title={`Physical Stock: ${formatNumber(availInfo.physicalAvailable)} · Reserved in ${availInfo.pendingRequestCount} Pending Approval Request(s): ${formatNumber(availInfo.pendingReserved)}`}
+                                  >
+                                    {formatNumber(availInfo.pendingReserved)} pending
+                                  </div>
+                                )}
+                                <div className="text-[10.5px] text-slate-500 font-medium mt-0.5 max-w-[140px] ml-auto truncate">
+                                  {formParentSite ? (
+                                    <span className="text-sky-700">Region: {formParentSite.name}</span>
+                                  ) : formRequestCategory === 'foc' ? (
+                                    <span className="text-indigo-700" title={rowFocClientName || 'Project FOC Pool'}>
+                                      {rowFocClientName || 'Project FOC Pool'}
+                                    </span>
+                                  ) : availInfo.pendingReserved > 0 ? (
+                                    `Phys: ${formatNumber(availInfo.physicalAvailable)}`
+                                  ) : (
+                                    'Main Stock'
                                   )}
                                 </div>
                               </td>
-                              <td className="py-3 px-2 text-center text-slate-800 font-bold whitespace-nowrap text-xs sm:text-sm">
-                                {item?.unit || 'Nos'}
-                              </td>
-                              <td className="py-3 px-2 text-right font-mono whitespace-nowrap text-xs sm:text-sm">
-                                <span
-                                  className={`px-2 py-0.5 rounded-md font-bold inline-block ${
-                                    isSiteLow
-                                      ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                                      : 'bg-blue-50 text-blue-700 border border-blue-200'
-                                  }`}
-                                >
-                                  Site Avl: {formatNumber(siteStk?.availableBalance ?? 0)}
-                                </span>
-                                {siteStk && (
-                                  <div className="text-[10px] font-sans text-slate-400 font-medium mt-0.5">
-                                    Min: {siteStk.threshold}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3 px-2 text-right font-mono text-slate-700 font-bold whitespace-nowrap text-xs sm:text-sm">
-                                <span
-                                  className={
-                                    availBalance <= 0
-                                      ? 'text-rose-600 font-extrabold'
-                                      : formRequestCategory === 'foc'
-                                      ? 'text-indigo-700 font-extrabold'
-                                      : 'text-slate-900'
-                                  }
-                                >
-                                  {formatNumber(availBalance)}
-                                </span>
-                                {availInfo.pendingReserved > 0 && (
-                                  <div
-                                    className="text-[10px] font-mono font-bold text-amber-700 mt-0.5"
-                                    title={`Physical Stock: ${formatNumber(availInfo.physicalAvailable)} · Reserved in ${availInfo.pendingRequestCount} Pending Approval Request(s): ${formatNumber(availInfo.pendingReserved)}`}
-                                  >
-                                    ⏳ {formatNumber(availInfo.pendingReserved)} pending
-                                  </div>
-                                )}
-                                {formParentSite ? (
-                                  <div className="text-[10px] font-sans font-semibold text-sky-700 mt-0.5">
-                                    Region: {formParentSite.name}
-                                  </div>
-                                ) : formRequestCategory === 'foc' ? (
-                                  <div className="text-[10px] font-sans font-extrabold text-purple-800 mt-0.5">
-                                    {rowFocClientName ? `Client: ${rowFocClientName}` : 'Project FOC Pool'}
-                                  </div>
-                                ) : (
-                                  <div className="text-[10px] font-sans text-slate-400 font-medium mt-0.5">
-                                    {availInfo.pendingReserved > 0
-                                      ? `Phys: ${formatNumber(availInfo.physicalAvailable)}`
-                                      : 'Main Stock'}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3 px-2 text-right whitespace-nowrap align-top">
+
+                              <td className="py-3 px-2.5 text-right whitespace-nowrap align-middle">
                                 <input
                                   type="number"
                                   min="1"
@@ -3027,37 +2956,38 @@ export const StockRequestsView: React.FC = () => {
                                   step="any"
                                   value={row.requestedQty}
                                   onChange={(e) => handleRowChange(originalIndex, 'requestedQty', e.target.value)}
-                                  className={`w-24 px-2.5 py-2 border rounded-xl text-xs sm:text-sm font-mono font-bold text-right focus:outline-none focus:ring-2 shadow-2xs transition-colors ${
+                                  className={`w-28 h-10 px-3 border rounded-lg text-[13px] font-mono tabular-nums font-bold text-right focus:outline-none focus:ring-2 transition-colors ${
                                     isExceedingSource || isInvalidQty
                                       ? 'border-rose-500 bg-rose-50 text-rose-800 focus:border-rose-600 focus:ring-rose-500/25'
-                                      : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900 bg-white'
+                                      : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/15 bg-white text-slate-900'
                                   }`}
                                   required
                                 />
                                 {isOutOfSourceStock ? (
-                                  <div className="mt-1 text-[10px] font-bold text-rose-700 leading-tight max-w-[130px] ml-auto whitespace-normal text-right">
+                                  <div className="mt-1 text-[10.5px] font-semibold text-rose-700 leading-tight max-w-[130px] ml-auto whitespace-normal text-right">
                                     {availInfo.pendingReserved > 0
-                                      ? `⚠️ All reserved (${formatNumber(availInfo.pendingReserved)} pending)`
-                                      : '⚠️ Out of stock (0 avl)'}
+                                      ? `All reserved (${formatNumber(availInfo.pendingReserved)} pending)`
+                                      : 'Out of stock (0 avl)'}
                                   </div>
                                 ) : isExceedingSource ? (
-                                  <div className="mt-1 text-[10px] font-bold text-rose-700 leading-tight max-w-[130px] ml-auto whitespace-normal text-right">
+                                  <div className="mt-1 text-[10.5px] font-semibold text-rose-700 leading-tight max-w-[130px] ml-auto whitespace-normal text-right">
                                     {combinedItemQty > availBalance && rowQtyNum <= availBalance
-                                      ? `⚠️ Total lines (${formatNumber(combinedItemQty)}) > Max ${formatNumber(availBalance)}`
-                                      : `⚠️ Exceeds stock (Max: ${formatNumber(availBalance)} ${item?.unit || ''})`}
+                                      ? `Total lines (${formatNumber(combinedItemQty)}) > Max ${formatNumber(availBalance)}`
+                                      : `Max available: ${formatNumber(availBalance)} ${item?.unit || ''}`}
                                   </div>
                                 ) : isInvalidQty ? (
-                                  <div className="mt-1 text-[10px] font-bold text-rose-600 text-right">
-                                    ⚠️ Enter qty &gt; 0
+                                  <div className="mt-1 text-[10.5px] font-semibold text-rose-600 text-right">
+                                    Enter qty &gt; 0
                                   </div>
                                 ) : null}
                               </td>
-                              <td className="py-3 px-2 text-center w-12">
+
+                              <td className="py-3 pl-1 pr-3 text-center w-11 align-middle">
                                 {rows.length > 1 && (
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveRow(originalIndex)}
-                                    className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center"
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center"
                                     title="Remove item line"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -3072,7 +3002,7 @@ export const StockRequestsView: React.FC = () => {
                   </table>
                 </div>
 
-                {/* Live Stock Violation Warning & Summary Badges in Form */}
+                {/* Live Stock Violation Warning & Integrated Summary Footer */}
                 {(() => {
                   const totalsByItem = new Map<string, number>();
                   rows.forEach((r) => {
@@ -3118,8 +3048,8 @@ export const StockRequestsView: React.FC = () => {
                   return (
                     <>
                       {violations.length > 0 && (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs space-y-1">
-                          <div className="font-extrabold flex items-center gap-1.5 text-rose-800">
+                        <div className="mx-4 mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1">
+                          <div className="font-bold flex items-center gap-1.5 text-rose-800">
                             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                             <span>
                               Requested quantity exceeds available stock at{' '}
@@ -3128,10 +3058,10 @@ export const StockRequestsView: React.FC = () => {
                                 : formRequestCategory === 'foc'
                                 ? 'Client FOC Main Pool'
                                 : mainWarehouseSite?.name || 'Main Central Warehouse'}
-                              — reduce quantity or remove out-of-stock item(s) to enable Transmit:
+                              — adjust quantity or remove out-of-stock item(s) to enable Transmit:
                             </span>
                           </div>
-                          <ul className="list-disc pl-5 space-y-0.5 text-[11.5px] font-semibold text-rose-800">
+                          <ul className="list-disc pl-5 space-y-0.5 text-[11.5px] font-medium text-rose-800">
                             {violations.map((v, idx) => (
                               <li key={idx}>{v}</li>
                             ))}
@@ -3139,37 +3069,37 @@ export const StockRequestsView: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center justify-between text-xs sm:text-sm text-slate-600 pt-2 border-t border-slate-200">
-                        <div className="flex items-center gap-3 font-medium">
+                      <div className="px-4 py-2.5 bg-slate-50/80 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <div className="flex items-center gap-2 font-medium tabular-nums">
                           <span>
-                            Total Lines: <strong className="text-slate-900 font-bold">{rows.length}</strong>
+                            Total Lines: <strong className="text-slate-900">{rows.length}</strong>
                           </span>
-                          <span>·</span>
-                          <span className="text-emerald-700 font-bold">
-                            Materials: {materialRowsWithIndex.length}
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Materials: <strong className="text-slate-800">{materialRowsWithIndex.length}</strong>
                           </span>
-                          <span>·</span>
-                          <span className="text-amber-800 font-bold">
-                            Machinery: {machineryRowsWithIndex.length}
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Machinery: <strong className="text-slate-800">{machineryRowsWithIndex.length}</strong>
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex justify-between items-center pt-4 border-t border-slate-200">
+                      <div className="px-4 py-3.5 bg-white border-t border-slate-200 rounded-b-2xl flex flex-wrap justify-between items-center gap-3">
                         <button
                           type="button"
                           onClick={handleClearFormFields}
-                          className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Clear All Fields</span>
                         </button>
 
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => setShowSubmitModal(false)}
-                            className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                            className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -3181,11 +3111,11 @@ export const StockRequestsView: React.FC = () => {
                                 ? 'Cannot transmit: one or more items exceed available unreserved stock'
                                 : undefined
                             }
-                            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors shadow-xs ${
+                            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                               isTransmitDisabled
-                                ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed opacity-75'
+                                ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                                 : formRequestCategory === 'foc'
-                                ? 'bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer'
+                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
                                 : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
                             }`}
                           >

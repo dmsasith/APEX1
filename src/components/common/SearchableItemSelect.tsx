@@ -20,6 +20,7 @@ interface SearchableItemSelectProps {
   required?: boolean;
   className?: string;
   showStockBadge?: boolean;
+  compactTrigger?: boolean;
   defaultClassification?: 'all' | 'Material' | 'Machinery';
   onlyAvailableStock?: boolean;
   onToggleAvailableOnly?: (val: boolean) => void;
@@ -38,6 +39,7 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
   required = false,
   className = '',
   showStockBadge = true,
+  compactTrigger = false,
   defaultClassification = 'all',
   onlyAvailableStock = false,
   onToggleAvailableOnly,
@@ -287,113 +289,159 @@ export const SearchableItemSelect: React.FC<SearchableItemSelectProps> = ({
             }
           }
         }}
-        className={`w-full min-h-[54px] px-3 py-2.5 border rounded-xl text-xs bg-white flex items-center justify-between gap-2.5 cursor-pointer transition-all min-w-0 shadow-2xs ${
+        className={`w-full ${
+          compactTrigger ? 'min-h-[46px] px-2.5 py-2' : 'min-h-[54px] px-3 py-2.5'
+        } border rounded-xl text-xs bg-white flex items-center justify-between gap-2.5 cursor-pointer transition-all min-w-0 ${
           disabled
             ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
             : isOpen
             ? 'border-slate-900 ring-2 ring-slate-900/15'
-            : 'border-slate-300 hover:border-slate-400'
+            : 'border-slate-200 hover:border-slate-400'
         }`}
       >
         {selectedItem ? (
-          <div className="flex items-start gap-2.5 min-w-0 flex-1 overflow-hidden">
-            {selectedItem.imageUrl ? (
-              <img
-                src={selectedItem.imageUrl}
-                alt={selectedItem.itemName}
-                className="w-10 h-10 rounded-lg object-cover border border-slate-300 bg-white shrink-0 shadow-2xs mt-0.5"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 text-slate-400 mt-0.5">
-                <Package className="w-4 h-4" />
-              </div>
-            )}
-            <div className="flex flex-col gap-1 min-w-0 flex-1">
-              {/* Row 1: Item Code, Classification Badge, Unit */}
-              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md text-xs shrink-0 border border-slate-200">
-                  {selectedItem.itemCode}
-                </span>
-                {isMachineryItem(selectedItem) ? (
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 shrink-0 border border-amber-200">
-                    🚜 Machinery
+          compactTrigger ? (
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+              {selectedItem.imageUrl ? (
+                <img
+                  src={selectedItem.imageUrl}
+                  alt={selectedItem.itemName}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-lg border border-slate-200/80 bg-slate-50 flex items-center justify-center shrink-0 text-slate-400">
+                  <Package className="w-4 h-4" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono font-bold text-[11px] text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                    {selectedItem.itemCode}
                   </span>
-                ) : (
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 shrink-0 border border-emerald-200">
-                    📦 Material
+                  <span
+                    className="text-slate-900 font-semibold text-xs sm:text-[13px] truncate"
+                    title={`${selectedItem.itemName}${selectedItem.description ? ` — ${selectedItem.description}` : ''}`}
+                  >
+                    {selectedItem.itemName}
                   </span>
-                )}
-                <span className="text-slate-500 text-[11px] shrink-0 font-semibold">
-                  Unit: <strong className="text-slate-700">{selectedItem.unit}</strong>
-                </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 truncate">
+                  <span className={isMachineryItem(selectedItem) ? 'text-amber-700 font-medium' : 'text-emerald-700 font-medium'}>
+                    {isMachineryItem(selectedItem) ? 'Machinery' : 'Material'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">{selectedItem.category}</span>
+                  {selectedItem.description && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate text-slate-400">{selectedItem.description}</span>
+                    </>
+                  )}
+                </div>
               </div>
+            </div>
+          ) : (
+            <div className="flex items-start gap-2.5 min-w-0 flex-1 overflow-hidden">
+              {selectedItem.imageUrl ? (
+                <img
+                  src={selectedItem.imageUrl}
+                  alt={selectedItem.itemName}
+                  referrerPolicy="no-referrer"
+                  className="w-10 h-10 rounded-lg object-cover border border-slate-300 bg-white shrink-0 shadow-2xs mt-0.5"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 text-slate-400 mt-0.5">
+                  <Package className="w-4 h-4" />
+                </div>
+              )}
+              <div className="flex flex-col gap-1 min-w-0 flex-1">
+                {/* Row 1: Item Code, Classification Badge, Unit */}
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md text-xs shrink-0 border border-slate-200">
+                    {selectedItem.itemCode}
+                  </span>
+                  {isMachineryItem(selectedItem) ? (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 shrink-0 border border-amber-200">
+                      🚜 Machinery
+                    </span>
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 shrink-0 border border-emerald-200">
+                      📦 Material
+                    </span>
+                  )}
+                  <span className="text-slate-500 text-[11px] shrink-0 font-semibold">
+                    Unit: <strong className="text-slate-700">{selectedItem.unit}</strong>
+                  </span>
+                </div>
 
-              {/* Row 2: Full Item Name clearly visible */}
-              <div
-                className="text-slate-900 font-extrabold text-xs sm:text-sm leading-snug break-words"
-                title={`${selectedItem.itemName}${selectedItem.description ? ` (${selectedItem.description})` : ''}`}
-              >
-                {selectedItem.itemName}
-              </div>
+                {/* Row 2: Full Item Name clearly visible */}
+                <div
+                  className="text-slate-900 font-extrabold text-xs sm:text-sm leading-snug break-words"
+                  title={`${selectedItem.itemName}${selectedItem.description ? ` (${selectedItem.description})` : ''}`}
+                >
+                  {selectedItem.itemName}
+                </div>
 
-              {/* Row 3: Stock & FOC Badges (dedicated wrapping row so badges never collide with Scan/Chevron controls) */}
-              {showStockBadge && (() => {
-                const stock = getItemStockInfo(selectedItem.id);
-                return (
-                  <div className="flex items-center gap-1.5 flex-wrap min-w-0 pt-0.5">
-                    {hasRequestingSite && stock.siteAvailable !== undefined && (
+                {/* Row 3: Stock & FOC Badges (dedicated wrapping row so badges never collide with Scan/Chevron controls) */}
+                {showStockBadge && (() => {
+                  const stock = getItemStockInfo(selectedItem.id);
+                  return (
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0 pt-0.5">
+                      {hasRequestingSite && stock.siteAvailable !== undefined && (
+                        <span
+                          className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold whitespace-nowrap ${
+                            stock.siteIsLowActive || stock.siteAvailable === 0
+                              ? 'bg-amber-50 text-amber-800 border border-amber-300'
+                              : stock.siteIsLowOrZero
+                              ? 'bg-amber-50/70 text-amber-700 border border-amber-200'
+                              : 'bg-blue-50 text-blue-700 border border-blue-200'
+                          }`}
+                          title={`Site Available Stock: ${formatNumber(stock.siteAvailable)} ${selectedItem.unit} (Min Threshold: ${stock.siteThreshold ?? 0})`}
+                        >
+                          {stock.siteIsLowOrZero ? '⚠️ ' : ''}Site Avl: {formatNumber(stock.siteAvailable)} {selectedItem.unit}
+                        </span>
+                      )}
                       <span
                         className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold whitespace-nowrap ${
-                          stock.siteIsLowActive || stock.siteAvailable === 0
-                            ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                            : stock.siteIsLowOrZero
-                            ? 'bg-amber-50/70 text-amber-700 border border-amber-200'
-                            : 'bg-blue-50 text-blue-700 border border-blue-200'
+                          stock.available === 0
+                            ? 'bg-red-50 text-red-600 border border-red-200'
+                            : stock.isFocMode
+                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                            : stock.isLow
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         }`}
-                        title={`Site Available Stock: ${formatNumber(stock.siteAvailable)} ${selectedItem.unit} (Min Threshold: ${stock.siteThreshold ?? 0})`}
+                        title={`${stock.label}: ${formatNumber(stock.available)} ${selectedItem.unit}`}
                       >
-                        {stock.siteIsLowOrZero ? '⚠️ ' : ''}Site Avl: {formatNumber(stock.siteAvailable)} {selectedItem.unit}
+                        {stock.isFocMode
+                          ? `FOC Avl: ${formatNumber(stock.available)} ${selectedItem.unit}`
+                          : hasRequestingSite
+                          ? `${isParentBranchSupply ? 'Region Avl.' : 'Main Avl'}: ${formatNumber(stock.available)} ${selectedItem.unit}`
+                          : `${formatNumber(stock.available)} ${selectedItem.unit}`}
                       </span>
-                    )}
-                    <span
-                      className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold whitespace-nowrap ${
-                        stock.available === 0
-                          ? 'bg-red-50 text-red-600 border border-red-200'
-                          : stock.isFocMode
-                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                          : stock.isLow
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}
-                      title={`${stock.label}: ${formatNumber(stock.available)} ${selectedItem.unit}`}
-                    >
-                      {stock.isFocMode
-                        ? `FOC Avl: ${formatNumber(stock.available)} ${selectedItem.unit}`
-                        : hasRequestingSite
-                        ? `${isParentBranchSupply ? 'Region Avl.' : 'Main Avl'}: ${formatNumber(stock.available)} ${selectedItem.unit}`
-                        : `${formatNumber(stock.available)} ${selectedItem.unit}`}
-                    </span>
-                    {stock.pendingReserved > 0 && (
-                      <span
-                        className="px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap"
-                        title={`Physical On-Hand: ${formatNumber(stock.physicalAvailable)} ${selectedItem.unit} · Reserved in ${stock.pendingRequestCount} Pending Approval Request(s): ${formatNumber(stock.pendingReserved)} ${selectedItem.unit}`}
-                      >
-                        ⏳ {formatNumber(stock.pendingReserved)} Reserved
-                      </span>
-                    )}
-                    {stock.isFocMode && stock.clientName && (
-                      <span
-                        className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300 max-w-full truncate"
-                        title={`Supplied by FOC Client: ${stock.clientName}`}
-                      >
-                        🎁 Client: {stock.clientName}
-                      </span>
-                    )}
-                  </div>
-                );
-              })()}
+                      {stock.pendingReserved > 0 && (
+                        <span
+                          className="px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap"
+                          title={`Physical On-Hand: ${formatNumber(stock.physicalAvailable)} ${selectedItem.unit} · Reserved in ${stock.pendingRequestCount} Pending Approval Request(s): ${formatNumber(stock.pendingReserved)} ${selectedItem.unit}`}
+                        >
+                          ⏳ {formatNumber(stock.pendingReserved)} Reserved
+                        </span>
+                      )}
+                      {stock.isFocMode && stock.clientName && (
+                        <span
+                          className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300 max-w-full truncate"
+                          title={`Supplied by FOC Client: ${stock.clientName}`}
+                        >
+                          🎁 Client: {stock.clientName}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
-          </div>
+          )
         ) : (
           <span className="text-slate-400 select-none truncate flex-1 min-w-0 text-xs sm:text-sm">{placeholder}</span>
         )}
