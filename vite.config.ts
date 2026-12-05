@@ -21,6 +21,7 @@ export default defineConfig(() => {
           theme_color: '#071128',
           background_color: '#071128',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           start_url: '/',
           scope: '/',
           icons: [
@@ -45,6 +46,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
+          navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           runtimeCaching: [
