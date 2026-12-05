@@ -3239,14 +3239,17 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       {/* TAB 2: PROJECT SECTIONS & MATERIAL TEMPLATES (MAIN ADMIN ONLY) */}
       {isMainAdmin && activeTab === 'sections' && (
         <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  New Section Registry, International Industry Templates &amp; BOM Material Templates
+          <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold tracking-wide text-emerald-700">
+                  Section Template Library · 11 International Industry Templates &amp; BOM Setup
+                </div>
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 tracking-tight leading-snug">
+                  Select a Template Below to Set Up a New Section
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Load ready-to-use industry section templates across all <strong>11 Utility &amp; Specialty Contracting Trades</strong> (Telecom, Water, Electric, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire &amp; Civil/Road) — and add your own custom fields with <strong>+ Add Field</strong>.
+                <p className="text-sm text-slate-700 leading-relaxed max-w-4xl">
+                  Click any glass template card below to pre-load that industry&apos;s standard workflow, fields, and BOM materials into a new section — you can rename it or add custom fields with <strong className="font-bold text-slate-900">+ Add Field</strong> before saving. Need a blank layout instead? Click <strong className="font-bold text-slate-900">Create Custom Section</strong> on the right.
                 </p>
               </div>
               <SplitActionButton
@@ -3255,7 +3258,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                 onClick={() => handleOpenAddSectionModal('standard')}
                 className="shrink-0"
               >
-                Create New Section / Load Template
+                Create Custom Section
               </SplitActionButton>
             </div>
 
