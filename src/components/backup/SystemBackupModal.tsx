@@ -144,9 +144,10 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
       return;
     }
 
+    const nextBackupNumber = backups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
     setIsProcessing(true);
     try {
-      const defaultName = backupName.trim() || `Pre-Flush Archive #${backups.length + 1}`;
+      const defaultName = backupName.trim() || `Pre-Flush Archive #${nextBackupNumber}`;
       const result = await flushSystemWithBackup(adminPassword, defaultName);
 
       if (result.success) {
@@ -202,9 +203,10 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
   };
 
   const handleExportLiveTenantSnapshotJson = () => {
+    const nextBackupNumber = backups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
     const liveSnapshot = {
       id: `backup-live-${Date.now()}`,
-      backupNumber: backups.length + 1,
+      backupNumber: nextBackupNumber,
       name: `${currentTenant.companyName} Full System Backup`,
       createdAt: new Date().toISOString(),
       createdBy: currentUser?.fullName || 'Tenant Admin',
@@ -259,9 +261,10 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
 
   const handleSaveDirectToPcHardDrive = async () => {
     try {
+      const nextBackupNumber = backups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
       const liveSnapshot = {
         id: `manual-export-${Date.now()}`,
-        backupNumber: backups.length + 1,
+        backupNumber: nextBackupNumber,
         name: `Live: ${currentTenant.companyName} Database`,
         createdAt: new Date().toISOString(),
         createdBy: currentUser?.fullName || 'Central Admin',
@@ -724,39 +727,40 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg font-mono">
-                        <div>
-                          Items: <strong className="text-slate-900">{b.itemCount}</strong>
-                        </div>
-                        <div>
-                          Branches:{' '}
-                          <strong className="text-slate-900">
-                            {Array.isArray(b.snapshot?.sites)
-                              ? b.snapshot.sites.length
-                              : b.snapshot?.sites && typeof b.snapshot.sites === 'object'
-                                ? Object.keys(b.snapshot.sites).length
-                                : 0}
-                          </strong>
-                        </div>
-                        <div>
-                          Sections:{' '}
-                          <strong className="text-slate-900">
-                            {Array.isArray(b.snapshot?.projectTypes)
-                              ? b.snapshot.projectTypes.length
-                              : b.snapshot?.projectTypes && typeof b.snapshot.projectTypes === 'object'
-                                ? Object.keys(b.snapshot.projectTypes).length
-                                : 0}
-                          </strong>
-                        </div>
-                        <div>
-                          Transactions: <strong className="text-slate-900">{b.transactionCount}</strong>
-                        </div>
-                        {b.reason && (
-                          <div className="truncate text-slate-500 font-sans">
-                            {b.reason}
+                      {(() => {
+                        const toArr = <T,>(raw: unknown): T[] =>
+                          !raw ? [] : Array.isArray(raw) ? raw.filter(Boolean) : typeof raw === 'object' ? Object.values(raw as Record<string, T>).filter(Boolean) : [];
+                        const snapSites = toArr<{ name?: string; isDeleted?: boolean }>(b.snapshot?.sites).filter((s) => !s.isDeleted);
+                        const snapSections = toArr<{ name?: string; isDeleted?: boolean }>(b.snapshot?.projectTypes).filter((pt) => !pt.isDeleted);
+                        const snapProjects = toArr<{ isDeleted?: boolean }>(b.snapshot?.projects).filter((p) => !p.isDeleted);
+                        return (
+                          <div className="space-y-1.5 bg-slate-50 px-3 py-2 rounded-lg">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 font-mono">
+                              <div>
+                                Items: <strong className="text-slate-900">{b.itemCount}</strong>
+                              </div>
+                              <div>
+                                Branches: <strong className="text-slate-900">{snapSites.length}</strong>
+                              </div>
+                              <div>
+                                Sections: <strong className="text-slate-900">{snapSections.length}</strong>
+                              </div>
+                              <div>
+                                Projects: <strong className="text-slate-900">{snapProjects.length}</strong>
+                              </div>
+                              <div>
+                                Transactions: <strong className="text-slate-900">{b.transactionCount}</strong>
+                              </div>
+                            </div>
+                            {snapSections.length > 0 && (
+                              <div className="text-[10px] text-slate-500 leading-snug">
+                                <span className="font-semibold text-slate-700">Saved Sections:</span>{' '}
+                                {snapSections.map((s) => s.name || 'Unnamed').join(' · ')}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>
@@ -799,10 +803,36 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
               <strong>{new Date(restoreConfirmBackup.createdAt).toLocaleString()}</strong>.
             </p>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1 mb-5 font-mono text-slate-700">
-              <div>Items to restore: {restoreConfirmBackup.itemCount}</div>
-              <div>Transactions: {restoreConfirmBackup.transactionCount}</div>
-            </div>
+            {(() => {
+              const toArr = <T,>(raw: unknown): T[] =>
+                !raw ? [] : Array.isArray(raw) ? raw.filter(Boolean) : typeof raw === 'object' ? Object.values(raw as Record<string, T>).filter(Boolean) : [];
+              const snapSites = toArr<{ name?: string; isDeleted?: boolean }>(restoreConfirmBackup.snapshot?.sites).filter((s) => !s.isDeleted);
+              const snapSections = toArr<{ name?: string; isDeleted?: boolean }>(restoreConfirmBackup.snapshot?.projectTypes).filter((pt) => !pt.isDeleted);
+              const snapProjects = toArr<{ isDeleted?: boolean }>(restoreConfirmBackup.snapshot?.projects).filter((p) => !p.isDeleted);
+              return (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1.5 mb-5 text-slate-700">
+                  <div className="grid grid-cols-2 gap-1 font-mono">
+                    <div>Items: <strong>{restoreConfirmBackup.itemCount}</strong></div>
+                    <div>Transactions: <strong>{restoreConfirmBackup.transactionCount}</strong></div>
+                    <div>Branches: <strong>{snapSites.length}</strong></div>
+                    <div>Projects: <strong>{snapProjects.length}</strong></div>
+                    <div className="col-span-2">Sections: <strong>{snapSections.length}</strong></div>
+                  </div>
+                  {snapSections.length > 0 && (
+                    <div className="text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+                      <span className="font-semibold text-slate-800">Sections in this backup:</span>{' '}
+                      {snapSections.map((s) => s.name || 'Unnamed').join(', ')}
+                    </div>
+                  )}
+                  {snapSites.length > 0 && (
+                    <div className="text-[11px] text-slate-600">
+                      <span className="font-semibold text-slate-800">Branches in this backup:</span>{' '}
+                      {snapSites.map((s) => s.name || 'Unnamed').join(', ')}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
               <button

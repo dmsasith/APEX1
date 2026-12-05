@@ -8558,6 +8558,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'ADMIN_ONLY: Only Main Admin (Super Admin Central) can create Project Sections.'
       );
     }
+    const normalizedNewName = (data.name || '').trim().toLowerCase();
+    if (
+      normalizedNewName &&
+      projectTypes.some((pt) => !pt.isDeleted && (pt.name || '').trim().toLowerCase() === normalizedNewName)
+    ) {
+      throw new Error(`Project Section "${data.name.trim()}" already exists. Please use a unique section name.`);
+    }
     const newPt: ProjectType = {
       ...data,
       id: `pt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -12356,9 +12363,34 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     const activeTenant = tenants.find((t) => t.id === targetTenantId) || currentTenant;
 
-    // 1. Create complete versioned backup snapshot BEFORE flush
-    const backupNumber = backups.length + 1;
+    // 1. Create complete, deep-cloned versioned backup snapshot BEFORE flush
+    const backupNumber = backups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
     const assignedName = (backupName || '').trim() || `Pre-Flush Auto Backup #${backupNumber}`;
+    const rawSnapshot: StockBackup['snapshot'] = {
+      config,
+      sites,
+      users,
+      items,
+      teams,
+      projects,
+      projectTypes,
+      mainStockEntries,
+      stockRequests,
+      teamIssues,
+      teamReturns,
+      projectUsages,
+      crossProjectRequests,
+      clientFreeIssues,
+      branchReturns,
+      damagedRestorations,
+      suppliers,
+      clients,
+      purchaseOrders,
+      supplierReturns,
+      letterheadTemplates,
+      digitalSignatures,
+      auditLogs,
+    };
     const autoBackup: StockBackup = {
       id: `backup-${flushMs}`,
       backupNumber,
@@ -12378,31 +12410,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         purchaseOrders.length +
         supplierReturns.length,
       reason: 'Automatic snapshot preserved prior to full system flush',
-      snapshot: {
-        config,
-        sites,
-        users,
-        items,
-        teams,
-        projects,
-        projectTypes,
-        mainStockEntries,
-        stockRequests,
-        teamIssues,
-        teamReturns,
-        projectUsages,
-        crossProjectRequests,
-        clientFreeIssues,
-        branchReturns,
-        damagedRestorations,
-        suppliers,
-        clients,
-        purchaseOrders,
-        supplierReturns,
-        letterheadTemplates,
-        digitalSignatures,
-        auditLogs,
-      },
+      snapshot: JSON.parse(JSON.stringify(rawSnapshot)),
     };
 
     const newBackups = [autoBackup, ...backups];
