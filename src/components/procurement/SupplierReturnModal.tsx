@@ -66,6 +66,11 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
     actorDisplayName,
   } = useStock();
 
+  const branchSites = useMemo(
+    () => activeSites.filter((s) => !s.isMainWarehouse),
+    [activeSites]
+  );
+
   // Form states
   const [selectedSupplierId, setSelectedSupplierId] = useState(
     editingReturn?.supplierId || activeSuppliers[0]?.id || ''
@@ -74,7 +79,9 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
     editingReturn?.locationType || 'Main Stock'
   );
   const [selectedSiteId, setSelectedSiteId] = useState<string>(
-    editingReturn?.siteId || activeSites[0]?.id || ''
+    editingReturn?.siteId && !activeSites.find((s) => s.id === editingReturn.siteId)?.isMainWarehouse
+      ? editingReturn.siteId
+      : branchSites[0]?.id || ''
   );
   const [poReference, setPoReference] = useState(editingReturn?.poReference || '');
   const [returnDate, setReturnDate] = useState(
@@ -195,8 +202,20 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
     e.preventDefault();
     setErrorMessage('');
 
+    if (editingReturn && editingReturn.status !== 'Draft') {
+      setErrorMessage(
+        `Supplier Return #${editingReturn.rtvNumber} is already "${editingReturn.status}" and cannot be edited.`
+      );
+      return;
+    }
+
     if (!selectedSupplierId || !currentSupplier) {
       setErrorMessage('Please select a valid supplier.');
+      return;
+    }
+
+    if (locationType === 'Site Stock' && !selectedSiteId) {
+      setErrorMessage('Please select a valid Branch Site Yard (or switch origin to Main Central Warehouse).');
       return;
     }
 
@@ -236,78 +255,84 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
       batchNo: r.batchNo?.trim() || undefined,
     }));
 
-    const siteObj = locationType === 'Site Stock' ? activeSites.find((s) => s.id === selectedSiteId) : undefined;
+    const siteObj = locationType === 'Site Stock' ? branchSites.find((s) => s.id === selectedSiteId) : undefined;
 
-    if (editingReturn) {
-      updateSupplierReturn(editingReturn.id, {
-        supplierId: currentSupplier.id,
-        supplierName: currentSupplier.name,
-        supplierContactPerson: currentSupplier.contactPerson,
-        supplierEmail: currentSupplier.email,
-        supplierPhone: currentSupplier.phone,
-        supplierAddress: currentSupplier.address,
-        supplierTaxNo: currentSupplier.businessRegNo,
-        locationType,
-        siteId: locationType === 'Site Stock' ? selectedSiteId : undefined,
-        siteName: siteObj?.name,
-        poReference: poReference.trim() || undefined,
-        returnDate,
-        expectedSettlementDate: expectedSettlementDate || undefined,
-        settlementType,
-        items: formattedItems,
-        subtotal,
-        taxAmount,
-        grandTotal,
-        gatePassNo: gatePassNo.trim() || undefined,
-        transporterName: transporterName.trim() || undefined,
-        vehicleNo: vehicleNo.trim() || undefined,
-        driverContact: driverContact.trim() || undefined,
-        notes: notes.trim() || undefined,
-      });
+    try {
+      if (editingReturn) {
+        updateSupplierReturn(editingReturn.id, {
+          supplierId: currentSupplier.id,
+          supplierName: currentSupplier.name,
+          supplierContactPerson: currentSupplier.contactPerson,
+          supplierEmail: currentSupplier.email,
+          supplierPhone: currentSupplier.phone,
+          supplierAddress: currentSupplier.address,
+          supplierTaxNo: currentSupplier.businessRegNo,
+          locationType,
+          siteId: locationType === 'Site Stock' ? selectedSiteId : undefined,
+          siteName: siteObj?.name,
+          poReference: poReference.trim() || undefined,
+          returnDate,
+          expectedSettlementDate: expectedSettlementDate || undefined,
+          settlementType,
+          items: formattedItems,
+          subtotal,
+          taxAmount,
+          grandTotal,
+          gatePassNo: gatePassNo.trim() || undefined,
+          transporterName: transporterName.trim() || undefined,
+          vehicleNo: vehicleNo.trim() || undefined,
+          driverContact: driverContact.trim() || undefined,
+          notes: notes.trim() || undefined,
+        });
 
-      onSuccess(`Supplier Return #${editingReturn.rtvNumber} updated successfully!`);
-    } else {
-      const initialStatus = dispatchNow ? 'Dispatched to Supplier' : 'Draft';
+        onSuccess(`Supplier Return #${editingReturn.rtvNumber} updated successfully!`);
+      } else {
+        const initialStatus = dispatchNow ? 'Dispatched to Supplier' : 'Draft';
 
-      const newReturn = addSupplierReturn({
-        rtvNumber: '',
-        supplierId: currentSupplier.id,
-        supplierName: currentSupplier.name,
-        supplierContactPerson: currentSupplier.contactPerson,
-        supplierEmail: currentSupplier.email,
-        supplierPhone: currentSupplier.phone,
-        supplierAddress: currentSupplier.address,
-        supplierTaxNo: currentSupplier.businessRegNo,
-        locationType,
-        siteId: locationType === 'Site Stock' ? selectedSiteId : undefined,
-        siteName: siteObj?.name,
-        poReference: poReference.trim() || undefined,
-        returnDate,
-        expectedSettlementDate: expectedSettlementDate || undefined,
-        status: initialStatus,
-        settlementType,
-        items: formattedItems,
-        subtotal,
-        taxAmount,
-        grandTotal,
-        gatePassNo: gatePassNo.trim() || undefined,
-        transporterName: transporterName.trim() || undefined,
-        vehicleNo: vehicleNo.trim() || undefined,
-        driverContact: driverContact.trim() || undefined,
-        notes: notes.trim() || undefined,
-        preparedBy: actorDisplayName,
-        dispatchedDate: dispatchNow ? new Date().toISOString() : undefined,
-        dispatchedBy: dispatchNow ? actorDisplayName : undefined,
-      });
+        const newReturn = addSupplierReturn({
+          rtvNumber: '',
+          supplierId: currentSupplier.id,
+          supplierName: currentSupplier.name,
+          supplierContactPerson: currentSupplier.contactPerson,
+          supplierEmail: currentSupplier.email,
+          supplierPhone: currentSupplier.phone,
+          supplierAddress: currentSupplier.address,
+          supplierTaxNo: currentSupplier.businessRegNo,
+          locationType,
+          siteId: locationType === 'Site Stock' ? selectedSiteId : undefined,
+          siteName: siteObj?.name,
+          poReference: poReference.trim() || undefined,
+          returnDate,
+          expectedSettlementDate: expectedSettlementDate || undefined,
+          status: initialStatus,
+          settlementType,
+          items: formattedItems,
+          subtotal,
+          taxAmount,
+          grandTotal,
+          gatePassNo: gatePassNo.trim() || undefined,
+          transporterName: transporterName.trim() || undefined,
+          vehicleNo: vehicleNo.trim() || undefined,
+          driverContact: driverContact.trim() || undefined,
+          notes: notes.trim() || undefined,
+          preparedBy: actorDisplayName,
+          dispatchedDate: dispatchNow ? new Date().toISOString() : undefined,
+          dispatchedBy: dispatchNow ? actorDisplayName : undefined,
+        });
 
-      onSuccess(
-        `Supplier Return #${newReturn.rtvNumber} created (${
-          dispatchNow ? 'Dispatched - stock deducted' : 'Saved as Draft'
-        })!`
+        onSuccess(
+          `Supplier Return #${newReturn.rtvNumber} created (${
+            dispatchNow ? 'Dispatched - stock deducted' : 'Saved as Draft'
+          })!`
+        );
+      }
+
+      onClose();
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Unable to save Supplier Return due to stock validation.'
       );
     }
-
-    onClose();
   };
 
   return (
@@ -398,12 +423,17 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                     value={selectedSiteId}
                     onChange={(e) => setSelectedSiteId(e.target.value)}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    required
                   >
-                    {activeSites.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
+                    {branchSites.length === 0 ? (
+                      <option value="">No branch sites available</option>
+                    ) : (
+                      branchSites.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
               )}

@@ -294,24 +294,24 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         )
         .reduce((s, r) => s + Number(r.quantity || 0), 0);
 
-      // 4. Usage & Wastage at this Site
+      // 4. Usage & Wastage at this Site (strictly project field wastage — do not mix returnable/restorable damaged items)
       let stage4Used = 0;
       let stage4Wastage = 0;
       (projectUsages || [])
         .filter((u) => !u.isDeleted && u.siteId === selectedSiteId)
         .forEach((u) => {
-          const row = (u.items || []).find((i) => i.itemId === item.id);
-          if (row) {
-            stage4Used += Number(row.quantity || 0);
-            stage4Wastage += Number(row.wastageQuantity || 0);
-          }
+          (u.items || [])
+            .filter((i) => i.itemId === item.id)
+            .forEach((row) => {
+              stage4Used += Number(row.quantity || 0);
+              stage4Wastage += Number(row.wastageQuantity || 0);
+            });
         });
-      stage4Wastage += stage3TeamReturnedDamaged;
       const stage4TotalConsumed = stage4Used + stage4Wastage;
 
       const stage3TeamInHand = Math.max(
         0,
-        stage3TeamIssued - stage3TeamReturnedGood - stage4TotalConsumed
+        stage3TeamIssued - stage3TeamReturnedGood - stage3TeamReturnedDamaged - stage4TotalConsumed
       );
 
       // Child sub-site consumption when viewing a Regional Site Branch
@@ -321,10 +321,11 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         (projectUsages || [])
           .filter((u) => !u.isDeleted && subIdSet.has(u.siteId))
           .forEach((u) => {
-            const row = (u.items || []).find((i) => i.itemId === item.id);
-            if (row) {
-              subSiteConsumed += Number(row.quantity || 0) + Number(row.wastageQuantity || 0);
-            }
+            (u.items || [])
+              .filter((i) => i.itemId === item.id)
+              .forEach((row) => {
+                subSiteConsumed += Number(row.quantity || 0) + Number(row.wastageQuantity || 0);
+              });
           });
       }
 

@@ -68,6 +68,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     teamReturns,
     projectUsages,
     getMainWarehouseStock,
+    getDamagedStock,
     getSiteItemStock,
     getSiteDamagedStock,
     allTeamsInHandStock,
@@ -260,8 +261,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
         return true;
       })
       .forEach((f) => {
-        const row = (f.items || []).find((i) => i.itemId === item.id);
-        if (!row || Number(row.quantity) <= 0) return;
+        const matchingRows = (f.items || []).filter((i) => i.itemId === item.id && Number(i.quantity) > 0);
+        if (matchingRows.length === 0) return;
+        const totalRowQty = matchingRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
+        const row = matchingRows[0];
         const fProj = projects.find((p) => p.id === f.projectId || p.id === f.parentProjectId);
         const effectiveSiteId = f.assignedSiteId || fProj?.siteId;
         const siteName =
@@ -281,7 +284,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
           storageLocation: f.storageLocation || 'Main Central Warehouse',
           date: pickBestTimestamp(f.receivedDate, f.createdAt) || f.createdAt,
           receivedBy: f.receivedBy || 'Central Store',
-          qty: Number(row.quantity),
+          qty: totalRowQty,
           remarks: row.remarks || f.notes,
         });
       });
@@ -418,8 +421,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     purchaseOrders
       .filter((po) => !po.isDeleted && po.status !== 'Cancelled')
       .forEach((po) => {
-        const line = (po.items || []).find((i) => i.itemId === item.id);
-        if (line) totalPoOrderedQty += Number(line.quantity || 0);
+        const orderedQty = (po.items || [])
+          .filter((i) => i.itemId === item.id)
+          .reduce((s, line) => s + Number(line.quantity || 0), 0);
+        if (orderedQty > 0) totalPoOrderedQty += orderedQty;
       });
 
     return {
@@ -455,12 +460,15 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               (req.status === 'Accepted' || req.status === 'Approved / In-Transit')
           )
           .forEach((req) => {
-            const row = (req.items || []).find((r) => r.itemId === item.id);
-            if (!row || row.willNotIssue) return;
-            const qty =
-              req.status === 'Accepted'
-                ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
-                : Number(row.approvedQty ?? row.requestedQty ?? 0);
+            const qty = (req.items || [])
+              .filter((r) => r.itemId === item.id && !r.willNotIssue)
+              .reduce((s, row) => {
+                const lineQty =
+                  req.status === 'Accepted'
+                    ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
+                    : Number(row.approvedQty ?? row.requestedQty ?? 0);
+                return s + Math.max(0, lineQty);
+              }, 0);
             if (qty <= 0) return;
 
             const isFromParent = Boolean(req.sourceSiteId && !mainWarehouseIds.has(req.sourceSiteId));
@@ -483,9 +491,11 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 v.storageLocation.trim().toLowerCase() === siteNameLower
             )
             .forEach((v) => {
-              const row = (v.items || []).find((it) => it.itemId === item.id);
-              if (row && Number(row.quantity) > 0) {
-                receivedFromHqOnly += Number(row.quantity);
+              const directQty = (v.items || [])
+                .filter((it) => it.itemId === item.id)
+                .reduce((s, row) => s + Math.max(0, Number(row.quantity || 0)), 0);
+              if (directQty > 0) {
+                receivedFromHqOnly += directQty;
               }
             });
         }
@@ -544,11 +554,12 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
         projectUsages
           .filter((u) => !u.isDeleted && u.siteId === site.id)
           .forEach((u) => {
-            const row = (u.items || []).find((i) => i.itemId === item.id);
-            if (row) {
-              siteUsedQty += Number(row.quantity || 0);
-              siteWastedQty += Number(row.wastageQuantity || 0);
-            }
+            (u.items || [])
+              .filter((i) => i.itemId === item.id)
+              .forEach((row) => {
+                siteUsedQty += Number(row.quantity || 0);
+                siteWastedQty += Number(row.wastageQuantity || 0);
+              });
           });
 
         const teamDamagedRet = sDamaged.teamDamagedReturned;
@@ -686,12 +697,15 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     stockRequests
       .filter((req) => req.status === 'Accepted' || req.status === 'Approved / In-Transit')
       .forEach((req) => {
-        const row = (req.items || []).find((i) => i.itemId === item.id);
-        if (!row || row.willNotIssue) return;
-        const qty =
-          req.status === 'Accepted'
-            ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
-            : Number(row.approvedQty ?? row.requestedQty ?? 0);
+        const qty = (req.items || [])
+          .filter((i) => i.itemId === item.id && !i.willNotIssue)
+          .reduce((s, row) => {
+            const lineQty =
+              req.status === 'Accepted'
+                ? Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty ?? 0)
+                : Number(row.approvedQty ?? row.requestedQty ?? 0);
+            return s + Math.max(0, lineQty);
+          }, 0);
         if (qty <= 0) return;
 
         const isFromParent = Boolean(req.sourceSiteId && !mainWarehouseIds.has(req.sourceSiteId));
@@ -893,8 +907,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
               (mode === 'central' || !siteId || iss.siteId === siteId)
           )
           .reduce((sum, iss) => {
-            const row = (iss.items || []).find((i) => i.itemId === item.id);
-            return sum + (row ? Number(row.quantity || 0) : 0);
+            const issQty = (iss.items || [])
+              .filter((i) => i.itemId === item.id)
+              .reduce((s, row) => s + Number(row.quantity || 0), 0);
+            return sum + issQty;
           }, 0);
 
         const returnedGoodQty = teamReturns
@@ -930,11 +946,12 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 Boolean(u.parentProjectId && focProjectFamily.familyIds.has(u.parentProjectId)))
           )
           .forEach((u) => {
-            const row = (u.items || []).find((i) => i.itemId === item.id);
-            if (row) {
-              usedQty += Number(row.quantity || 0);
-              wastedQty += Number(row.wastageQuantity || 0);
-            }
+            (u.items || [])
+              .filter((i) => i.itemId === item.id)
+              .forEach((row) => {
+                usedQty += Number(row.quantity || 0);
+                wastedQty += Number(row.wastageQuantity || 0);
+              });
           });
 
         const summaryObj = allTeamsInHandStock.find((ts) => ts.team.id === team.id);
@@ -1017,10 +1034,10 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             Boolean(u.parentProjectId && focProjectFamily.familyIds.has(u.parentProjectId)))
       )
       .forEach((u) => {
-        const row = (u.items || []).find((i) => i.itemId === item.id);
-        if (!row) return;
-        const usedQty = Number(row.quantity || 0);
-        const wastedQty = Number(row.wastageQuantity || 0);
+        const matchedRows = (u.items || []).filter((i) => i.itemId === item.id);
+        if (matchedRows.length === 0) return;
+        const usedQty = matchedRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
+        const wastedQty = matchedRows.reduce((s, r) => s + Number(r.wastageQuantity || 0), 0);
         if (usedQty <= 0 && wastedQty <= 0) return;
 
         const proj = projects.find((p) => p.id === u.projectId);
@@ -1138,28 +1155,57 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     const totalTeamGoodReturns = teamBreakdown.reduce((s, r) => s + r.returnedGoodQty, 0);
 
     // Child Sub-Sites cluster rollup (used in Regional Site Branch view)
+    // Project wastage strictly counts field wastage — NOT returnable/restorable damaged items in quarantine
     const subSitesClusterReceivedFromParent = childSubSiteRows.reduce((s, r) => s + r.receivedFromParentBranch, 0);
     const subSitesClusterTeamsIssued = childSubSiteRows.reduce((s, r) => s + r.issuedToTeams, 0);
     const subSitesClusterTeamsInHand = childSubSiteRows.reduce((s, r) => s + r.siteTeamsInHand, 0);
     const subSitesClusterUsed = childSubSiteRows.reduce((s, r) => s + r.siteUsedQty, 0);
-    const subSitesClusterWasted = childSubSiteRows.reduce(
-      (s, r) => s + r.siteWastedQty + r.teamDamagedRet,
-      0
-    );
+    const subSitesClusterWasted = childSubSiteRows.reduce((s, r) => s + r.siteWastedQty, 0);
     const subSitesClusterYardInHand = childSubSiteRows.reduce((s, r) => s + r.siteInHand, 0);
 
+    // Net Supplier Returns (RTV):
+    // - Main Stock RTVs always deduct from HQ balance (and Replacement Stock Received creates a separate +inbound entry in mainStockEntries, so net balance stays Δ 0).
+    // - Non-main Site Stock RTVs settled as 'Replacement Stock Received' offset inside computeSiteItemStock (do not deduct), so exclude them from net RTVs.
     const totalRtvQty = supplierReturns
-      .filter(
-        (rtv) =>
-          !rtv.isDeleted &&
-          rtv.status !== 'Draft' &&
-          rtv.status !== 'Cancelled' &&
-          (mode === 'central' || !siteId || (rtv.locationType === 'Site Stock' && rtv.siteId === siteId))
-      )
+      .filter((rtv) => {
+        if (rtv.isDeleted || rtv.status === 'Draft' || rtv.status === 'Cancelled') return false;
+        const isMainRtv =
+          rtv.locationType === 'Main Stock' ||
+          (rtv.locationType === 'Site Stock' && Boolean(rtv.siteId && mainWarehouseIds.has(rtv.siteId)));
+        if (!isMainRtv && rtv.status === 'Replacement Stock Received') return false;
+        if (mode === 'central' || !siteId) return true;
+        return !isMainRtv && rtv.siteId === siteId;
+      })
       .reduce((sum, rtv) => {
-        const row = (rtv.items || []).find((i) => i.itemId === item.id);
-        return sum + (row ? Number(row.quantity || 0) : 0);
+        const rtvQty = (rtv.items || [])
+          .filter((i) => i.itemId === item.id)
+          .reduce((s, row) => s + Number(row.quantity || 0), 0);
+        return sum + rtvQty;
       }, 0);
+
+    const centralDamagedBalance = getDamagedStock(item.id).availableBalance;
+    const allSitesDamagedQuarantine = siteBranchBreakdown.reduce((s, r) => s + r.siteDamagedQuarantine, 0);
+    const totalSystemDamagedQuarantine = centralDamagedBalance + allSitesDamagedQuarantine;
+
+    const nonMainSiteNamesLower = new Set(
+      sites
+        .filter((s) => !s.isMainWarehouse && !s.isDeleted && s.name)
+        .map((s) => s.name.trim().toLowerCase())
+    );
+    const directSiteFocInbound = clientFreeIssues
+      .filter((entry) => {
+        if (entry.isDeleted) return false;
+        const locLower = (entry.storageLocation || '').trim().toLowerCase();
+        return Boolean(locLower && nonMainSiteNamesLower.has(locLower));
+      })
+      .reduce(
+        (sum, entry) =>
+          sum +
+          (entry.items || [])
+            .filter((it) => it.itemId === item.id)
+            .reduce((s, r) => s + Math.max(0, Number(r.quantity || 0)), 0),
+        0
+      );
 
     const siteSpecificStock = siteId ? getSiteItemStock(siteId, item.id) : null;
     const siteDamagedStock = siteId ? getSiteDamagedStock(siteId, item.id) : null;
@@ -1189,7 +1235,8 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     const stage3NetTeamIssued = Math.max(0, stage3TeamIssued - stage3TeamReturnedGood);
 
     const stage4Used = totalUsedOnProjects;
-    const stage4Wastage = totalWastedOnProjects + totalTeamDamagedReturns;
+    // Keep Project Wastage strictly to logged field wastage so damaged returns in quarantine (which can be repaired & restored to HQ stock) are never double-counted as both Wastage and Usable Balance
+    const stage4Wastage = totalWastedOnProjects;
     const stage4TotalConsumed = stage4Used + stage4Wastage;
 
     const clusterTotalUsed = stage4Used + subSitesClusterUsed;
@@ -1246,11 +1293,27 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     );
     const centralNormalInHand = Math.max(0, mainStock.availableBalance - centralFocInHand);
 
+    const totalSystemInbound = mainStock.totalReceived + directSiteFocInbound;
+    const totalSystemAccounted =
+      totalSystemRemainingAllTiers +
+      totalSystemDamagedQuarantine +
+      stage4TotalConsumed +
+      totalRtvQty;
+    const ledgerReconciliationDelta =
+      Math.round((totalSystemInbound - totalSystemAccounted) * 1000) / 1000;
+
     return {
       centralInHand: mainStock.availableBalance,
       centralNormalInHand,
       centralFocInHand,
       totalReceivedAtHq: mainStock.totalReceived,
+      directSiteFocInbound,
+      totalSystemInbound,
+      totalSystemAccounted,
+      ledgerReconciliationDelta,
+      centralDamagedBalance,
+      allSitesDamagedQuarantine,
+      totalSystemDamagedQuarantine,
       dispatchedFromHq: mainStock.dispatched,
       regionalSitesCount,
       subSitesCount,
@@ -1271,7 +1334,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
       totalWastedOnProjects,
       totalTeamDamagedReturns,
       totalTeamGoodReturns,
-      totalWasteAndDamage: totalWastedOnProjects + totalTeamDamagedReturns,
+      totalWasteAndDamage: totalWastedOnProjects,
       totalRtvQty,
       siteSpecificStock,
       siteDamagedStock,
@@ -1313,7 +1376,11 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     teamBreakdown,
     projectUsageLogs,
     supplierReturns,
+    clientFreeIssues,
+    sites,
+    mainWarehouseIds,
     mainStock,
+    getDamagedStock,
     getSiteItemStock,
     getSiteDamagedStock,
     siteId,
@@ -2018,6 +2085,20 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                     <span>Teams In-Hand:</span>
                     <strong className="font-mono tabular-nums">{formatNumber(grandTotals.allTeamsInHand)}</strong>
                   </div>
+                  {grandTotals.allSitesInTransit > 0 && (
+                    <div className="flex justify-between text-amber-800 font-semibold">
+                      <span>In-Transit:</span>
+                      <strong className="font-mono tabular-nums">{formatNumber(grandTotals.allSitesInTransit)}</strong>
+                    </div>
+                  )}
+                  {grandTotals.totalSystemDamagedQuarantine > 0 && (
+                    <div className="flex justify-between text-rose-700 font-semibold">
+                      <span>Damaged Hold:</span>
+                      <strong className="font-mono tabular-nums">
+                        {formatNumber(grandTotals.totalSystemDamagedQuarantine)}
+                      </strong>
+                    </div>
+                  )}
                   {grandTotals.hasFocFlow && (
                     <div className="flex justify-between font-bold text-indigo-900 pt-1 border-t border-emerald-100">
                       <span>Client FOC Ret:</span>
@@ -3186,6 +3267,51 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                   </tbody>
                 </table>
               </div>
+
+              {mode === 'central' && !focProjectId && (
+                <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700 font-mono tabular-nums">
+                    <span>
+                      Total Inbound: <strong className="text-slate-900">{formatNumber(grandTotals.totalSystemInbound)}</strong>
+                    </span>
+                    <span className="text-slate-400">=</span>
+                    <span>
+                      Usable Custody: <strong className="text-emerald-800">{formatNumber(grandTotals.totalSystemRemainingAllTiers)}</strong>
+                    </span>
+                    {grandTotals.totalSystemDamagedQuarantine > 0 && (
+                      <>
+                        <span className="text-slate-400">+</span>
+                        <span>
+                          Damaged Hold: <strong className="text-rose-700">{formatNumber(grandTotals.totalSystemDamagedQuarantine)}</strong>
+                        </span>
+                      </>
+                    )}
+                    <span className="text-slate-400">+</span>
+                    <span>
+                      Consumed: <strong className="text-teal-800">{formatNumber(grandTotals.stage4TotalConsumed)}</strong>
+                    </span>
+                    {grandTotals.totalRtvQty > 0 && (
+                      <>
+                        <span className="text-slate-400">+</span>
+                        <span>
+                          Supplier RTV: <strong className="text-amber-800">{formatNumber(grandTotals.totalRtvQty)}</strong>
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-md font-bold text-[10.5px] border ${
+                      Math.abs(grandTotals.ledgerReconciliationDelta) < 0.001
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-300'
+                    }`}
+                  >
+                    {Math.abs(grandTotals.ledgerReconciliationDelta) < 0.001
+                      ? '✓ 100% Balanced (Δ 0)'
+                      : `Δ ${formatNumber(grandTotals.ledgerReconciliationDelta)} ${item.unit}`}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -3877,6 +4003,24 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
                 </tr>
               </tbody>
             </table>
+            {mode === 'central' && !focProjectId && (
+              <div className="mt-1.5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 flex items-center justify-between text-[11px] font-mono">
+                <span>
+                  Ledger Check: Inbound {formatNumber(grandTotals.totalSystemInbound)} = Usable Custody{' '}
+                  {formatNumber(grandTotals.totalSystemRemainingAllTiers)}
+                  {grandTotals.totalSystemDamagedQuarantine > 0
+                    ? ` + Damaged Hold ${formatNumber(grandTotals.totalSystemDamagedQuarantine)}`
+                    : ''}
+                  {` + Consumed ${formatNumber(grandTotals.stage4TotalConsumed)}`}
+                  {grandTotals.totalRtvQty > 0 ? ` + RTV ${formatNumber(grandTotals.totalRtvQty)}` : ''}
+                </span>
+                <strong>
+                  {Math.abs(grandTotals.ledgerReconciliationDelta) < 0.001
+                    ? 'BALANCED (Δ 0)'
+                    : `DELTA: ${formatNumber(grandTotals.ledgerReconciliationDelta)} ${item.unit}`}
+                </strong>
+              </div>
+            )}
           </div>
 
           {/* ISO Sign-off Footer */}

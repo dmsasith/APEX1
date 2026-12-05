@@ -1603,24 +1603,30 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     }
 
     const tObj = teams.find((t) => t.id === editTeamId);
-    updateProjectUsage(
-      editingVoucher.id,
-      {
-        teamId: editTeamId,
-        teamName: tObj?.teamName || editingVoucher.teamName,
-        supervisorOrLeader: editSupervisor.trim(),
-        supervisorOrLeaderName: editSupervisor.trim(),
-        usageDate: editDate,
-        workDetails: editWorkDetails.trim(),
-        items: validRows,
-      },
-      editReason
-    );
+    try {
+      updateProjectUsage(
+        editingVoucher.id,
+        {
+          teamId: editTeamId,
+          teamName: tObj?.teamName || editingVoucher.teamName,
+          supervisorOrLeader: editSupervisor.trim(),
+          supervisorOrLeaderName: editSupervisor.trim(),
+          usageDate: editDate,
+          workDetails: editWorkDetails.trim(),
+          items: validRows,
+        },
+        editReason
+      );
 
-    setSuccessToast(
-      `Usage Voucher ${editingVoucher.usageVoucherNumber} updated by ${actorDisplayName}. Edit logged & team in-hand balances recalculated.`
-    );
-    setEditingVoucher(null);
+      setSuccessToast(
+        `Usage Voucher ${editingVoucher.usageVoucherNumber} updated by ${actorDisplayName}. Edit logged & team in-hand balances recalculated.`
+      );
+      setEditingVoucher(null);
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : 'Unable to update usage voucher due to team stock custody limits.'
+      );
+    }
   };
 
   // Filtered usages history (supports filtering by a Main Project to show all its Sub-Projects too!)
@@ -2195,8 +2201,16 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                     <button
                       type="button"
                       onClick={() => {
-                        acceptCrossProjectOverrideRequest(req.id, 'Approved via Admin Review Panel');
-                        setSuccessToast(`Cross-Project Override Request ${req.requestNumber} accepted and material usage logged!`);
+                        try {
+                          acceptCrossProjectOverrideRequest(req.id, 'Approved via Admin Review Panel');
+                          setSuccessToast(`Cross-Project Override Request ${req.requestNumber} accepted and material usage logged!`);
+                        } catch (err) {
+                          setErrorMsg(
+                            err instanceof Error
+                              ? err.message
+                              : `Unable to accept override request ${req.requestNumber}.`
+                          );
+                        }
                       }}
                       className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
                     >
@@ -2205,8 +2219,16 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                     <button
                       type="button"
                       onClick={() => {
-                        rejectCrossProjectOverrideRequest(req.id, 'Rejected by Central Admin');
-                        setSuccessToast(`Cross-Project Override Request ${req.requestNumber} rejected.`);
+                        try {
+                          rejectCrossProjectOverrideRequest(req.id, 'Rejected by Central Admin');
+                          setSuccessToast(`Cross-Project Override Request ${req.requestNumber} rejected.`);
+                        } catch (err) {
+                          setErrorMsg(
+                            err instanceof Error
+                              ? err.message
+                              : `Unable to reject override request ${req.requestNumber}.`
+                          );
+                        }
                       }}
                       className="px-3 py-1.5 bg-rose-600/80 hover:bg-rose-600 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
                     >

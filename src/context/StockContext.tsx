@@ -644,6 +644,7 @@ interface StockContextType {
     subSiteDamagedReturned: number;
     totalDamagedInbound: number;
     damagedReturnedUpstream: number;
+    damagedReturnedFromGoodYard: number;
     availableDamagedBalance: number;
     hasActivity: boolean;
   };
@@ -1667,6 +1668,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const hydratedTenantsRef = useRef<Set<string>>(new Set());
   const isHydratingTenantRef = useRef<boolean>(false);
   const hydrationSeqRef = useRef<number>(0);
+  // Synchronous transaction lock preventing rapid double-click / duplicate same-tick submissions (e.g., double returns, double settlements, double issues)
+  const inFlightTxLockRef = useRef<Map<string, number>>(new Map());
+  const assertNotDuplicateSubmission = (lockKey: string, windowMs = 1500) => {
+    const now = Date.now();
+    const map = inFlightTxLockRef.current;
+    // Prune expired lock keys lazily
+    if (map.size > 60) {
+      map.forEach((ts, key) => {
+        if (now - ts > 10000) map.delete(key);
+      });
+    }
+    const prevTs = map.get(lockKey);
+    if (prevTs !== undefined && now - prevTs < windowMs) {
+      throw new Error(
+        'Duplicate submission blocked: this transaction was just processed. Please wait a moment and verify the updated stock balance.'
+      );
+    }
+    map.set(lockKey, now);
+  };
 
   useEffect(() => {
     currentTenantIdRef.current = activeTenantId;
@@ -4535,6 +4555,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (po.status === 'Cancelled') {
       return { success: false, message: 'Cannot receive items against a cancelled Purchase Order.', count: 0 };
     }
+    try {
+      const batchFingerprint = (batchReceipt?.items || [])
+        .map((r) => `${r.itemId}:${Number(r.quantityToReceive || 0)}`)
+        .sort()
+        .join(',');
+      assertNotDuplicateSubmission(`po-grn:${poId}:${batchReceipt?.deliveryNoteNo || ''}:${batchFingerprint}`, 2000);
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Duplicate goods receipt blocked.', count: 0 };
+    }
 
     const receiverName = batchReceipt?.receivedBy || actorDisplayName;
     const nowIso = batchReceipt?.receiptDate
@@ -4804,9 +4833,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!po) {
       return { success: false, message: 'Purchase Order not found.' };
     }
+    if (po.status === 'Received into Main Stock' || po.status === 'Cancelled') {
+      return { success: false, message: `PO #${po.poNumber} is already "${po.status}".` };
+    }
+
+    // CRITICAL: Explicitly freeze each item's receivedQuantity (defaulting unreceived lines to 0)
+    // so marking status = 'Received into Main Stock' NEVER auto-credits unreceived PO lines as phantom stock!
+    const frozenItems = (po.items || []).map((it) => ({
+      ...it,
+      receivedQuantity: Number(it.receivedQuantity ?? 0),
+    }));
 
     const closeNote = reason?.trim() || 'Short delivery closed by Administrator. Supplier will not dispatch remaining balance.';
     updatePurchaseOrder(po.id, {
+      items: frozenItems,
       status: 'Received into Main Stock',
       closedNotes: closeNote,
     });
@@ -4828,10 +4868,57 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addSupplierReturn = (
     rtvData: Omit<SupplierReturn, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>
   ): SupplierReturn => {
+    // Normalize origin location if a Main Warehouse site was picked under 'Site Stock'
+    const resolvedSiteObj = rtvData.siteId ? sites.find((s) => s.id === rtvData.siteId) : undefined;
+    const normalizedLocationType: 'Main Stock' | 'Site Stock' =
+      rtvData.locationType === 'Site Stock' && resolvedSiteObj?.isMainWarehouse
+        ? 'Main Stock'
+        : rtvData.locationType;
+    const normalizedSiteId = normalizedLocationType === 'Site Stock' ? rtvData.siteId : undefined;
+    const normalizedSiteName = normalizedLocationType === 'Site Stock' ? (rtvData.siteName || resolvedSiteObj?.name) : undefined;
+
+    // Validate positive quantities & real-time stock balance when creating directly as Dispatched
+    const qtyByItem = new Map<string, number>();
+    for (const row of rtvData.items || []) {
+      const q = Number(row.quantity || 0);
+      if (!Number.isFinite(q) || q <= 0) {
+        throw new Error(`Invalid supplier return quantity for "${row.itemName || row.itemId}". Quantity must be greater than zero.`);
+      }
+      qtyByItem.set(row.itemId, (qtyByItem.get(row.itemId) || 0) + q);
+    }
+    if (qtyByItem.size === 0) {
+      throw new Error('Supplier return must contain at least one item with a quantity greater than zero.');
+    }
+    if (rtvData.status !== 'Draft' && rtvData.status !== 'Cancelled') {
+      for (const [itmId, reqQty] of qtyByItem.entries()) {
+        const avail =
+          normalizedLocationType === 'Main Stock'
+            ? getMainWarehouseStock(itmId).availableBalance
+            : normalizedSiteId
+            ? getSiteItemStock(normalizedSiteId, itmId).availableBalance
+            : 0;
+        if (reqQty > avail) {
+          const itmObj = items.find((i) => i.id === itmId);
+          throw new Error(
+            `Insufficient stock for supplier return of "${itmObj?.itemName || itmId}". Requested: ${reqQty} ${itmObj?.unit || 'units'}, Available: ${avail} ${itmObj?.unit || 'units'}.`
+          );
+        }
+      }
+    }
+
+    const rtvFp = Array.from(qtyByItem.entries())
+      .map(([k, v]) => `${k}:${v}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`rtv-add:${rtvData.supplierId}:${normalizedLocationType}:${normalizedSiteId || 'main'}:${rtvFp}`, 2000);
+
     const nextNum = getNextSequenceNumber(supplierReturns.map((r) => r.rtvNumber));
     const rtvNumber = rtvData.rtvNumber || `RTV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newReturn: SupplierReturn = {
       ...rtvData,
+      locationType: normalizedLocationType,
+      siteId: normalizedSiteId,
+      siteName: normalizedSiteName,
       rtvNumber,
       id: `rtv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       createdAt: new Date().toISOString(),
@@ -4873,6 +4960,42 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   ): { success: boolean; message: string } => {
     const target = supplierReturns.find((r) => r.id === id);
     if (!target) return { success: false, message: 'Supplier return record not found.' };
+    if (target.status !== 'Draft') {
+      return {
+        success: false,
+        message: `Return ${target.rtvNumber} is already "${target.status}" and cannot be dispatched again.`,
+      };
+    }
+
+    try {
+      assertNotDuplicateSubmission(`rtv-dispatch:${id}`, 2500);
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Duplicate dispatch blocked.' };
+    }
+
+    // Re-validate live stock availability at dispatch time before deducting inventory
+    const qtyByItem = new Map<string, number>();
+    (target.items || []).forEach((row) => {
+      const q = Number(row.quantity || 0);
+      if (q > 0) qtyByItem.set(row.itemId, (qtyByItem.get(row.itemId) || 0) + q);
+    });
+    const isMainOrigin =
+      target.locationType === 'Main Stock' ||
+      Boolean(target.siteId && mainWarehouseSiteIdsSet.has(target.siteId));
+    for (const [itmId, reqQty] of qtyByItem.entries()) {
+      const avail = isMainOrigin
+        ? getMainWarehouseStock(itmId).availableBalance
+        : target.siteId
+        ? getSiteItemStock(target.siteId, itmId).availableBalance
+        : 0;
+      if (reqQty > avail) {
+        const itmObj = items.find((i) => i.id === itmId);
+        return {
+          success: false,
+          message: `Dispatch blocked: "${itmObj?.itemName || itmId}" only has ${avail} ${itmObj?.unit || 'units'} available (Return qty: ${reqQty}).`,
+        };
+      }
+    }
 
     const dispatchedDate = new Date().toISOString();
     const dispatcher = dispatchDetails.dispatchedBy || actorDisplayName;
@@ -4912,6 +5035,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   ): { success: boolean; message: string } => {
     const target = supplierReturns.find((r) => r.id === id);
     if (!target) return { success: false, message: 'Supplier return record not found.' };
+    if (target.status !== 'Dispatched to Supplier') {
+      return {
+        success: false,
+        message: `Return ${target.rtvNumber} has status "${target.status}". Only dispatched returns can be settled once.`,
+      };
+    }
+
+    try {
+      assertNotDuplicateSubmission(`rtv-settle:${id}`, 3000);
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Duplicate settlement blocked.' };
+    }
 
     const settledDate = new Date().toISOString();
     const settledBy = settlementDetails.settledBy || actorDisplayName;
@@ -4929,8 +5064,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       settlementNotes: settlementDetails.settlementNotes,
     });
 
+    const isMainOrigin =
+      target.locationType === 'Main Stock' ||
+      Boolean(target.siteId && mainWarehouseSiteIdsSet.has(target.siteId));
+
     // If replacement stock was received back at Main Stock, batch-insert all replacement receipts atomically
-    if (settlementDetails.settlementType === 'Replacement Material' && target.locationType === 'Main Stock' && target.items.length > 0) {
+    if (settlementDetails.settlementType === 'Replacement Material' && isMainOrigin && target.items.length > 0) {
       const replacementBatch: MainStockEntry[] = target.items.map((itemRow, idx) => ({
         id: `mse-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`,
         timestamp: settledDate,
@@ -4958,7 +5097,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     addAuditLog(
       'SUPPLIER_RETURN_SETTLED',
       target.rtvNumber,
-      target.locationType === 'Main Stock' ? 'Main Central Warehouse' : (target.siteName || 'Site Branch'),
+      isMainOrigin ? 'Main Central Warehouse' : (target.siteName || 'Site Branch'),
       `Settled Supplier Return #${target.rtvNumber} (${newStatus}). Ref: ${settlementDetails.settlementRef}. Settled by: ${settledBy}.`
     );
 
@@ -9590,8 +9729,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addMainStockEntry = (
     entryData: Omit<MainStockEntry, 'id' | 'timestamp' | 'receivedBy'>
   ): MainStockEntry => {
+    const qtyNum = Number(entryData.quantity);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      throw new Error('Main stock entry quantity must be a valid number greater than zero.');
+    }
     const newEntry: MainStockEntry = {
       ...entryData,
+      quantity: qtyNum,
       id: `mse-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
       timestamp: new Date().toISOString(),
       receivedBy: actorDisplayName,
@@ -9623,6 +9767,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const createStockRequest = (
     data: Omit<StockTransferRequest, 'id' | 'requestNoteNumber' | 'status' | 'requestedDate' | 'requestedBy'>
   ): StockTransferRequest => {
+    // Consolidate duplicate itemId lines and reject invalid/non-positive quantities
+    const consolidatedMap = new Map<string, number>();
+    for (const row of data.items || []) {
+      const q = Number(row.requestedQty || 0);
+      if (!row.itemId || !Number.isFinite(q) || q <= 0) continue;
+      consolidatedMap.set(row.itemId, (consolidatedMap.get(row.itemId) || 0) + q);
+    }
+    if (consolidatedMap.size === 0) {
+      throw new Error('Please add at least one item with a requested quantity greater than zero.');
+    }
+    const consolidatedItems = Array.from(consolidatedMap.entries()).map(([itemId, requestedQty]) => ({
+      itemId,
+      requestedQty,
+    }));
+
     const nextNum = getNextSequenceNumber(stockRequests.map((r) => r.requestNoteNumber));
     const requestNoteNumber = `RN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const nowIso = new Date().toISOString();
@@ -9652,8 +9811,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       resolvedSourceSiteName = mainSite?.name || 'Main Central Warehouse';
     }
 
+    const reqFp = consolidatedItems
+      .map((r) => `${r.itemId}:${r.requestedQty}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`req-create:${data.siteId}:${resolvedSourceSiteId || 'hq'}:${reqFp}`, 1800);
+
     const newRequest: StockTransferRequest = {
       ...data,
+      items: consolidatedItems,
       sourceSiteId: resolvedSourceSiteId,
       sourceSiteName: resolvedSourceSiteName,
       id: `req-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -9726,6 +9892,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         );
       }
     }
+
+    const subFp = Array.from(totalsByItem.entries())
+      .map(([k, v]) => `${k}:${v}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`sub-issue:${sourceSite.id}:${subSite.id}:${subFp}`, 2000);
 
     const nextNum = getNextSequenceNumber(stockRequests.map((r) => r.requestNoteNumber));
     const requestNoteNumber = `RN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
@@ -9802,6 +9974,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         `Request ${targetReq.requestNoteNumber} is already "${targetReq.status}" and cannot be approved again.`
       );
     }
+    assertNotDuplicateSubmission(`req-approve:${requestId}`, 2500);
 
     const destSite = sites.find((s) => s.id === targetReq.siteId);
     const destParentSite = destSite && isSubSite(destSite) ? getParentSite(destSite, sites) : undefined;
@@ -9968,6 +10141,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!targetReq) {
       throw new Error('Stock transfer request not found.');
     }
+    if (targetReq.status !== 'Pending Approval') {
+      throw new Error(
+        `Request ${targetReq.requestNoteNumber} is already "${targetReq.status}" and cannot be rejected once dispatched or accepted.`
+      );
+    }
     if (!canUserApproveStockRequest(currentUser, targetReq, sites)) {
       const destSite = sites.find((s) => s.id === targetReq.siteId);
       const destParentSite = destSite && isSubSite(destSite) ? getParentSite(destSite, sites) : undefined;
@@ -10070,6 +10248,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         `Request ${targetReq.requestNoteNumber} is "${targetReq.status}" and cannot be accepted.`
       );
     }
+    assertNotDuplicateSubmission(`req-accept:${requestId}`, 2500);
 
     const validatedReceipts = new Map<string, number>();
     for (const itemRow of targetReq.items) {
@@ -10142,14 +10321,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const issueStockToTeam = (
     data: Omit<TeamIssue, 'id' | 'issueNoteNumber' | 'issueDate' | 'issuedBy'>
   ): TeamIssue => {
-    // STRICT STOCK ENFORCEMENT: Aggregate requested qty per item and verify against accepted available stock at this site
+    // STRICT STOCK ENFORCEMENT: Validate positive numbers, consolidate duplicate item lines, and verify accepted stock balance
     const requestedByItem = new Map<string, number>();
-    (data.items || []).forEach((row) => {
+    for (const row of data.items || []) {
       const q = Number(row.quantity || 0);
-      if (q > 0) {
-        requestedByItem.set(row.itemId, (requestedByItem.get(row.itemId) || 0) + q);
+      if (!Number.isFinite(q) || q <= 0) {
+        const itmObj = items.find((i) => i.id === row.itemId);
+        throw new Error(`Invalid dispatch quantity for "${itmObj?.itemName || row.itemId}". Quantity must be greater than zero.`);
       }
-    });
+      requestedByItem.set(row.itemId, (requestedByItem.get(row.itemId) || 0) + q);
+    }
+    if (requestedByItem.size === 0) {
+      throw new Error('Please add at least one item with a valid quantity greater than zero.');
+    }
+
     const sourceSiteName = sites.find((s) => s.id === data.siteId)?.name || 'this site';
     for (const [itmId, reqQty] of requestedByItem.entries()) {
       const avail = getSiteItemStock(data.siteId, itmId).availableBalance;
@@ -10161,11 +10346,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
+    const consolidatedItems = Array.from(requestedByItem.entries()).map(([itemId, quantity]) => ({
+      itemId,
+      quantity,
+    }));
+    const issueFp = consolidatedItems
+      .map((r) => `${r.itemId}:${r.quantity}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`team-issue:${data.siteId}:${data.teamId}:${issueFp}`, 1800);
+
     const nextNum = getNextSequenceNumber(teamIssues.map((i) => i.issueNoteNumber));
     const issueNoteNumber = `IN-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newIssue: TeamIssue = {
       ...data,
-      id: `issue-${Date.now()}`,
+      items: consolidatedItems,
+      id: `issue-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       issueNoteNumber,
       issueDate: new Date().toISOString(),
       issuedBy: actorDisplayName,
@@ -10193,9 +10389,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const returnStockFromTeam = (
     data: Omit<TeamReturn, 'id' | 'returnVoucherNumber' | 'returnDate' | 'returnedBy'>
   ): TeamReturn => {
-    // ENFORCE RULE: Stock must have been officially documented and transferred from Main Yard to this site branch
+    const qtyNum = Number(data.quantity);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      throw new Error('Return quantity must be a valid number greater than zero.');
+    }
+
+    // ENFORCE RULE: Stock must have been officially documented at this site branch (accepted transfer or sub-site return)
     const siteStock = getSiteItemStock(data.siteId, data.itemId);
-    if (siteStock.received <= 0) {
+    if (siteStock.received <= 0 && siteStock.returnedFromSubSitesGood <= 0) {
       throw new Error(
         'Return blocked: Stock has not been documented or transferred from Main Yard to this site branch.'
       );
@@ -10204,18 +10405,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     // ENFORCE RULE: Team can only return stock to the specific site that issued it
     const siteCustody = computeTeamInHandStock(data.teamId, data.siteId);
     const heldAtThisSite = siteCustody.items.find((i) => i.itemId === data.itemId)?.currentInHand || 0;
-    if (Number(data.quantity) > heldAtThisSite) {
+    if (qtyNum > heldAtThisSite) {
       const targetSiteName = sites.find((s) => s.id === data.siteId)?.name || 'this site';
       throw new Error(
         `Return blocked: Team only holds ${heldAtThisSite} unit(s) of this item issued under "${targetSiteName}". Stock must be returned to the exact site from which it was issued.`
       );
     }
 
+    assertNotDuplicateSubmission(
+      `team-return:${data.siteId}:${data.teamId}:${data.itemId}:${qtyNum}:${data.condition}`,
+      2000
+    );
+
     const nextNum = getNextSequenceNumber(teamReturns.map((r) => r.returnVoucherNumber));
     const returnVoucherNumber = `RV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newReturn: TeamReturn = {
       ...data,
-      id: `ret-${Date.now()}`,
+      quantity: qtyNum,
+      id: `ret-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       returnVoucherNumber,
       returnDate: new Date().toISOString(),
       returnedBy: actorDisplayName,
@@ -10249,7 +10456,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     reason: string;
     items: Array<{ itemId: string; quantity: number; condition: ReturnCondition }>;
   }): TeamReturn[] => {
-    const validRows = (data.items || []).filter((r) => r.itemId && Number(r.quantity) > 0);
+    const validRows = (data.items || []).filter(
+      (r) => r.itemId && Number.isFinite(Number(r.quantity)) && Number(r.quantity) > 0
+    );
     if (validRows.length === 0) {
       throw new Error('Please add at least one item with a valid return quantity greater than zero.');
     }
@@ -10262,7 +10471,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     for (const row of validRows) {
       const siteStock = getSiteItemStock(data.siteId, row.itemId);
       const itmObj = items.find((i) => i.id === row.itemId);
-      if (siteStock.received <= 0) {
+      if (siteStock.received <= 0 && siteStock.returnedFromSubSitesGood <= 0) {
         throw new Error(
           `Return blocked for "${itmObj?.itemName || row.itemId}": Stock has not been documented or transferred from Main Yard to ${targetSiteName}.`
         );
@@ -10279,6 +10488,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         );
       }
     }
+
+    const batchFp = validRows
+      .map((r) => `${r.itemId}:${Number(r.quantity)}:${r.condition}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`team-batch-return:${data.siteId}:${data.teamId}:${batchFp}`, 2000);
 
     const nextNum = getNextSequenceNumber(teamReturns.map((r) => r.returnVoucherNumber));
     const returnVoucherNumber = `RV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
@@ -10345,24 +10560,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const projName = data.projectName || proj?.projectName || 'Project';
     const leaderName = data.supervisorOrLeaderName || data.supervisorOrLeader || team?.teamLeaderName || 'Supervisor';
 
-    // ENFORCE STRICT SITE-ISOLATED TEAM CUSTODY:
-    // A team can ONLY use stock that was issued to them under `data.siteId`.
-    // Stock held from any previous site ("Stock to Return - [Previous Site Name]") CANNOT be used on the new site.
+    // ENFORCE STRICT SITE-ISOLATED TEAM CUSTODY (aggregating duplicate item rows so split lines can never bypass limits):
     const siteCustody = computeTeamInHandStock(data.teamId, data.siteId);
     const fullTeamCustody = computeTeamInHandStock(data.teamId);
-    for (const row of data.items) {
-      const neededQty = Number(row.quantity || 0) + Number(row.wastageQuantity || 0);
-      if (neededQty <= 0) continue;
-      const heldAtThisSite = siteCustody.items.find((i) => i.itemId === row.itemId)?.currentInHand || 0;
-      if (neededQty > heldAtThisSite) {
+    const totalsNeededByItem = new Map<string, number>();
+    for (const row of data.items || []) {
+      const q = Number(row.quantity || 0);
+      const wq = Number(row.wastageQuantity || 0);
+      if (!Number.isFinite(q) || q < 0 || !Number.isFinite(wq) || wq < 0) {
         const itmObj = items.find((i) => i.id === row.itemId);
+        throw new Error(`Invalid negative quantity entered for "${itmObj?.itemName || row.itemId}".`);
+      }
+      const neededQty = q + wq;
+      if (neededQty <= 0) continue;
+      totalsNeededByItem.set(row.itemId, (totalsNeededByItem.get(row.itemId) || 0) + neededQty);
+    }
+
+    if (totalsNeededByItem.size === 0) {
+      throw new Error('Please enter at least one material item with a positive installed or wastage quantity.');
+    }
+
+    for (const [itmId, neededQty] of totalsNeededByItem.entries()) {
+      const heldAtThisSite = siteCustody.items.find((i) => i.itemId === itmId)?.currentInHand || 0;
+      if (neededQty > heldAtThisSite) {
+        const itmObj = items.find((i) => i.id === itmId);
         const prevGroupWithItem = (fullTeamCustody.previousSitesStockToReturn || []).find((g) =>
-          g.items.some((gi) => gi.itemId === row.itemId && gi.currentInHand > 0)
+          g.items.some((gi) => gi.itemId === itmId && gi.currentInHand > 0)
         );
         if (prevGroupWithItem) {
-          const prevItem = prevGroupWithItem.items.find((gi) => gi.itemId === row.itemId);
+          const prevItem = prevGroupWithItem.items.find((gi) => gi.itemId === itmId);
           throw new Error(
-            `Site Stock Isolation Rule: "${itmObj?.itemName || row.itemId}" has only ${heldAtThisSite} ${
+            `Site Stock Isolation Rule: "${itmObj?.itemName || itmId}" has only ${heldAtThisSite} ${
               itmObj?.unit || 'units'
             } issued under "${site?.name || 'current site'}" (Requested: ${neededQty}). The ${
               prevItem?.currentInHand || 0
@@ -10376,12 +10604,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         throw new Error(
           `Insufficient stock under "${site?.name || 'selected site'}": ${teamName} holds ${heldAtThisSite} ${
             itmObj?.unit || 'units'
-          } of "${itmObj?.itemName || row.itemId}" at "${site?.name || 'this site'}", but ${neededQty} ${
+          } of "${itmObj?.itemName || itmId}" at "${site?.name || 'this site'}", but ${neededQty} ${
             itmObj?.unit || 'units'
           } was entered.`
         );
       }
     }
+
+    const usageFp = Array.from(totalsNeededByItem.entries())
+      .map(([k, v]) => `${k}:${v}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`usage:${data.siteId}:${data.teamId}:${data.projectId}:${usageFp}`, 1800);
 
     const submissionIso = new Date().toISOString();
     const rawDateInput = data.usageDate || data.date;
@@ -10479,7 +10713,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const acceptCrossProjectOverrideRequest = (requestId: string, adminNotes?: string) => {
     const req = crossProjectRequests.find((r) => r.id === requestId);
-    if (!req) return;
+    if (!req || req.status !== 'Pending Admin Review') return;
+    assertNotDuplicateSubmission(`ovr-accept:${requestId}`, 2500);
 
     if (req.usagePayload) {
       logProjectMaterialUsage(req.usagePayload);
@@ -10505,7 +10740,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const rejectCrossProjectOverrideRequest = (requestId: string, adminNotes?: string) => {
     const req = crossProjectRequests.find((r) => r.id === requestId);
-    if (!req) return;
+    if (!req || req.status !== 'Pending Admin Review') return;
 
     const nowIso = new Date().toISOString();
     setCrossProjectRequests((prev) => {
@@ -10529,6 +10764,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addClientFreeIssue = (
     data: Omit<ClientFreeIssueEntry, 'id' | 'voucherNumber' | 'createdAt' | 'isDeleted'>
   ): ClientFreeIssueEntry => {
+    // Validate positive quantities and consolidate duplicate item lines
+    const itemMap = new Map<string, { itemId: string; quantity: number; remarks?: string }>();
+    for (const row of data.items || []) {
+      const q = Number(row.quantity || 0);
+      if (!row.itemId || !Number.isFinite(q) || q <= 0) {
+        throw new Error('Client FOC item quantity must be a valid number greater than zero.');
+      }
+      const prevRow = itemMap.get(row.itemId);
+      if (prevRow) {
+        prevRow.quantity += q;
+        if (row.remarks && !prevRow.remarks) prevRow.remarks = row.remarks;
+      } else {
+        itemMap.set(row.itemId, { ...row, quantity: q });
+      }
+    }
+    if (itemMap.size === 0) {
+      throw new Error('Client FOC voucher must include at least one item with quantity greater than zero.');
+    }
+    const cleanItems = Array.from(itemMap.values());
+    const focFp = cleanItems
+      .map((r) => `${r.itemId}:${r.quantity}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`foc-add:${data.projectId}:${data.dispatchNoteNo || ''}:${focFp}`, 2000);
+
     const nextNum = getNextSequenceNumber(clientFreeIssues.map((e) => e.voucherNumber));
     const voucherNumber = `FOC-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const submissionIso = new Date().toISOString();
@@ -10539,6 +10799,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
     const newEntry: ClientFreeIssueEntry = {
       ...data,
+      items: cleanItems,
       id: `foc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       voucherNumber,
       receivedDate: resolvedReceivedDate,
@@ -10564,6 +10825,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateClientFreeIssue = (id: string, updates: Partial<ClientFreeIssueEntry>) => {
     const existing = clientFreeIssues.find((e) => e.id === id);
+    // Prevent reducing FOC voucher quantities below already dispatched or consumed quantities
+    if (existing && updates.items) {
+      const newQtyByItem = new Map<string, number>();
+      for (const row of updates.items) {
+        const q = Number(row.quantity || 0);
+        if (!Number.isFinite(q) || q <= 0) {
+          throw new Error('Client FOC item quantity must be greater than zero.');
+        }
+        newQtyByItem.set(row.itemId, (newQtyByItem.get(row.itemId) || 0) + q);
+      }
+      const oldQtyByItem = new Map<string, number>();
+      for (const row of existing.items || []) {
+        oldQtyByItem.set(row.itemId, (oldQtyByItem.get(row.itemId) || 0) + Number(row.quantity || 0));
+      }
+      const affectedItemIds = new Set([...oldQtyByItem.keys(), ...newQtyByItem.keys()]);
+      for (const itmId of affectedItemIds) {
+        const oldQ = oldQtyByItem.get(itmId) || 0;
+        const newQ = newQtyByItem.get(itmId) || 0;
+        if (newQ < oldQ) {
+          const bal = computeClientFreeStockBalance(existing.projectId, itmId);
+          const projectedTotalReceived = Math.max(0, bal.totalReceived - oldQ + newQ);
+          const committedFloor = Math.max(bal.dispatchedToSites, bal.totalUsed);
+          if (projectedTotalReceived < committedFloor) {
+            const itmObj = items.find((i) => i.id === itmId);
+            throw new Error(
+              `Cannot reduce "${itmObj?.itemName || itmId}" below already dispatched/used quantity (${committedFloor} ${itmObj?.unit || 'units'}).`
+            );
+          }
+        }
+      }
+    }
     const nowIso = new Date().toISOString();
     const resolvedUpdates: Partial<ClientFreeIssueEntry> = { ...updates, updatedAt: nowIso };
     if (updates.receivedDate !== undefined) {
@@ -10647,11 +10939,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
     const focClientNamesSet = new Set<string>();
     const totalReceived = matchingFocEntries.reduce((sum, entry) => {
-      const row = entry.items.find((it) => it.itemId === itemId);
-      if (row && Number(row.quantity) > 0 && entry.clientName?.trim()) {
+      const entryQty = (entry.items || [])
+        .filter((it) => it.itemId === itemId)
+        .reduce((s, row) => s + (Number(row.quantity) || 0), 0);
+      if (entryQty > 0 && entry.clientName?.trim()) {
         focClientNamesSet.add(entry.clientName.trim());
       }
-      return sum + (row ? Number(row.quantity) || 0 : 0);
+      return sum + entryQty;
     }, 0);
     if (focClientNamesSet.size === 0) {
       matchingFocEntries.forEach((entry) => {
@@ -10715,41 +11009,60 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return false;
       })
       .reduce((sum, req) => {
-        const row = req.items.find((i) => i.itemId === itemId);
-        if (!row || row.willNotIssue) return sum;
-        const qty =
-          req.status === 'Accepted'
-            ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
-            : (row.approvedQty ?? row.requestedQty);
-        return sum + Math.max(0, Number(qty || 0));
+        const reqQty = (req.items || [])
+          .filter((i) => i.itemId === itemId && !i.willNotIssue)
+          .reduce((s, row) => {
+            const qty =
+              req.status === 'Accepted'
+                ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
+                : (row.approvedQty ?? row.requestedQty);
+            return s + Math.max(0, Number(qty || 0));
+          }, 0);
+        return sum + reqQty;
       }, 0);
 
     const totalUsed = projectUsages
       .filter((u) => !u.isDeleted && (familyIds.has(u.projectId) || (u.parentProjectId && u.parentProjectId === rootProjectId)))
       .reduce((sum, usage) => {
-        const row = usage.items.find((it) => it.itemId === itemId);
-        return sum + (row ? (Number(row.quantity) || 0) + (Number(row.wastageQuantity) || 0) : 0);
+        return (
+          sum +
+          (usage.items || [])
+            .filter((it) => it.itemId === itemId)
+            .reduce((s, row) => s + (Number(row.quantity) || 0) + (Number(row.wastageQuantity) || 0), 0)
+        );
       }, 0);
 
     const totalWastage = projectUsages
       .filter((u) => !u.isDeleted && (familyIds.has(u.projectId) || (u.parentProjectId && u.parentProjectId === rootProjectId)))
       .reduce((sum, usage) => {
-        const row = usage.items.find((it) => it.itemId === itemId);
-        return sum + (row ? Number(row.wastageQuantity) || 0 : 0);
+        return (
+          sum +
+          (usage.items || [])
+            .filter((it) => it.itemId === itemId)
+            .reduce((s, row) => s + (Number(row.wastageQuantity) || 0), 0)
+        );
       }, 0);
 
     const directUsed = projectUsages
       .filter((u) => !u.isDeleted && u.projectId === projectId)
       .reduce((sum, usage) => {
-        const row = usage.items.find((it) => it.itemId === itemId);
-        return sum + (row ? (Number(row.quantity) || 0) + (Number(row.wastageQuantity) || 0) : 0);
+        return (
+          sum +
+          (usage.items || [])
+            .filter((it) => it.itemId === itemId)
+            .reduce((s, row) => s + (Number(row.quantity) || 0) + (Number(row.wastageQuantity) || 0), 0)
+        );
       }, 0);
 
     const directWastage = projectUsages
       .filter((u) => !u.isDeleted && u.projectId === projectId)
       .reduce((sum, usage) => {
-        const row = usage.items.find((it) => it.itemId === itemId);
-        return sum + (row ? Number(row.wastageQuantity) || 0 : 0);
+        return (
+          sum +
+          (usage.items || [])
+            .filter((it) => it.itemId === itemId)
+            .reduce((s, row) => s + (Number(row.wastageQuantity) || 0), 0)
+        );
       }, 0);
 
     const centralWarehouseAvailable = Math.max(0, totalReceived - Math.max(dispatchedToSites, totalUsed));
@@ -10958,6 +11271,51 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const changesSummary: string[] = [];
     const nowIso = new Date().toISOString();
 
+    // STRICT CUSTODY VALIDATION ON EDIT: Never allow negative numbers or editing consumption above what the team actually holds at this site
+    if (existingUsage && (updates.items || updates.teamId || updates.siteId)) {
+      const targetTeamId = updates.teamId || existingUsage.teamId;
+      const targetSiteId = updates.siteId || existingUsage.siteId;
+      const nextItems = updates.items || existingUsage.items;
+
+      const newTotalsByItem = new Map<string, number>();
+      for (const row of nextItems) {
+        const q = Number(row.quantity || 0);
+        const wq = Number(row.wastageQuantity || 0);
+        if (!Number.isFinite(q) || q < 0 || !Number.isFinite(wq) || wq < 0) {
+          const itmObj = items.find((i) => i.id === row.itemId);
+          throw new Error(`Invalid negative quantity for "${itmObj?.itemName || row.itemId}".`);
+        }
+        newTotalsByItem.set(row.itemId, (newTotalsByItem.get(row.itemId) || 0) + q + wq);
+      }
+
+      const oldTotalsByItem = new Map<string, number>();
+      if (targetTeamId === existingUsage.teamId && targetSiteId === existingUsage.siteId) {
+        for (const row of existingUsage.items || []) {
+          oldTotalsByItem.set(
+            row.itemId,
+            (oldTotalsByItem.get(row.itemId) || 0) + Number(row.quantity || 0) + Number(row.wastageQuantity || 0)
+          );
+        }
+      }
+
+      const targetCustody = computeTeamInHandStock(targetTeamId, targetSiteId);
+      const targetSiteName = sites.find((s) => s.id === targetSiteId)?.name || 'this site';
+      const targetTeamName = updates.teamName || teams.find((t) => t.id === targetTeamId)?.teamName || 'Team';
+
+      for (const [itmId, newQty] of newTotalsByItem.entries()) {
+        if (newQty <= 0) continue;
+        const currentHeld = targetCustody.items.find((i) => i.itemId === itmId)?.currentInHand || 0;
+        const previouslyLoggedInThisVoucher = oldTotalsByItem.get(itmId) || 0;
+        const maxAllowed = currentHeld + previouslyLoggedInThisVoucher;
+        if (newQty > maxAllowed) {
+          const itmObj = items.find((i) => i.id === itmId);
+          throw new Error(
+            `Edit blocked: ${targetTeamName} only has ${maxAllowed} ${itmObj?.unit || 'units'} available of "${itmObj?.itemName || itmId}" at "${targetSiteName}" (including this voucher's previous ${previouslyLoggedInThisVoucher}). Entered: ${newQty}.`
+          );
+        }
+      }
+    }
+
     if (existingUsage) {
       if (updates.teamId && updates.teamId !== existingUsage.teamId) {
         const oldTeam = existingUsage.teamName || existingUsage.teamId;
@@ -11082,38 +11440,63 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Site-level Quarantined Damaged Stock Calculation (Team Damaged Returns + Child Sub-Site Damaged Returns - Upstream Damaged Returns)
   const getSiteDamagedStock = useCallback(
     (siteId: string, itemId: string) => {
-      const teamDamagedReturned = teamReturns
-        .filter(
-          (ret) =>
-            ret.siteId === siteId &&
-            ret.itemId === itemId &&
-            ret.condition === 'Damaged / Scrap'
-        )
-        .reduce((sum, ret) => sum + Number(ret.quantity || 0), 0);
+      const teamDamagedRows = teamReturns.filter(
+        (ret) =>
+          ret.siteId === siteId &&
+          ret.itemId === itemId &&
+          ret.condition === 'Damaged / Scrap'
+      );
+      const teamDamagedReturned = teamDamagedRows.reduce((sum, ret) => sum + Number(ret.quantity || 0), 0);
 
-      const subSiteDamagedReturned = branchReturns
-        .filter(
-          (br) =>
-            !br.isDeleted &&
-            br.toSiteId === siteId &&
-            br.itemId === itemId &&
-            br.condition === 'Damaged / Scrap'
-        )
-        .reduce((sum, br) => sum + Number(br.quantity || 0), 0);
+      const subSiteDamagedRows = branchReturns.filter(
+        (br) =>
+          !br.isDeleted &&
+          br.toSiteId === siteId &&
+          br.itemId === itemId &&
+          br.condition === 'Damaged / Scrap'
+      );
+      const subSiteDamagedReturned = subSiteDamagedRows.reduce((sum, br) => sum + Number(br.quantity || 0), 0);
 
       const totalDamagedInbound = teamDamagedReturned + subSiteDamagedReturned;
 
-      const damagedReturnedUpstream = branchReturns
-        .filter(
-          (br) =>
-            !br.isDeleted &&
-            (br.fromSiteId === siteId || br.siteId === siteId) &&
-            br.itemId === itemId &&
-            br.condition === 'Damaged / Scrap'
-        )
-        .reduce((sum, br) => sum + Number(br.quantity || 0), 0);
+      const outboundDamagedRows = branchReturns.filter(
+        (br) =>
+          !br.isDeleted &&
+          (br.fromSiteId === siteId || br.siteId === siteId) &&
+          br.itemId === itemId &&
+          br.condition === 'Damaged / Scrap'
+      );
+      const damagedReturnedUpstream = outboundDamagedRows.reduce((sum, br) => sum + Number(br.quantity || 0), 0);
 
-      const availableDamagedBalance = Math.max(0, totalDamagedInbound - damagedReturnedUpstream);
+      // Chronological event replay so damaged returns from Good Yard NEVER retroactively cancel later Team Damaged returns
+      const timeline: Array<{ ts: number; order: number; dir: 'in' | 'out'; qty: number }> = [];
+      teamDamagedRows.forEach((ret) => {
+        const q = Number(ret.quantity || 0);
+        if (q > 0) timeline.push({ ts: new Date(ret.returnDate || 0).getTime() || 0, order: 0, dir: 'in', qty: q });
+      });
+      subSiteDamagedRows.forEach((br) => {
+        const q = Number(br.quantity || 0);
+        if (q > 0) timeline.push({ ts: new Date(br.returnDate || 0).getTime() || 0, order: 0, dir: 'in', qty: q });
+      });
+      outboundDamagedRows.forEach((br) => {
+        const q = Number(br.quantity || 0);
+        if (q > 0) timeline.push({ ts: new Date(br.returnDate || 0).getTime() || 0, order: 1, dir: 'out', qty: q });
+      });
+      timeline.sort((a, b) => a.ts - b.ts || a.order - b.order);
+
+      let quarantineBal = 0;
+      let damagedReturnedFromGoodYard = 0;
+      for (const ev of timeline) {
+        if (ev.dir === 'in') {
+          quarantineBal += ev.qty;
+        } else {
+          const fromQuarantine = Math.min(quarantineBal, ev.qty);
+          quarantineBal -= fromQuarantine;
+          damagedReturnedFromGoodYard += ev.qty - fromQuarantine;
+        }
+      }
+
+      const availableDamagedBalance = Math.max(0, quarantineBal);
       const hasActivity = totalDamagedInbound > 0 || damagedReturnedUpstream > 0;
 
       return {
@@ -11121,6 +11504,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         subSiteDamagedReturned,
         totalDamagedInbound,
         damagedReturnedUpstream,
+        damagedReturnedFromGoodYard,
         availableDamagedBalance,
         hasActivity,
       };
@@ -11132,14 +11516,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const returnStockFromBranchToMain = (
     data: Omit<BranchReturn, 'id' | 'branchReturnNumber' | 'returnDate' | 'returnedBy'>
   ): BranchReturn => {
+    const qtyNum = Number(data.quantity);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      throw new Error('Return quantity must be a valid number greater than zero.');
+    }
+
     const sourceSiteId = data.siteId || data.fromSiteId || '';
+    const fromSite = sites.find((s) => s.id === sourceSiteId);
+    if (!sourceSiteId || fromSite?.isMainWarehouse) {
+      throw new Error('Main Central Warehouse cannot create a branch-to-main return to itself.');
+    }
+
     const siteStock = getSiteItemStock(sourceSiteId, data.itemId);
     const siteDamaged = getSiteDamagedStock(sourceSiteId, data.itemId);
     const maxAllowed =
       data.condition === 'Damaged / Scrap'
         ? siteStock.availableBalance + siteDamaged.availableDamagedBalance
         : siteStock.availableBalance;
-    if (maxAllowed < data.quantity) {
+    if (maxAllowed < qtyNum) {
       throw new Error(
         data.condition === 'Damaged / Scrap'
           ? `Insufficient damaged or usable stock at site. Available Damaged: ${siteDamaged.availableDamagedBalance}, Usable: ${siteStock.availableBalance}`
@@ -11147,30 +11541,39 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
     }
 
-    const nextNum = getNextSequenceNumber(branchReturns.map((r) => r.branchReturnNumber));
-    const branchReturnNumber = `BRM-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
-    const fromSite = sites.find((s) => s.id === sourceSiteId);
     const siteName = data.siteName || data.fromSiteName || fromSite?.name || 'Site Branch';
-
     const parentSite = fromSite && isSubSite(fromSite) ? getParentSite(fromSite, sites) : undefined;
     const mainSite = sites.find((s) => s.isMainWarehouse);
     const explicitDest = data.toSiteId ? sites.find((s) => s.id === data.toSiteId) : undefined;
-    const toSiteId = data.toSiteId || parentSite?.id || mainSite?.id;
+    // Sub-Sites strictly route upstream returns back to their Parent Regional Branch
+    const toSiteId = parentSite?.id || data.toSiteId || mainSite?.id;
+    if (!toSiteId || toSiteId === sourceSiteId) {
+      throw new Error('Invalid return destination: a site branch cannot return stock to itself.');
+    }
     const toSiteName =
+      (parentSite ? parentSite.name : undefined) ||
       data.toSiteName ||
       explicitDest?.name ||
-      parentSite?.name ||
       (fromSite && isSubSite(fromSite) ? fromSite.parentSiteName || 'Parent Site Branch' : mainSite?.name || 'Central Main Yard');
+
+    assertNotDuplicateSubmission(
+      `branch-return:${sourceSiteId}:${toSiteId}:${data.itemId}:${qtyNum}:${data.condition}`,
+      2000
+    );
+
+    const nextNum = getNextSequenceNumber(branchReturns.map((r) => r.branchReturnNumber));
+    const branchReturnNumber = `BRM-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
 
     const newBranchReturn: BranchReturn = {
       ...data,
+      quantity: qtyNum,
       siteId: sourceSiteId,
       siteName,
       fromSiteId: sourceSiteId,
       fromSiteName: siteName,
       toSiteId,
       toSiteName,
-      id: `br-${Date.now()}`,
+      id: `br-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       branchReturnNumber,
       returnDate: new Date().toISOString(),
       returnedBy: actorDisplayName,
@@ -11186,9 +11589,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       'BRANCH_RETURN_TO_MAIN',
       branchReturnNumber,
       siteName,
-      `Transferred ${data.quantity} ${item?.unit || 'units'} of ${item?.itemName} from ${siteName} back to ${toSiteName} (${data.condition}). Reason: ${data.reason}`,
+      `Transferred ${qtyNum} ${item?.unit || 'units'} of ${item?.itemName} from ${siteName} back to ${toSiteName} (${data.condition}). Reason: ${data.reason}`,
       item?.itemCode,
-      data.quantity
+      qtyNum
     );
     return newBranchReturn;
   };
@@ -11205,22 +11608,30 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     items: Array<{ itemId: string; quantity: number; condition: ReturnCondition }>;
   }): BranchReturn[] => {
     const sourceSiteId = data.siteId || data.fromSiteId || '';
-    const validRows = (data.items || []).filter((r) => r.itemId && Number(r.quantity) > 0);
+    const validRows = (data.items || []).filter(
+      (r) => r.itemId && Number.isFinite(Number(r.quantity)) && Number(r.quantity) > 0
+    );
     if (validRows.length === 0) {
       throw new Error('Please add at least one item with a valid return quantity greater than zero.');
     }
 
     const fromSite = sites.find((s) => s.id === sourceSiteId);
+    if (!sourceSiteId || fromSite?.isMainWarehouse) {
+      throw new Error('Main Central Warehouse cannot create a branch-to-main return to itself.');
+    }
     const siteName = data.siteName || data.fromSiteName || fromSite?.name || 'Site Branch';
 
     const parentSite = fromSite && isSubSite(fromSite) ? getParentSite(fromSite, sites) : undefined;
     const mainSite = sites.find((s) => s.isMainWarehouse);
     const explicitDest = data.toSiteId ? sites.find((s) => s.id === data.toSiteId) : undefined;
-    const toSiteId = data.toSiteId || parentSite?.id || mainSite?.id;
+    const toSiteId = parentSite?.id || data.toSiteId || mainSite?.id;
+    if (!toSiteId || toSiteId === sourceSiteId) {
+      throw new Error('Invalid return destination: a site branch cannot return stock to itself.');
+    }
     const toSiteName =
+      (parentSite ? parentSite.name : undefined) ||
       data.toSiteName ||
       explicitDest?.name ||
-      parentSite?.name ||
       (fromSite && isSubSite(fromSite) ? fromSite.parentSiteName || 'Parent Site Branch' : mainSite?.name || 'Central Main Yard');
 
     // Aggregate quantities per itemId across rows (track Good vs Damaged separately so damaged quarantine returns work even when good yard stock is 0)
@@ -11256,6 +11667,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
+    const batchFp = validRows
+      .map((r) => `${r.itemId}:${Number(r.quantity)}:${r.condition}`)
+      .sort()
+      .join(',');
+    assertNotDuplicateSubmission(`branch-batch-return:${sourceSiteId}:${toSiteId}:${batchFp}`, 2000);
+
     const nextNum = getNextSequenceNumber(branchReturns.map((r) => r.branchReturnNumber));
     const branchReturnNumber = `BRM-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const nowIso = new Date().toISOString();
@@ -11267,7 +11684,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }));
 
     const createdBranchReturns: BranchReturn[] = validRows.map((row, idx) => ({
-      id: `br-${Date.now()}-${idx}`,
+      id: `br-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 5)}`,
       branchReturnNumber,
       siteId: sourceSiteId,
       siteName,
@@ -11363,6 +11780,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         success: false,
         message: `Cannot restore ${numQty} units. Current available damaged stock balance is only ${damagedInfo.availableBalance}.`,
       };
+    }
+    try {
+      assertNotDuplicateSubmission(`dmg-restore:${itemId}:${numQty}`, 2000);
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Duplicate restoration blocked.' };
     }
 
     const item = items.find((i) => i.id === itemId);
@@ -11858,21 +12280,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       .filter((entry) => entry.itemId === itemId)
       .reduce((sum, entry) => sum + Number(entry.quantity || 0), 0);
 
-    // Ensure any received PO line items not yet synced in mainStockEntries are also counted
+    // Ensure any received PO line items not yet synced in mainStockEntries are also counted (summing all matching rows)
     let unloggedPoReceived = 0;
     purchaseOrders
       .filter((po) => !po.isDeleted && (po.status === 'Received into Main Stock' || po.status === 'Partially Received'))
       .forEach((po) => {
-        const poItem = (po.items || []).find((it) => it.itemId === itemId);
-        if (!poItem) return;
-        const expected =
-          Number(
-            poItem.receivedQuantity !== undefined
-              ? poItem.receivedQuantity
-              : po.status === 'Received into Main Stock'
-              ? poItem.quantity
-              : 0
-          ) || 0;
+        const expected = (po.items || [])
+          .filter((it) => it.itemId === itemId)
+          .reduce(
+            (s, poItem) =>
+              s +
+              (Number(
+                poItem.receivedQuantity !== undefined
+                  ? poItem.receivedQuantity
+                  : po.status === 'Received into Main Stock'
+                  ? poItem.quantity
+                  : 0
+              ) || 0),
+            0
+          );
         if (expected <= 0) return;
         const loggedForThisPo = mainStockEntries
           .filter(
@@ -11904,11 +12330,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return true;
       })
       .reduce((sum, entry) => {
-        const row = entry.items.find((it) => it.itemId === itemId);
-        if (row && Number(row.quantity) > 0 && entry.clientName?.trim()) {
+        const entryQty = (entry.items || [])
+          .filter((it) => it.itemId === itemId)
+          .reduce((s, row) => s + (Number(row.quantity) || 0), 0);
+        if (entryQty > 0 && entry.clientName?.trim()) {
           focClientsSet.add(entry.clientName.trim());
         }
-        return sum + (row ? Number(row.quantity) || 0 : 0);
+        return sum + entryQty;
       }, 0);
     const focClientNames = Array.from(focClientsSet);
     const focClientLabel = focClientNames.join(', ');
@@ -11948,16 +12376,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           (!req.sourceSiteId || mainWarehouseSiteIds.has(req.sourceSiteId))
       )
       .forEach((req) => {
-        const row = req.items.find((i) => i.itemId === itemId);
-        if (!row || row.willNotIssue) return;
-        const qty = Math.max(
-          0,
-          Number(
-            req.status === 'Accepted'
-              ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
-              : (row.approvedQty ?? row.requestedQty)
-          ) || 0
-        );
+        const qty = (req.items || [])
+          .filter((i) => i.itemId === itemId && !i.willNotIssue)
+          .reduce((s, row) => {
+            const lineQty = Math.max(
+              0,
+              Number(
+                req.status === 'Accepted'
+                  ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
+                  : (row.approvedQty ?? row.requestedQty)
+              ) || 0
+            );
+            return s + lineQty;
+          }, 0);
+        if (qty <= 0) return;
 
         if (req.requestCategory === 'foc' || Boolean(req.focProjectId) || (companyReceived === 0 && focReceived > 0)) {
           focDispatched += qty;
@@ -11971,25 +12403,29 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const dispatchedToMainTeams = teamIssues
       .filter((iss) => mainWarehouseSiteIds.has(iss.siteId))
       .reduce((sum, iss) => {
-        const row = iss.items.find((i) => i.itemId === itemId);
-        if (!row) return sum;
-        return sum + Number(row.quantity || 0);
+        const issQty = (iss.items || [])
+          .filter((i) => i.itemId === itemId)
+          .reduce((s, row) => s + Number(row.quantity || 0), 0);
+        return sum + issQty;
       }, 0);
 
     const dispatched = dispatchedToBranches + dispatchedToMainTeams;
 
-    // Units returned to suppliers from Main Stock (Dispatched or Settled Debit Notes)
+    // Units returned to suppliers from Main Stock (including any legacy RTV tagged as Site Stock pointing to Main Warehouse)
     const returnedToSuppliers = supplierReturns
       .filter(
         (sr) =>
-          sr.locationType === 'Main Stock' &&
+          (sr.locationType === 'Main Stock' ||
+            (sr.locationType === 'Site Stock' && Boolean(sr.siteId && mainWarehouseSiteIds.has(sr.siteId)))) &&
           !sr.isDeleted &&
           sr.status !== 'Draft' &&
           sr.status !== 'Cancelled'
       )
       .reduce((sum, sr) => {
-        const row = sr.items.find((i) => i.itemId === itemId);
-        return sum + (row ? Number(row.quantity || 0) : 0);
+        const rtvQty = (sr.items || [])
+          .filter((i) => i.itemId === itemId)
+          .reduce((s, row) => s + Number(row.quantity || 0), 0);
+        return sum + rtvQty;
       }, 0);
 
     const availableBalance = Math.max(
@@ -12080,16 +12516,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           (req.status === 'Approved / In-Transit' || req.status === 'Accepted')
       )
       .forEach((req) => {
-        const row = req.items.find((i) => i.itemId === itemId);
-        if (!row || row.willNotIssue) return;
-        const qty = Math.max(
-          0,
-          Number(
-            req.status === 'Accepted'
-              ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
-              : (row.approvedQty ?? row.requestedQty)
-          ) || 0
-        );
+        const qty = (req.items || [])
+          .filter((i) => i.itemId === itemId && !i.willNotIssue)
+          .reduce((s, row) => {
+            const lineQty = Math.max(
+              0,
+              Number(
+                req.status === 'Accepted'
+                  ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
+                  : (row.approvedQty ?? row.requestedQty)
+              ) || 0
+            );
+            return s + lineQty;
+          }, 0);
+        if (qty <= 0) return;
         if (req.status === 'Approved / In-Transit') {
           inTransit += qty;
           return;
@@ -12112,10 +12552,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             v.storageLocation.trim().toLowerCase() === siteNameLower
         )
         .forEach((v) => {
-          const row = v.items.find((it) => it.itemId === itemId);
-          if (row) {
-            focReceived += Number(row.quantity || 0);
-          }
+          const entryQty = (v.items || [])
+            .filter((it) => it.itemId === itemId)
+            .reduce((s, row) => s + Number(row.quantity || 0), 0);
+          focReceived += entryQty;
         });
     }
 
@@ -12139,17 +12579,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const teamIssuedAtSite = teamIssues
       .filter((iss) => iss.siteId === siteId)
       .reduce((sum, iss) => {
-        const row = iss.items.find((i) => i.itemId === itemId);
-        if (!row) return sum;
-        return sum + Number(row.quantity || 0);
+        return (
+          sum +
+          (iss.items || [])
+            .filter((i) => i.itemId === itemId)
+            .reduce((s, row) => s + Number(row.quantity || 0), 0)
+        );
       }, 0);
 
     const projectUsedAtSite = projectUsages
       .filter((pu) => !pu.isDeleted && pu.siteId === siteId)
       .reduce((sum, pu) => {
-        const row = pu.items.find((i) => i.itemId === itemId);
-        if (!row) return sum;
-        return sum + Number(row.quantity || 0) + Number(row.wastageQuantity || 0);
+        return (
+          sum +
+          (pu.items || [])
+            .filter((i) => i.itemId === itemId)
+            .reduce((s, row) => s + Number(row.quantity || 0) + Number(row.wastageQuantity || 0), 0)
+        );
       }, 0);
 
     const issued = Math.max(teamIssuedAtSite, projectUsedAtSite);
@@ -12162,17 +12608,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           (req.status === 'Approved / In-Transit' || req.status === 'Accepted')
       )
       .reduce((sum, req) => {
-        const row = req.items.find((i) => i.itemId === itemId);
-        if (!row || row.willNotIssue) return sum;
-        const qty = Math.max(
-          0,
-          Number(
-            req.status === 'Accepted'
-              ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
-              : (row.approvedQty ?? row.requestedQty)
-          ) || 0
-        );
-        return sum + qty;
+        const subQty = (req.items || [])
+          .filter((i) => i.itemId === itemId && !i.willNotIssue)
+          .reduce((s, row) => {
+            const qty = Math.max(
+              0,
+              Number(
+                req.status === 'Accepted'
+                  ? (row.receivedQty ?? row.approvedQty ?? row.requestedQty)
+                  : (row.approvedQty ?? row.requestedQty)
+              ) || 0
+            );
+            return s + qty;
+          }, 0);
+        return sum + subQty;
       }, 0);
 
     const siteDamagedTotals = getSiteDamagedStock(siteId, itemId);
@@ -12185,12 +12634,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           br.condition !== 'Damaged / Scrap'
       )
       .reduce((sum, br) => sum + Number(br.quantity || 0), 0);
-    // Damaged items returned upstream draw from Site Damaged Quarantine first; only any excess deducts from usable yard stock
-    const excessDamagedFromGoodYard = Math.max(
-      0,
-      siteDamagedTotals.damagedReturnedUpstream - siteDamagedTotals.totalDamagedInbound
-    );
-    const returnedToMain = goodReturnedToMain + excessDamagedFromGoodYard;
+    // Chronological excess: only damaged units drawn directly from usable yard stock deduct from usable balance
+    const returnedToMain = goodReturnedToMain + siteDamagedTotals.damagedReturnedFromGoodYard;
 
     // Site Supplier Returns (RTV): exclude Draft, Cancelled, and Replacement Stock Received (1-for-1 replacement restores net site balance)
     const returnedToSuppliersFromSite = supplierReturns
@@ -12204,8 +12649,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           sr.status !== 'Replacement Stock Received'
       )
       .reduce((sum, sr) => {
-        const row = sr.items.find((i) => i.itemId === itemId);
-        return sum + (row ? Number(row.quantity || 0) : 0);
+        const rtvQty = (sr.items || [])
+          .filter((i) => i.itemId === itemId)
+          .reduce((s, row) => s + Number(row.quantity || 0), 0);
+        return sum + rtvQty;
       }, 0);
 
     const availableBalance = Math.max(

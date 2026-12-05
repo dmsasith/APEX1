@@ -162,24 +162,28 @@ export const MainStockView: React.FC = () => {
 
     const selectedProj = activeProjects.find((p) => p.id === reservedProjectId) || projects.find((p) => p.id === reservedProjectId);
 
-    addMainStockEntry({
-      entryType,
-      referenceNo: referenceNo.trim(),
-      supplier: supplier.trim() || (entryType === 'Purchase' ? 'Standard Supplier' : 'Internal Audit'),
-      itemId: selectedItemId,
-      quantity: Number(quantity),
-      unitCost: Number(unitCost) || 0,
-      notes: notes.trim(),
-      reservedProjectId: reservedProjectId !== 'none' ? reservedProjectId : undefined,
-      reservedProjectName: reservedProjectId !== 'none' ? (selectedProj?.projectName || selectedProj?.projectId) : undefined,
-    });
+    try {
+      addMainStockEntry({
+        entryType,
+        referenceNo: referenceNo.trim(),
+        supplier: supplier.trim() || (entryType === 'Purchase' ? 'Standard Supplier' : 'Internal Audit'),
+        itemId: selectedItemId,
+        quantity: Number(quantity),
+        unitCost: Number(unitCost) || 0,
+        notes: notes.trim(),
+        reservedProjectId: reservedProjectId !== 'none' ? reservedProjectId : undefined,
+        reservedProjectName: reservedProjectId !== 'none' ? (selectedProj?.projectName || selectedProj?.projectId) : undefined,
+      });
 
-    // Reset and close
-    setQuantity('');
-    setNotes('');
-    setReservedProjectId('none');
-    setReferenceNo(getNextMainStockReferenceNo(entryType, 1));
-    setShowLogModal(false);
+      // Reset and close
+      setQuantity('');
+      setNotes('');
+      setReservedProjectId('none');
+      setReferenceNo(getNextMainStockReferenceNo(entryType, 1));
+      setShowLogModal(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to log Main Warehouse stock entry.');
+    }
   };
 
   // Filtered Inventory

@@ -1306,22 +1306,28 @@ export const ClientFreeIssueView: React.FC = () => {
       notes: formNotes.trim() || undefined,
     };
 
-    if (editingVoucher) {
-      updateClientFreeIssue(editingVoucher.id, payload);
-      setEditingVoucher(null);
+    try {
+      if (editingVoucher) {
+        updateClientFreeIssue(editingVoucher.id, payload);
+        setEditingVoucher(null);
+        setShowLogModal(false);
+        triggerToast(
+          `FOC Voucher ${editingVoucher.voucherNumber} corrected & reassigned to Project "${targetProj?.projectName || 'Project'}" (Branch: ${resolvedAllocName || 'Site Branch'})!`
+        );
+        return;
+      }
+
+      addClientFreeIssue(payload);
+
       setShowLogModal(false);
       triggerToast(
-        `FOC Voucher ${editingVoucher.voucherNumber} corrected & reassigned to Project "${targetProj?.projectName || 'Project'}" (Branch: ${resolvedAllocName || 'Site Branch'})!`
+        `Client FOC Shipment (${formDispatchNoteNo.trim()}) received into ${mainWarehouseName} & allocated exclusively to ${allocatedBranch?.name || 'Site Branch'} (${targetProj?.projectName || 'Project'}).`
       );
-      return;
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Unable to save Client FOC voucher due to stock validation.'
+      );
     }
-
-    addClientFreeIssue(payload);
-
-    setShowLogModal(false);
-    triggerToast(
-      `Client FOC Shipment (${formDispatchNoteNo.trim()}) received into ${mainWarehouseName} & allocated exclusively to ${allocatedBranch?.name || 'Site Branch'} (${targetProj?.projectName || 'Project'}).`
-    );
   };
 
   const handleExportCsv = () => {
