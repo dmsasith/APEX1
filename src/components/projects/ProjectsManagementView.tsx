@@ -3259,29 +3259,54 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
               </SplitActionButton>
             </div>
 
-            {/* 1-Click International Section Template Loaders */}
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4">
+            {/* 1-Click International Section Template Loaders — Translucent Crystal Glass Slabs */}
+            <div className="industry-glass-stage p-5 rounded-2xl space-y-5">
               {(() => {
-                const renderPresetQuickCard = (presetKey: SectionIndustryPreset) => {
+                const GLASS_TONE_BY_PRESET: Record<SectionIndustryPreset, string> = {
+                  telecom_nc: 'glass-tone-emerald',
+                  water_project: 'glass-tone-sapphire',
+                  electric_project: 'glass-tone-amber',
+                  solar_project: 'glass-tone-violet',
+                  pantry_joinery: 'glass-tone-copper',
+                  ceiling_installation: 'glass-tone-indigo',
+                  landscaping_irrigation: 'glass-tone-jade',
+                  aluminum_glazing: 'glass-tone-cyan',
+                  hvac_cooling: 'glass-tone-teal',
+                  cctv_security: 'glass-tone-ruby',
+                  civil_road: 'glass-tone-obsidian',
+                  standard: 'glass-tone-sapphire',
+                };
+
+                const renderPresetQuickCard = (presetKey: SectionIndustryPreset, phaseIdx: number) => {
                   const meta = INDUSTRY_SECTION_PRESETS[presetKey];
                   const theme = SECTION_PRESET_THEMES[presetKey];
                   const QuickIcon = theme.icon;
+                  const glassTone = GLASS_TONE_BY_PRESET[presetKey] || 'glass-tone-sapphire';
+                  const glassPhase = `glass-phase-${phaseIdx % 11}`;
                   return (
                     <button
                       key={presetKey}
                       type="button"
                       onClick={() => handleOpenAddSectionModal(presetKey)}
-                      className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between gap-2.5 shadow-2xs hover:shadow-md ${theme.quickBtn}`}
+                      className={`no-glass-btn industry-glass-slab ${glassTone} ${glassPhase} group p-4 text-left cursor-pointer flex flex-col justify-between gap-3.5 min-h-[104px]`}
                     >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${theme.unselectedIcon}`}>
-                          <QuickIcon className="w-3.5 h-3.5" />
+                      <span aria-hidden="true" className="industry-glass-aura" />
+                      <span aria-hidden="true" className="industry-glass-frame" />
+
+                      <div className="relative z-10 flex items-start gap-2.5 min-w-0">
+                        <span className="industry-glass-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-white border border-white/60 transition-transform duration-200 group-hover:scale-105">
+                          <QuickIcon className="w-4 h-4" />
                         </span>
-                        <span className="text-xs font-extrabold leading-snug pt-0.5">{meta.defaultSectionName}</span>
+                        <span className="industry-glass-title text-[13.5px] font-extrabold leading-snug tracking-tight pt-0.5">
+                          {meta.defaultSectionName}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] opacity-85 pt-1 border-t border-black/5">
-                        <span className="font-medium">6 Core + {meta.defaultCustomFields.length} Fields</span>
-                        <span className="px-1.5 py-0.5 rounded-md bg-white/85 text-[10px] font-mono font-bold border border-black/10 shrink-0">
+
+                      <div className="relative z-10 flex items-center justify-between gap-2 text-[11px] pt-2 border-t border-slate-900/10">
+                        <span className="industry-glass-meta font-semibold tabular-nums tracking-tight">
+                          6 Core + {meta.defaultCustomFields.length} Fields
+                        </span>
+                        <span className="industry-glass-code px-1.5 py-0.5 rounded-md font-mono text-[10.5px] font-extrabold tracking-wider shrink-0">
                           {meta.defaultCode}
                         </span>
                       </div>
@@ -3291,26 +3316,28 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
                 return (
                   <>
-                    <div className="space-y-2.5">
+                    <div className="relative z-10 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                          Utility &amp; Energy Industries (Click Any to Add):
+                          Utility &amp; Energy Industries <span className="font-semibold text-slate-500 normal-case tracking-normal">(Click any to add)</span>
                         </span>
-                        <span className="text-[11px] font-bold text-emerald-700">
+                        <span className="text-xs font-bold text-emerald-700 tabular-nums">
                           All 11 industries available
                         </span>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {CORE_UTILITY_PRESET_KEYS.map(renderPresetQuickCard)}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        {CORE_UTILITY_PRESET_KEYS.map((key, idx) => renderPresetQuickCard(key, idx))}
                       </div>
                     </div>
 
-                    <div className="pt-3.5 border-t border-slate-200/90 space-y-2.5">
+                    <div className="relative z-10 pt-4 border-t border-slate-300/75 space-y-3">
                       <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                        Building, Interior &amp; Civil Industries (Click Any to Add):
+                        Building, Interior &amp; Civil Industries <span className="font-semibold text-slate-500 normal-case tracking-normal">(Click any to add)</span>
                       </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {SPECIALTY_TRADE_PRESET_KEYS.map(renderPresetQuickCard)}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        {SPECIALTY_TRADE_PRESET_KEYS.map((key, idx) =>
+                          renderPresetQuickCard(key, idx + CORE_UTILITY_PRESET_KEYS.length)
+                        )}
                       </div>
                     </div>
                   </>

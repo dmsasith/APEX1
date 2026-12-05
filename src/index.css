@@ -1748,7 +1748,432 @@
     padding: 7px 9px;
     vertical-align: top;
   }
+
+  /* ==========================================================================
+     ARCHITECTURAL TRANSLUCENT CRYSTAL GLASS SLABS (LIGHT WHITE-GREY STAGE)
+     True high-transparency tinted glass plates over a crisp white-grey grid
+     backdrop, with beveled specular edges, inset hairline framing, diagonal
+     crystal reflection & subtle color-shifting chromatic glass glow
+     ========================================================================== */
+  @keyframes industry-glass-aura-drift {
+    0% {
+      transform: translate3d(-14%, -10%, 0) scale(1.02) rotate(0deg);
+      filter: blur(18px) hue-rotate(-22deg) saturate(1.22);
+      opacity: 0.76;
+    }
+    50% {
+      transform: translate3d(14%, 10%, 0) scale(1.16) rotate(6deg);
+      filter: blur(20px) hue-rotate(32deg) saturate(1.36);
+      opacity: 0.96;
+    }
+    100% {
+      transform: translate3d(-14%, -10%, 0) scale(1.02) rotate(0deg);
+      filter: blur(18px) hue-rotate(-22deg) saturate(1.22);
+      opacity: 0.76;
+    }
+  }
+
+  .industry-glass-stage {
+    position: relative;
+    overflow: hidden;
+    background-color: #f2f5f9;
+    background-image:
+      radial-gradient(circle at 14% 22%, rgba(56, 189, 248, 0.14) 0%, transparent 40%),
+      radial-gradient(circle at 52% 16%, rgba(99, 102, 241, 0.12) 0%, transparent 42%),
+      radial-gradient(circle at 88% 24%, rgba(16, 185, 129, 0.12) 0%, transparent 40%),
+      radial-gradient(circle at 26% 84%, rgba(245, 158, 11, 0.10) 0%, transparent 40%),
+      radial-gradient(circle at 76% 82%, rgba(244, 63, 94, 0.10) 0%, transparent 40%),
+      linear-gradient(to right, rgba(15, 23, 42, 0.048) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.048) 1px, transparent 1px),
+      linear-gradient(155deg, #f8fafc 0%, #eef2f7 52%, #f1f5f9 100%);
+    background-size:
+      100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+      24px 24px, 24px 24px, 100% 100%;
+    border: 1px solid #dbe3ee;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -1px 0 rgba(148, 163, 184, 0.14);
+  }
+
+  .industry-glass-slab {
+    --glass-bg-1: rgba(255, 255, 255, 0.42);
+    --glass-bg-2: rgba(56, 189, 248, 0.24);
+    --glass-bg-3: rgba(37, 99, 235, 0.30);
+    --glass-aura-a: rgba(56, 189, 248, 0.44);
+    --glass-aura-b: rgba(129, 140, 248, 0.38);
+    --glass-border: rgba(59, 130, 246, 0.42);
+    --glass-inner-frame: rgba(244, 114, 182, 0.44);
+    --glass-glow: rgba(37, 99, 235, 0.20);
+    --glass-edge-bottom: rgba(37, 99, 235, 0.46);
+    --glass-icon-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    --glass-title-color: #091529;
+    --glass-meta-color: #1e293b;
+    --glass-code-color: #0c4a6e;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 13px;
+    background: linear-gradient(
+      132deg,
+      var(--glass-bg-1) 0%,
+      var(--glass-bg-2) 52%,
+      var(--glass-bg-3) 100%
+    );
+    backdrop-filter: blur(11px) saturate(165%);
+    -webkit-backdrop-filter: blur(11px) saturate(165%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+      inset 1.5px 0 0 rgba(255, 255, 255, 0.72),
+      inset 0 -2px 0 var(--glass-edge-bottom),
+      inset -1px 0 0 rgba(255, 255, 255, 0.42),
+      0 12px 22px -12px rgba(15, 23, 42, 0.24),
+      0 4px 10px -4px var(--glass-glow);
+    transition:
+      transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 190ms ease,
+      border-color 190ms ease;
+  }
+
+  /* Living translucent chromatic sheen shifting softly inside the clear glass slab */
+  .industry-glass-aura {
+    position: absolute;
+    inset: -34%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 22% 24%, var(--glass-aura-a) 0%, transparent 52%),
+      radial-gradient(circle at 78% 76%, var(--glass-aura-b) 0%, transparent 54%);
+    animation: industry-glass-aura-drift 8.5s ease-in-out infinite;
+    animation-delay: var(--glass-delay, 0s);
+    will-change: transform, opacity, filter;
+  }
+
+  /* Crisp diagonal specular glass light plane across upper-left facet (signature BLUEGLASS reflection) */
+  .industry-glass-slab::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      121deg,
+      rgba(255, 255, 255, 0.62) 0%,
+      rgba(255, 255, 255, 0.28) 28%,
+      rgba(255, 255, 255, 0.08) 43%,
+      rgba(255, 255, 255, 0) 45%,
+      rgba(255, 255, 255, 0.08) 78%,
+      rgba(255, 255, 255, 0.34) 100%
+    );
+  }
+
+  /* Hover diagonal crystal reflection sweep */
+  .industry-glass-slab::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0) 24%,
+      rgba(255, 255, 255, 0.34) 44%,
+      rgba(255, 255, 255, 0.72) 50%,
+      rgba(255, 255, 255, 0.28) 56%,
+      rgba(255, 255, 255, 0) 74%
+    );
+    transform: translate3d(-125%, 0, 0);
+    opacity: 0;
+    transition: transform 0s linear, opacity 140ms ease;
+    will-change: transform, opacity;
+  }
+
+  /* Signature thin inset rectangular architectural frame + crisp optical edge ticks */
+  .industry-glass-frame {
+    position: absolute;
+    inset: 5px;
+    z-index: 2;
+    border-radius: 8.5px;
+    border: 1px solid var(--glass-inner-frame);
+    pointer-events: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  .industry-glass-frame::before,
+  .industry-glass-frame::after {
+    content: "";
+    position: absolute;
+    height: 2px;
+    width: 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+  }
+
+  .industry-glass-frame::before {
+    top: -1px;
+    left: 22%;
+  }
+
+  .industry-glass-frame::after {
+    bottom: -1px;
+    right: 16%;
+  }
+
+  .industry-glass-slab:hover {
+    transform: translateY(-3px) scale(1.012);
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 0.98),
+      inset 1.5px 0 0 rgba(255, 255, 255, 0.85),
+      inset 0 -2px 0 var(--glass-edge-bottom),
+      0 18px 28px -12px rgba(15, 23, 42, 0.30),
+      0 6px 16px -4px var(--glass-glow);
+  }
+
+  .industry-glass-slab:hover::after,
+  .industry-glass-slab:focus-visible::after {
+    opacity: 1;
+    transform: translate3d(125%, 0, 0);
+    transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  }
+
+  .industry-glass-slab:active {
+    transform: translateY(-1px) scale(0.99);
+  }
+
+  .industry-glass-slab:focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 2px;
+  }
+
+  .industry-glass-icon {
+    background: var(--glass-icon-bg);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 4px 10px -3px rgba(15, 23, 42, 0.28);
+  }
+
+  .industry-glass-title {
+    color: var(--glass-title-color);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+  }
+
+  .industry-glass-meta {
+    color: var(--glass-meta-color);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  .industry-glass-code {
+    color: var(--glass-code-color);
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+
+  /* 11 Distinct True-Transparency Colored Crystal Glass Palettes */
+  .glass-tone-emerald {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(52, 211, 153, 0.22);
+    --glass-bg-3: rgba(16, 185, 129, 0.28);
+    --glass-aura-a: rgba(16, 185, 129, 0.42);
+    --glass-aura-b: rgba(45, 212, 191, 0.36);
+    --glass-border: rgba(16, 185, 129, 0.42);
+    --glass-inner-frame: rgba(5, 150, 105, 0.34);
+    --glass-glow: rgba(16, 185, 129, 0.22);
+    --glass-edge-bottom: rgba(5, 150, 105, 0.45);
+    --glass-icon-bg: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    --glass-title-color: #042f24;
+    --glass-meta-color: #064e3b;
+    --glass-code-color: #065f46;
+  }
+
+  .glass-tone-sapphire {
+    --glass-bg-1: rgba(255, 255, 255, 0.42);
+    --glass-bg-2: rgba(56, 189, 248, 0.24);
+    --glass-bg-3: rgba(37, 99, 235, 0.30);
+    --glass-aura-a: rgba(37, 99, 235, 0.42);
+    --glass-aura-b: rgba(14, 165, 233, 0.38);
+    --glass-border: rgba(37, 99, 235, 0.42);
+    --glass-inner-frame: rgba(236, 72, 153, 0.36);
+    --glass-glow: rgba(37, 99, 235, 0.22);
+    --glass-edge-bottom: rgba(29, 78, 216, 0.48);
+    --glass-icon-bg: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    --glass-title-color: #081e42;
+    --glass-meta-color: #0c3163;
+    --glass-code-color: #1e3a8a;
+  }
+
+  .glass-tone-amber {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(251, 191, 36, 0.24);
+    --glass-bg-3: rgba(245, 158, 11, 0.28);
+    --glass-aura-a: rgba(245, 158, 11, 0.40);
+    --glass-aura-b: rgba(249, 115, 22, 0.34);
+    --glass-border: rgba(217, 119, 6, 0.40);
+    --glass-inner-frame: rgba(217, 119, 6, 0.34);
+    --glass-glow: rgba(217, 119, 6, 0.20);
+    --glass-edge-bottom: rgba(180, 83, 9, 0.44);
+    --glass-icon-bg: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    --glass-title-color: #361904;
+    --glass-meta-color: #5c2b08;
+    --glass-code-color: #78350f;
+  }
+
+  .glass-tone-violet {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(167, 139, 250, 0.22);
+    --glass-bg-3: rgba(139, 92, 246, 0.28);
+    --glass-aura-a: rgba(139, 92, 246, 0.40);
+    --glass-aura-b: rgba(99, 102, 241, 0.36);
+    --glass-border: rgba(124, 58, 237, 0.40);
+    --glass-inner-frame: rgba(192, 38, 211, 0.34);
+    --glass-glow: rgba(124, 58, 237, 0.20);
+    --glass-edge-bottom: rgba(109, 40, 217, 0.46);
+    --glass-icon-bg: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+    --glass-title-color: #210e47;
+    --glass-meta-color: #3b1c73;
+    --glass-code-color: #4c1d95;
+  }
+
+  .glass-tone-copper {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(251, 146, 60, 0.24);
+    --glass-bg-3: rgba(234, 88, 12, 0.28);
+    --glass-aura-a: rgba(234, 88, 12, 0.40);
+    --glass-aura-b: rgba(244, 63, 94, 0.32);
+    --glass-border: rgba(234, 88, 12, 0.40);
+    --glass-inner-frame: rgba(194, 65, 12, 0.34);
+    --glass-glow: rgba(234, 88, 12, 0.20);
+    --glass-edge-bottom: rgba(194, 65, 12, 0.44);
+    --glass-icon-bg: linear-gradient(135deg, #f97316 0%, #c2410c 100%);
+    --glass-title-color: #3a1405;
+    --glass-meta-color: #622209;
+    --glass-code-color: #7c2d12;
+  }
+
+  .glass-tone-indigo {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(129, 140, 248, 0.22);
+    --glass-bg-3: rgba(79, 70, 229, 0.28);
+    --glass-aura-a: rgba(99, 102, 241, 0.40);
+    --glass-aura-b: rgba(56, 189, 248, 0.34);
+    --glass-border: rgba(79, 70, 229, 0.40);
+    --glass-inner-frame: rgba(99, 102, 241, 0.36);
+    --glass-glow: rgba(79, 70, 229, 0.20);
+    --glass-edge-bottom: rgba(67, 56, 202, 0.46);
+    --glass-icon-bg: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+    --glass-title-color: #16184a;
+    --glass-meta-color: #292c75;
+    --glass-code-color: #312e81;
+  }
+
+  .glass-tone-jade {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(132, 204, 22, 0.20);
+    --glass-bg-3: rgba(22, 163, 74, 0.26);
+    --glass-aura-a: rgba(34, 197, 94, 0.38);
+    --glass-aura-b: rgba(132, 204, 22, 0.34);
+    --glass-border: rgba(22, 163, 74, 0.40);
+    --glass-inner-frame: rgba(21, 128, 61, 0.34);
+    --glass-glow: rgba(22, 163, 74, 0.20);
+    --glass-edge-bottom: rgba(21, 128, 61, 0.44);
+    --glass-icon-bg: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+    --glass-title-color: #072c16;
+    --glass-meta-color: #104926;
+    --glass-code-color: #14532d;
+  }
+
+  .glass-tone-cyan {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(34, 211, 238, 0.24);
+    --glass-bg-3: rgba(6, 182, 212, 0.28);
+    --glass-aura-a: rgba(6, 182, 212, 0.40);
+    --glass-aura-b: rgba(56, 189, 248, 0.36);
+    --glass-border: rgba(8, 145, 178, 0.42);
+    --glass-inner-frame: rgba(14, 116, 144, 0.34);
+    --glass-glow: rgba(6, 182, 212, 0.22);
+    --glass-edge-bottom: rgba(14, 116, 144, 0.46);
+    --glass-icon-bg: linear-gradient(135deg, #06b6d4 0%, #0e7490 100%);
+    --glass-title-color: #062836;
+    --glass-meta-color: #0d4457;
+    --glass-code-color: #155e75;
+  }
+
+  .glass-tone-teal {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(45, 212, 191, 0.22);
+    --glass-bg-3: rgba(13, 148, 136, 0.28);
+    --glass-aura-a: rgba(20, 184, 166, 0.40);
+    --glass-aura-b: rgba(34, 211, 238, 0.34);
+    --glass-border: rgba(13, 148, 136, 0.40);
+    --glass-inner-frame: rgba(15, 118, 110, 0.34);
+    --glass-glow: rgba(13, 148, 136, 0.20);
+    --glass-edge-bottom: rgba(15, 118, 110, 0.44);
+    --glass-icon-bg: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%);
+    --glass-title-color: #042827;
+    --glass-meta-color: #0c4441;
+    --glass-code-color: #115e59;
+  }
+
+  .glass-tone-ruby {
+    --glass-bg-1: rgba(255, 255, 255, 0.44);
+    --glass-bg-2: rgba(251, 113, 133, 0.22);
+    --glass-bg-3: rgba(225, 29, 72, 0.26);
+    --glass-aura-a: rgba(244, 63, 94, 0.38);
+    --glass-aura-b: rgba(217, 70, 239, 0.32);
+    --glass-border: rgba(225, 29, 72, 0.38);
+    --glass-inner-frame: rgba(190, 18, 60, 0.34);
+    --glass-glow: rgba(225, 29, 72, 0.20);
+    --glass-edge-bottom: rgba(190, 18, 60, 0.44);
+    --glass-icon-bg: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
+    --glass-title-color: #3c0819;
+    --glass-meta-color: #6b102c;
+    --glass-code-color: #881337;
+  }
+
+  .glass-tone-obsidian {
+    --glass-bg-1: rgba(255, 255, 255, 0.48);
+    --glass-bg-2: rgba(148, 163, 184, 0.24);
+    --glass-bg-3: rgba(100, 116, 139, 0.28);
+    --glass-aura-a: rgba(245, 158, 11, 0.30);
+    --glass-aura-b: rgba(100, 116, 139, 0.36);
+    --glass-border: rgba(71, 85, 105, 0.40);
+    --glass-inner-frame: rgba(180, 83, 9, 0.32);
+    --glass-glow: rgba(71, 85, 105, 0.20);
+    --glass-edge-bottom: rgba(51, 65, 85, 0.44);
+    --glass-icon-bg: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+    --glass-title-color: #0f172a;
+    --glass-meta-color: #334155;
+    --glass-code-color: #1e293b;
+  }
+
+  /* Staggered animation phases so adjacent crystal slabs shift hues organically */
+  .glass-phase-0 { --glass-delay: 0s; }
+  .glass-phase-1 { --glass-delay: -1.4s; }
+  .glass-phase-2 { --glass-delay: -2.8s; }
+  .glass-phase-3 { --glass-delay: -4.2s; }
+  .glass-phase-4 { --glass-delay: -5.6s; }
+  .glass-phase-5 { --glass-delay: -7.0s; }
+  .glass-phase-6 { --glass-delay: -8.4s; }
+  .glass-phase-7 { --glass-delay: -2.1s; }
+  .glass-phase-8 { --glass-delay: -3.5s; }
+  .glass-phase-9 { --glass-delay: -4.9s; }
+  .glass-phase-10 { --glass-delay: -6.3s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .industry-glass-slab,
+    .industry-glass-aura,
+    .industry-glass-slab::after {
+      animation: none !important;
+      transition: none !important;
+      transform: none !important;
+    }
+  }
 }
+
 
 
 
