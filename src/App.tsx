@@ -28,6 +28,7 @@ import {
   Award,
   Trash2,
   GitBranch,
+  Wrench,
 } from 'lucide-react';
 import { StockProvider } from './context/StockContext';
 import { Header } from './components/Header';
@@ -110,6 +111,11 @@ const DeveloperPortalGateway = lazy(() =>
 );
 const BranchDirectoryView = lazy(() =>
   import('./components/directory/BranchDirectoryView').then((m) => ({ default: m.BranchDirectoryView }))
+);
+const ServiceRepairTrackerView = lazy(() =>
+  import('./components/maintenance/ServiceRepairTrackerView').then((m) => ({
+    default: m.ServiceRepairTrackerView,
+  }))
 );
 
 function WorkspaceLoadingFallback({ fullScreen = false }: { fullScreen?: boolean }) {
@@ -273,6 +279,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       items: [
         { id: 'requests', label: '2. Site Requests', icon: ArrowRightLeft },
         { id: 'site-stock', label: 'Branch Stock', icon: Building2 },
+        { id: 'service-repairs', label: 'Service & Repairs', icon: Wrench },
         { id: 'issue-sub-sites', label: 'Issue to Sub-Sites', icon: GitBranch },
         { id: 'branch-directory', label: 'Branch Staff', icon: IdCard },
         { id: 'dispatch', label: '3. Issue Teams', icon: Send },
@@ -387,6 +394,9 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         return <TeamInHandDashboard />;
       case 'site-stock':
         return <SiteInventoriesView onNavigateToIssueSubSites={handleNavigateToIssueSubSites} />;
+      case 'service-repairs':
+      case 'repair-tracker':
+        return <ServiceRepairTrackerView />;
       case 'branch-directory':
       case 'branch-staff-teams':
         return <BranchDirectoryView onNavigate={handleSelectTab} />;

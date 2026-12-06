@@ -1,0 +1,246 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Wrench,
+  Clock,
+  LockOpen,
+  Truck,
+  CheckCircle2,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
+import { Item, ServiceRepairStatus } from '../../types';
+import { useStock } from '../../context/StockContext';
+import { ServiceRepairsPanel } from './ServiceRepairsPanel';
+import { SendToServiceModal } from './SendToServiceModal';
+import { ItemRepairHistoryModal, calculateDowntimeDays } from './ItemRepairHistoryModal';
+
+export const ServiceRepairTrackerView: React.FC = () => {
+  const { activeServiceRepairs, config } = useStock();
+
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRepairStatus>('ALL');
+  const [sendModalOpen, setSendModalOpen] = useState(false);
+  const [sendModalItem, setSendModalItem] = useState<Item | null>(null);
+  const [sendModalAssetId, setSendModalAssetId] = useState<string | undefined>(undefined);
+  const [historyItem, setHistoryItem] = useState<Item | null>(null);
+  const [historyAssetId, setHistoryAssetId] = useState<string | undefined>(undefined);
+
+  const summary = useMemo(() => {
+    let pendingApproval = 0;
+    let readyToRelease = 0;
+    let outForRepair = 0;
+    let completed = 0;
+    let totalCost = 0;
+    let totalDowntimeDays = 0;
+    let downtimeCount = 0;
+
+    activeServiceRepairs.forEach((r) => {
+      if (r.status === 'Pending Regional Approval') pendingApproval += 1;
+      else if (r.status === 'Approved - Ready to Release') readyToRelease += 1;
+      else if (r.status === 'Sent to Service / Repair') outForRepair += 1;
+      else if (r.status === 'Completed / Returned') completed += 1;
+
+      if (typeof r.repairCost === 'number' && !Number.isNaN(r.repairCost)) {
+        totalCost += r.repairCost;
+      }
+      const dt = calculateDowntimeDays(r);
+      if (dt.days !== null) {
+        totalDowntimeDays += dt.days;
+        downtimeCount += 1;
+      }
+    });
+
+    return {
+      total: activeServiceRepairs.length,
+      pendingApproval,
+      readyToRelease,
+      outForRepair,
+      completed,
+      totalCost,
+      avgDowntime: downtimeCount > 0 ? Math.round((totalDowntimeDays / downtimeCount) * 10) / 10 : 0,
+    };
+  }, [activeServiceRepairs]);
+
+  const handleToggleKpiFilter = (target: ServiceRepairStatus) => {
+    setStatusFilter((prev) => (prev === target ? 'ALL' : target));
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Hero Header */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-6 shadow-lg border border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
+              <Wrench className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                  Service &amp; Repair Lifecycle Tracker
+                </h1>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold text-indigo-100 tabular-nums">
+                  {summary.total} Total Record{summary.total === 1 ? '' : 's'}
+                </span>
+              </div>
+              <p className="text-xs sm:text-[13px] text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                End-to-end audit trail for every machine, tool, and vehicle sent for maintenance — tracking{' '}
+                <span className="text-white font-semibold">Origin Site</span> →{' '}
+                <span className="text-white font-semibold">Regional Approval</span> →{' '}
+                <span className="text-white font-semibold">Workshop / H/O Location</span> →{' '}
+                <span className="text-emerald-300 font-semibold">Repaired &amp; Returned Active</span>.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSendModalItem(null);
+              setSendModalAssetId(undefined);
+              setSendModalOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-md transition-colors shrink-0 cursor-pointer"
+          >
+            <Send className="w-4 h-4" />
+            Send Asset to Service / Repair
+          </button>
+        </div>
+
+        {/* 4 Clickable Lifecycle KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+          <button
+            type="button"
+            onClick={() => handleToggleKpiFilter('Pending Regional Approval')}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+              statusFilter === 'Pending Regional Approval'
+                ? 'bg-amber-500/25 border-amber-300 ring-2 ring-amber-300/60'
+                : 'bg-white/8 hover:bg-white/12 border-white/15'
+            }`}
+          >
+            <div className="flex items-center justify-between text-amber-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider">1. Pending Approval</span>
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+            <div className="text-2xl font-extrabold text-white mt-1.5 tabular-nums">
+              {summary.pendingApproval}
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5">
+              Sub-Site requests awaiting Region
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleToggleKpiFilter('Approved - Ready to Release')}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+              statusFilter === 'Approved - Ready to Release'
+                ? 'bg-sky-500/25 border-sky-300 ring-2 ring-sky-300/60'
+                : 'bg-white/8 hover:bg-white/12 border-white/15'
+            }`}
+          >
+            <div className="flex items-center justify-between text-sky-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider">2. Ready to Release</span>
+              <LockOpen className="w-4 h-4" />
+            </div>
+            <div className="text-2xl font-extrabold text-white mt-1.5 tabular-nums">
+              {summary.readyToRelease}
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5">
+              Approved — awaiting dispatch
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleToggleKpiFilter('Sent to Service / Repair')}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+              statusFilter === 'Sent to Service / Repair'
+                ? 'bg-indigo-500/30 border-indigo-300 ring-2 ring-indigo-300/60'
+                : 'bg-white/8 hover:bg-white/12 border-white/15'
+            }`}
+          >
+            <div className="flex items-center justify-between text-indigo-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider">3. Out for Repair</span>
+              <Truck className="w-4 h-4" />
+            </div>
+            <div className="text-2xl font-extrabold text-white mt-1.5 tabular-nums">
+              {summary.outForRepair}
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5">
+              Currently in H/O, Region or Vendor
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleToggleKpiFilter('Completed / Returned')}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+              statusFilter === 'Completed / Returned'
+                ? 'bg-emerald-500/25 border-emerald-300 ring-2 ring-emerald-300/60'
+                : 'bg-white/8 hover:bg-white/12 border-white/15'
+            }`}
+          >
+            <div className="flex items-center justify-between text-emerald-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider">4. Repaired &amp; Returned</span>
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <div className="flex items-baseline gap-2 mt-1.5">
+              <span className="text-2xl font-extrabold text-white tabular-nums">{summary.completed}</span>
+              {summary.totalCost > 0 && (
+                <span className="text-[11px] font-bold text-emerald-300 tabular-nums">
+                  ({config.currencySymbol || 'Rs.'} {summary.totalCost.toLocaleString()})
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5 flex items-center gap-1">
+              <Clock className="w-3 h-3 text-emerald-300 shrink-0" />
+              <span>Avg downtime: {summary.avgDowntime}d</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Company-Wide Tracking Panel */}
+      <ServiceRepairsPanel
+        scopeMode="all"
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        onOpenSendToService={(defaultItem) => {
+          setSendModalItem(defaultItem || null);
+          setSendModalAssetId(undefined);
+          setSendModalOpen(true);
+        }}
+        onOpenItemHistory={(item, assetId) => {
+          setHistoryItem(item);
+          setHistoryAssetId(assetId);
+        }}
+      />
+
+      <SendToServiceModal
+        isOpen={sendModalOpen}
+        onClose={() => {
+          setSendModalOpen(false);
+          setSendModalItem(null);
+          setSendModalAssetId(undefined);
+        }}
+        initialItem={sendModalItem}
+        initialAssetId={sendModalAssetId}
+      />
+
+      <ItemRepairHistoryModal
+        item={historyItem}
+        initialAssetId={historyAssetId}
+        onClose={() => {
+          setHistoryItem(null);
+          setHistoryAssetId(undefined);
+        }}
+        onSendToService={(item, assetId) => {
+          setHistoryItem(null);
+          setSendModalItem(item);
+          setSendModalAssetId(assetId);
+          setSendModalOpen(true);
+        }}
+      />
+    </div>
+  );
+};

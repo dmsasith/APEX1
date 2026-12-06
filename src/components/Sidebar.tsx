@@ -27,6 +27,7 @@ import {
   ChevronDown,
   ChevronsUpDown,
   ShieldCheck,
+  Wrench,
   LucideIcon,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
@@ -58,7 +59,20 @@ interface NavBandConfig {
 }
 
 export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelectTab }) => {
-  const { pendingRequestsCount, totalLowStockAlertsCount, recycleBinCount, currentUser, logout, config } = useStock();
+  const {
+    pendingRequestsCount,
+    totalLowStockAlertsCount,
+    recycleBinCount,
+    activeServiceRepairs,
+    currentUser,
+    logout,
+    config,
+  } = useStock();
+  const activeRepairsCount = useMemo(
+    () => activeServiceRepairs.filter((r) => r.status !== 'Completed / Returned').length,
+    [activeServiceRepairs]
+  );
+  const totalRepairsCount = activeServiceRepairs.length;
   const theme = getThemeConfig(config.glassTone);
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
   const canAccessProcurement = isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
@@ -149,6 +163,21 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
             icon: Building2,
           },
           {
+            id: 'service-repairs',
+            label: 'Service & Repair Tracker',
+            icon: Wrench,
+            badge:
+              activeRepairsCount > 0
+                ? `${activeRepairsCount}`
+                : totalRepairsCount > 0
+                ? `${totalRepairsCount}`
+                : undefined,
+            badgeColor:
+              activeRepairsCount > 0
+                ? 'bg-amber-400 text-slate-950'
+                : 'bg-emerald-400/90 text-slate-950',
+          },
+          {
             id: 'issue-sub-sites',
             label: 'Issue to Sub-Sites',
             icon: GitBranch,
@@ -237,7 +266,16 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         ],
       },
     ],
-    [canAccessProcurement, isCentralAdmin, pendingRequestsCount, recycleBinCount, totalLowStockAlertsCount, theme]
+    [
+      canAccessProcurement,
+      isCentralAdmin,
+      pendingRequestsCount,
+      recycleBinCount,
+      totalLowStockAlertsCount,
+      activeRepairsCount,
+      totalRepairsCount,
+      theme,
+    ]
   );
 
   const activeBandId = useMemo(() => {

@@ -68,6 +68,24 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
     return map;
   }, [activeServiceRepairs]);
 
+  const latestCompletedRepairBySerial = useMemo(() => {
+    const map = new Map<string, ServiceRepairRecord>();
+    activeServiceRepairs
+      .filter((r) => r.status === 'Completed / Returned' && r.assetId?.trim())
+      .sort(
+        (a, b) =>
+          new Date(b.returnedDate || b.repairedDate || b.requestedAt).getTime() -
+          new Date(a.returnedDate || a.repairedDate || a.requestedAt).getTime()
+      )
+      .forEach((r) => {
+        const key = r.assetId.trim().toUpperCase();
+        if (!map.has(key)) {
+          map.set(key, r);
+        }
+      });
+    return map;
+  }, [activeServiceRepairs]);
+
   const counts = useMemo(() => {
     let active = 0;
     let inRepair = 0;
@@ -222,6 +240,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                   (r) => r.assetId.trim().toUpperCase() === snKey
                 ).length;
                 const activeRepair = activeRepairBySerial.get(snKey);
+                const lastCompletedRepair = latestCompletedRepairBySerial.get(snKey);
                 const isSentToRepair = unit.status === 'Sent to Service / Repair';
                 const canSendToService = unit.status === 'Active' && !unit.inTransitRequestId;
                 const canReceiveBack = Boolean(
@@ -289,10 +308,29 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                           <span>Quarantined at {locationName}</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Active in Yard · {locationName}</span>
-                        </span>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Active in Yard · {locationName}</span>
+                          </span>
+                          {lastCompletedRepair && (
+                            <span className="text-[10px] font-semibold text-emerald-700/90 pl-4.5">
+                              Last Repaired{' '}
+                              {formatDate(
+                                lastCompletedRepair.repairedDate ||
+                                  lastCompletedRepair.returnedDate ||
+                                  lastCompletedRepair.requestedAt
+                              )}{' '}
+                              ·{' '}
+                              {lastCompletedRepair.serviceCenterName ||
+                                lastCompletedRepair.approvedDestination ||
+                                'Workshop'}
+                              {lastCompletedRepair.receivedLocationName
+                                ? ` → Returned to ${lastCompletedRepair.receivedLocationName}`
+                                : ''}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">

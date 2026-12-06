@@ -672,10 +672,15 @@ export const MainStockView: React.FC = () => {
               tone="indigo"
               icon={Wrench}
               active={activeTab === 'service-repairs'}
-              badge={activeServiceRepairs.filter((r) => r.status !== 'Completed / Returned').length}
+              badge={(() => {
+                const activeCnt = activeServiceRepairs.filter((r) => r.status !== 'Completed / Returned').length;
+                const totalCnt = activeServiceRepairs.length;
+                if (activeCnt > 0 && totalCnt > activeCnt) return `${activeCnt}/${totalCnt}`;
+                return totalCnt;
+              })()}
               onClick={() => setActiveTab('service-repairs')}
             >
-              Sent to Service / Repair
+              Service &amp; Repairs
             </RibbonButton>
 
             <RibbonButton

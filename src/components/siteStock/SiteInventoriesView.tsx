@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow';
 import { useStock } from '../../context/StockContext';
-import { formatNumber, exportToCsv, formatDateTime } from '../../utils/exportUtils';
+import { formatNumber, exportToCsv, formatDateTime, formatDate } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
 import {
@@ -1468,17 +1468,27 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             >
               <Wrench className={`w-4 h-4 ${activeSection === 'service-repairs' ? 'text-white' : 'text-indigo-600'}`} />
               <span>
-                Sent to Service / Repair (
-                {
-                  activeServiceRepairs.filter(
+                {(() => {
+                  const siteRelated = activeServiceRepairs.filter(
                     (r) =>
-                      r.status !== 'Completed / Returned' &&
-                      (r.originLocationId === selectedSiteId ||
-                        r.parentRegionId === selectedSiteId ||
-                        selectedSiteSubSites.some((sub) => sub.id === r.originLocationId))
-                  ).length
-                }
-                )
+                      r.originLocationId === selectedSiteId ||
+                      r.receivedLocationId === selectedSiteId ||
+                      r.parentRegionId === selectedSiteId ||
+                      selectedSiteSubSites.some((sub) => sub.id === r.originLocationId)
+                  );
+                  const activeCnt = siteRelated.filter((r) => r.status !== 'Completed / Returned').length;
+                  const completedCnt = siteRelated.filter((r) => r.status === 'Completed / Returned').length;
+                  if (activeCnt > 0 && completedCnt > 0) {
+                    return `Service & Repairs (${activeCnt} Active · ${completedCnt} Returned)`;
+                  }
+                  if (activeCnt > 0) {
+                    return `Service & Repairs (${activeCnt} Active)`;
+                  }
+                  if (completedCnt > 0) {
+                    return `Service & Repairs (${completedCnt} Returned)`;
+                  }
+                  return 'Service & Repairs (0)';
+                })()}
               </span>
             </button>
 
@@ -2191,6 +2201,20 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                       );
                       const repairLocationSummaries =
                         summarizeActiveRepairsLocations(sentToRepairRecords);
+                      const completedSiteRepairs = activeServiceRepairs
+                        .filter(
+                          (r) =>
+                            r.itemId === item.id &&
+                            r.status === 'Completed / Returned' &&
+                            (r.originLocationId === selectedSiteId ||
+                              r.receivedLocationId === selectedSiteId)
+                        )
+                        .sort(
+                          (a, b) =>
+                            new Date(b.returnedDate || b.repairedDate || b.requestedAt).getTime() -
+                            new Date(a.returnedDate || a.repairedDate || a.requestedAt).getTime()
+                        );
+                      const latestCompletedRepair = completedSiteRepairs[0] || null;
 
                       return (
                         <React.Fragment key={item.id}>
@@ -2298,6 +2322,49 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                       {formatServiceRepairCurrentLocation(pendingApprovalRepairs[0])}
                                     </span>
                                   </div>
+                                )}
+                                {latestCompletedRepair && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setHistoryModalAssetId(latestCompletedRepair.assetId);
+                                      setHistoryModalItem(item);
+                                    }}
+                                    title="Click to open full Asset Repair & Return History"
+                                    className="mt-1.5 text-left w-full rounded-lg bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/90 px-2 py-1 text-[10px] font-sans leading-snug transition-colors cursor-pointer"
+                                  >
+                                    <div className="flex items-center gap-1 font-extrabold text-emerald-900">
+                                      <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                                      <span>
+                                        Repaired &amp; Returned ({completedSiteRepairs.length}x)
+                                      </span>
+                                      {latestCompletedRepair.assetId && (
+                                        <span className="font-mono text-[9.5px] font-bold text-emerald-700 truncate">
+                                          · {latestCompletedRepair.assetId}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[9.5px] font-semibold text-emerald-800 mt-0.5 break-words">
+                                      Last:{' '}
+                                      {formatDate(
+                                        latestCompletedRepair.returnedDate ||
+                                          latestCompletedRepair.repairedDate ||
+                                          latestCompletedRepair.requestedAt
+                                      )}{' '}
+                                      at{' '}
+                                      {latestCompletedRepair.serviceCenterName ||
+                                        latestCompletedRepair.approvedDestination ||
+                                        'Workshop'}
+                                      {latestCompletedRepair.originLocationId === selectedSiteId &&
+                                        latestCompletedRepair.receivedLocationId &&
+                                        latestCompletedRepair.receivedLocationId !== selectedSiteId && (
+                                          <span className="block text-sky-800 font-bold mt-0.5">
+                                            → Returned to: {latestCompletedRepair.receivedLocationName}
+                                          </span>
+                                        )}
+                                    </div>
+                                  </button>
                                 )}
                                 {rec?.primaryFocClientName && (
                                   <div
@@ -4121,7 +4188,10 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           scopeMode="site"
           scopedSite={selectedSite || null}
           onOpenSendToService={(itm) => setSendServiceItem(itm || null)}
-          onOpenItemHistory={(itm) => setHistoryModalItem(itm)}
+          onOpenItemHistory={(itm, assetId) => {
+            setHistoryModalAssetId(assetId);
+            setHistoryModalItem(itm);
+          }}
         />
       )}
 

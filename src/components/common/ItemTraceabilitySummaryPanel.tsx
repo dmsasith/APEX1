@@ -17,6 +17,7 @@ import {
   PenTool,
   GitBranch,
   CornerDownRight,
+  Wrench,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -27,8 +28,9 @@ import {
   getChildSubSites,
   sortSitesHierarchically,
 } from '../../types';
-import { formatNumber, formatDateTime } from '../../utils/exportUtils';
+import { formatNumber, formatDateTime, formatDate } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
+import { formatServiceRepairCurrentLocation } from '../../utils/serviceRepairUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { resolveSignerInfo } from '../../utils/signatureUtils';
 import { getThemeConfig } from '../../utils/themeUtils';
@@ -72,6 +74,7 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     getSiteItemStock,
     getSiteDamagedStock,
     allTeamsInHandStock,
+    activeServiceRepairs,
     digitalSignatures,
     activeTemplate,
   } = useStock();
@@ -83,7 +86,15 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
     Boolean(config?.offDigitalSignature)
   );
   const [activeSubView, setActiveSubView] = useState<
-    'overview' | 'central-foc' | 'inbound' | 'sites' | 'subsites' | 'teams' | 'projects' | 'reconciliation'
+    | 'overview'
+    | 'central-foc'
+    | 'inbound'
+    | 'sites'
+    | 'subsites'
+    | 'teams'
+    | 'projects'
+    | 'reconciliation'
+    | 'service-repairs'
   >('overview');
 
   const theme = useMemo(() => getThemeConfig(config?.glassTone), [config?.glassTone]);
@@ -1535,6 +1546,26 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
   // Sub-sites summary rows for Step 3 section (Central shows all subSiteBranchRows; Regional shows childSubSiteRows)
   const displayedSubSiteRows = mode === 'central' ? subSiteBranchRows : childSubSiteRows;
 
+  // Service & Repair lifecycle records for this item (scoped to site in site mode, company-wide in central mode)
+  const itemServiceRepairs = useMemo(() => {
+    const forItem = (activeServiceRepairs || []).filter((r) => r.itemId === item.id);
+    if (mode === 'central' || !siteId) {
+      return [...forItem].sort(
+        (a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime()
+      );
+    }
+    const childSubIds = new Set(getChildSubSites(siteId, activeSites).map((s) => s.id));
+    return forItem
+      .filter(
+        (r) =>
+          r.originLocationId === siteId ||
+          r.receivedLocationId === siteId ||
+          r.parentRegionId === siteId ||
+          childSubIds.has(r.originLocationId)
+      )
+      .sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime());
+  }, [activeServiceRepairs, item.id, mode, siteId, activeSites]);
+
   return (
     <div className="my-2 mx-1 sm:mx-2 rounded-[22px] border border-white/90 bg-gradient-to-b from-white/96 via-slate-50/92 to-white/96 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,1)] overflow-hidden transition-all">
       {/* Theme-Synchronized Frosted Glass Waterfall Header Banner */}
@@ -2239,6 +2270,18 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             >
               {stepNo.balance}. Total Balance &amp; BRM
             </RibbonButton>
+            {itemServiceRepairs.length > 0 && (
+              <RibbonButton
+                size="sm"
+                tone="indigo"
+                icon={Wrench}
+                active={effectiveSubView === 'service-repairs'}
+                badge={itemServiceRepairs.length}
+                onClick={() => setActiveSubView('service-repairs')}
+              >
+                Service &amp; Repairs
+              </RibbonButton>
+            )}
           </div>
 
           <span className="text-[11px] font-semibold text-slate-500 px-2">
@@ -3315,6 +3358,126 @@ export const ItemTraceabilitySummaryPanel: React.FC<ItemTraceabilitySummaryPanel
             </div>
           </div>
         )}
+
+        {/* ASSET SERVICE & REPAIR LIFECYCLE TRAIL (Active + Completed / Returned) */}
+        {itemServiceRepairs.length > 0 &&
+          (effectiveSubView === 'overview' || effectiveSubView === 'service-repairs') && (
+            <div className="bg-white/95 rounded-2xl border border-indigo-200/85 shadow-[0_8px_22px_-12px_rgba(79,70,229,0.16)] overflow-hidden">
+              <div className="px-4 py-3 bg-gradient-to-r from-indigo-50/90 via-white to-emerald-50/60 border-b border-indigo-200/75 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                    <Wrench className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                      Asset Service &amp; Repair Lifecycle Trail ({itemServiceRepairs.length})
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Full record of units sent for service/repair, current workshop location, and completed returns back to active stock
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200 tabular-nums">
+                    Active: {itemServiceRepairs.filter((r) => r.status !== 'Completed / Returned').length}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 tabular-nums">
+                    Returned: {itemServiceRepairs.filter((r) => r.status === 'Completed / Returned').length}
+                  </span>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50/90 border-b border-slate-200 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="px-3.5 py-2.5">Repair # / Asset ID</th>
+                      <th className="px-3.5 py-2.5">Status</th>
+                      <th className="px-3.5 py-2.5">Origin → Workshop → Return Path</th>
+                      <th className="px-3.5 py-2.5">Key Dates</th>
+                      <th className="px-3.5 py-2.5">Fault &amp; Repair Summary</th>
+                      <th className="px-3.5 py-2.5 text-right">Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {itemServiceRepairs.map((sr) => (
+                      <tr key={sr.id} className="hover:bg-slate-50/70 align-top">
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <div className="font-extrabold text-slate-900">{sr.repairNumber}</div>
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[10.5px] font-bold">
+                            {sr.assetId}
+                          </span>
+                        </td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${
+                              sr.status === 'Completed / Returned'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : sr.status === 'Sent to Service / Repair'
+                                ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                : sr.status === 'Approved - Ready to Release'
+                                ? 'bg-sky-50 text-sky-800 border-sky-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {sr.status}
+                          </span>
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[11px] space-y-0.5">
+                          <div className="font-bold text-slate-800">
+                            {sr.originLocationName}{' '}
+                            <span className="text-slate-400">→</span>{' '}
+                            <span className="text-indigo-700">
+                              {sr.serviceCenterName || sr.approvedDestination || 'Pending'}
+                            </span>
+                            {sr.status === 'Completed / Returned' && (
+                              <>
+                                {' '}
+                                <span className="text-slate-400">→</span>{' '}
+                                <span className="text-emerald-700">
+                                  Active at {sr.receivedLocationName || sr.originLocationName}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          {sr.status !== 'Completed / Returned' && (
+                            <div className="text-[10.5px] text-violet-700 font-semibold">
+                              Currently in: {formatServiceRepairCurrentLocation(sr)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[11px] font-mono text-slate-700 whitespace-nowrap space-y-0.5">
+                          {sr.sentDate && <div>Sent: {formatDate(sr.sentDate)}</div>}
+                          {sr.repairedDate && <div>Repaired: {formatDate(sr.repairedDate)}</div>}
+                          {sr.returnedDate && (
+                            <div className="font-bold text-emerald-700">
+                              Returned: {formatDate(sr.returnedDate)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[11px] max-w-xs space-y-0.5">
+                          <div className="text-slate-800 font-medium">{sr.faultDescription}</div>
+                          {sr.repairNotes && (
+                            <div className="text-emerald-700 font-semibold">Fix: {sr.repairNotes}</div>
+                          )}
+                          {sr.jobCardRef && (
+                            <div className="text-[10px] font-mono text-slate-500">
+                              Ref: {sr.jobCardRef}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                          {sr.repairCost !== undefined
+                            ? `${config.currencySymbol || 'Rs.'} ${sr.repairCost.toLocaleString()}`
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
       </div>
 
       {/* =================================================================== */}
