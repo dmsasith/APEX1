@@ -14,11 +14,15 @@ import {
   type Tenant,
   type TenantSubscription,
 } from '../src/types';
+import {
+  firebaseRtdbFetch,
+  getNodeRuntimeEnv,
+  type RuntimeEnv,
+} from './firebaseWorkerAuth';
 
-const FIREBASE_RTDB_BASE = 'https://apexdevoloper-31068-default-rtdb.firebaseio.com';
-const PLATFORM_PRICING_URL = `${FIREBASE_RTDB_BASE}/tenantsData/tenant-apex-main/platformPricing.json`;
-const MASTER_CONFIG_URL = `${FIREBASE_RTDB_BASE}/tenantsData/tenant-apex-main/config.json`;
-const SAAS_TENANTS_URL = `${FIREBASE_RTDB_BASE}/saasTenants.json`;
+const PLATFORM_PRICING_PATH = 'tenantsData/tenant-apex-main/platformPricing';
+const MASTER_CONFIG_PATH = 'tenantsData/tenant-apex-main/config';
+const SAAS_TENANTS_PATH = 'saasTenants';
 
 export type SupportedFxRatesMap = Record<SubscriptionPaymentCurrency, number>;
 
@@ -45,23 +49,23 @@ const RATE_CACHE_TTL_MS = 15 * 60 * 1000;
 const processedEventIds = new Map<string, number>();
 const MAX_TRACKED_EVENTS = 1000;
 
-export function isSecretKeyConfigured(): boolean {
-  return Boolean((process.env.PAYMENTS_LK_SECRET_KEY || '').trim());
+export function isSecretKeyConfigured(env: RuntimeEnv = getNodeRuntimeEnv()): boolean {
+  return Boolean(String(env.PAYMENTS_LK_SECRET_KEY || '').trim());
 }
 
-export function isWebhookSecretConfigured(): boolean {
-  return Boolean((process.env.PAYMENTS_LK_WEBHOOK_SECRET || '').trim());
+export function isWebhookSecretConfigured(env: RuntimeEnv = getNodeRuntimeEnv()): boolean {
+  return Boolean(String(env.PAYMENTS_LK_WEBHOOK_SECRET || '').trim());
 }
 
-export function getConfiguredMode(): 'test' | 'live' | 'unconfigured' {
-  const key = (process.env.PAYMENTS_LK_SECRET_KEY || '').trim();
+export function getConfiguredMode(env: RuntimeEnv = getNodeRuntimeEnv()): 'test' | 'live' | 'unconfigured' {
+  const key = String(env.PAYMENTS_LK_SECRET_KEY || '').trim();
   if (!key) return 'unconfigured';
   if (key.startsWith('sk_live_')) return 'live';
   return 'test';
 }
 
-export function createPaymentsLkClient(): PaymentsLk | null {
-  const secretKey = (process.env.PAYMENTS_LK_SECRET_KEY || '').trim();
+export function createPaymentsLkClient(env: RuntimeEnv = getNodeRuntimeEnv()): PaymentsLk | null {
+  const secretKey = String(env.PAYMENTS_LK_SECRET_KEY || '').trim();
   if (!secretKey) return null;
   return new PaymentsLk(secretKey, {
     timeoutMs: 25_000,
@@ -113,7 +117,9 @@ export function normalizeServerPaymentCurrency(raw?: unknown): SubscriptionPayme
   return 'LKR';
 }
 
-export async function getLiveMultiCurrencyRates(): Promise<{
+export async function getLiveMultiCurrencyRates(
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<{
   usdToLkrRate: number;
   rates: SupportedFxRatesMap;
   isLive: boolean;
@@ -163,8 +169,11 @@ export async function getLiveMultiCurrencyRates(): Promise<{
     return { usdToLkrRate: roundedLkr, rates, isLive: true, updatedAt: updatedAtIso };
   }
 
-  // 2. Fallback to stored master config LKR rate in Firebase RTDB
-  const cfg = await fetchJsonWithTimeout<{ usdToLkrRate?: number }>(MASTER_CONFIG_URL, 3500);
+  // 2. Fallback to stored master config LKR rate in Firebase RTDB (authenticated via Service Account OAuth2)
+  const cfgRes = await firebaseRtdbFetch<{ usdToLkrRate?: number }>(env, MASTER_CONFIG_PATH, {
+    timeoutMs: 3500,
+  }).catch(() => ({ ok: false, status: 0, data: null }));
+  const cfg = cfgRes.data;
   const cfgRate = Number(cfg?.usdToLkrRate);
   if (Number.isFinite(cfgRate) && cfgRate > 50 && cfgRate < 2000) {
     const roundedLkr = parseFloat(cfgRate.toFixed(2));
@@ -185,23 +194,28 @@ export async function getLiveMultiCurrencyRates(): Promise<{
   };
 }
 
-export async function getLiveUsdToLkrRate(): Promise<{ rate: number; isLive: boolean }> {
-  const multi = await getLiveMultiCurrencyRates();
+export async function getLiveUsdToLkrRate(
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<{ rate: number; isLive: boolean }> {
+  const multi = await getLiveMultiCurrencyRates(env);
   return { rate: multi.usdToLkrRate, isLive: multi.isLive };
 }
 
-export async function getAuthoritativeUsdPricing(): Promise<{
+export async function getAuthoritativeUsdPricing(
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<{
   monthlyPrice: number;
   annualPrice: number;
   includedSiteBranches: number;
   extraSiteMonthlyPrice: number;
 }> {
-  const remote = await fetchJsonWithTimeout<{
+  const remoteRes = await firebaseRtdbFetch<{
     monthlyPrice?: number;
     annualPrice?: number;
     includedSiteBranches?: number;
     extraSiteMonthlyPrice?: number;
-  }>(PLATFORM_PRICING_URL, 3500);
+  }>(env, PLATFORM_PRICING_PATH, { timeoutMs: 3500 }).catch(() => ({ ok: false, status: 0, data: null }));
+  const remote = remoteRes.data;
   const monthly = Number(remote?.monthlyPrice);
   const annual = Number(remote?.annualPrice);
   const includedBranches = Number(remote?.includedSiteBranches);
@@ -225,8 +239,11 @@ interface TenantRecordEntry {
   tenant: Tenant;
 }
 
-async function loadFirebaseTenants(): Promise<TenantRecordEntry[]> {
-  const raw = await fetchJsonWithTimeout<Tenant[] | Record<string, Tenant>>(SAAS_TENANTS_URL, 5000);
+async function loadFirebaseTenants(env: RuntimeEnv): Promise<TenantRecordEntry[]> {
+  const res = await firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(env, SAAS_TENANTS_PATH, {
+    timeoutMs: 5000,
+  }).catch(() => ({ ok: false, status: 0, data: null }));
+  const raw = res.data;
   if (!raw) return [];
   if (Array.isArray(raw)) {
     return raw
@@ -241,12 +258,15 @@ async function loadFirebaseTenants(): Promise<TenantRecordEntry[]> {
   return [];
 }
 
-async function findTenantEntry(opts: {
-  tenantId?: string | null;
-  subscriptionId?: string | null;
-  customerId?: string | null;
-}): Promise<TenantRecordEntry | null> {
-  const entries = await loadFirebaseTenants();
+async function findTenantEntry(
+  opts: {
+    tenantId?: string | null;
+    subscriptionId?: string | null;
+    customerId?: string | null;
+  },
+  env: RuntimeEnv
+): Promise<TenantRecordEntry | null> {
+  const entries = await loadFirebaseTenants(env);
   if (opts.tenantId) {
     const byId = entries.find((e) => e.tenant.id === opts.tenantId);
     if (byId) return byId;
@@ -311,13 +331,17 @@ function parseAddonReference(reference: string | null | undefined): {
 async function patchTenantSubscriptionInRtdb(
   tenantId: string,
   subPatch: Partial<TenantSubscription>,
-  clearPendingBankPayment = false
+  clearPendingBankPayment = false,
+  env: RuntimeEnv = getNodeRuntimeEnv()
 ): Promise<TenantSubscription | null> {
-  const entry = await findTenantEntry({
-    tenantId,
-    subscriptionId: subPatch.paymentsLkSubscriptionId,
-    customerId: subPatch.paymentsLkCustomerId,
-  });
+  const entry = await findTenantEntry(
+    {
+      tenantId,
+      subscriptionId: subPatch.paymentsLkSubscriptionId,
+      customerId: subPatch.paymentsLkCustomerId,
+    },
+    env
+  );
   if (!entry) return null;
 
   const existingSub: TenantSubscription = entry.tenant.subscription || {
@@ -339,28 +363,30 @@ async function patchTenantSubscriptionInRtdb(
   const cleanSub = stripUndefinedDeep(mergedRaw);
 
   const safeKey = encodeURIComponent(entry.key);
-  const putUrl1 = `${FIREBASE_RTDB_BASE}/saasTenants/${safeKey}/subscription.json`;
-  await fetch(putUrl1, {
+  await firebaseRtdbFetch(env, `saasTenants/${safeKey}/subscription`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(cleanSub),
-    signal: AbortSignal.timeout(5000),
+    body: cleanSub,
+    timeoutMs: 5000,
   }).catch((err) => {
     console.warn('[Payments.lk] Failed updating saasTenants subscription:', err);
   });
 
   // Also mirror to tenantsData/tenant-apex-main/tenants if same index matches tenant.id
-  const mirrorCheck = await fetchJsonWithTimeout<{ id?: string }>(
-    `${FIREBASE_RTDB_BASE}/tenantsData/tenant-apex-main/tenants/${safeKey}.json`,
-    3500
-  );
-  if (mirrorCheck?.id === entry.tenant.id) {
-    await fetch(`${FIREBASE_RTDB_BASE}/tenantsData/tenant-apex-main/tenants/${safeKey}/subscription.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cleanSub),
-      signal: AbortSignal.timeout(4500),
-    }).catch(() => undefined);
+  const mirrorRes = await firebaseRtdbFetch<{ id?: string }>(
+    env,
+    `tenantsData/tenant-apex-main/tenants/${safeKey}`,
+    { timeoutMs: 3500 }
+  ).catch(() => ({ ok: false, status: 0, data: null }));
+  if (mirrorRes.data?.id === entry.tenant.id) {
+    await firebaseRtdbFetch(
+      env,
+      `tenantsData/tenant-apex-main/tenants/${safeKey}/subscription`,
+      {
+        method: 'PUT',
+        body: cleanSub,
+        timeoutMs: 4500,
+      }
+    ).catch(() => undefined);
   }
 
   return cleanSub;
@@ -545,7 +571,8 @@ async function finalizeProratedAddonCheckout(
     billingCycle: 'monthly' | 'annual';
     amountPaidCents?: number;
     webhookEventId?: string;
-  }
+  },
+  env: RuntimeEnv
 ): Promise<{
   alreadyProcessed: boolean;
   patch: Partial<TenantSubscription>;
@@ -601,8 +628,8 @@ async function finalizeProratedAddonCheckout(
       const liveSub = await lk.subscriptions.retrieve(gatewaySubId);
       if (liveSub.status === 'active' || liveSub.status === 'trialing') {
         const [pricing, fxMulti] = await Promise.all([
-          getAuthoritativeUsdPricing(),
-          getLiveMultiCurrencyRates(),
+          getAuthoritativeUsdPricing(env),
+          getLiveMultiCurrencyRates(env),
         ]);
         const baseUsd = resolvedCycle === 'annual' ? pricing.annualPrice : pricing.monthlyPrice;
         const extraUsd =
@@ -625,25 +652,28 @@ async function finalizeProratedAddonCheckout(
     }
   }
 
-  const updatedSub = await patchTenantSubscriptionInRtdb(tenant.id, patch, false);
+  const updatedSub = await patchTenantSubscriptionInRtdb(tenant.id, patch, false, env);
   return { alreadyProcessed: false, patch, updatedSub };
 }
 
-export async function createRecurringSubscriptionForTenant(params: {
-  tenantId: string;
-  billingCycle: 'monthly' | 'annual';
-  extraSiteSlots?: number;
-  selectedCurrency?: SubscriptionPaymentCurrency;
-  baseReturnUrl: string;
-  fallbackCustomerEmail?: string;
-  fallbackCustomerName?: string;
-}): Promise<CreateSubscriptionResult> {
-  const lk = createPaymentsLkClient();
+export async function createRecurringSubscriptionForTenant(
+  params: {
+    tenantId: string;
+    billingCycle: 'monthly' | 'annual';
+    extraSiteSlots?: number;
+    selectedCurrency?: SubscriptionPaymentCurrency;
+    baseReturnUrl: string;
+    fallbackCustomerEmail?: string;
+    fallbackCustomerName?: string;
+  },
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<CreateSubscriptionResult> {
+  const lk = createPaymentsLkClient(env);
   if (!lk) {
     throw new Error('Payments.lk API key (PAYMENTS_LK_SECRET_KEY) is not configured on this server.');
   }
 
-  const entry = await findTenantEntry({ tenantId: params.tenantId });
+  const entry = await findTenantEntry({ tenantId: params.tenantId }, env);
   const tenant = entry?.tenant;
   const email = (tenant?.contactEmail || params.fallbackCustomerEmail || '').trim();
   if (!email || !email.includes('@')) {
@@ -655,8 +685,8 @@ export async function createRecurringSubscriptionForTenant(params: {
   const phone = normalizeSriLankanPhone(tenant?.contactPhone);
 
   const [pricing, fxMulti] = await Promise.all([
-    getAuthoritativeUsdPricing(),
-    getLiveMultiCurrencyRates(),
+    getAuthoritativeUsdPricing(env),
+    getLiveMultiCurrencyRates(env),
   ]);
 
   const selectedCurrency = normalizeServerPaymentCurrency(
@@ -756,7 +786,7 @@ export async function createRecurringSubscriptionForTenant(params: {
       pendingProratedAddon: pendingAddonRecord,
     };
 
-    await patchTenantSubscriptionInRtdb(params.tenantId, subscriptionPatch, false);
+    await patchTenantSubscriptionInRtdb(params.tenantId, subscriptionPatch, false, env);
 
     return {
       subscriptionId: tenant.subscription?.paymentsLkSubscriptionId || checkout.id,
@@ -835,7 +865,8 @@ export async function createRecurringSubscriptionForTenant(params: {
   await patchTenantSubscriptionInRtdb(
     params.tenantId,
     subscriptionPatch,
-    subscription.status === 'active'
+    subscription.status === 'active',
+    env
   );
 
   return {
@@ -860,10 +891,13 @@ export async function createRecurringSubscriptionForTenant(params: {
   };
 }
 
-export async function verifyAndSyncTenantSubscription(params: {
-  tenantId: string;
-  subscriptionId?: string;
-}): Promise<{
+export async function verifyAndSyncTenantSubscription(
+  params: {
+    tenantId: string;
+    subscriptionId?: string;
+  },
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<{
   verified: boolean;
   status: string;
   subscriptionPatch?: Partial<TenantSubscription>;
@@ -873,15 +907,18 @@ export async function verifyAndSyncTenantSubscription(params: {
   isProratedAddon?: boolean;
   message: string;
 }> {
-  const lk = createPaymentsLkClient();
+  const lk = createPaymentsLkClient(env);
   if (!lk) {
     throw new Error('Payments.lk API key is not configured on the server.');
   }
 
-  const entry = await findTenantEntry({
-    tenantId: params.tenantId,
-    subscriptionId: params.subscriptionId,
-  });
+  const entry = await findTenantEntry(
+    {
+      tenantId: params.tenantId,
+      subscriptionId: params.subscriptionId,
+    },
+    env
+  );
 
   // 1. Check pending mid-cycle prorated branch add-on checkout first if present
   const pendingAddon = entry?.tenant?.subscription?.pendingProratedAddon;
@@ -890,12 +927,17 @@ export async function verifyAndSyncTenantSubscription(params: {
       const checkout = await lk.checkouts.retrieve(pendingAddon.checkoutId);
       const isPaid = checkout.status === 'completed' || checkout.payment?.status === 'succeeded';
       if (isPaid) {
-        const finalized = await finalizeProratedAddonCheckout(lk, entry.tenant, {
-          checkoutId: checkout.id,
-          targetExtraSiteSlots: pendingAddon.targetExtraSiteSlots,
-          billingCycle: pendingAddon.billingCycle,
-          amountPaidCents: checkout.payment?.amountCents,
-        });
+        const finalized = await finalizeProratedAddonCheckout(
+          lk,
+          entry.tenant,
+          {
+            checkoutId: checkout.id,
+            targetExtraSiteSlots: pendingAddon.targetExtraSiteSlots,
+            billingCycle: pendingAddon.billingCycle,
+            amountPaidCents: checkout.payment?.amountCents,
+          },
+          env
+        );
         return {
           verified: true,
           status: 'completed',
@@ -911,7 +953,8 @@ export async function verifyAndSyncTenantSubscription(params: {
         await patchTenantSubscriptionInRtdb(
           params.tenantId,
           { pendingProratedAddon: undefined },
-          false
+          false,
+          env
         );
         return {
           verified: false,
@@ -980,7 +1023,7 @@ export async function verifyAndSyncTenantSubscription(params: {
     extraSiteSlots: refParsed.extraSiteSlots,
   });
   const isNowActive = effectiveSub.status === 'active';
-  const updatedSub = await patchTenantSubscriptionInRtdb(params.tenantId, patch, isNowActive);
+  const updatedSub = await patchTenantSubscriptionInRtdb(params.tenantId, patch, isNowActive, env);
 
   return {
     verified: isNowActive,
@@ -994,15 +1037,18 @@ export async function verifyAndSyncTenantSubscription(params: {
   };
 }
 
-export async function createBillingPortalForTenant(params: {
-  tenantId: string;
-  returnUrl: string;
-}): Promise<{ url: string }> {
-  const lk = createPaymentsLkClient();
+export async function createBillingPortalForTenant(
+  params: {
+    tenantId: string;
+    returnUrl: string;
+  },
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<{ url: string }> {
+  const lk = createPaymentsLkClient(env);
   if (!lk) {
     throw new Error('Payments.lk API key is not configured on the server.');
   }
-  const entry = await findTenantEntry({ tenantId: params.tenantId });
+  const entry = await findTenantEntry({ tenantId: params.tenantId }, env);
   const customerId = entry?.tenant?.subscription?.paymentsLkCustomerId;
   if (!customerId) {
     throw new Error('No Payments.lk billing customer linked to this workspace yet.');
@@ -1015,15 +1061,18 @@ export async function createBillingPortalForTenant(params: {
   return { url: portal.url };
 }
 
-export async function updateAutoRenewForTenant(params: {
-  tenantId: string;
-  action: 'cancel' | 'resume';
-}): Promise<{ status: string; autoRenew: boolean; cancelAtPeriodEnd: boolean; subscriptionPatch: Partial<TenantSubscription> }> {
-  const lk = createPaymentsLkClient();
+export async function updateAutoRenewForTenant(
+  params: {
+    tenantId: string;
+    action: 'cancel' | 'resume';
+  },
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<{ status: string; autoRenew: boolean; cancelAtPeriodEnd: boolean; subscriptionPatch: Partial<TenantSubscription> }> {
+  const lk = createPaymentsLkClient(env);
   if (!lk) {
     throw new Error('Payments.lk API key is not configured on the server.');
   }
-  const entry = await findTenantEntry({ tenantId: params.tenantId });
+  const entry = await findTenantEntry({ tenantId: params.tenantId }, env);
   const subId = entry?.tenant?.subscription?.paymentsLkSubscriptionId;
   if (!subId) {
     throw new Error('No Payments.lk subscription found for this workspace.');
@@ -1035,7 +1084,7 @@ export async function updateAutoRenewForTenant(params: {
       : await lk.subscriptions.resume(subId);
 
   const patch = mapGatewaySubscriptionToPatch(updated);
-  await patchTenantSubscriptionInRtdb(params.tenantId, patch, false);
+  await patchTenantSubscriptionInRtdb(params.tenantId, patch, false, env);
 
   return {
     status: updated.status,
@@ -1045,15 +1094,21 @@ export async function updateAutoRenewForTenant(params: {
   };
 }
 
-async function markEventProcessedIfNew(eventId: string, eventType: string, tenantId?: string): Promise<boolean> {
+async function markEventProcessedIfNew(
+  eventId: string,
+  eventType: string,
+  tenantId: string | undefined,
+  env: RuntimeEnv
+): Promise<boolean> {
   if (processedEventIds.has(eventId)) return false;
 
   const safeId = encodeURIComponent(eventId.replace(/[.#$[\]/]/g, '_'));
-  const rtdbCheck = await fetchJsonWithTimeout<{ processedAt?: string }>(
-    `${FIREBASE_RTDB_BASE}/tenantsData/tenant-apex-main/paymentWebhookEvents/${safeId}.json`,
-    2500
-  );
-  if (rtdbCheck?.processedAt) {
+  const rtdbRes = await firebaseRtdbFetch<{ processedAt?: string }>(
+    env,
+    `tenantsData/tenant-apex-main/paymentWebhookEvents/${safeId}`,
+    { timeoutMs: 2500 }
+  ).catch(() => ({ ok: false, status: 0, data: null }));
+  if (rtdbRes.data?.processedAt) {
     processedEventIds.set(eventId, Date.now());
     return false;
   }
@@ -1064,30 +1119,27 @@ async function markEventProcessedIfNew(eventId: string, eventType: string, tenan
   }
   processedEventIds.set(eventId, Date.now());
 
-  await fetch(
-    `${FIREBASE_RTDB_BASE}/tenantsData/tenant-apex-main/paymentWebhookEvents/${safeId}.json`,
-    {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        eventId,
-        eventType,
-        tenantId: tenantId || null,
-        processedAt: new Date().toISOString(),
-      }),
-      signal: AbortSignal.timeout(3000),
-    }
-  ).catch(() => undefined);
+  await firebaseRtdbFetch(env, `tenantsData/tenant-apex-main/paymentWebhookEvents/${safeId}`, {
+    method: 'PUT',
+    body: {
+      eventId,
+      eventType,
+      tenantId: tenantId || null,
+      processedAt: new Date().toISOString(),
+    },
+    timeoutMs: 3000,
+  }).catch(() => undefined);
 
   return true;
 }
 
 export async function processPaymentsLkWebhook(
   rawBody: Buffer | string,
-  signatureHeader: string | string[] | undefined
+  signatureHeader: string | string[] | undefined,
+  env: RuntimeEnv = getNodeRuntimeEnv()
 ): Promise<{ received: boolean; eventType: string; testPing?: boolean; duplicate?: boolean }> {
-  const lk = createPaymentsLkClient();
-  const webhookSecret = (process.env.PAYMENTS_LK_WEBHOOK_SECRET || '').trim();
+  const lk = createPaymentsLkClient(env);
+  const webhookSecret = String(env.PAYMENTS_LK_WEBHOOK_SECRET || '').trim();
   if (!lk || !webhookSecret) {
     throw new Error('Payments.lk credentials or webhook secret are not configured.');
   }
@@ -1098,7 +1150,7 @@ export async function processPaymentsLkWebhook(
     return { received: true, eventType: event.type, testPing: true };
   }
 
-  const isFirst = await markEventProcessedIfNew(event.id, event.type);
+  const isFirst = await markEventProcessedIfNew(event.id, event.type, undefined, env);
   if (!isFirst) {
     return { received: true, eventType: event.type, duplicate: true };
   }
@@ -1112,11 +1164,14 @@ export async function processPaymentsLkWebhook(
     case 'customer.subscription.trial_will_end': {
       const sub = event.data as GatewaySubscription;
       const refParsed = parseReference(sub.reference);
-      const entry = await findTenantEntry({
-        tenantId: refParsed.tenantId,
-        subscriptionId: sub.id,
-        customerId: sub.customerId,
-      });
+      const entry = await findTenantEntry(
+        {
+          tenantId: refParsed.tenantId,
+          subscriptionId: sub.id,
+          customerId: sub.customerId,
+        },
+        env
+      );
       if (entry) {
         const patch = mapGatewaySubscriptionToPatch(sub, refParsed.billingCycle, {
           extraSiteSlots: refParsed.extraSiteSlots,
@@ -1125,7 +1180,8 @@ export async function processPaymentsLkWebhook(
         await patchTenantSubscriptionInRtdb(
           entry.tenant.id,
           patch,
-          sub.status === 'active'
+          sub.status === 'active',
+          env
         );
       }
       break;
@@ -1136,11 +1192,14 @@ export async function processPaymentsLkWebhook(
       if (inv.subscriptionId) {
         const sub = await lk.subscriptions.retrieve(inv.subscriptionId);
         const refParsed = parseReference(sub.reference);
-        const entry = await findTenantEntry({
-          tenantId: refParsed.tenantId,
-          subscriptionId: sub.id,
-          customerId: inv.customerId,
-        });
+        const entry = await findTenantEntry(
+          {
+            tenantId: refParsed.tenantId,
+            subscriptionId: sub.id,
+            customerId: inv.customerId,
+          },
+          env
+        );
         if (entry) {
           const patch = mapGatewaySubscriptionToPatch(sub, refParsed.billingCycle, {
             lkrAmountCents: inv.amountPaidCents || inv.totalCents,
@@ -1149,7 +1208,7 @@ export async function processPaymentsLkWebhook(
           patch.lastBillingDate = inv.paidAt || sub.currentPeriodStart || new Date().toISOString();
           patch.lastInvoiceId = inv.id;
           patch.lastWebhookEventId = event.id;
-          await patchTenantSubscriptionInRtdb(entry.tenant.id, patch, true);
+          await patchTenantSubscriptionInRtdb(entry.tenant.id, patch, true, env);
         }
       }
       break;
@@ -1157,17 +1216,25 @@ export async function processPaymentsLkWebhook(
 
     case 'invoice.payment_failed': {
       const inv = event.data as GatewayInvoice;
-      const entry = await findTenantEntry({
-        subscriptionId: inv.subscriptionId,
-        customerId: inv.customerId,
-      });
+      const entry = await findTenantEntry(
+        {
+          subscriptionId: inv.subscriptionId,
+          customerId: inv.customerId,
+        },
+        env
+      );
       if (entry) {
-        await patchTenantSubscriptionInRtdb(entry.tenant.id, {
-          paymentsLkStatus: 'past_due',
-          status: 'past_due',
-          lastInvoiceId: inv.id,
-          lastWebhookEventId: event.id,
-        });
+        await patchTenantSubscriptionInRtdb(
+          entry.tenant.id,
+          {
+            paymentsLkStatus: 'past_due',
+            status: 'past_due',
+            lastInvoiceId: inv.id,
+            lastWebhookEventId: event.id,
+          },
+          false,
+          env
+        );
       }
       break;
     }
@@ -1176,20 +1243,25 @@ export async function processPaymentsLkWebhook(
       const payment = event.data as GatewayPayment;
       const addonRef = parseAddonReference(payment.reference);
       if (addonRef.tenantId && typeof addonRef.extraSiteSlots === 'number') {
-        const entry = await findTenantEntry({ tenantId: addonRef.tenantId });
+        const entry = await findTenantEntry({ tenantId: addonRef.tenantId }, env);
         if (entry) {
-          await finalizeProratedAddonCheckout(lk, entry.tenant, {
-            checkoutId: payment.checkoutId || undefined,
-            targetExtraSiteSlots: addonRef.extraSiteSlots,
-            billingCycle:
-              addonRef.billingCycle ||
-              (entry.tenant.subscription?.plan === 'pro_annual' ||
-              entry.tenant.subscription?.billingCycle === 'annual'
-                ? 'annual'
-                : 'monthly'),
-            amountPaidCents: payment.amountCents,
-            webhookEventId: event.id,
-          });
+          await finalizeProratedAddonCheckout(
+            lk,
+            entry.tenant,
+            {
+              checkoutId: payment.checkoutId || undefined,
+              targetExtraSiteSlots: addonRef.extraSiteSlots,
+              billingCycle:
+                addonRef.billingCycle ||
+                (entry.tenant.subscription?.plan === 'pro_annual' ||
+                entry.tenant.subscription?.billingCycle === 'annual'
+                  ? 'annual'
+                  : 'monthly'),
+              amountPaidCents: payment.amountCents,
+              webhookEventId: event.id,
+            },
+            env
+          );
         }
         break;
       }
@@ -1200,11 +1272,14 @@ export async function processPaymentsLkWebhook(
           if (inv.subscriptionId) {
             const sub = await lk.subscriptions.retrieve(inv.subscriptionId);
             const refParsed = parseReference(sub.reference);
-            const entry = await findTenantEntry({
-              tenantId: refParsed.tenantId,
-              subscriptionId: sub.id,
-              customerId: inv.customerId,
-            });
+            const entry = await findTenantEntry(
+              {
+                tenantId: refParsed.tenantId,
+                subscriptionId: sub.id,
+                customerId: inv.customerId,
+              },
+              env
+            );
             if (entry) {
               const patch = mapGatewaySubscriptionToPatch(sub, refParsed.billingCycle, {
                 lkrAmountCents: payment.amountCents,
@@ -1213,7 +1288,7 @@ export async function processPaymentsLkWebhook(
               patch.lastBillingDate = payment.succeededAt || new Date().toISOString();
               patch.lastInvoiceId = inv.id;
               patch.lastWebhookEventId = event.id;
-              await patchTenantSubscriptionInRtdb(entry.tenant.id, patch, true);
+              await patchTenantSubscriptionInRtdb(entry.tenant.id, patch, true, env);
             }
           }
         } catch {

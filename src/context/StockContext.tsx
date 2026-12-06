@@ -112,11 +112,12 @@ import {
   hashPasswordForStorage,
   verifyStoredPassword,
   isHashedPassword,
+  isStrongPbkdf2Hash,
   verifyMasterAdminPasscode,
   issueWorkspaceSessionToken,
+  registerTenantWithServer,
   getApiSessionToken,
   clearApiSessionToken,
-  DEFAULT_MASTER_VERIFIER_HASH,
 } from '../utils/securityUtils';
 import {
   INITIAL_CONFIG,
@@ -207,6 +208,9 @@ import {
   sendRealFirebasePasswordResetEmail,
   confirmFirebasePasswordReset,
   verifyFirebasePasswordSignIn,
+  verifyFirebasePasswordAndGetIdToken,
+  getCurrentFirebaseIdToken,
+  signOutFirebaseAuth,
   OFFICIAL_SUPPORT_EMAIL,
   OFFICIAL_SYSTEM_URL,
 } from '../firebase';
@@ -831,7 +835,7 @@ interface StockContextType {
   tenants: Tenant[];
   currentTenant: Tenant;
   previewTenant: Tenant | null;
-  registerTenant: (form: TenantRegistrationForm) => { success: boolean; message: string; tenant?: Tenant };
+  registerTenant: (form: TenantRegistrationForm) => Promise<{ success: boolean; message: string; tenant?: Tenant }>;
   switchTenant: (tenantId: string) => void;
   switchToMasterStock: () => void;
   setPreviewTenant: (tenant: Tenant | null) => void;
@@ -1752,7 +1756,7 @@ export function sanitizeAndRecoverApexUsers(existingUsers?: User[]): User[] {
       password: isCoreAdmin
         ? hasCustomOrHashedPass
           ? u.password
-          : DEFAULT_MASTER_VERIFIER_HASH
+          : ''
         : u.password,
       tenantId: u.tenantId || DEFAULT_TENANT.id,
       role: normalizeRole(u.role),
@@ -1769,7 +1773,7 @@ export function sanitizeAndRecoverApexUsers(existingUsers?: User[]): User[] {
   const existingCorePass =
     typeof existingCoreAdmin?.password === 'string' && existingCoreAdmin.password.trim().length > 0
       ? existingCoreAdmin.password
-      : DEFAULT_MASTER_VERIFIER_HASH;
+      : '';
   const adminUser: User = {
     ...(existingCoreAdmin || {}),
     id: 'usr-admin-1',
@@ -2678,14 +2682,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     if (!activeTenantId || !isAuthenticated) return;
 
-    // Ensure an in-memory Bearer token exists for protected backend API routes (e.g. /api/support-chat)
+    // Refresh in-memory Bearer token using the active Firebase Auth session ID token (never blind unauthenticated minting)
     if (
       !getApiSessionToken() &&
       currentUser?.id &&
       currentUser.id !== 'usr-admin-1' &&
       currentUser.username !== 'admin'
     ) {
-      issueWorkspaceSessionToken(currentUser.id, activeTenantId).catch(() => undefined);
+      getCurrentFirebaseIdToken()
+        .then((firebaseIdToken) => {
+          if (!firebaseIdToken) return;
+          return issueWorkspaceSessionToken({
+            userId: currentUser.id,
+            tenantId: activeTenantId,
+            firebaseIdToken,
+          });
+        })
+        .catch(() => undefined);
     }
 
     // 1. One-time get() fetch for Master/Static/Heavy Reference collections (with 5-min session cache)
@@ -3512,11 +3525,45 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return found;
     };
 
+    let serverSessionVerified = false;
+
     if (typeof usernameOrUser === 'string') {
       const term = usernameOrUser.trim().toLowerCase();
       const inputPass = (password || '').trim();
 
       const explicitSlug = workspaceSlugOrId?.trim().toLowerCase();
+
+      // Primary server-verified authentication for workspace users (required under locked-down RTDB rules
+      // where unauthenticated browsers cannot read saasTenants or tenantsData/$tenantId/users directly).
+      if (inputPass && term !== 'admin') {
+        const serverRes = await issueWorkspaceSessionToken({
+          workspaceSlug: explicitSlug || undefined,
+          username: term,
+          password: inputPass,
+        });
+        if (serverRes.collisionCompanies && serverRes.collisionCompanies.length > 0) {
+          const matchedCompanies = serverRes.collisionCompanies
+            .map((c) => `"${c.name}" (${c.slug})`)
+            .join(', ');
+          return {
+            success: false,
+            message: `The username "${usernameOrUser}" with this password exists in multiple companies (${matchedCompanies}). Please choose your company workspace below or specify your workspace code:`,
+            collisionCompanies: serverRes.collisionCompanies,
+          };
+        }
+        if (serverRes.token && serverRes.tenant && serverRes.user) {
+          matchedTenant = serverRes.tenant;
+          matchedUser = serverRes.user;
+          serverSessionVerified = true;
+          if (!allTenants.some((t) => t.id === serverRes.tenant!.id)) {
+            allTenants = persistTenantsLocal([...allTenants, serverRes.tenant]);
+            tenantsRef.current = allTenants;
+            setTenants(allTenants);
+          }
+        }
+      }
+
+      if (!serverSessionVerified) {
       let matchingTenants: Tenant[] = [];
 
       if (explicitSlug) {
@@ -3631,10 +3678,46 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           }
 
           if (candidates.length === 0) {
-            return { success: false, message: 'User account not found. Please verify your username.' };
-          }
-
-          if (candidates.length === 1) {
+            // If user completed a Firebase password reset and backend couldn't match the old hash yet,
+            // verify against Firebase Auth and exchange the verified Firebase ID token for a workspace session.
+            if (term.includes('@') && inputPass) {
+              const fbIdToken = await verifyFirebasePasswordAndGetIdToken(term, inputPass);
+              if (fbIdToken) {
+                const fbSessionRes = await issueWorkspaceSessionToken({
+                  workspaceSlug: explicitSlug || undefined,
+                  username: term,
+                  firebaseIdToken: fbIdToken,
+                });
+                if (fbSessionRes.collisionCompanies && fbSessionRes.collisionCompanies.length > 0) {
+                  return {
+                    success: false,
+                    message: `Password verified! Your email (${term}) is linked to multiple company workspaces. Please choose your workspace below:`,
+                    collisionCompanies: fbSessionRes.collisionCompanies,
+                  };
+                }
+                if (fbSessionRes.token && fbSessionRes.tenant && fbSessionRes.user) {
+                  matchedTenant = fbSessionRes.tenant;
+                  matchedUser = fbSessionRes.user;
+                  serverSessionVerified = true;
+                  const hashedNewPass = await hashPasswordForStorage(inputPass);
+                  const updatedUserRecord: User = {
+                    ...fbSessionRes.user,
+                    password: hashedNewPass,
+                    updatedAt: new Date().toISOString(),
+                  };
+                  matchedUser = updatedUserRecord;
+                  const existingTUsers = loadTenantData<User[]>(fbSessionRes.tenant.id, 'users', []);
+                  const nextTUsers = existingTUsers.some((u) => u.id === updatedUserRecord.id)
+                    ? existingTUsers.map((u) => (u.id === updatedUserRecord.id ? updatedUserRecord : u))
+                    : [...existingTUsers, updatedUserRecord];
+                  saveTenantData(fbSessionRes.tenant.id, 'users', nextTUsers);
+                }
+              }
+            }
+            if (!matchedUser || !matchedTenant) {
+              return { success: false, message: 'User account not found. Please verify your username.' };
+            }
+          } else if (candidates.length === 1) {
             matchedTenant = candidates[0].tenant;
             matchedUser = candidates[0].user;
           } else {
@@ -3688,6 +3771,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           }
         }
       }
+      }
     } else {
       for (const t of allTenants) {
         const tUsers = loadTenantData<User[]>(t.id, 'users', t.id === DEFAULT_TENANT.id ? INITIAL_USERS : []);
@@ -3708,12 +3792,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return { success: false, message: 'User account not found. Please verify your username.' };
     }
 
-    // Password verification (Master Admin verified on server; Tenant users via salted hash + Firebase reset fallback)
+    // Password verification (Master Admin verified on server; Tenant users via PBKDF2 hash + Firebase reset fallback)
     const isMasterAdminTarget =
       matchedTenant.id === 'tenant-apex-main' &&
       (matchedUser.username === 'admin' || matchedUser.id === 'usr-admin-1');
 
-    if (password !== undefined) {
+    if (password !== undefined && !serverSessionVerified) {
       const inputPass = password.trim();
 
       if (isMasterAdminTarget) {
@@ -3726,8 +3810,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             };
           }
         }
-        // Only initialize salted SHA-256 hash if Master Admin record has no hashed credential yet (never overwrite an existing custom password)
-        if (!matchedUser.password || !isHashedPassword(matchedUser.password)) {
+        // Upgrade Master Admin stored credential to strong PBKDF2 hash inside tenant-apex-main if unset/legacy
+        if (!matchedUser.password || !isStrongPbkdf2Hash(matchedUser.password)) {
           const syncedHash = await hashPasswordForStorage(inputPass);
           if (syncedHash) {
             matchedUser = { ...matchedUser, password: syncedHash, updatedAt: new Date().toISOString() };
@@ -3736,7 +3820,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               u.id === 'usr-admin-1' || u.username === 'admin' ? matchedUser! : u
             );
             saveTenantData(DEFAULT_TENANT.id, 'users', nextMasterUsers);
-            writeUsersToFirebase(nextMasterUsers).catch(console.warn);
           }
         }
       } else {
@@ -3749,15 +3832,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               ? matchedTenant.contactEmail
               : '');
 
-          const firebaseResetVerified = candidateEmail
-            ? await verifyFirebasePasswordSignIn(candidateEmail, inputPass)
-            : false;
+          const firebaseIdToken = candidateEmail
+            ? await verifyFirebasePasswordAndGetIdToken(candidateEmail, inputPass)
+            : null;
 
-          if (!firebaseResetVerified) {
+          if (!firebaseIdToken) {
             return { success: false, message: 'Invalid password. Please check your credentials.' };
           }
 
-          // User completed a password reset via Firebase email link — store salted hash into tenant users
+          // Mint verified Bearer + Firebase Custom Auth Token using the verified Firebase ID token
+          await issueWorkspaceSessionToken({
+            tenantId: matchedTenant.id,
+            userId: matchedUser.id,
+            firebaseIdToken,
+          });
+          serverSessionVerified = true;
+
+          // User completed a password reset via Firebase email link — store PBKDF2 hash into tenant users
           const hashedNewPass = await hashPasswordForStorage(inputPass);
           const updatedUserRecord: User = {
             ...matchedUser,
@@ -3774,29 +3865,33 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             u.id === updatedUserRecord.id ? updatedUserRecord : u
           );
           saveTenantData(matchedTenant.id, 'users', nextTenantUsers);
-          if (matchedTenant.id === DEFAULT_TENANT.id) {
-            writeUsersToFirebase(nextTenantUsers).catch(console.warn);
-          }
-        } else if (matchedUser.password && !isHashedPassword(matchedUser.password)) {
-          // Transparently upgrade legacy unhashed user password to salted SHA-256 hash
-          const hashedPass = await hashPasswordForStorage(inputPass);
-          const upgradedUser: User = {
-            ...matchedUser,
-            password: hashedPass,
-            updatedAt: new Date().toISOString(),
-          };
-          matchedUser = upgradedUser;
-          const existingTenantUsers = loadTenantData<User[]>(
-            matchedTenant.id,
-            'users',
-            matchedTenant.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
-          );
-          const nextTenantUsers = existingTenantUsers.map((u) =>
-            u.id === upgradedUser.id ? upgradedUser : u
-          );
-          saveTenantData(matchedTenant.id, 'users', nextTenantUsers);
-          if (matchedTenant.id === DEFAULT_TENANT.id) {
-            writeUsersToFirebase(nextTenantUsers).catch(console.warn);
+        } else {
+          // Mint verified server session + Firebase Custom Auth Token using verified credentials
+          await issueWorkspaceSessionToken({
+            tenantId: matchedTenant.id,
+            userId: matchedUser.id,
+            password: inputPass,
+          });
+          serverSessionVerified = true;
+
+          if (matchedUser.password && !isStrongPbkdf2Hash(matchedUser.password)) {
+            // Transparently upgrade legacy $sha256$ user password to 600,000-iteration PBKDF2 hash
+            const hashedPass = await hashPasswordForStorage(inputPass);
+            const upgradedUser: User = {
+              ...matchedUser,
+              password: hashedPass,
+              updatedAt: new Date().toISOString(),
+            };
+            matchedUser = upgradedUser;
+            const existingTenantUsers = loadTenantData<User[]>(
+              matchedTenant.id,
+              'users',
+              matchedTenant.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
+            );
+            const nextTenantUsers = existingTenantUsers.map((u) =>
+              u.id === upgradedUser.id ? upgradedUser : u
+            );
+            saveTenantData(matchedTenant.id, 'users', nextTenantUsers);
           }
         }
       }
@@ -3854,8 +3949,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       cleanOperatorForSession = registeredAdminName;
     }
 
-    if (!isMasterAdminTarget) {
-      issueWorkspaceSessionToken(matchedUser.id, matchedTenant.id).catch(() => undefined);
+    if (!isMasterAdminTarget && !serverSessionVerified && password) {
+      await issueWorkspaceSessionToken({
+        tenantId: matchedTenant.id,
+        userId: matchedUser.id,
+        password: password.trim(),
+      }).catch(() => undefined);
     }
 
     // If matched Super Admin still had a generic placeholder name ('System Super Admin'), bind the registered personal name
@@ -3929,6 +4028,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const logout = () => {
     clearApiSessionToken();
+    signOutFirebaseAuth().catch(() => undefined);
     setIsAuthenticated(false);
     setSuperAdminOperatorNameState('');
     try {
@@ -4290,9 +4390,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setCurrentUser(masterAdmin);
   };
 
-  const registerTenant = (
+  const registerTenant = async (
     form: TenantRegistrationForm
-  ): { success: boolean; message: string; tenant?: Tenant } => {
+  ): Promise<{ success: boolean; message: string; tenant?: Tenant }> => {
     try {
       const cleanName = form.companyName.trim();
       const cleanAdminFullName = stripSuperAdminSuffix(form.adminFullName);
@@ -4311,6 +4411,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       if (!form.adminPassword.trim() || form.adminPassword.length < 6) {
         return { success: false, message: 'Password must be at least 6 characters.' };
+      }
+
+      // Audit C4: Derive stretched PBKDF2-SHA256 hash BEFORE creating or persisting the admin user anywhere
+      const hashedAdminPassword = await hashPasswordForStorage(form.adminPassword);
+      if (!hashedAdminPassword) {
+        return { success: false, message: 'Failed to secure administrator password. Please retry.' };
       }
 
       // Strictly sanitize both custom slugs and company names so tenantId always satisfies Firebase RTDB /^tenant-[a-zA-Z0-9_-]+$/
@@ -4356,7 +4462,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         isActive: true,
       };
 
-      // Create owner user for new tenant
+      // Create owner user for new tenant with PBKDF2 hash ONLY (never plaintext)
       const newAdminUser: User = {
         id: `usr-${slug}-admin`,
         username: form.adminEmail.trim(),
@@ -4364,7 +4470,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         fullName: cleanAdminFullName,
         siteId: 'all',
         role: 'Super Admin Central',
-        password: form.adminPassword,
+        password: hashedAdminPassword,
         createdAt: new Date().toISOString(),
         tenantId,
       };
@@ -4400,7 +4506,42 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         details: `Workspace registered for ${cleanName}. ${pricingMetrics.trialDays}-Day Free Trial activated ($${pricingMetrics.monthlyPriceFormatted}/mo).`,
       };
 
-      // Save initial clean datasets specifically for this new tenantId
+      const tenantInitialTemplate: LetterheadTemplate = {
+        ...DEFAULT_LETTERHEAD_TEMPLATES[0],
+        id: 'tpl-iso-9001-standard',
+        templateName: 'ISO 9001:2015 Standard Controlled Format',
+        companyName: cleanName.toUpperCase(),
+        subtitle: 'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document',
+        tel: form.contactPhone?.trim() || '',
+        fax: '',
+        email: form.adminEmail.trim(),
+        address: resolvedCountry
+          ? `${resolvedCountry} — Head Office & Central Warehouse Operations`
+          : 'Head Office & Central Warehouse Operations',
+        logoText: deriveCompanyMonogram(cleanName),
+        preparedBy: newAdminUser.fullName,
+        reviewedBy: newAdminUser.fullName,
+        approvedBy: newAdminUser.fullName,
+      };
+
+      // Provision workspace on backend using authenticated Service Account & obtain Bearer + Firebase Custom Auth Token
+      const serverReg = await registerTenantWithServer({
+        tenant: newTenant,
+        adminUser: newAdminUser,
+        initialSite: newInitialSite,
+        config: tenantConfig,
+        initialAuditLog,
+        initialTemplate: tenantInitialTemplate,
+      });
+
+      if (serverReg.backendAvailable && !serverReg.success) {
+        return {
+          success: false,
+          message: serverReg.message || 'Failed to register company workspace on server.',
+        };
+      }
+
+      // Save initial clean datasets specifically for this new tenantId (already PBKDF2-hashed & signed into Firebase Auth)
       saveTenantData(tenantId, 'config', tenantConfig);
       saveTenantData(tenantId, 'users', [newAdminUser]);
       saveTenantData(tenantId, 'sites', [newInitialSite]);
@@ -4424,32 +4565,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       saveTenantData(tenantId, 'supplierReturns', []);
       saveTenantData(tenantId, 'serviceRepairs', []);
       saveTenantData(tenantId, 'serializedUnits', []);
-      const tenantInitialTemplate: LetterheadTemplate = {
-        ...DEFAULT_LETTERHEAD_TEMPLATES[0],
-        id: 'tpl-iso-9001-standard',
-        templateName: 'ISO 9001:2015 Standard Controlled Format',
-        companyName: cleanName.toUpperCase(),
-        subtitle: 'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document',
-        tel: form.contactPhone?.trim() || '',
-        fax: '',
-        email: form.adminEmail.trim(),
-        address: resolvedCountry
-          ? `${resolvedCountry} — Head Office & Central Warehouse Operations`
-          : 'Head Office & Central Warehouse Operations',
-        logoText: deriveCompanyMonogram(cleanName),
-        preparedBy: newAdminUser.fullName,
-        reviewedBy: newAdminUser.fullName,
-        approvedBy: newAdminUser.fullName,
-      };
       saveTenantData(tenantId, 'letterheadTemplates', [tenantInitialTemplate]);
       saveTenantData(tenantId, 'digitalSignatures', []);
 
-      // Save tenant to global tenants registry
+      // Update local tenants registry (cloud saasTenants was written by serverReg under locked-down RTDB rules)
       const baseList = tenantsRef.current.length > 0 ? tenantsRef.current : tenants;
       const updatedTenants = persistTenantsLocal([...baseList.filter((t) => t.id !== newTenant.id), newTenant]);
       tenantsRef.current = updatedTenants;
       setTenants(updatedTenants);
-      writeTenantsToFirebase(updatedTenants).catch(console.warn);
+      if (!serverReg.backendAvailable) {
+        writeTenantsToFirebase(updatedTenants).catch(console.warn);
+      }
 
       // Switch context to new tenant
       setCurrentTenantId(newTenant.id);
@@ -4463,7 +4589,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       // Load clean tenant state into memory
       loadTenantStateIntoMemory(newTenant.id);
 
-      // Log in automatically & immediately upgrade stored password to salted SHA-256 hash
+      // Log in automatically with PBKDF2-secured user record & active backend session
       setSuperAdminOperatorNameState(cleanAdminFullName);
       setCurrentUser(newAdminUser);
       setIsAuthenticated(true);
@@ -4475,20 +4601,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         console.warn('Could not save auth state:', e);
       }
 
-      hashPasswordForStorage(form.adminPassword).then((hashed) => {
-        if (!hashed) return;
-        const securedAdmin = { ...newAdminUser, password: hashed };
-        saveTenantData(tenantId, 'users', [securedAdmin]);
-        if (currentTenantIdRef.current === tenantId) {
-          setUsers([securedAdmin]);
-          setCurrentUser(securedAdmin);
-        }
-      });
-      issueWorkspaceSessionToken(newAdminUser.id, tenantId).catch(() => undefined);
-
       return {
         success: true,
-        message: `Welcome to your new workspace, ${cleanName}! Your 7-Day Free Trial is now active.`,
+        message: `Welcome to your new workspace, ${cleanName}! Your ${pricingMetrics.trialDays}-Day Free Trial is now active.`,
         tenant: newTenant,
       };
     } catch (err: any) {
@@ -16136,7 +16251,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       siteId: 'all',
       role: 'Super Admin Central',
       password: isMaster
-        ? (flushAdminRec?.password || currentUser?.password || DEFAULT_MASTER_VERIFIER_HASH)
+        ? (flushAdminRec?.password || currentUser?.password || '')
         : (currentUser?.password || ''),
       createdAt: flushIso,
       updatedAt: flushIso,

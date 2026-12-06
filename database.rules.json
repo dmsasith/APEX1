@@ -6,8 +6,8 @@
       ".read": false,
       ".write": false,
       "$tenantId": {
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+        ".write": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
         ".validate": "!newData.exists() || ($tenantId.matches(/^tenant-[a-zA-Z0-9_-]+$/) && newData.hasChildren())",
         "items": {
           ".indexOn": ["id", "itemCode", "barcode"],
@@ -175,15 +175,21 @@
           ".validate": "!newData.exists() || (newData.hasChildren(['flushId', 'flushedAtMs']) && newData.child('flushId').isString() && newData.child('flushedAtMs').isNumber())"
         },
         "tenants": {
+          ".read": "auth != null && auth.token.isMasterOwner === true",
+          ".write": "auth != null && auth.token.isMasterOwner === true",
           ".validate": "$tenantId === 'tenant-apex-main' && (!newData.exists() || newData.hasChildren())",
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'companyName', 'slug']) && newData.child('id').isString() && newData.child('companyName').isString())"
           }
         },
         "platformPricing": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.isMasterOwner === true",
           ".validate": "$tenantId === 'tenant-apex-main' && newData.exists() && newData.child('monthlyPrice').isNumber() && newData.child('monthlyPrice').val() > 0 && newData.child('annualPrice').isNumber() && newData.child('annualPrice').val() > 0 && newData.child('trialDays').isNumber() && newData.child('trialDays').val() >= 1 && newData.child('trialDays').val() <= 365 && (!newData.child('includedSiteBranches').exists() || (newData.child('includedSiteBranches').isNumber() && newData.child('includedSiteBranches').val() >= 1 && newData.child('includedSiteBranches').val() <= 500)) && (!newData.child('extraSiteMonthlyPrice').exists() || (newData.child('extraSiteMonthlyPrice').isNumber() && newData.child('extraSiteMonthlyPrice').val() >= 0 && newData.child('extraSiteMonthlyPrice').val() <= 1000))"
         },
         "paymentWebhookEvents": {
+          ".read": "auth != null && auth.token.isMasterOwner === true",
+          ".write": "auth != null && auth.token.isMasterOwner === true",
           ".validate": "$tenantId === 'tenant-apex-main' && (!newData.exists() || newData.hasChildren())",
           "$eventId": {
             ".validate": "!newData.exists() || (newData.child('processedAt').isString() && newData.child('eventType').isString())"
@@ -195,8 +201,8 @@
       }
     },
     "saasTenants": {
-      ".read": true,
-      ".write": true,
+      ".read": "auth != null && auth.token.isMasterOwner === true",
+      ".write": "auth != null && auth.token.isMasterOwner === true",
       ".indexOn": ["id", "slug", "contactEmail"],
       ".validate": "newData.exists() && newData.hasChildren()",
       "$idx": {
@@ -207,216 +213,43 @@
       }
     },
     "saasDeletedTenants": {
-      ".read": true,
-      ".write": true,
+      ".read": "auth != null && auth.token.isMasterOwner === true",
+      ".write": "auth != null && auth.token.isMasterOwner === true",
       "$tenantId": {
         ".validate": "!newData.exists() || ($tenantId.matches(/^tenant-[a-zA-Z0-9_-]+$/) && newData.isNumber() && newData.val() > 0)"
       }
     },
-    "flushMeta": {
-      ".read": true,
-      ".write": true,
-      ".validate": "!newData.exists() || (newData.hasChildren(['flushId', 'flushedAtMs']) && newData.child('flushId').isString() && newData.child('flushedAtMs').isNumber())"
+    "saasPlatformConfig": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.isMasterOwner === true"
     },
-    "items": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "itemCode", "barcode"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'itemCode', 'itemName']) && newData.child('id').isString())"
-      }
-    },
-    "stockRequests": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "siteId", "status"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "mainStockEntries": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "itemId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "sites": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "name"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name']) && newData.child('id').isString())"
-      }
-    },
-    "teams": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "assignedSiteId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'teamName']) && newData.child('id').isString())"
-      }
-    },
-    "users": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "username", "role"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'username', 'role']) && newData.child('id').isString())"
-      }
-    },
-    "teamIssues": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "teamId", "siteId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "teamReturns": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "teamId", "siteId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "projects": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "siteId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "projectTypes": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "projectUsages": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "projectId", "siteId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "crossProjectRequests": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "clientFreeIssues": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "branchReturns": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "damagedRestorations": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "backups": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "auditLogs": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "timestamp"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'action']) && newData.child('id').isString())"
-      }
-    },
-    "config": {
-      ".read": true,
-      ".write": true,
-      ".validate": "!newData.exists() || (newData.hasChildren(['companyName']) && newData.child('companyName').isString())"
-    },
-    "letterheadTemplates": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "digitalSignatures": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "suppliers": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "clients": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "purchaseOrders": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "supplierReturns": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "serviceRepairs": {
-      ".read": true,
-      ".write": true,
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
-      }
-    },
-    "serializedAssets": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "serialNumber", "itemId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString())"
-      }
-    },
-    "serializedUnits": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": ["id", "serialNumber", "itemId", "status", "currentLocationId"],
-      "$idx": {
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString())"
-      }
-    }
+    "flushMeta": { ".read": false, ".write": false },
+    "items": { ".read": false, ".write": false },
+    "stockRequests": { ".read": false, ".write": false },
+    "mainStockEntries": { ".read": false, ".write": false },
+    "sites": { ".read": false, ".write": false },
+    "teams": { ".read": false, ".write": false },
+    "users": { ".read": false, ".write": false },
+    "teamIssues": { ".read": false, ".write": false },
+    "teamReturns": { ".read": false, ".write": false },
+    "projects": { ".read": false, ".write": false },
+    "projectTypes": { ".read": false, ".write": false },
+    "projectUsages": { ".read": false, ".write": false },
+    "crossProjectRequests": { ".read": false, ".write": false },
+    "clientFreeIssues": { ".read": false, ".write": false },
+    "branchReturns": { ".read": false, ".write": false },
+    "damagedRestorations": { ".read": false, ".write": false },
+    "backups": { ".read": false, ".write": false },
+    "auditLogs": { ".read": false, ".write": false },
+    "config": { ".read": false, ".write": false },
+    "letterheadTemplates": { ".read": false, ".write": false },
+    "digitalSignatures": { ".read": false, ".write": false },
+    "suppliers": { ".read": false, ".write": false },
+    "clients": { ".read": false, ".write": false },
+    "purchaseOrders": { ".read": false, ".write": false },
+    "supplierReturns": { ".read": false, ".write": false },
+    "serviceRepairs": { ".read": false, ".write": false },
+    "serializedAssets": { ".read": false, ".write": false },
+    "serializedUnits": { ".read": false, ".write": false }
   }
 }

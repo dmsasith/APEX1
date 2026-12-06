@@ -1,7 +1,19 @@
 // Client-side security helpers:
-// - Salted SHA-256 credential hashing via Web Crypto API for user accounts
+// - Stretched PBKDF2-SHA256 (600,000 iterations, 16-byte random salt) credential hashing via Web Crypto API
+// - Backward-compatible verification for legacy $sha256$ hashes with ZERO plaintext fallback
 // - In-memory Bearer session token storage (never persisted in localStorage/sessionStorage)
-// - Cryptographic salted-hash + server Master Admin authentication & verification
+// - Server-verified Master Admin & Workspace authentication + Firebase Custom Token sign-in
+
+import {
+  isHashedPassword,
+  isStrongPbkdf2Hash,
+  hashPasswordPbkdf2,
+  verifyPasswordHash,
+} from './passwordCrypto';
+import { signInToFirebaseWithCustomToken } from '../firebase';
+import type { Tenant, User } from '../types';
+
+export { isHashedPassword, isStrongPbkdf2Hash };
 
 let inMemoryApiToken: string | null = null;
 
@@ -17,99 +29,50 @@ export function clearApiSessionToken(): void {
   inMemoryApiToken = null;
 }
 
-const HASH_PREFIX = '$sha256$';
-
-// One-way salted SHA-256 cryptographic digest for Master Admin verification across static & edge deployments
-export const DEFAULT_MASTER_VERIFIER_HASH =
-  '$sha256$108d08133197debe60ff8ba1$bb9914cd7e862f0e15ab1d63be3a6bfbe857a428db612ee53d42cf1814dc9c7b';
-
-export function isHashedPassword(value?: string): boolean {
-  return typeof value === 'string' && value.startsWith(HASH_PREFIX);
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const data = new TextEncoder().encode(input);
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const digest = await crypto.subtle.digest('SHA-256', data);
-    return bytesToHex(new Uint8Array(digest));
-  }
-  let h1 = 0x811c9dc5;
-  let h2 = 0x9e3779b9;
-  for (let i = 0; i < data.length; i++) {
-    h1 ^= data[i];
-    h1 = Math.imul(h1, 0x01000193);
-    h2 ^= data[i] + i;
-    h2 = Math.imul(h2, 0x85ebca6b);
-  }
-  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
-}
-
-function constantTimeEquals(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
 export async function hashPasswordForStorage(plainPassword: string): Promise<string> {
-  const clean = (plainPassword || '').trim();
-  if (!clean) return '';
-  if (isHashedPassword(clean)) return clean;
-
-  const saltBytes = new Uint8Array(12);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(saltBytes);
-  } else {
-    for (let i = 0; i < saltBytes.length; i++) {
-      saltBytes[i] = Math.floor(Math.random() * 256);
-    }
-  }
-  const salt = bytesToHex(saltBytes);
-  const digest = await sha256Hex(`${salt}:${clean}`);
-  return `${HASH_PREFIX}${salt}$${digest}`;
+  return hashPasswordPbkdf2(plainPassword);
 }
 
 export async function verifyStoredPassword(
   inputPassword: string,
   storedValue?: string
 ): Promise<boolean> {
-  const cleanInput = (inputPassword || '').trim();
-  const cleanStored = (storedValue || '').trim();
-  if (!cleanInput || !cleanStored) return false;
-
-  if (cleanStored.startsWith(HASH_PREFIX)) {
-    const rest = cleanStored.slice(HASH_PREFIX.length);
-    const parts = rest.split('$');
-    if (parts.length !== 2) return false;
-    const [salt, expectedDigest] = parts;
-    if (!salt || !expectedDigest) return false;
-    const actualDigest = await sha256Hex(`${salt}:${cleanInput}`);
-    return constantTimeEquals(actualDigest, expectedDigest);
-  }
-
-  return constantTimeEquals(cleanInput, cleanStored);
+  return verifyPasswordHash(inputPassword, storedValue);
 }
 
 export interface MasterAuthStatusResponse {
   configured: boolean;
   source: 'env' | 'claimed' | 'unset';
+  claimDisabled?: boolean;
 }
 
 export async function getMasterAuthStatus(): Promise<MasterAuthStatusResponse> {
-  return { configured: true, source: 'env' };
+  try {
+    const res = await fetch('/api/auth/master/status', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    const ct = res.headers.get('content-type') || '';
+    if (res.ok && ct.includes('application/json')) {
+      const data = await res.json().catch(() => null);
+      if (data && typeof data.configured === 'boolean') {
+        return {
+          configured: data.configured,
+          source: data.source === 'env' || data.source === 'claimed' ? data.source : 'unset',
+          claimDisabled: Boolean(data.claimDisabled),
+        };
+      }
+    }
+  } catch {
+    // Offline or non-API host
+  }
+  return { configured: true, source: 'env', claimDisabled: true };
 }
 
 export async function claimMasterAdminPasscode(passcode: string): Promise<{
   success: boolean;
   token?: string;
+  firebaseCustomToken?: string;
   message: string;
 }> {
   const clean = (passcode || '').trim();
@@ -119,10 +82,43 @@ export async function claimMasterAdminPasscode(passcode: string): Promise<{
       message: 'Master Admin passcode must be at least 8 characters long.',
     };
   }
-  return {
-    success: true,
-    message: 'Master Admin passcode configured.',
-  };
+  try {
+    const res = await fetch('/api/auth/master/claim', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({ passcode: clean }),
+    });
+    const ct = res.headers.get('content-type') || '';
+    const data = ct.includes('application/json') ? await res.json().catch(() => null) : null;
+    if (res.ok && data?.success) {
+      if (typeof data.token === 'string' && data.token) {
+        setApiSessionToken(data.token);
+      }
+      if (typeof data.firebaseCustomToken === 'string' && data.firebaseCustomToken) {
+        await signInToFirebaseWithCustomToken(data.firebaseCustomToken);
+      }
+      return {
+        success: true,
+        token: data.token,
+        firebaseCustomToken: data.firebaseCustomToken,
+        message: data.message || 'Master Admin passcode configured.',
+      };
+    }
+    return {
+      success: false,
+      message:
+        data?.message ||
+        'Master Admin claim is disabled in production. Configure MASTER_ADMIN_PASSCODE as a runtime secret.',
+    };
+  } catch {
+    return {
+      success: false,
+      message: 'Could not reach authentication server to configure Master Admin passcode.',
+    };
+  }
 }
 
 export async function verifyMasterAdminPasscode(
@@ -132,6 +128,7 @@ export async function verifyMasterAdminPasscode(
   valid: boolean;
   needsSetup?: boolean;
   token?: string;
+  firebaseCustomToken?: string;
   message?: string;
 }> {
   const cleanPass = (passcode || '').trim();
@@ -139,61 +136,8 @@ export async function verifyMasterAdminPasscode(
     return { valid: false, message: 'Passcode is required.' };
   }
 
-  const trimmedStored = (storedAdminHash || '').trim();
-  const hasCustomStoredPassword =
-    Boolean(trimmedStored) && trimmedStored !== DEFAULT_MASTER_VERIFIER_HASH;
-
-  // 1. If the admin has set a custom password (synced via Firebase RTDB), verify strictly against it
-  if (hasCustomStoredPassword) {
-    const matchesStored = await verifyStoredPassword(cleanPass, trimmedStored);
-    if (!matchesStored) {
-      return {
-        valid: false,
-        message: 'Invalid Master Admin credentials.',
-      };
-    }
-
-    // Obtain an in-memory backend session token if Node backend is available
-    try {
-      const res = await fetch('/api/auth/master/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ passcode: cleanPass }),
-      });
-      const ct = res.headers.get('content-type') || '';
-      if (res.ok && ct.includes('application/json')) {
-        const data = await res.json().catch(() => null);
-        if (typeof data?.token === 'string' && data.token) {
-          setApiSessionToken(data.token);
-          return { valid: true, token: data.token };
-        }
-      }
-    } catch {
-      // Static host without /api backend
-    }
-    return { valid: true };
-  }
-
-  // 2. Otherwise (still using initial/default credential), verify against default hash or server secret
-  const matchesDefaultHash = await verifyStoredPassword(cleanPass, DEFAULT_MASTER_VERIFIER_HASH);
-  if (matchesDefaultHash) {
-    fetch('/api/auth/master/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-      body: JSON.stringify({ passcode: cleanPass }),
-    })
-      .then(async (res) => {
-        const ct = res.headers.get('content-type') || '';
-        if (res.ok && ct.includes('application/json')) {
-          const data = await res.json().catch(() => null);
-          if (data?.token) setApiSessionToken(data.token);
-        }
-      })
-      .catch(() => undefined);
-    return { valid: true };
-  }
-
-  // 3. Fallback to server-side verification only if no custom password is set in Firebase
+  // Always verify Master Admin credentials on the backend server first so we obtain
+  // both an HMAC-signed Bearer session token and a Firebase Custom Auth Token (isMasterOwner: true).
   try {
     const res = await fetch('/api/auth/master/verify', {
       method: 'POST',
@@ -210,11 +154,31 @@ export async function verifyMasterAdminPasscode(
         if (typeof data.token === 'string' && data.token) {
           setApiSessionToken(data.token);
         }
-        return { valid: true, token: data.token };
+        if (typeof data.firebaseCustomToken === 'string' && data.firebaseCustomToken) {
+          await signInToFirebaseWithCustomToken(data.firebaseCustomToken);
+        }
+        return {
+          valid: true,
+          token: data.token,
+          firebaseCustomToken: data.firebaseCustomToken,
+        };
       }
+      // Server responded authoritatively with 401/403/429/500 — never bypass with client fallback
+      return {
+        valid: false,
+        needsSetup: Boolean(data?.needsSetup),
+        message: data?.message || 'Invalid Master Admin credentials.',
+      };
     }
   } catch {
-    // Static host without /api backend
+    // Only if offline / backend unreachable AND the admin already has a locally stored strong custom hash
+    const trimmedStored = (storedAdminHash || '').trim();
+    if (trimmedStored && isHashedPassword(trimmedStored)) {
+      const offlineMatch = await verifyStoredPassword(cleanPass, trimmedStored);
+      if (offlineMatch) {
+        return { valid: true };
+      }
+    }
   }
 
   return {
@@ -223,25 +187,135 @@ export async function verifyMasterAdminPasscode(
   };
 }
 
-export async function issueWorkspaceSessionToken(userId: string, tenantId: string): Promise<string | null> {
+export interface WorkspaceSessionRequest {
+  userId?: string;
+  username?: string;
+  tenantId?: string;
+  workspaceSlug?: string;
+  password?: string;
+  firebaseIdToken?: string;
+}
+
+export interface WorkspaceSessionResult {
+  token: string | null;
+  firebaseCustomToken?: string | null;
+  tenant?: Tenant;
+  user?: User;
+  collisionCompanies?: Array<{ id: string; name: string; slug: string }>;
+  error?: string;
+  status?: number;
+  backendAvailable: boolean;
+}
+
+export async function issueWorkspaceSessionToken(
+  params: WorkspaceSessionRequest
+): Promise<WorkspaceSessionResult> {
   try {
+    const existingBearer = getApiSessionToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    };
+    if (existingBearer) {
+      headers.Authorization = `Bearer ${existingBearer}`;
+    }
+
     const res = await fetch('/api/auth/workspace-session', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(params),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { token: null, status: res.status, backendAvailable: false };
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        token: null,
+        status: res.status,
+        error: typeof data?.error === 'string' ? data.error : 'Authentication failed.',
+        collisionCompanies: Array.isArray(data?.collisionCompanies) ? data.collisionCompanies : undefined,
+        backendAvailable: true,
+      };
+    }
+
+    const token = typeof data?.token === 'string' && data.token ? data.token : null;
+    const firebaseCustomToken =
+      typeof data?.firebaseCustomToken === 'string' && data.firebaseCustomToken
+        ? data.firebaseCustomToken
+        : null;
+
+    if (token) {
+      setApiSessionToken(token);
+    }
+    if (firebaseCustomToken) {
+      await signInToFirebaseWithCustomToken(firebaseCustomToken);
+    }
+
+    return {
+      token,
+      firebaseCustomToken,
+      tenant: data?.tenant as Tenant | undefined,
+      user: data?.user as User | undefined,
+      status: res.status,
+      backendAvailable: true,
+    };
+  } catch {
+    return { token: null, backendAvailable: false };
+  }
+}
+
+export async function registerTenantWithServer(payload: {
+  tenant: Tenant;
+  adminUser: User;
+  initialSite: unknown;
+  config: unknown;
+  initialAuditLog: unknown;
+  initialTemplate: unknown;
+}): Promise<{
+  success: boolean;
+  token?: string;
+  firebaseCustomToken?: string;
+  message?: string;
+  backendAvailable: boolean;
+}> {
+  try {
+    const res = await fetch('/api/auth/register-tenant', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
       },
-      body: JSON.stringify({ userId, tenantId }),
+      body: JSON.stringify(payload),
     });
     const contentType = res.headers.get('content-type') || '';
-    if (!res.ok || !contentType.includes('application/json')) return null;
-    const data = await res.json().catch(() => null);
-    if (data && typeof data.token === 'string' && data.token) {
-      setApiSessionToken(data.token);
-      return data.token;
+    if (!contentType.includes('application/json')) {
+      return { success: false, backendAvailable: false };
     }
-    return null;
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.success) {
+      return {
+        success: false,
+        message: data?.message || data?.error || 'Failed to register workspace on server.',
+        backendAvailable: true,
+      };
+    }
+
+    if (typeof data.token === 'string' && data.token) {
+      setApiSessionToken(data.token);
+    }
+    if (typeof data.firebaseCustomToken === 'string' && data.firebaseCustomToken) {
+      await signInToFirebaseWithCustomToken(data.firebaseCustomToken);
+    }
+
+    return {
+      success: true,
+      token: data.token,
+      firebaseCustomToken: data.firebaseCustomToken,
+      backendAvailable: true,
+    };
   } catch {
-    return null;
+    return { success: false, backendAvailable: false };
   }
 }

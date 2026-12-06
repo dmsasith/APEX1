@@ -104,7 +104,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
 
   useEffect(() => {
     getMasterAuthStatus().then((st) => {
-      if (!st.configured && st.source === 'unset') {
+      if (!st.configured && st.source === 'unset' && !st.claimDisabled) {
         setMasterNeedsClaim(true);
       }
     });

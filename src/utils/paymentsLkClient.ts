@@ -1,4 +1,5 @@
 import { ProratedExtraSiteCalculation, SubscriptionPaymentCurrency, TenantSubscription, User } from '../types';
+import { getCurrentFirebaseIdToken } from '../firebase';
 import { getApiSessionToken, issueWorkspaceSessionToken } from './securityUtils';
 import { DEFAULT_FALLBACK_FX_RATES, FxRatesMap, mergeFxRates } from './subscriptionCurrencyUtils';
 
@@ -61,7 +62,14 @@ async function resolveBearerToken(
     currentUser.username !== 'admin' &&
     tenantId
   ) {
-    return issueWorkspaceSessionToken(currentUser.id, tenantId);
+    const firebaseIdToken = await getCurrentFirebaseIdToken();
+    if (!firebaseIdToken) return null;
+    const res = await issueWorkspaceSessionToken({
+      userId: currentUser.id,
+      tenantId,
+      firebaseIdToken,
+    });
+    return res.token;
   }
   return null;
 }

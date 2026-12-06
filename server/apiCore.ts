@@ -1,0 +1,1567 @@
+// Pure Fetch-native API core compatible with BOTH Cloudflare Workers (edge runtime) and Node.js/Express.
+// Uses Web Crypto API (crypto.subtle) exclusively — zero Express or firebase-admin dependencies.
+
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  resolveSmartSystemSupportAnswer,
+  type SupportWorkspaceContext,
+} from '../src/utils/supportKnowledgeEngine';
+import {
+  constantTimeEqualStrings,
+  hashPasswordPbkdf2,
+  isStrongPbkdf2Hash,
+  verifyPasswordHash,
+} from '../src/utils/passwordCrypto';
+import { SYSTEM_KNOWLEDGE_PROMPT, detectSuggestedModule } from './supportShared';
+import {
+  firebaseRtdbFetch,
+  getNodeRuntimeEnv,
+  isProductionRuntime,
+  mintFirebaseCustomToken,
+  verifyFirebaseIdToken,
+  type RuntimeEnv,
+} from './firebaseWorkerAuth';
+import {
+  createBillingPortalForTenant,
+  createRecurringSubscriptionForTenant,
+  formatPaymentsLkApiError,
+  getConfiguredMode,
+  getLiveMultiCurrencyRates,
+  isSecretKeyConfigured,
+  isWebhookSecretConfigured,
+  normalizeServerPaymentCurrency,
+  processPaymentsLkWebhook,
+  updateAutoRenewForTenant,
+  verifyAndSyncTenantSubscription,
+} from './paymentsLkService';
+import type { Tenant, User } from '../src/types';
+
+interface SessionTokenPayload {
+  sub: string;
+  scope: 'master' | 'workspace';
+  tenantId: string;
+  role?: string;
+  isMasterOwner?: boolean;
+  exp: number;
+}
+
+interface CacheEntry {
+  reply: string;
+  suggestedTab?: string;
+  modelUsed: string;
+  timestamp: number;
+}
+
+// Non-production dev-only ephemeral signing fallback (NEVER used in production — Audit C3)
+let devEphemeralSigningSecret: string | null = null;
+// Non-production dev-only first-run claimed master passcode hash (NEVER used or claimable in production — Audit C2/C3)
+let devClaimedMasterHash: string | null = null;
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function stringToBase64Url(input: string): string {
+  return bytesToBase64Url(new TextEncoder().encode(input));
+}
+
+function base64UrlToString(b64url: string): string {
+  const padded = b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64url.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return bytesToHex(new Uint8Array(digest));
+}
+
+async function hmacSha256Base64Url(secret: string, data: string): Promise<string> {
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await globalThis.crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
+  return bytesToBase64Url(new Uint8Array(sig));
+}
+
+/**
+ * Resolves the HMAC session signing secret strictly from runtime env.
+ * In production, returns null if SESSION_SIGNING_SECRET is missing so auth endpoints fail fast with HTTP 500.
+ */
+function resolveSessionSigningSecret(env: RuntimeEnv): string | null {
+  const explicit = String(env.SESSION_SIGNING_SECRET || env.SESSION_SECRET || '').trim();
+  if (explicit) return explicit;
+  if (isProductionRuntime(env)) {
+    return null;
+  }
+  if (!devEphemeralSigningSecret) {
+    const rnd = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(rnd);
+    devEphemeralSigningSecret = bytesToHex(rnd);
+  }
+  return devEphemeralSigningSecret;
+}
+
+async function signSessionToken(
+  env: RuntimeEnv,
+  payload: Omit<SessionTokenPayload, 'exp'>,
+  ttlMs = 24 * 60 * 60 * 1000
+): Promise<string | null> {
+  const secret = resolveSessionSigningSecret(env);
+  if (!secret) return null;
+  const fullPayload: SessionTokenPayload = {
+    ...payload,
+    exp: Date.now() + ttlMs,
+  };
+  const encoded = stringToBase64Url(JSON.stringify(fullPayload));
+  const sig = await hmacSha256Base64Url(secret, encoded);
+  return `${encoded}.${sig}`;
+}
+
+async function verifySessionToken(
+  env: RuntimeEnv,
+  token: string | undefined
+): Promise<SessionTokenPayload | null> {
+  if (!token || typeof token !== 'string') return null;
+  const secret = resolveSessionSigningSecret(env);
+  if (!secret) return null;
+  const parts = token.trim().split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, providedSig] = parts;
+  if (!encoded || !providedSig) return null;
+  const expectedSig = await hmacSha256Base64Url(secret, encoded);
+  if (!constantTimeEqualStrings(providedSig, expectedSig)) return null;
+  try {
+    const parsed = JSON.parse(base64UrlToString(encoded)) as SessionTokenPayload;
+    if (!parsed || typeof parsed.exp !== 'number' || Date.now() > parsed.exp) return null;
+    if (!parsed.sub || !parsed.tenantId) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractBearerToken(request: Request): string | undefined {
+  const auth = request.headers.get('authorization');
+  if (!auth || !auth.toLowerCase().startsWith('bearer ')) return undefined;
+  return auth.slice(7).trim();
+}
+
+function getClientIp(request: Request): string {
+  const cfIp = request.headers.get('cf-connecting-ip');
+  if (cfIp) return cfIp.trim();
+  const xff = request.headers.get('x-forwarded-for');
+  if (xff) return xff.split(',')[0].trim();
+  return 'unknown';
+}
+
+async function verifyEnvPasscode(plain: string, envPasscode: string): Promise<boolean> {
+  const [a, b] = await Promise.all([sha256Hex(plain), sha256Hex(envPasscode)]);
+  return constantTimeEqualStrings(a, b);
+}
+
+const authAttemptMap = new Map<string, { failures: number; windowStart: number }>();
+function checkAuthRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const rec = authAttemptMap.get(ip);
+  if (!rec || now - rec.windowStart > windowMs) {
+    return true;
+  }
+  return rec.failures < 12;
+}
+function recordAuthFailure(ip: string): void {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const rec = authAttemptMap.get(ip);
+  if (!rec || now - rec.windowStart > windowMs) {
+    authAttemptMap.set(ip, { failures: 1, windowStart: now });
+  } else {
+    rec.failures += 1;
+  }
+}
+function clearAuthFailures(ip: string): void {
+  authAttemptMap.delete(ip);
+}
+
+const TENANT_ID_REGEX = /^tenant-[a-zA-Z0-9_-]{1,100}$/;
+
+function normalizeRtdbList<T>(raw: unknown): T[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.filter(Boolean) as T[];
+  if (typeof raw === 'object') return Object.values(raw as Record<string, T>).filter(Boolean);
+  return [];
+}
+
+function sanitizePublicUser(u: User): Omit<User, 'password'> {
+  const { password: _omitted, ...safe } = u;
+  return safe;
+}
+
+async function fetchTenantUsersFromRtdb(env: RuntimeEnv, tenantId: string): Promise<User[]> {
+  if (!TENANT_ID_REGEX.test(tenantId)) return [];
+  const res = await firebaseRtdbFetch<User[] | Record<string, User>>(
+    env,
+    `tenantsData/${tenantId}/users`,
+    { timeoutMs: 4000 }
+  ).catch(() => ({ ok: false, status: 0, data: null }));
+  if (!res.ok || !res.data) return [];
+  return normalizeRtdbList<User>(res.data);
+}
+
+async function fetchAllTenantsFromRtdb(env: RuntimeEnv): Promise<Tenant[]> {
+  const res = await firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(env, 'saasTenants', {
+    timeoutMs: 4500,
+  }).catch(() => ({ ok: false, status: 0, data: null }));
+  if (res.ok && res.data) {
+    const list = normalizeRtdbList<Tenant>(res.data);
+    if (list.length > 0) return list;
+  }
+  const fallbackRes = await firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(
+    env,
+    'tenantsData/tenant-apex-main/tenants',
+    { timeoutMs: 4000 }
+  ).catch(() => ({ ok: false, status: 0, data: null }));
+  if (fallbackRes.ok && fallbackRes.data) {
+    return normalizeRtdbList<Tenant>(fallbackRes.data);
+  }
+  return [];
+}
+
+async function fetchSyncedMasterAdminRecord(env: RuntimeEnv): Promise<User | null> {
+  const list = await fetchTenantUsersFromRtdb(env, 'tenant-apex-main');
+  const adminRec = list.find(
+    (u) =>
+      u &&
+      !u.isDeleted &&
+      (u.id === 'usr-admin-1' || String(u.username || '').trim().toLowerCase() === 'admin')
+  );
+  return adminRec || null;
+}
+
+function buildSecurityHeaders(request: Request, env: RuntimeEnv): Headers {
+  const headers = new Headers();
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  const url = new URL(request.url);
+  if (isProductionRuntime(env) || url.protocol === 'https:') {
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  return headers;
+}
+
+function jsonResponse(
+  request: Request,
+  env: RuntimeEnv,
+  data: unknown,
+  status = 200
+): Response {
+  const headers = buildSecurityHeaders(request, env);
+  headers.set('Content-Type', 'application/json; charset=utf-8');
+  headers.set('Cache-Control', 'no-store');
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function isLocalOrPrivateHostname(hostname: string): boolean {
+  const clean = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!clean) return true;
+  if (
+    clean === 'localhost' ||
+    clean.endsWith('.localhost') ||
+    clean === '127.0.0.1' ||
+    clean === '0.0.0.0' ||
+    clean === '::1'
+  ) {
+    return true;
+  }
+  if (/^10\./.test(clean) || /^192\.168\./.test(clean) || /^172\.(1[6-9]|2\d|3[01])\./.test(clean)) {
+    return true;
+  }
+  return false;
+}
+
+function getAllowedHosts(request: Request, env: RuntimeEnv): string[] {
+  const url = new URL(request.url);
+  const forwardedHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  let appUrlHost = '';
+  if (env.APP_URL) {
+    try {
+      appUrlHost = new URL(String(env.APP_URL)).host.toLowerCase();
+    } catch {
+      appUrlHost = '';
+    }
+  }
+  const vercelHost = String(env.VERCEL_URL || '').trim().toLowerCase();
+  return Array.from(new Set([forwardedHost, url.host.toLowerCase(), appUrlHost, vercelHost].filter(Boolean)));
+}
+
+function resolveTrustedAppOrigin(request: Request, env: RuntimeEnv): string {
+  const originHeader = (request.headers.get('origin') || '').trim();
+  if (originHeader) {
+    try {
+      const parsed = new URL(originHeader);
+      if (parsed.protocol === 'https:' && !isLocalOrPrivateHostname(parsed.hostname)) {
+        return parsed.origin;
+      }
+    } catch {
+      // ignore invalid origin
+    }
+  }
+
+  const url = new URL(request.url);
+  const forwardedHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host || '')
+    .split(',')[0]
+    .trim();
+  if (forwardedHost) {
+    try {
+      const parsed = new URL(`https://${forwardedHost}`);
+      if (!isLocalOrPrivateHostname(parsed.hostname)) {
+        return parsed.origin;
+      }
+    } catch {
+      // ignore malformed host
+    }
+  }
+
+  if (env.APP_URL) {
+    try {
+      const parsed = new URL(String(env.APP_URL));
+      if (!isLocalOrPrivateHostname(parsed.hostname)) {
+        return `https://${parsed.host}`;
+      }
+    } catch {
+      // ignore invalid APP_URL
+    }
+  }
+
+  const vercelHost = String(env.VERCEL_URL || '').trim();
+  if (vercelHost && !isLocalOrPrivateHostname(vercelHost.split(':')[0])) {
+    return `https://${vercelHost}`;
+  }
+
+  return 'https://apexstox.com';
+}
+
+/**
+ * Audit H10: Tightened CSRF/Origin check on mutating API endpoints.
+ * - Rejects mismatched Origin headers immediately.
+ * - Does NOT blindly bypass missing Origin headers: when Origin is absent, requires either a verified
+ *   Bearer token OR a same-origin Referer + X-Requested-With header.
+ */
+async function enforceMutatingCsrfPolicy(
+  request: Request,
+  env: RuntimeEnv,
+  pathname: string
+): Promise<Response | null> {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method.toUpperCase())) {
+    return null;
+  }
+  // Signed server-to-server payment gateway webhook uses HMAC signature verification instead of browser Origin
+  if (pathname === '/api/payments/webhook') {
+    return null;
+  }
+
+  const allowedHosts = getAllowedHosts(request, env);
+  const originHeader = (request.headers.get('origin') || '').trim();
+
+  if (originHeader) {
+    try {
+      const originHost = new URL(originHeader).host.toLowerCase();
+      if (allowedHosts.length > 0 && !allowedHosts.includes(originHost)) {
+        return jsonResponse(request, env, { error: 'Cross-origin request blocked.' }, 403);
+      }
+      return null;
+    } catch {
+      return jsonResponse(request, env, { error: 'Invalid Origin header.' }, 403);
+    }
+  }
+
+  // Origin header is missing — do NOT blindly bypass!
+  // 1. Allow if request carries a valid, cryptographically verified Bearer session token
+  const bearer = extractBearerToken(request);
+  if (bearer) {
+    const validSession = await verifySessionToken(env, bearer);
+    if (validSession) {
+      return null;
+    }
+  }
+
+  // 2. Otherwise require a same-origin Referer AND X-Requested-With header (browser CSRF defense)
+  const refererHeader = (request.headers.get('referer') || '').trim();
+  const xRequestedWith = (request.headers.get('x-requested-with') || '').trim();
+  if (refererHeader && xRequestedWith) {
+    try {
+      const refHost = new URL(refererHeader).host.toLowerCase();
+      if (allowedHosts.length > 0 && allowedHosts.includes(refHost)) {
+        return null;
+      }
+    } catch {
+      return jsonResponse(request, env, { error: 'Invalid Referer header.' }, 403);
+    }
+  }
+
+  return jsonResponse(
+    request,
+    env,
+    { error: 'Missing Origin header on mutating request. Valid Origin or Bearer authentication is required.' },
+    403
+  );
+}
+
+// Tenant-isolated AI Support Chat cache (Audit H1)
+const responseCache = new Map<string, CacheEntry>();
+const MAX_CACHE_ENTRIES = 300;
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const inFlightRequests = new Map<string, Promise<{ reply: string; suggestedTab?: string; modelUsed: string }>>();
+let activeAiCalls = 0;
+const HIGH_LOAD_THRESHOLD = 4;
+
+const clientBurstMap = new Map<string, { count: number; windowStart: number }>();
+function checkClientFairRate(clientId: string): boolean {
+  const now = Date.now();
+  const windowMs = 10_000;
+  const maxPerWindow = 12;
+  const record = clientBurstMap.get(clientId);
+  if (!record || now - record.windowStart > windowMs) {
+    clientBurstMap.set(clientId, { count: 1, windowStart: now });
+    return true;
+  }
+  if (record.count >= maxPerWindow) {
+    return false;
+  }
+  record.count += 1;
+  return true;
+}
+
+/**
+ * Audit H1: Strictly scope cache key by tenantId, userId, and a short SHA-256 hash of workspaceContext
+ * so Tenant A's stats, user name, or branch names can NEVER leak to Tenant B.
+ */
+async function getNormalizedCacheKey(
+  tenantId: string,
+  userId: string,
+  message: string,
+  langPref: string,
+  currentTab: string,
+  userRole: string,
+  workspaceContext?: SupportWorkspaceContext
+): Promise<string> {
+  const cleanMsg = message.trim().toLowerCase().replace(/\s+/g, ' ');
+  const ctxHash = workspaceContext
+    ? (await sha256Hex(JSON.stringify(workspaceContext))).slice(0, 16)
+    : 'no-ctx';
+  return `${tenantId}|${userId}|${ctxHash}|${langPref}|${userRole}|${currentTab}|${cleanMsg}`;
+}
+
+function hasLiveWorkspaceContext(rawContext: unknown): boolean {
+  if (!rawContext || typeof rawContext !== 'object') return false;
+  const c = rawContext as Record<string, unknown>;
+  const hasNamedFields = Boolean(
+    (typeof c.userName === 'string' && c.userName.trim() && c.userName.trim() !== 'User') ||
+      (typeof c.branchName === 'string' && c.branchName.trim() && c.branchName.trim() !== 'All Branches') ||
+      (Array.isArray(c.lowStockItemNames) && c.lowStockItemNames.length > 0) ||
+      (Array.isArray(c.siteNames) && c.siteNames.length > 0) ||
+      (Array.isArray(c.teamNames) && c.teamNames.length > 0) ||
+      (Array.isArray(c.projectSectionNames) && c.projectSectionNames.length > 0)
+  );
+  const hasLiveCounts = Boolean(
+    Number(c.activeItemsCount || 0) > 0 ||
+      Number(c.lowStockItemsCount || 0) > 0 ||
+      Number(c.activeSitesCount || 0) > 0 ||
+      Number(c.activeTeamsCount || 0) > 0 ||
+      Number(c.activeProjectsCount || 0) > 0 ||
+      Number(c.activeProjectSectionsCount || 0) > 0 ||
+      Number(c.pendingRequestsCount || 0) > 0
+  );
+  return hasNamedFields || hasLiveCounts;
+}
+
+function getCachedResponse(key: string): CacheEntry | null {
+  const entry = responseCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+    responseCache.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function setCachedResponse(key: string, entry: CacheEntry): void {
+  if (responseCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = responseCache.keys().next().value;
+    if (oldestKey) responseCache.delete(oldestKey);
+  }
+  responseCache.set(key, entry);
+}
+
+async function queryGeminiWithFallback(
+  env: RuntimeEnv,
+  userMessage: string,
+  history: Array<{ role: 'user' | 'model'; text: string }>,
+  context: SupportWorkspaceContext
+): Promise<{ reply: string; suggestedTab?: string; modelUsed: string }> {
+  const apiKey = String(env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    const localAns = resolveSmartSystemSupportAnswer(userMessage, context);
+    return { ...localAns, modelUsed: 'system-expert-kb' };
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  const recentHistory = Array.isArray(history) ? history.slice(-6) : [];
+  const contextLine = `\n[Current Live User Context: User="${context.userName || 'User'}", Role="${context.userRole || 'Staff'}", ActiveScreen="${context.currentTab || 'dashboard'}", AssignedBranch="${context.branchName || 'All Branches'}", LanguagePreference="${context.language || 'en'}", ActiveItems=${context.activeItemsCount ?? 0}, LowStockItems=${context.lowStockItemsCount ?? 0}, ActiveBranches=${context.activeSitesCount ?? 0}, ActiveTeams=${context.activeTeamsCount ?? 0}, ActiveProjects=${context.activeProjectsCount ?? 0}, ActiveProjectSections=${context.activeProjectSectionsCount ?? 0}, PendingRequests=${context.pendingRequestsCount ?? 0}]`;
+
+  const conversationTranscript = recentHistory
+    .map((m) => `${m.role === 'user' ? 'User' : 'Support Agent'}: ${m.text}`)
+    .join('\n');
+
+  const fullPrompt = `${contextLine}\n${
+    conversationTranscript ? `Recent Chat:\n${conversationTranscript}\n\n` : ''
+  }User Question: ${userMessage}`;
+
+  const primaryModel = activeAiCalls >= HIGH_LOAD_THRESHOLD ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+  const fallbackModel = primaryModel === 'gemini-4-hydrogen' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+  const modelsToTry = [primaryModel, fallbackModel];
+
+  activeAiCalls += 1;
+  try {
+    for (let i = 0; i < modelsToTry.length; i++) {
+      const modelName = modelsToTry[i];
+      try {
+        const configObj: Record<string, unknown> = {
+          systemInstruction: SYSTEM_KNOWLEDGE_PROMPT,
+        };
+        if (modelName === 'gemini-4-hydrogen') {
+          configObj.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        }
+
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: fullPrompt,
+          config: configObj,
+        });
+
+        const replyText = (response.text || '').trim();
+        if (replyText) {
+          return {
+            reply: replyText,
+            suggestedTab: detectSuggestedModule(`${userMessage} ${replyText}`),
+            modelUsed: modelName,
+          };
+        }
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        console.warn(`[Chat System Support] Model ${modelName} attempt failed:`, errMsg);
+        if (i < modelsToTry.length - 1) {
+          await new Promise((r) => setTimeout(r, 200));
+        }
+      }
+    }
+  } finally {
+    activeAiCalls = Math.max(0, activeAiCalls - 1);
+  }
+
+  const localAns = resolveSmartSystemSupportAnswer(userMessage, context);
+  return { ...localAns, modelUsed: 'system-expert-kb' };
+}
+
+async function parseJsonBody(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const text = await request.text();
+    if (!text.trim()) return {};
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Main Fetch API router for all /api/* endpoints.
+ * Executed directly by Cloudflare Workers (`server/worker.ts`) and via Express bridge (`server/apiApp.ts`).
+ */
+export async function handleApiRequest(
+  request: Request,
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<Response> {
+  const url = new URL(request.url);
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  const method = request.method.toUpperCase();
+
+  // Enforce CSRF / Origin check on all mutating endpoints (Audit H10)
+  const csrfBlocked = await enforceMutatingCsrfPolicy(request, env, pathname);
+  if (csrfBlocked) return csrfBlocked;
+
+  // =========================================================================
+  // 1. Health Check
+  // =========================================================================
+  if (method === 'GET' && pathname === '/api/health') {
+    return jsonResponse(request, env, {
+      status: 'ok',
+      runtime: env.ASSETS ? 'cloudflare-worker' : 'node',
+      activeAiCalls,
+      cacheSize: responseCache.size,
+      paymentsLkConfigured: isSecretKeyConfigured(env),
+      paymentsLkMode: getConfiguredMode(env),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  // =========================================================================
+  // 2. Master Admin Auth Status, Claim (Disabled in Prod), & Verify (Audit C2/C3)
+  // =========================================================================
+  if (method === 'GET' && pathname === '/api/auth/master/status') {
+    const envPasscode = String(env.MASTER_ADMIN_PASSCODE || '').trim();
+    if (envPasscode) {
+      return jsonResponse(request, env, { configured: true, source: 'env' });
+    }
+    if (isProductionRuntime(env)) {
+      return jsonResponse(request, env, { configured: false, source: 'unset', claimDisabled: true });
+    }
+    if (devClaimedMasterHash) {
+      return jsonResponse(request, env, { configured: true, source: 'claimed' });
+    }
+    return jsonResponse(request, env, { configured: false, source: 'unset' });
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/master/claim') {
+    // Audit C3: Completely disable first-run claim endpoint in production
+    if (isProductionRuntime(env)) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message:
+            'Master Admin claim endpoint is disabled in production. Configure MASTER_ADMIN_PASSCODE as a runtime secret.',
+        },
+        403
+      );
+    }
+
+    const envPasscode = String(env.MASTER_ADMIN_PASSCODE || '').trim();
+    if (envPasscode || devClaimedMasterHash) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message: 'Master Admin passcode is already configured and locked.',
+        },
+        409
+      );
+    }
+
+    const body = await parseJsonBody(request);
+    const passcode = typeof body?.passcode === 'string' ? body.passcode.trim() : '';
+    if (passcode.length < 8) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message: 'Master Admin passcode must be at least 8 characters long.',
+        },
+        400
+      );
+    }
+
+    devClaimedMasterHash = await hashPasswordPbkdf2(passcode);
+    const token = await signSessionToken(env, {
+      sub: 'usr-admin-1',
+      scope: 'master',
+      tenantId: 'tenant-apex-main',
+      role: 'Super Admin Central',
+      isMasterOwner: true,
+    });
+    const firebaseCustomToken = await mintFirebaseCustomToken(env, 'usr-admin-1', {
+      tenantId: 'tenant-apex-main',
+      role: 'Super Admin Central',
+      isMasterOwner: true,
+    }).catch(() => null);
+
+    return jsonResponse(request, env, {
+      success: true,
+      token,
+      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+      message: 'Master Admin security passcode claimed and PBKDF2-hashed in development memory.',
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/master/verify') {
+    const ip = getClientIp(request);
+    if (!checkAuthRateLimit(ip)) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          valid: false,
+          message: 'Too many failed authentication attempts. Please wait 15 minutes and try again.',
+        },
+        429
+      );
+    }
+
+    const isProd = isProductionRuntime(env);
+    const signingSecret = resolveSessionSigningSecret(env);
+    const envPasscode = String(env.MASTER_ADMIN_PASSCODE || '').trim();
+
+    // Audit C3: Fail fast with HTTP 500 in production if required secrets are missing
+    if (isProd && !signingSecret) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          valid: false,
+          message: 'Server configuration error: SESSION_SIGNING_SECRET is not configured.',
+        },
+        500
+      );
+    }
+    if (isProd && !envPasscode) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          valid: false,
+          message: 'Server configuration error: MASTER_ADMIN_PASSCODE is not configured.',
+        },
+        500
+      );
+    }
+
+    const body = await parseJsonBody(request);
+    const passcode = typeof body?.passcode === 'string' ? body.passcode.trim() : '';
+    if (!passcode) {
+      return jsonResponse(request, env, { valid: false, message: 'Passcode is required.' }, 400);
+    }
+
+    let isMatch = false;
+
+    // 1. Check runtime secret MASTER_ADMIN_PASSCODE first (always authoritative when set)
+    if (envPasscode) {
+      isMatch = await verifyEnvPasscode(passcode, envPasscode);
+    }
+
+    // 2. If not matched via env passcode, check synced Master Admin custom password hash in RTDB (authenticated)
+    if (!isMatch) {
+      const syncedAdmin = await fetchSyncedMasterAdminRecord(env).catch(() => null);
+      if (syncedAdmin?.password && syncedAdmin.password.trim()) {
+        isMatch = await verifyPasswordHash(passcode, syncedAdmin.password);
+      }
+    }
+
+    // 3. In non-production dev preview only, allow claimed dev hash if MASTER_ADMIN_PASSCODE wasn't set
+    if (!isMatch && !isProd && devClaimedMasterHash) {
+      isMatch = await verifyPasswordHash(passcode, devClaimedMasterHash);
+    }
+
+    if (!isMatch) {
+      recordAuthFailure(ip);
+      const needsSetup = !isProd && !envPasscode && !devClaimedMasterHash;
+      return jsonResponse(
+        request,
+        env,
+        {
+          valid: false,
+          needsSetup,
+          message: needsSetup
+            ? 'Master Admin passcode is not configured yet. Please set MASTER_ADMIN_PASSCODE or claim a development passcode.'
+            : 'Invalid Master Admin credentials.',
+        },
+        401
+      );
+    }
+
+    clearAuthFailures(ip);
+    const token = await signSessionToken(env, {
+      sub: 'usr-admin-1',
+      scope: 'master',
+      tenantId: 'tenant-apex-main',
+      role: 'Super Admin Central',
+      isMasterOwner: true,
+    });
+    if (!token) {
+      return jsonResponse(
+        request,
+        env,
+        { valid: false, message: 'Server configuration error: SESSION_SIGNING_SECRET is missing.' },
+        500
+      );
+    }
+
+    const firebaseCustomToken = await mintFirebaseCustomToken(env, 'usr-admin-1', {
+      tenantId: 'tenant-apex-main',
+      role: 'Super Admin Central',
+      isMasterOwner: true,
+    }).catch((err) => {
+      console.warn('[Master Auth] Failed minting Firebase Custom Token:', err instanceof Error ? err.message : err);
+      return null;
+    });
+
+    return jsonResponse(request, env, {
+      valid: true,
+      token,
+      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+    });
+  }
+
+  // =========================================================================
+  // 3. Verified Workspace Session Minting (Audit C2 + C1 Custom Auth Token)
+  // =========================================================================
+  if (method === 'POST' && pathname === '/api/auth/workspace-session') {
+    const ip = getClientIp(request);
+    if (!checkAuthRateLimit(ip)) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Too many failed authentication attempts. Please wait 15 minutes and try again.' },
+        429
+      );
+    }
+
+    if (isProductionRuntime(env) && !resolveSessionSigningSecret(env)) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Server configuration error: SESSION_SIGNING_SECRET is not configured.' },
+        500
+      );
+    }
+
+    const body = await parseJsonBody(request);
+    const requestedTenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+    const requestedWorkspaceSlug = typeof body?.workspaceSlug === 'string' ? body.workspaceSlug.trim().toLowerCase() : '';
+    const requestedUserId = typeof body?.userId === 'string' ? body.userId.trim() : '';
+    const requestedUsername = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : '';
+    const password = typeof body?.password === 'string' ? body.password.trim() : '';
+    const firebaseIdToken = typeof body?.firebaseIdToken === 'string' ? body.firebaseIdToken.trim() : '';
+
+    // Never allow minting master usr-admin-1 through the workspace-session endpoint
+    if (requestedUserId === 'usr-admin-1') {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Master administrator sessions must authenticate through /api/auth/master/verify.' },
+        403
+      );
+    }
+
+    // Require at least one real authentication proof: password, firebaseIdToken, or existing valid Bearer token
+    const existingBearer = extractBearerToken(request);
+    const existingSession = existingBearer ? await verifySessionToken(env, existingBearer) : null;
+
+    if (!password && !firebaseIdToken && !existingSession) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Valid user credentials (password) or verified Firebase ID token is required.' },
+        401
+      );
+    }
+
+    // Verify Firebase ID Token if provided
+    let verifiedFbToken = null as Awaited<ReturnType<typeof verifyFirebaseIdToken>>;
+    if (firebaseIdToken) {
+      verifiedFbToken = await verifyFirebaseIdToken(env, firebaseIdToken);
+      if (!verifiedFbToken && !password && !existingSession) {
+        recordAuthFailure(ip);
+        return jsonResponse(request, env, { error: 'Invalid or expired Firebase ID token.' }, 401);
+      }
+    }
+
+    // Resolve candidate tenant(s) using authenticated backend RTDB access
+    const allTenants = await fetchAllTenantsFromRtdb(env);
+    let candidateTenants: Tenant[] = [];
+
+    if (requestedTenantId) {
+      if (!TENANT_ID_REGEX.test(requestedTenantId)) {
+        return jsonResponse(request, env, { error: 'Invalid tenantId format.' }, 400);
+      }
+      const match = allTenants.find((t) => t.id === requestedTenantId);
+      candidateTenants = match
+        ? [match]
+        : [
+            {
+              id: requestedTenantId,
+              companyName: requestedTenantId,
+              slug: requestedTenantId,
+              contactEmail: '',
+              currencySymbol: '$',
+              createdAt: '',
+              ownerUserId: '',
+              isActive: true,
+              subscription: {
+                plan: 'free_trial',
+                status: 'trialing',
+                trialStartedAt: '',
+                trialEndsAt: '',
+                monthlyPrice: 0,
+                currency: 'USD',
+              },
+            },
+          ];
+    } else if (requestedWorkspaceSlug) {
+      candidateTenants = allTenants.filter(
+        (t) =>
+          t.isActive !== false &&
+          ((t.slug || '').trim().toLowerCase() === requestedWorkspaceSlug ||
+            (t.id || '').trim().toLowerCase() === requestedWorkspaceSlug ||
+            (t.companyName || '').trim().toLowerCase() === requestedWorkspaceSlug)
+      );
+      if (candidateTenants.length === 0) {
+        return jsonResponse(
+          request,
+          env,
+          { error: `Workspace "${requestedWorkspaceSlug}" not found.` },
+          404
+        );
+      }
+    } else if (existingSession?.tenantId) {
+      const match = allTenants.find((t) => t.id === existingSession.tenantId);
+      if (match) candidateTenants = [match];
+    } else if (requestedUsername) {
+      candidateTenants = allTenants.filter((t) => t.isActive !== false);
+    }
+
+    if (candidateTenants.length === 0) {
+      return jsonResponse(request, env, { error: 'Valid tenantId or workspaceSlug is required.' }, 400);
+    }
+
+    const matchesUserIdentity = (u: User): boolean => {
+      if (!u || u.isDeleted) return false;
+      if (u.id === 'usr-admin-1') return false;
+      if (requestedUserId && u.id === requestedUserId) return true;
+      if (requestedUsername) {
+        const uName = (u.username || '').trim().toLowerCase();
+        const uEmail = (u.email || '').trim().toLowerCase();
+        if (uName === requestedUsername || (uEmail && uEmail === requestedUsername)) return true;
+      }
+      if (verifiedFbToken?.email) {
+        const uName = (u.username || '').trim().toLowerCase();
+        const uEmail = (u.email || '').trim().toLowerCase();
+        if (uEmail === verifiedFbToken.email || uName === verifiedFbToken.email) return true;
+      }
+      if (existingSession && u.id === existingSession.sub) return true;
+      return false;
+    };
+
+    const verifiedMatches: Array<{ tenant: Tenant; user: User }> = [];
+
+    for (const tenant of candidateTenants) {
+      if (tenant.isActive === false) continue;
+      const tenantUsers = await fetchTenantUsersFromRtdb(env, tenant.id);
+      for (const u of tenantUsers) {
+        if (!matchesUserIdentity(u)) continue;
+        // Confirm user belongs to this tenant
+        if (u.tenantId && u.tenantId !== tenant.id) continue;
+
+        let verified = false;
+
+        // Proof 1: Password verified against stored salted hash (PBKDF2 or legacy $sha256$, NEVER plaintext)
+        if (password && u.password) {
+          verified = await verifyPasswordHash(password, u.password);
+        }
+
+        // Proof 2: Verified Firebase ID Token matching this user's verified email or UID
+        if (!verified && verifiedFbToken) {
+          const uEmail = (u.email || (u.username?.includes('@') ? u.username : '')).trim().toLowerCase();
+          const ownerEmail =
+            u.id === tenant.ownerUserId && tenant.contactEmail
+              ? tenant.contactEmail.trim().toLowerCase()
+              : '';
+          if (
+            (verifiedFbToken.email &&
+              (verifiedFbToken.email === uEmail || (ownerEmail && verifiedFbToken.email === ownerEmail))) ||
+            verifiedFbToken.uid === `${tenant.id}__${u.id}` ||
+            verifiedFbToken.uid === u.id
+          ) {
+            verified = true;
+          }
+        }
+
+        // Proof 3: Active, valid Bearer token refresh for the SAME user & tenant
+        if (
+          !verified &&
+          existingSession &&
+          existingSession.tenantId === tenant.id &&
+          existingSession.sub === u.id
+        ) {
+          verified = true;
+        }
+
+        if (verified) {
+          verifiedMatches.push({ tenant, user: u });
+        }
+      }
+    }
+
+    if (verifiedMatches.length === 0) {
+      recordAuthFailure(ip);
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Invalid workspace credentials or inactive user account.' },
+        401
+      );
+    }
+
+    if (verifiedMatches.length > 1) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          error: 'Multiple workspaces matched this account. Please specify your workspace code.',
+          collisionCompanies: verifiedMatches.map((m) => ({
+            id: m.tenant.id,
+            name: m.tenant.companyName,
+            slug: m.tenant.slug,
+          })),
+        },
+        409
+      );
+    }
+
+    const { tenant: matchedTenant, user: matchedUser } = verifiedMatches[0];
+    clearAuthFailures(ip);
+
+    const isMasterOwner = false;
+    const token = await signSessionToken(env, {
+      sub: matchedUser.id,
+      scope: 'workspace',
+      tenantId: matchedTenant.id,
+      role: matchedUser.role,
+      isMasterOwner,
+    });
+    if (!token) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Server configuration error: SESSION_SIGNING_SECRET is not configured.' },
+        500
+      );
+    }
+
+    const firebaseUid = `${matchedTenant.id}__${matchedUser.id}`.slice(0, 128);
+    const firebaseCustomToken = await mintFirebaseCustomToken(env, firebaseUid, {
+      tenantId: matchedTenant.id,
+      role: matchedUser.role || 'Staff',
+      isMasterOwner,
+    }).catch((err) => {
+      console.warn(
+        '[Workspace Session] Failed minting Firebase Custom Token:',
+        err instanceof Error ? err.message : err
+      );
+      return null;
+    });
+
+    // Transparently upgrade legacy $sha256$ hash to PBKDF2 in RTDB if password was verified
+    if (password && matchedUser.password && !isStrongPbkdf2Hash(matchedUser.password)) {
+      hashPasswordPbkdf2(password)
+        .then(async (upgradedHash) => {
+          const allU = await fetchTenantUsersFromRtdb(env, matchedTenant.id);
+          const nextU = allU.map((u) =>
+            u.id === matchedUser.id
+              ? { ...u, password: upgradedHash, updatedAt: new Date().toISOString() }
+              : u
+          );
+          await firebaseRtdbFetch(env, `tenantsData/${matchedTenant.id}/users`, {
+            method: 'PUT',
+            body: nextU,
+            timeoutMs: 4000,
+          });
+        })
+        .catch(() => undefined);
+    }
+
+    return jsonResponse(request, env, {
+      token,
+      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+      tenant: matchedTenant,
+      user: sanitizePublicUser(matchedUser),
+    });
+  }
+
+  // =========================================================================
+  // 4. Server-Authenticated Tenant Registration (supports locked-down RTDB rules)
+  // =========================================================================
+  if (method === 'POST' && pathname === '/api/auth/register-tenant') {
+    const ip = getClientIp(request);
+    if (!checkAuthRateLimit(ip)) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, message: 'Too many registration attempts. Please try again later.' },
+        429
+      );
+    }
+
+    if (isProductionRuntime(env) && !resolveSessionSigningSecret(env)) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, message: 'Server configuration error: SESSION_SIGNING_SECRET is not configured.' },
+        500
+      );
+    }
+
+    const body = await parseJsonBody(request);
+    const tenant = body?.tenant as Tenant | undefined;
+    const adminUser = body?.adminUser as User | undefined;
+    const initialSite = body?.initialSite as Record<string, unknown> | undefined;
+    const tenantConfig = body?.config as Record<string, unknown> | undefined;
+    const initialAuditLog = body?.initialAuditLog as Record<string, unknown> | undefined;
+    const initialTemplate = body?.initialTemplate as Record<string, unknown> | undefined;
+
+    if (
+      !tenant?.id ||
+      !TENANT_ID_REGEX.test(tenant.id) ||
+      tenant.id === 'tenant-apex-main' ||
+      !tenant.companyName?.trim() ||
+      !tenant.slug?.trim() ||
+      !adminUser?.id ||
+      !adminUser?.username?.trim() ||
+      !adminUser?.password?.trim()
+    ) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, message: 'Valid tenant, admin user, and password hash are required.' },
+        400
+      );
+    }
+
+    // Ensure stored password is ALWAYS stretched PBKDF2 (never plaintext)
+    const strongPasswordHash = isStrongPbkdf2Hash(adminUser.password)
+      ? adminUser.password
+      : await hashPasswordPbkdf2(adminUser.password);
+    const securedAdminUser: User = {
+      ...adminUser,
+      password: strongPasswordHash,
+      tenantId: tenant.id,
+      role: 'Super Admin Central',
+      siteId: 'all',
+      isDeleted: false,
+    };
+
+    // Prevent overwriting an existing tenant ID
+    const existingTenants = await fetchAllTenantsFromRtdb(env);
+    if (existingTenants.some((t) => t.id === tenant.id)) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, message: 'This workspace ID already exists. Please retry signup.' },
+        409
+      );
+    }
+
+    // Provision workspace data in RTDB using authenticated Service Account token
+    const writes: Array<Promise<unknown>> = [
+      firebaseRtdbFetch(env, `tenantsData/${tenant.id}/users`, {
+        method: 'PUT',
+        body: [securedAdminUser],
+        timeoutMs: 5000,
+      }),
+    ];
+    if (tenantConfig) {
+      writes.push(
+        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/config`, {
+          method: 'PUT',
+          body: tenantConfig,
+          timeoutMs: 5000,
+        })
+      );
+    }
+    if (initialSite) {
+      writes.push(
+        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/sites`, {
+          method: 'PUT',
+          body: [initialSite],
+          timeoutMs: 5000,
+        })
+      );
+    }
+    if (initialAuditLog) {
+      writes.push(
+        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/auditLogs`, {
+          method: 'PUT',
+          body: [initialAuditLog],
+          timeoutMs: 5000,
+        })
+      );
+    }
+    if (initialTemplate) {
+      writes.push(
+        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/letterheadTemplates`, {
+          method: 'PUT',
+          body: [initialTemplate],
+          timeoutMs: 5000,
+        })
+      );
+    }
+
+    const updatedTenants = [...existingTenants, tenant];
+    writes.push(
+      firebaseRtdbFetch(env, 'saasTenants', {
+        method: 'PUT',
+        body: updatedTenants,
+        timeoutMs: 5000,
+      }),
+      firebaseRtdbFetch(env, 'tenantsData/tenant-apex-main/tenants', {
+        method: 'PUT',
+        body: updatedTenants,
+        timeoutMs: 5000,
+      })
+    );
+
+    await Promise.allSettled(writes);
+
+    const token = await signSessionToken(env, {
+      sub: securedAdminUser.id,
+      scope: 'workspace',
+      tenantId: tenant.id,
+      role: 'Super Admin Central',
+      isMasterOwner: false,
+    });
+    const firebaseUid = `${tenant.id}__${securedAdminUser.id}`.slice(0, 128);
+    const firebaseCustomToken = await mintFirebaseCustomToken(env, firebaseUid, {
+      tenantId: tenant.id,
+      role: 'Super Admin Central',
+      isMasterOwner: false,
+    }).catch(() => null);
+
+    return jsonResponse(request, env, {
+      success: true,
+      token,
+      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+      tenantId: tenant.id,
+    });
+  }
+
+  // =========================================================================
+  // 5. AI Support Chat (Audit H1: Tenant + User + WorkspaceContext Isolation)
+  // =========================================================================
+  if (method === 'POST' && pathname === '/api/support-chat') {
+    const body = await parseJsonBody(request);
+    try {
+      const bearer = extractBearerToken(request);
+      const session = await verifySessionToken(env, bearer);
+      if (!session) {
+        return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+
+      const message = body?.message;
+      const history = Array.isArray(body?.history)
+        ? (body.history as Array<{ role: 'user' | 'model'; text: string }>)
+        : [];
+      const context = (body?.context && typeof body.context === 'object'
+        ? body.context
+        : {}) as Record<string, unknown>;
+      const clientId = typeof body?.clientId === 'string' ? body.clientId : 'anon';
+
+      if (!message || typeof message !== 'string' || !message.trim()) {
+        return jsonResponse(request, env, { error: 'Message is required.' }, 400);
+      }
+
+      const trimmedMessage = message.trim().slice(0, 1200);
+      const ipOrClient = `${session.tenantId}:${session.sub}:${String(clientId || getClientIp(request))}`;
+      const safeContext: SupportWorkspaceContext = {
+        userName: typeof context.userName === 'string' ? context.userName : 'User',
+        userRole: typeof context.userRole === 'string' ? context.userRole : 'Staff',
+        currentTab: typeof context.currentTab === 'string' ? context.currentTab : 'dashboard',
+        branchName: typeof context.branchName === 'string' ? context.branchName : 'All Branches',
+        language: context.language === 'si' ? 'si' : 'en',
+        activeItemsCount: Number(context.activeItemsCount || 0),
+        lowStockItemsCount: Number(context.lowStockItemsCount || 0),
+        lowStockItemNames: Array.isArray(context.lowStockItemNames)
+          ? (context.lowStockItemNames as string[])
+          : [],
+        activeSitesCount: Number(context.activeSitesCount || 0),
+        siteNames: Array.isArray(context.siteNames) ? (context.siteNames as string[]) : [],
+        activeTeamsCount: Number(context.activeTeamsCount || 0),
+        teamNames: Array.isArray(context.teamNames) ? (context.teamNames as string[]) : [],
+        activeProjectsCount: Number(context.activeProjectsCount || 0),
+        activeProjectSectionsCount: Number(context.activeProjectSectionsCount || 0),
+        projectSectionNames: Array.isArray(context.projectSectionNames)
+          ? (context.projectSectionNames as string[])
+          : [],
+        pendingRequestsCount: Number(context.pendingRequestsCount || 0),
+      };
+
+      if (!checkClientFairRate(ipOrClient)) {
+        return jsonResponse(
+          request,
+          env,
+          {
+            reply:
+              safeContext.language === 'si'
+                ? 'ඔබ ඉතා වේගයෙන් පණිවිඩ යවමින් සිටී. කරුණාකර තත්පර කිහිපයක් රැඳී නැවත උත්සාහ කරන්න.'
+                : 'You are sending messages too quickly. Please wait a few seconds and try again.',
+            modelUsed: 'rate-guard',
+          },
+          429
+        );
+      }
+
+      const hasWorkspaceCtx = hasLiveWorkspaceContext(body?.context);
+      const cacheKey = await getNormalizedCacheKey(
+        session.tenantId,
+        session.sub,
+        trimmedMessage,
+        safeContext.language || 'en',
+        String(safeContext.currentTab || ''),
+        String(safeContext.userRole || ''),
+        safeContext
+      );
+
+      // Audit H1: Bypass shared response cache completely whenever live workspaceContext is present
+      if (!hasWorkspaceCtx && history.length <= 2) {
+        const cached = getCachedResponse(cacheKey);
+        if (cached) {
+          return jsonResponse(request, env, {
+            reply: cached.reply,
+            suggestedTab: cached.suggestedTab,
+            modelUsed: `${cached.modelUsed} (cached)`,
+            cached: true,
+          });
+        }
+      }
+
+      let pendingPromise = inFlightRequests.get(cacheKey);
+      if (!pendingPromise) {
+        pendingPromise = queryGeminiWithFallback(env, trimmedMessage, history, safeContext).finally(() => {
+          inFlightRequests.delete(cacheKey);
+        });
+        inFlightRequests.set(cacheKey, pendingPromise);
+      }
+
+      const result = await pendingPromise;
+
+      if (!hasWorkspaceCtx) {
+        setCachedResponse(cacheKey, {
+          reply: result.reply,
+          suggestedTab: result.suggestedTab,
+          modelUsed: result.modelUsed,
+          timestamp: Date.now(),
+        });
+      }
+
+      return jsonResponse(request, env, result);
+    } catch (error: unknown) {
+      console.error('[Chat System Support Route Error]:', error);
+      const rawCtx = (body?.context && typeof body.context === 'object' ? body.context : {}) as Record<
+        string,
+        unknown
+      >;
+      const fallbackCtx: SupportWorkspaceContext = {
+        language: rawCtx.language === 'si' ? 'si' : 'en',
+        userRole: typeof rawCtx.userRole === 'string' ? rawCtx.userRole : undefined,
+        currentTab: typeof rawCtx.currentTab === 'string' ? rawCtx.currentTab : undefined,
+        branchName: typeof rawCtx.branchName === 'string' ? rawCtx.branchName : undefined,
+      };
+      const fallback = resolveSmartSystemSupportAnswer(String(body?.message || ''), fallbackCtx);
+      return jsonResponse(request, env, { ...fallback, modelUsed: 'system-expert-kb' });
+    }
+  }
+
+  // =========================================================================
+  // 6. Payments.lk Gateway Status, Webhook & Subscription Routes
+  // =========================================================================
+  if (method === 'GET' && pathname === '/api/payments/status') {
+    try {
+      const fx = await getLiveMultiCurrencyRates(env);
+      return jsonResponse(request, env, {
+        configured: isSecretKeyConfigured(env),
+        webhookConfigured: isWebhookSecretConfigured(env),
+        mode: getConfiguredMode(env),
+        usdToLkrRate: fx.usdToLkrRate,
+        fxRates: fx.rates,
+        fxUpdatedAt: fx.updatedAt,
+        isLiveFxRate: fx.isLive,
+      });
+    } catch {
+      return jsonResponse(request, env, {
+        configured: isSecretKeyConfigured(env),
+        webhookConfigured: isWebhookSecretConfigured(env),
+        mode: getConfiguredMode(env),
+        usdToLkrRate: 300.0,
+        fxRates: {
+          USD: 1,
+          LKR: 300.0,
+          EUR: 0.92,
+          GBP: 0.79,
+          AUD: 1.53,
+          SGD: 1.34,
+        },
+        fxUpdatedAt: new Date().toISOString(),
+        isLiveFxRate: false,
+      });
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/payments/webhook') {
+    try {
+      const signatureHeader = request.headers.get('payments-signature') || undefined;
+      const rawPayload = await request.text();
+      const result = await processPaymentsLkWebhook(rawPayload, signatureHeader, env);
+      return jsonResponse(request, env, result, 200);
+    } catch (err: unknown) {
+      const formatted = formatPaymentsLkApiError(err);
+      console.warn('[Payments.lk Webhook Error]:', formatted.code, formatted.message);
+      return jsonResponse(request, env, { error: formatted.message, code: formatted.code }, formatted.status);
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/payments/create-subscription') {
+    try {
+      const session = await verifySessionToken(env, extractBearerToken(request));
+      if (!session) {
+        return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+
+      const body = await parseJsonBody(request);
+      const billingCycle = body?.billingCycle === 'monthly' ? 'monthly' : 'annual';
+      const selectedCurrency = normalizeServerPaymentCurrency(body?.selectedCurrency);
+      const extraSiteSlots =
+        typeof body?.extraSiteSlots === 'number' && !Number.isNaN(body.extraSiteSlots)
+          ? Math.min(500, Math.max(0, Math.round(body.extraSiteSlots)))
+          : undefined;
+      const requestedTenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+      const targetTenantId =
+        session.scope === 'master' && requestedTenantId ? requestedTenantId : session.tenantId;
+
+      const result = await createRecurringSubscriptionForTenant(
+        {
+          tenantId: targetTenantId,
+          billingCycle,
+          extraSiteSlots,
+          selectedCurrency,
+          baseReturnUrl: resolveTrustedAppOrigin(request, env),
+          fallbackCustomerEmail: typeof body?.customerEmail === 'string' ? body.customerEmail : undefined,
+          fallbackCustomerName: typeof body?.customerName === 'string' ? body.customerName : undefined,
+        },
+        env
+      );
+
+      return jsonResponse(request, env, result);
+    } catch (err: unknown) {
+      const formatted = formatPaymentsLkApiError(err);
+      return jsonResponse(request, env, { error: formatted.message, code: formatted.code }, formatted.status);
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/payments/verify-subscription') {
+    try {
+      const session = await verifySessionToken(env, extractBearerToken(request));
+      if (!session) {
+        return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+
+      const body = await parseJsonBody(request);
+      const requestedTenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+      const targetTenantId =
+        session.scope === 'master' && requestedTenantId ? requestedTenantId : session.tenantId;
+      const subscriptionId =
+        typeof body?.subscriptionId === 'string' ? body.subscriptionId.trim() : undefined;
+
+      const result = await verifyAndSyncTenantSubscription(
+        {
+          tenantId: targetTenantId,
+          subscriptionId,
+        },
+        env
+      );
+
+      return jsonResponse(request, env, result);
+    } catch (err: unknown) {
+      const formatted = formatPaymentsLkApiError(err);
+      return jsonResponse(request, env, { error: formatted.message, code: formatted.code }, formatted.status);
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/payments/billing-portal') {
+    try {
+      const session = await verifySessionToken(env, extractBearerToken(request));
+      if (!session) {
+        return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+
+      const body = await parseJsonBody(request);
+      const requestedTenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+      const targetTenantId =
+        session.scope === 'master' && requestedTenantId ? requestedTenantId : session.tenantId;
+
+      const result = await createBillingPortalForTenant(
+        {
+          tenantId: targetTenantId,
+          returnUrl: `${resolveTrustedAppOrigin(request, env)}/?payments_lk=portal_return`,
+        },
+        env
+      );
+      return jsonResponse(request, env, result);
+    } catch (err: unknown) {
+      const formatted = formatPaymentsLkApiError(err);
+      return jsonResponse(request, env, { error: formatted.message, code: formatted.code }, formatted.status);
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/payments/auto-renew') {
+    try {
+      const session = await verifySessionToken(env, extractBearerToken(request));
+      if (!session) {
+        return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+
+      const body = await parseJsonBody(request);
+      const action = body?.action === 'resume' ? 'resume' : 'cancel';
+      const requestedTenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+      const targetTenantId =
+        session.scope === 'master' && requestedTenantId ? requestedTenantId : session.tenantId;
+
+      const result = await updateAutoRenewForTenant(
+        {
+          tenantId: targetTenantId,
+          action,
+        },
+        env
+      );
+      return jsonResponse(request, env, result);
+    } catch (err: unknown) {
+      const formatted = formatPaymentsLkApiError(err);
+      return jsonResponse(request, env, { error: formatted.message, code: formatted.code }, formatted.status);
+    }
+  }
+
+  return jsonResponse(request, env, { error: `API route not found: ${method} ${pathname}` }, 404);
+}

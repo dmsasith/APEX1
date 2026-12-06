@@ -3,6 +3,7 @@ import {
   getAuth,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   sendEmailVerification,
   sendPasswordResetEmail,
   verifyPasswordResetCode,
@@ -410,6 +411,63 @@ export async function verifyFirebasePasswordSignIn(
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Verifies an email + password pair in Firebase Auth and returns a fresh Firebase ID Token
+ * so the backend can verify identity and mint a tenant-scoped Custom Auth Token.
+ */
+export async function verifyFirebasePasswordAndGetIdToken(
+  email: string,
+  password: string
+): Promise<string | null> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@') || !password) return null;
+  try {
+    const cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+    return await cred.user.getIdToken(true);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Signs the browser SDK into Firebase Authentication using a backend-minted Custom Auth Token
+ * containing custom claims ({ tenantId, role, isMasterOwner }) enforced by database.rules.json.
+ */
+export async function signInToFirebaseWithCustomToken(customToken?: string | null): Promise<boolean> {
+  const clean = typeof customToken === 'string' ? customToken.trim() : '';
+  if (!clean) return false;
+  try {
+    await signInWithCustomToken(firebaseAuth, clean);
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Auth] Custom token sign-in failed:', err);
+    return false;
+  }
+}
+
+/**
+ * Returns the currently signed-in Firebase Auth user's ID token (if any) for verified session refresh.
+ */
+export async function getCurrentFirebaseIdToken(): Promise<string | null> {
+  try {
+    if (!firebaseAuth.currentUser) return null;
+    return await firebaseAuth.currentUser.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Signs out of Firebase Authentication so RTDB listeners immediately lose access on logout.
+ */
+export async function signOutFirebaseAuth(): Promise<void> {
+  try {
+    await signOut(firebaseAuth);
+  } catch {
+    // ignore sign-out error
   }
 }
 
@@ -1250,31 +1308,9 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     [`tenantsData/${tenantId}/supplierReturns`]: null,
   };
 
-  if (isMasterTenant) {
-    updates['sites'] = [sanitizeData(safeSite)];
-    updates['users'] = [sanitizeData(safeUser)];
-    updates['config'] = sanitizeData(safeConfig);
-    updates['projectTypes'] = safeProjectTypes.length > 0 ? sanitizeData(safeProjectTypes) : null;
-    updates['auditLogs'] = [sanitizeData(safeFlushLog)];
-    updates['backups'] = safeBackups.length > 0 ? sanitizeData(safeBackups) : null;
-    updates['flushMeta'] = sanitizeData(flushMeta);
-    updates['items'] = null;
-    updates['teams'] = null;
-    updates['projects'] = null;
-    updates['mainStockEntries'] = null;
-    updates['stockRequests'] = null;
-    updates['teamIssues'] = null;
-    updates['teamReturns'] = null;
-    updates['projectUsages'] = null;
-    updates['crossProjectRequests'] = null;
-    updates['clientFreeIssues'] = null;
-    updates['branchReturns'] = null;
-    updates['damagedRestorations'] = null;
-    updates['suppliers'] = null;
-    updates['clients'] = null;
-    updates['purchaseOrders'] = null;
-    updates['supplierReturns'] = null;
-  }
+  // Legacy un-scoped root collections are locked down (.write: false) under multi-tenant RTDB rules.
+  // All atomic flush updates are strictly scoped to tenantsData/${tenantId}/* so rules never reject the transaction.
+  void isMasterTenant;
 
   try {
     await update(ref(rtdb), updates);
@@ -1282,11 +1318,8 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     console.warn('Atomic multi-path flush failed, falling back to per-path Firebase writes:', atomicErr);
     // Write flushMeta FIRST so connected devices enforce the flush barrier immediately
     await set(ref(rtdb, `tenantsData/${tenantId}/flushMeta`), sanitizeData(flushMeta));
-    if (isMasterTenant) {
-      await set(ref(rtdb, 'flushMeta'), sanitizeData(flushMeta)).catch(() => {});
-    }
     const remainingEntries = Object.entries(updates).filter(
-      ([path]) => !path.endsWith('/flushMeta') && path !== 'flushMeta'
+      ([path]) => !path.endsWith('/flushMeta')
     );
     await Promise.allSettled(
       remainingEntries.map(([path, value]) => set(ref(rtdb, path), value))
@@ -1298,7 +1331,6 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     `tenantsData/${tenantId}/serviceRepairs`,
     `tenantsData/${tenantId}/serializedUnits`,
     `tenantsData/${tenantId}/serializedAssets`,
-    ...(isMasterTenant ? ['serviceRepairs', 'serializedUnits', 'serializedAssets'] : []),
   ];
   await Promise.allSettled(optionalClearPaths.map((path) => set(ref(rtdb, path), null)));
 }
@@ -1351,10 +1383,7 @@ export async function atomicRestoreWorkspaceInFirebase(
     [`tenantsData/${tenantId}/flushMeta`]: null,
     [`tenantsData/${tenantId}/deletedRecordIds`]: null,
   };
-
-  if (isMasterTenant) {
-    updates['flushMeta'] = null;
-  }
+  void isMasterTenant;
 
   // Stamp restore metadata inside `config` (which is explicitly whitelisted in database.rules.json)
   const rawConfig: SystemConfig = snapshot.config
@@ -1434,7 +1463,7 @@ export async function atomicRestoreWorkspaceInFirebase(
   const filterValidIdList = <T extends { id?: string }>(list?: T[]) =>
     Array.isArray(list) ? list.filter((rec) => rec && typeof rec.id === 'string' && rec.id.length > 0) : undefined;
 
-  const setKey = (key: string, value: unknown, mirrorToRoot = true) => {
+  const setKey = (key: string, value: unknown) => {
     if (value === undefined) return;
     const sanitized = Array.isArray(value)
       ? value.length > 0
@@ -1442,9 +1471,6 @@ export async function atomicRestoreWorkspaceInFirebase(
         : null
       : sanitizeData(value);
     updates[`tenantsData/${tenantId}/${key}`] = sanitized;
-    if (isMasterTenant && mirrorToRoot) {
-      updates[key] = sanitized;
-    }
   };
 
   const restoredRepairs = filterValidIdList(snapshot.serviceRepairs);

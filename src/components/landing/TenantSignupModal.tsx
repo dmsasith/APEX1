@@ -165,7 +165,7 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
         ...formData,
         slug: generateWorkspaceSlug(formData.companyName),
       };
-      const res = registerTenant(submissionPayload);
+      const res = await registerTenant(submissionPayload);
       if (res.success) {
         setSuccessMsg(res.message);
         setTimeout(() => {
