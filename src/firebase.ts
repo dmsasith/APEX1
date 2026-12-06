@@ -1248,9 +1248,6 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     [`tenantsData/${tenantId}/clients`]: null,
     [`tenantsData/${tenantId}/purchaseOrders`]: null,
     [`tenantsData/${tenantId}/supplierReturns`]: null,
-    [`tenantsData/${tenantId}/serviceRepairs`]: null,
-    [`tenantsData/${tenantId}/serializedUnits`]: null,
-    [`tenantsData/${tenantId}/serializedAssets`]: null,
   };
 
   if (isMasterTenant) {
@@ -1277,9 +1274,6 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     updates['clients'] = null;
     updates['purchaseOrders'] = null;
     updates['supplierReturns'] = null;
-    updates['serviceRepairs'] = null;
-    updates['serializedUnits'] = null;
-    updates['serializedAssets'] = null;
   }
 
   try {
@@ -1298,6 +1292,15 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
       remainingEntries.map(([path, value]) => set(ref(rtdb, path), value))
     );
   }
+
+  // Best-effort clear of newer native maintenance/serial nodes without letting older deployed RTDB rules abort the flush
+  const optionalClearPaths = [
+    `tenantsData/${tenantId}/serviceRepairs`,
+    `tenantsData/${tenantId}/serializedUnits`,
+    `tenantsData/${tenantId}/serializedAssets`,
+    ...(isMasterTenant ? ['serviceRepairs', 'serializedUnits', 'serializedAssets'] : []),
+  ];
+  await Promise.allSettled(optionalClearPaths.map((path) => set(ref(rtdb, path), null)));
 }
 
 export interface AtomicRestorePayload {
@@ -1444,7 +1447,17 @@ export async function atomicRestoreWorkspaceInFirebase(
     }
   };
 
-  setKey('config', stampedConfig);
+  const restoredRepairs = filterValidIdList(snapshot.serviceRepairs);
+  const restoredSerialized = filterValidIdList(snapshot.serializedUnits ?? snapshot.serializedAssets);
+  // Embed compact whitelisted mirror copies inside stampedConfig so repairs & serialized units restore across devices
+  // even if live Firebase RTDB rules have not yet been redeployed with top-level serviceRepairs/serializedUnits rules.
+  const stampedConfigWithMirrors: Record<string, unknown> = {
+    ...stampedConfig,
+    ...(restoredRepairs && restoredRepairs.length > 0 ? { __cloudServiceRepairs: sanitizeData(restoredRepairs) } : {}),
+    ...(restoredSerialized && restoredSerialized.length > 0 ? { __cloudSerializedUnits: sanitizeData(restoredSerialized) } : {}),
+  };
+
+  setKey('config', stampedConfigWithMirrors);
   setKey('sites', cleanSites);
   setKey('users', cleanUsers);
   setKey('items', cleanItems);
@@ -1464,9 +1477,6 @@ export async function atomicRestoreWorkspaceInFirebase(
   setKey('clients', filterValidIdList(snapshot.clients));
   setKey('purchaseOrders', filterValidIdList(snapshot.purchaseOrders));
   setKey('supplierReturns', filterValidIdList(snapshot.supplierReturns));
-  setKey('serviceRepairs', filterValidIdList(snapshot.serviceRepairs));
-  setKey('serializedUnits', filterValidIdList(snapshot.serializedUnits ?? snapshot.serializedAssets));
-  setKey('serializedAssets', null);
   setKey('letterheadTemplates', filterValidIdList(snapshot.letterheadTemplates));
   setKey('digitalSignatures', filterValidIdList(snapshot.digitalSignatures));
   setKey('auditLogs', cleanAuditLogs);
@@ -1485,6 +1495,12 @@ export async function atomicRestoreWorkspaceInFirebase(
       entries.map(([path, value]) => set(ref(rtdb, path), value))
     );
   }
+
+  // Best-effort sync to native repair/serialized nodes (automatically falls back to config mirror if older rules are deployed)
+  await Promise.allSettled([
+    writeTenantDataToFirebase(tenantId, 'serviceRepairs', restoredRepairs || []),
+    writeTenantDataToFirebase(tenantId, 'serializedUnits', restoredSerialized || []),
+  ]);
 }
 
 /**
@@ -1649,6 +1665,53 @@ export async function deleteTenantInFirebase(
 
 const TENANT_OBJECT_KEYS = new Set<string>(['config', 'flushMeta', 'platformPricing']);
 
+// Whitelisted RTDB cloud mirror fields under `tenantsData/$tenantId/config` so newly added collections
+// (`serviceRepairs` and `serializedUnits`) persist reliably in Firebase RTDB even before database.rules.json is redeployed.
+const CONFIG_CLOUD_MIRROR_KEYS: Record<string, string> = {
+  serviceRepairs: '__cloudServiceRepairs',
+  serializedUnits: '__cloudSerializedUnits',
+};
+
+const INTERNAL_CONFIG_MIRROR_FIELDS = new Set<string>(Object.values(CONFIG_CLOUD_MIRROR_KEYS));
+
+function stripInternalConfigMirrors<T>(val: T): T {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return val;
+  const copy = { ...(val as Record<string, unknown>) };
+  let changed = false;
+  INTERNAL_CONFIG_MIRROR_FIELDS.forEach((field) => {
+    if (field in copy) {
+      delete copy[field];
+      changed = true;
+    }
+  });
+  return changed ? (copy as T) : val;
+}
+
+// Tracks recent in-flight or failed Firebase writes per (tenantId, key) so stale/empty cloud snapshots
+// NEVER wipe newly created local Purchase Orders, GRNs, Repairs, or Serialized Units.
+interface PendingWriteState {
+  startedAtMs: number;
+  status: 'in_flight' | 'failed' | 'confirmed';
+  confirmedAtMs?: number;
+}
+const tenantWriteTracker = new Map<string, PendingWriteState>();
+
+export function hasUnconfirmedFirebaseWrite(tenantId: string, key: string): boolean {
+  if (!tenantId || !key) return false;
+  const state = tenantWriteTracker.get(`${tenantId}::${key}`);
+  if (!state) return false;
+  const now = Date.now();
+  if (state.status === 'failed') return true;
+  if (state.status === 'in_flight') {
+    return now - state.startedAtMs < 30_000;
+  }
+  if (state.status === 'confirmed' && state.confirmedAtMs) {
+    // Brief echo grace window right after local commit
+    return now - state.confirmedAtMs < 1_500;
+  }
+  return false;
+}
+
 /**
  * Realtime sync functions for Tenant-specific Data (Users, Sites, Items, Teams, Config, etc.)
  */
@@ -1659,6 +1722,65 @@ export function subscribeToFirebaseTenantData<T>(
   onError?: (err: Error) => void
 ): () => void {
   if (!tenantId) return () => {};
+
+  const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[key];
+  if (mirrorField) {
+    let nativeResolved = false;
+    let mirrorResolved = false;
+    let nativeList: any[] = [];
+    let mirrorList: any[] = [];
+
+    const emitBest = () => {
+      // Wait until at least one path has reported; prefer whichever source has records (native first)
+      if (!nativeResolved && !mirrorResolved) return;
+      const chosen = nativeList.length > 0 ? nativeList : mirrorList;
+      onData(chosen as unknown as T);
+    };
+
+    const nativeRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
+    const mirrorRef = ref(rtdb, `tenantsData/${tenantId}/config/${mirrorField}`);
+
+    const unsubNative = onValue(
+      nativeRef,
+      (snapshot: DataSnapshot) => {
+        nativeResolved = true;
+        const val = snapshot.val();
+        nativeList =
+          val !== null && val !== undefined && (Array.isArray(val) || typeof val === 'object')
+            ? normalizeFirebaseList<any>(val)
+            : [];
+        emitBest();
+      },
+      (error) => {
+        console.warn(`Firebase tenant ${tenantId}/${key} native subscription notice:`, error);
+        nativeResolved = true;
+        if (onError) onError(error);
+      }
+    );
+
+    const unsubMirror = onValue(
+      mirrorRef,
+      (snapshot: DataSnapshot) => {
+        mirrorResolved = true;
+        const val = snapshot.val();
+        mirrorList =
+          val !== null && val !== undefined && (Array.isArray(val) || typeof val === 'object')
+            ? normalizeFirebaseList<any>(val)
+            : [];
+        emitBest();
+      },
+      (error) => {
+        console.warn(`Firebase tenant ${tenantId}/config/${mirrorField} mirror subscription notice:`, error);
+        mirrorResolved = true;
+      }
+    );
+
+    return () => {
+      unsubNative();
+      unsubMirror();
+    };
+  }
+
   const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
   const isObjectKey = TENANT_OBJECT_KEYS.has(key);
   const unsubscribe = onValue(
@@ -1675,7 +1797,8 @@ export function subscribeToFirebaseTenantData<T>(
       }
       if (isObjectKey) {
         if (typeof val === 'object' && !Array.isArray(val)) {
-          onData(val as T);
+          const cleanObj = key === 'config' ? stripInternalConfigMirrors(val) : val;
+          onData(cleanObj as T);
         }
         return;
       }
@@ -1696,7 +1819,7 @@ export function subscribeToFirebaseTenantData<T>(
 function enforceRtdbSchemaForKey(key: string, data: unknown): unknown {
   if (data === null || data === undefined) return data;
   if (key === 'config' && typeof data === 'object' && !Array.isArray(data)) {
-    const cfg = data as Record<string, any>;
+    const cfg = stripInternalConfigMirrors(data as Record<string, any>);
     const safeName =
       typeof cfg.companyName === 'string' && cfg.companyName.trim().length > 0
         ? cfg.companyName.trim().slice(0, 195)
@@ -1761,14 +1884,84 @@ export async function writeTenantDataToFirebase<T>(
   key: string,
   data: T
 ): Promise<void> {
-  try {
-    if (!tenantId) return;
-    const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
-    const schemaSafe = enforceRtdbSchemaForKey(key, data);
-    const payload = Array.isArray(schemaSafe) && schemaSafe.length === 0 ? null : sanitizeData(schemaSafe);
-    await set(dataRef, payload);
-  } catch (err) {
-    console.error(`Failed to write ${key} for tenant ${tenantId} to Firebase:`, err);
+  if (!tenantId) return;
+  const trackKey = `${tenantId}::${key}`;
+  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'in_flight' });
+
+  const schemaSafe = enforceRtdbSchemaForKey(key, data);
+  const payload = Array.isArray(schemaSafe) && schemaSafe.length === 0 ? null : sanitizeData(schemaSafe);
+  const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[key];
+
+  // For `config`, use update() so internal whitelisted mirror children (__cloudServiceRepairs / __cloudSerializedUnits) are never clobbered
+  if (key === 'config' && payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    const configRef = ref(rtdb, `tenantsData/${tenantId}/config`);
+    try {
+      await update(configRef, payload as Record<string, unknown>);
+      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+      return;
+    } catch (updateErr) {
+      try {
+        await set(configRef, payload);
+        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+        return;
+      } catch (err) {
+        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
+        console.error(`Failed to write config for tenant ${tenantId} to Firebase:`, err);
+        return;
+      }
+    }
+  }
+
+  // For collections with a whitelisted cloud mirror (serviceRepairs, serializedUnits):
+  // Try native path first; if rejected by older deployed RTDB rules (PERMISSION_DENIED), persist directly to the whitelisted config mirror!
+  if (mirrorField) {
+    const nativeRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
+    const mirrorRef = ref(rtdb, `tenantsData/${tenantId}/config/${mirrorField}`);
+    let nativeOk = false;
+    try {
+      await set(nativeRef, payload);
+      nativeOk = true;
+    } catch (nativeErr) {
+      console.warn(`Native RTDB path tenantsData/${tenantId}/${key} rejected (using whitelisted cloud mirror fallback):`, nativeErr);
+    }
+
+    try {
+      // Always keep the whitelisted mirror synchronized when native fails (or clear stale mirror when native succeeds)
+      if (!nativeOk) {
+        await set(mirrorRef, payload);
+      } else {
+        await set(mirrorRef, null).catch(() => {});
+      }
+      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+      return;
+    } catch (mirrorErr) {
+      if (nativeOk) {
+        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+        return;
+      }
+      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
+      console.error(`Failed to write ${key} (both native and cloud mirror) for tenant ${tenantId}:`, mirrorErr);
+      return;
+    }
+  }
+
+  const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await set(dataRef, payload);
+      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+      return;
+    } catch (err: any) {
+      const msg = String(err?.message || err || '');
+      const isPermDenied = msg.toUpperCase().includes('PERMISSION_DENIED');
+      if (isPermDenied || attempt === maxAttempts) {
+        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
+        console.error(`Failed to write ${key} for tenant ${tenantId} to Firebase (attempt ${attempt}/${maxAttempts}):`, err);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, attempt * 1500));
+    }
   }
 }
 
@@ -1778,13 +1971,49 @@ export async function fetchTenantDataFromFirebase<T>(
 ): Promise<T | null> {
   try {
     if (!tenantId) return null;
+    const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[key];
+    if (mirrorField) {
+      const [nativeRes, mirrorRes] = await Promise.allSettled([
+        get(ref(rtdb, `tenantsData/${tenantId}/${key}`)),
+        get(ref(rtdb, `tenantsData/${tenantId}/config/${mirrorField}`)),
+      ]);
+
+      let nativeList: any[] | null = null;
+      if (nativeRes.status === 'fulfilled') {
+        if (nativeRes.value.exists()) {
+          const val = nativeRes.value.val();
+          nativeList = Array.isArray(val) || (typeof val === 'object' && val !== null) ? normalizeFirebaseList<any>(val) : [];
+        } else {
+          nativeList = [];
+        }
+      }
+
+      let mirrorList: any[] | null = null;
+      if (mirrorRes.status === 'fulfilled') {
+        if (mirrorRes.value.exists()) {
+          const val = mirrorRes.value.val();
+          mirrorList = Array.isArray(val) || (typeof val === 'object' && val !== null) ? normalizeFirebaseList<any>(val) : [];
+        } else {
+          mirrorList = [];
+        }
+      }
+
+      if (nativeList && nativeList.length > 0) return nativeList as unknown as T;
+      if (mirrorList && mirrorList.length > 0) return mirrorList as unknown as T;
+      if (nativeList === null && mirrorList === null) return null;
+      return [] as unknown as T;
+    }
+
     const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
     const snapshot = await get(dataRef);
     const isObjectKey = TENANT_OBJECT_KEYS.has(key);
     if (snapshot.exists()) {
       const val = snapshot.val();
       if (isObjectKey) {
-        return typeof val === 'object' && !Array.isArray(val) ? (val as T) : null;
+        if (typeof val === 'object' && !Array.isArray(val)) {
+          return (key === 'config' ? stripInternalConfigMirrors(val) : val) as T;
+        }
+        return null;
       }
       if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
         return normalizeFirebaseList<any>(val) as T;

@@ -148,6 +148,7 @@ import {
   subscribeToFirebaseTenantData,
   writeTenantDataToFirebase,
   fetchTenantDataFromFirebase,
+  hasUnconfirmedFirebaseWrite,
   subscribeToFirebaseItems,
   writeItemsToFirebase,
   subscribeToFirebaseStockRequests,
@@ -1404,6 +1405,41 @@ function persistTenantsLocal(tenantsList: Tenant[]): Tenant[] {
   return clean;
 }
 
+const HEAVY_SKIP_LEGACY_DUPLICATE_KEYS = new Set<string>([
+  'backups',
+  'letterheadTemplates',
+  'digitalSignatures',
+  'auditLogs',
+  'items',
+  'config',
+]);
+
+function freeBloatedLocalStorageSpace(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    // Remove legacy un-prefixed duplicate blobs and oversized backup archives (backups remain live in Firebase RTDB & React state)
+    HEAVY_SKIP_LEGACY_DUPLICATE_KEYS.forEach((heavyKey) => {
+      try {
+        localStorage.removeItem(STORAGE_KEY_PREFIX + heavyKey);
+      } catch {}
+    });
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (
+        k.endsWith('_backups') ||
+        k === STORAGE_KEY_PREFIX + 'backups' ||
+        k.includes('tenant-comtec-main_') ||
+        k.startsWith('apex_daily_auto_snapshot_')
+      ) {
+        try {
+          localStorage.removeItem(k);
+        } catch {}
+      }
+    }
+  } catch {}
+}
+
 function saveTenantDataLocalOnly<T>(tenantId: string, key: string, data: T) {
   try {
     if (
@@ -1422,10 +1458,51 @@ function saveTenantDataLocalOnly<T>(tenantId: string, key: string, data: T) {
 
     const serialized = JSON.stringify(data);
     const tenantKey = getTenantStorageKey(tenantId, key);
-    localStorage.setItem(tenantKey, serialized);
+
+    // Prevent massive multi-MB backup archives from exhausting Chrome's 5MB localStorage quota
+    // and silently blocking Purchase Orders, GRNs, Serialized Units, and Service Repairs from saving locally.
+    if (key === 'backups' && serialized.length > 350_000) {
+      try {
+        localStorage.removeItem(tenantKey);
+        localStorage.removeItem(STORAGE_KEY_PREFIX + 'backups');
+      } catch {}
+      return;
+    }
+
+    const writeWithQuotaRecovery = (storageKey: string, payload: string) => {
+      try {
+        localStorage.setItem(storageKey, payload);
+      } catch (err: any) {
+        const isQuota =
+          err?.name === 'QuotaExceededError' ||
+          err?.code === 22 ||
+          String(err?.message || '').toLowerCase().includes('quota');
+        if (isQuota) {
+          freeBloatedLocalStorageSpace();
+          localStorage.setItem(storageKey, payload);
+        } else {
+          throw err;
+        }
+      }
+    };
+
+    writeWithQuotaRecovery(tenantKey, serialized);
+
     if ((tenantId === DEFAULT_TENANT.id || tenantId === 'tenant-apex-main') && key !== 'current_tenant_id') {
-      localStorage.setItem(STORAGE_KEY_PREFIX + key, serialized);
-      localStorage.removeItem(`${STORAGE_KEY_PREFIX}tenant-comtec-main_${key}`);
+      if (HEAVY_SKIP_LEGACY_DUPLICATE_KEYS.has(key)) {
+        try {
+          localStorage.removeItem(STORAGE_KEY_PREFIX + key);
+        } catch {}
+      } else {
+        try {
+          localStorage.setItem(STORAGE_KEY_PREFIX + key, serialized);
+        } catch {
+          // Non-critical legacy mirror; primary tenantKey is already saved safely
+        }
+      }
+      try {
+        localStorage.removeItem(`${STORAGE_KEY_PREFIX}tenant-comtec-main_${key}`);
+      } catch {}
     }
   } catch (err) {
     console.warn(`Failed to save ${key} locally for tenant ${tenantId}:`, err);
@@ -2383,6 +2460,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       });
 
+      const MIRROR_PROTECTED_KEYS = new Set<string>(['serviceRepairs', 'serializedUnits']);
+
       const syncCollection = <T extends { id: string }>(
         key: string,
         setter: React.Dispatch<React.SetStateAction<T[]>>
@@ -2396,8 +2475,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               ? filterPostFlushRecords(targetTenantId, key, remote)
               : ([] as T[]);
           runWithRemoteGuard(() => {
-            setter(() => {
-              // Strictly authoritative cloud state for EVERY collection — never union-merge stale local cache
+            setter((prev) => {
+              // Never let a stale or empty cloud snapshot wipe an unconfirmed/in-flight local write
+              if (
+                !effectiveReplaceFromCloud &&
+                cleanRemote.length === 0 &&
+                Array.isArray(prev) &&
+                prev.length > 0 &&
+                (hasUnconfirmedFirebaseWrite(targetTenantId, key) ||
+                  (MIRROR_PROTECTED_KEYS.has(key) && !getTenantFlushMeta(targetTenantId)))
+              ) {
+                const safePrev = filterPostFlushRecords(targetTenantId, key, prev);
+                if (safePrev.length > 0) {
+                  // Auto-rescue locally saved records up to Firebase (including whitelisted cloud mirror)
+                  writeTenantDataToFirebase(targetTenantId, key, safePrev).catch(() => {});
+                  return safePrev;
+                }
+              }
               saveTenantDataLocalOnly(targetTenantId, key, cleanRemote);
               return cleanRemote;
             });
@@ -2405,7 +2499,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         });
       };
 
-      // Static / Master / Heavy Base64 Reference Collections fetched via one-time get()
+      // Master, Reference & Core Operational Collections fetched via one-time get() on mount/reload
+      // so Purchase Orders, Main Stock Receipts, Stock Requests, Service Repairs, and Serialized Units
+      // always hydrate immediately even if WebSocket onValue is delayed or localStorage was cleared.
       const tasks: Promise<void>[] = [
         syncUsersTask,
         syncSitesTask,
@@ -2414,12 +2510,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         syncCollection<ProjectType>('projectTypes', setProjectTypes),
         syncCollection<Supplier>('suppliers', setSuppliers),
         syncCollection<Client>('clients', setClients),
+        syncCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders),
+        syncCollection<MainStockEntry>('mainStockEntries', setMainStockEntries),
+        syncCollection<StockTransferRequest>('stockRequests', setStockRequests),
+        syncCollection<ServiceRepairRecord>('serviceRepairs', setServiceRepairs),
+        syncCollection<SerializedUnit>('serializedUnits', (updater) =>
+          setSerializedUnits((prev) => {
+            const resolved = typeof updater === 'function' ? updater(prev) : updater;
+            return normalizeSerializedUnitsList(resolved);
+          })
+        ),
         syncCollection<AuditLogEntry>('auditLogs', setAuditLogs),
         syncCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates),
         syncCollection<DigitalSignature>('digitalSignatures', setDigitalSignatures),
       ];
 
-      // Clean up any legacy daily auto-backup localStorage artifacts to free browser storage
+      // Clean up legacy daily auto-backup artifacts & oversized duplicated backups to keep browser localStorage well under 5MB
+      freeBloatedLocalStorageSpace();
       try {
         localStorage.removeItem(`apex_daily_auto_snapshot_${targetTenantId}`);
         localStorage.removeItem(`apex_last_daily_backup_date_${targetTenantId}`);
@@ -2436,13 +2543,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       })();
 
-      // Only download heavy operational collections via get() when explicitly forced (e.g. Manual Cloud Sync button
-      // or remote backup restore / flush-barrier cleared), or perform one-time-per-session backup check.
+      // Download remaining operational collections via get() when explicitly forced (Manual Cloud Sync / Restore)
       if (effectiveForceFullRefresh) {
         tasks.push(
           syncCollection<Team>('teams', setTeams),
-          syncCollection<MainStockEntry>('mainStockEntries', setMainStockEntries),
-          syncCollection<StockTransferRequest>('stockRequests', setStockRequests),
           syncCollection<TeamIssue>('teamIssues', setTeamIssues),
           syncCollection<TeamReturn>('teamReturns', setTeamReturns),
           syncCollection<Project>('projects', setProjects),
@@ -2451,15 +2555,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           syncCollection<ClientFreeIssueEntry>('clientFreeIssues', setClientFreeIssues),
           syncCollection<BranchReturn>('branchReturns', setBranchReturns),
           syncCollection<DamagedStockRestoration>('damagedRestorations', setDamagedRestorations),
-          syncCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders),
           syncCollection<SupplierReturn>('supplierReturns', setSupplierReturns),
-          syncCollection<ServiceRepairRecord>('serviceRepairs', setServiceRepairs),
-          syncCollection<SerializedUnit>('serializedUnits', (updater) =>
-            setSerializedUnits((prev) => {
-              const resolved = typeof updater === 'function' ? updater(prev) : updater;
-              return normalizeSerializedUnitsList(resolved);
-            })
-          ),
           syncCollection<StockBackup>('backups', setBackups).then(() => {
             try {
               sessionStorage.setItem(autoBackupPruneFlag, '1');
@@ -2609,7 +2705,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
 
     // Helper for subscribing to active operational tenant collections in real time.
-    // Cloud state is authoritative so restoring sequential backups NEVER merges old backup records into the final restore!
+    // Cloud state is authoritative while protecting in-flight / unconfirmed local writes from empty echo wipes.
+    const MIRROR_PROTECTED_LISTENER_KEYS = new Set<string>(['serviceRepairs', 'serializedUnits']);
     const subscribeOperationalCollection = <T extends { id: string; updatedAt?: string }>(
       key: string,
       setter: React.Dispatch<React.SetStateAction<T[]>>
@@ -2622,8 +2719,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           !isFlushingRef.current
         ) {
           runWithRemoteGuard(() => {
-            setter(() => {
+            setter((prev) => {
               const cleanRemote = filterPostFlushRecords(activeTenantId, key, remoteList);
+              if (
+                cleanRemote.length === 0 &&
+                Array.isArray(prev) &&
+                prev.length > 0 &&
+                (hasUnconfirmedFirebaseWrite(activeTenantId, key) ||
+                  (MIRROR_PROTECTED_LISTENER_KEYS.has(key) && !getTenantFlushMeta(activeTenantId)))
+              ) {
+                const safePrev = filterPostFlushRecords(activeTenantId, key, prev);
+                if (safePrev.length > 0) {
+                  writeTenantDataToFirebase(activeTenantId, key, safePrev).catch(() => {});
+                  return safePrev;
+                }
+              }
               saveTenantDataLocalOnly(activeTenantId, key, cleanRemote);
               return cleanRemote;
             });
@@ -4627,6 +4737,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, [supplierReturns]);
 
   useEffect(() => {
+    persistStateLocally('serviceRepairs', serviceRepairs);
+  }, [serviceRepairs]);
+
+  useEffect(() => {
+    persistStateLocally('serializedUnits', serializedUnits);
+  }, [serializedUnits]);
+
+  useEffect(() => {
     persistStateLocally('activeTemplateId', activeTemplateId);
   }, [activeTemplateId]);
 
@@ -4869,6 +4987,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setPurchaseOrders((prev) => {
       const next = [newPo, ...prev];
       saveTenantData(currentTenantIdRef.current, 'purchaseOrders', next);
+      if (isMasterWorkspaceActive()) {
+        writePurchaseOrdersToFirebase(next).catch(() => {});
+      }
       return next;
     });
     return newPo;
@@ -4879,6 +5000,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setPurchaseOrders((prev) => {
       const next = prev.map((po) => (po.id === id ? { ...po, ...updates, updatedAt: nowIso } : po));
       saveTenantData(currentTenantIdRef.current, 'purchaseOrders', next);
+      if (isMasterWorkspaceActive()) {
+        writePurchaseOrdersToFirebase(next).catch(() => {});
+      }
       return next;
     });
   };
