@@ -71,7 +71,7 @@ import {
 import { formatDate, formatNumber } from '../../utils/exportUtils';
 import {
   isMachineryItem,
-  getItemClassification,
+  isSerializedAssetItem,
   INDUSTRY_ITEM_CATEGORIES,
   GENERAL_MATERIAL_CATEGORIES,
   STANDARD_MATERIAL_CATEGORIES,
@@ -80,6 +80,7 @@ import {
 } from '../../utils/itemTypeUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
+import { SerialNumberScannerField } from '../common/SerialNumberScannerField';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { BarcodeLabelModal } from '../common/BarcodeLabelModal';
@@ -165,6 +166,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     deleteClient,
     clientFreeIssues,
     setCurrentUser,
+    isSerialNumberDuplicate,
+    registerSerializedUnit,
     currentTenant,
     platformPricing,
     getWorkspaceLoginUrl,
@@ -257,6 +260,11 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const [itemPrice, setItemPrice] = useState<number | ''>(25.0);
   const [itemThreshold, setItemThreshold] = useState<number | ''>(config.defaultLowStockThreshold);
   const [initialReceivedQty, setInitialReceivedQty] = useState<number | ''>('');
+  const [itemSerialNumber, setItemSerialNumber] = useState('');
+  const [serialFocusKey, setSerialFocusKey] = useState(0);
+  const [savedSerializedModel, setSavedSerializedModel] = useState<Item | null>(null);
+  const [sessionRegisteredSerials, setSessionRegisteredSerials] = useState<string[]>([]);
+  const [showAddAnotherReady, setShowAddAnotherReady] = useState(false);
   const [itemImageUrl, setItemImageUrl] = useState<string | undefined>(undefined);
   const [itemImageSizeKb, setItemImageSizeKb] = useState<number | undefined>(undefined);
   const [reservedProjectId, setReservedProjectId] = useState<string>('none');
@@ -265,6 +273,12 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const [itemReservationFilter, setItemReservationFilter] = useState<'all' | 'general' | 'reserved'>('all');
   const [barcodeScanTarget, setBarcodeScanTarget] = useState<'create' | 'edit' | null>(null);
   const [labelPrintItems, setLabelPrintItems] = useState<Item[] | null>(null);
+
+  const isMasterFormSerialized = isSerializedAssetItem({
+    itemType: itemClassification,
+    category: itemCategory,
+    itemName,
+  });
 
   // --- DYNAMIC MACHINERY CATEGORIES STATE (ADMIN) ---
   const [customMachineryCategories, setCustomMachineryCategories] = useState<string[]>(() => {
@@ -419,15 +433,90 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
   const handleCreateItem = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (savedSerializedModel) {
+      const cleanSerial = itemSerialNumber.trim().toUpperCase();
+      if (!cleanSerial) {
+        showToast('Serial Number / Asset ID is required for each unit.', 'warning');
+        return;
+      }
+      const dup = isSerialNumberDuplicate(cleanSerial);
+      if (dup.isDuplicate) {
+        showToast(
+          `Serial Number "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate serials are blocked.`,
+          'warning'
+        );
+        return;
+      }
+      try {
+        registerSerializedUnit({
+          itemId: savedSerializedModel.id,
+          serialNumber: cleanSerial,
+          sourceType: 'Item Registration',
+          sourceRef: `INIT-${savedSerializedModel.itemCode}-${cleanSerial}`,
+          unitCost: savedSerializedModel.unitPrice,
+          logMainStockEntry: true,
+        });
+        setSessionRegisteredSerials((prev) => [...prev, cleanSerial]);
+        setShowAddAnotherReady(true);
+        showToast(`Registered unit [${cleanSerial}] for ${savedSerializedModel.itemCode} — ${savedSerializedModel.itemName}!`);
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to register serialized unit.', 'warning');
+      }
+      return;
+    }
+
     if (!itemCode.trim() || !itemName.trim()) return;
 
     const upperCode = itemCode.trim().toUpperCase();
     if (activeItems.some((i) => i.itemCode.toUpperCase() === upperCode)) {
-      showToast(`Item code "${upperCode}" already exists in the catalog. Please use a unique item code.`);
+      showToast(`Item code "${upperCode}" already exists in the catalog. Please use a unique item code.`, 'warning');
       return;
     }
 
     const finalUnit = itemUnit === 'custom' ? customUnit.trim() || 'units' : itemUnit;
+
+    if (isMasterFormSerialized) {
+      const cleanSerial = itemSerialNumber.trim().toUpperCase();
+      if (!cleanSerial) {
+        showToast('Please enter or scan a unique Serial Number / Asset ID for Machinery, Tools, or Vehicles.', 'warning');
+        return;
+      }
+      const dup = isSerialNumberDuplicate(cleanSerial);
+      if (dup.isDuplicate) {
+        showToast(
+          `Serial Number "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate serials are blocked.`,
+          'warning'
+        );
+        return;
+      }
+      try {
+        const created = addItem(
+          {
+            itemCode: upperCode,
+            barcode: itemBarcode.trim() || undefined,
+            itemName: itemName.trim(),
+            category: itemCategory.trim(),
+            itemType: itemClassification,
+            unit: finalUnit,
+            unitPrice: Number(itemPrice) || 0,
+            lowStockThreshold: Number(itemThreshold) || config.defaultLowStockThreshold,
+            imageUrl: itemImageUrl,
+            imageSizeKb: itemImageSizeKb,
+            isSerialized: true,
+          },
+          1,
+          cleanSerial
+        );
+        setSavedSerializedModel(created);
+        setSessionRegisteredSerials([cleanSerial]);
+        setShowAddAnotherReady(true);
+        showToast(`Master Asset ${upperCode} registered with Serial [${cleanSerial}]!`);
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to register serialized item.', 'warning');
+      }
+      return;
+    }
 
     addItem(
       {
@@ -453,6 +542,12 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     setItemImageUrl(undefined);
     setItemImageSizeKb(undefined);
     setReservedProjectId('none');
+  };
+
+  const handleAddAnotherSerializedMasterUnit = () => {
+    setItemSerialNumber('');
+    setShowAddAnotherReady(false);
+    setSerialFocusKey((k) => k + 1);
   };
 
   // --- SITE FORM STATE ---
@@ -803,12 +898,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     setItemCode(generateNextSequentialItemCode(activeItems, itemClassification));
     setItemBarcode('');
     setItemName('');
-    setItemCategory('Electrical & Power');
-    setItemUnit('pcs');
+    setItemCategory(itemClassification === 'Machinery' ? 'Machinery' : 'Electrical & Power');
+    setItemUnit(itemClassification === 'Machinery' ? 'Nos' : 'pcs');
     setCustomUnit('');
     setItemPrice(25.0);
     setItemThreshold(config.defaultLowStockThreshold);
     setInitialReceivedQty('');
+    setItemSerialNumber('');
+    setSavedSerializedModel(null);
+    setSessionRegisteredSerials([]);
+    setShowAddAnotherReady(false);
     setItemImageUrl(undefined);
     setItemImageSizeKb(undefined);
   };
@@ -1774,6 +1873,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
+                    disabled={Boolean(savedSerializedModel)}
                     onClick={() => {
                       setItemClassification('Material');
                       if (!itemCode.trim() || itemCode.startsWith('MCH-') || itemCode.startsWith('ITM-')) {
@@ -1784,7 +1884,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       }
                       setItemUnit('pcs');
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                       itemClassification === 'Material'
                         ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                         : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
@@ -1794,25 +1894,57 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   </button>
                   <button
                     type="button"
+                    disabled={Boolean(savedSerializedModel)}
                     onClick={() => {
                       setItemClassification('Machinery');
                       if (!itemCode.trim() || itemCode.startsWith('ITM-') || itemCode.startsWith('MCH-')) {
                         setItemCode(generateNextSequentialItemCode(activeItems, 'Machinery'));
                       }
                       if (!STANDARD_MACHINERY_CATEGORIES.includes(itemCategory as any)) {
-                        setItemCategory('Excavator');
+                        setItemCategory('Machinery');
                       }
                       setItemUnit('Nos');
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                       itemClassification === 'Machinery'
                         ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
                         : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    <span>🚜 Machinery / Fleet</span>
+                    <span>🚜 Machinery / Tools / Vehicles</span>
                   </button>
                 </div>
+                {savedSerializedModel && (
+                  <div className="mt-2.5 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
+                        Selected Model: <span className="font-mono">{savedSerializedModel.itemCode}</span> — {savedSerializedModel.itemName}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleClearItemForm}
+                        className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Register Different Item
+                      </button>
+                    </div>
+                    {sessionRegisteredSerials.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                          Registered ({sessionRegisteredSerials.length}):
+                        </span>
+                        {sessionRegisteredSerials.map((sn) => (
+                          <span
+                            key={sn}
+                            className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 font-mono text-[11px] font-bold"
+                          >
+                            {sn}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -2185,20 +2317,66 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 </div>
               </div>
 
-              <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 rounded-xl">
-                <label className="block text-xs font-bold text-emerald-950 dark:text-emerald-300 mb-1.5">
-                  Initial Received Quantity (Auto-posted to Main Stock)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="0 (Optional opening stock in Main Warehouse)"
-                  value={initialReceivedQty}
-                  onChange={(e) => setInitialReceivedQty(e.target.value === '' ? '' : Number(e.target.value))}
-                  className="w-full px-3.5 py-2 border border-emerald-300 dark:border-emerald-700 rounded-lg text-xs font-mono font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-600 focus:outline-none"
-                />
-              </div>
+              {isMasterFormSerialized ? (
+                <div className="p-3.5 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-800/60 rounded-xl space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-amber-950 dark:text-amber-200">
+                        1-by-1 Serialized Entry Required
+                      </div>
+                      <div className="text-[11px] text-amber-800 dark:text-amber-300">
+                        Bulk quantity entry is disabled for Machinery, Tools &amp; Vehicles.
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white font-mono text-xs font-bold whitespace-nowrap shrink-0">
+                      <Lock className="w-3 h-3" />
+                      <span>Qty: 1 (Locked)</span>
+                    </span>
+                  </div>
+
+                  {showAddAnotherReady ? (
+                    <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>
+                          Unit <span className="font-mono">{sessionRegisteredSerials[sessionRegisteredSerials.length - 1]}</span> saved!
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAddAnotherSerializedMasterUnit}
+                        className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                      >
+                        Add Another Unit
+                      </button>
+                    </div>
+                  ) : (
+                    <SerialNumberScannerField
+                      value={itemSerialNumber}
+                      onChange={setItemSerialNumber}
+                      autoFocusKey={serialFocusKey}
+                      label="Serial Number / Asset ID"
+                      placeholder="Scan or type e.g. GEN-004, VEH-WP-1234, DRL-012"
+                      helperText="Supports Camera/QR Scan, USB barcode scanner gun, or manual input."
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 rounded-xl">
+                  <label className="block text-xs font-bold text-emerald-950 dark:text-emerald-300 mb-1.5">
+                    Initial Received Quantity (Auto-posted to Main Stock)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="0 (Optional opening stock in Main Warehouse)"
+                    value={initialReceivedQty}
+                    onChange={(e) => setInitialReceivedQty(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="w-full px-3.5 py-2 border border-emerald-300 dark:border-emerald-700 rounded-lg text-xs font-mono font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+                  />
+                </div>
+              )}
 
               <ItemImageUploader
                 imageUrl={itemImageUrl}
@@ -2214,20 +2392,26 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 <button
                   type="button"
                   onClick={handleClearItemForm}
-                  className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   title="Clear all item form fields"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Clear</span>
+                  <span>{savedSerializedModel ? 'New Item' : 'Clear'}</span>
                 </button>
-                <SplitActionButton
-                  type="submit"
-                  tone="emerald"
-                  icon={Plus}
-                  className="flex-1"
-                >
-                  Save Master Item
-                </SplitActionButton>
+                {!showAddAnotherReady && (
+                  <SplitActionButton
+                    type="submit"
+                    tone="emerald"
+                    icon={Plus}
+                    className="flex-1"
+                  >
+                    {isMasterFormSerialized
+                      ? savedSerializedModel
+                        ? 'Save Unit (Qty: 1)'
+                        : 'Save Item & Unit (Qty: 1)'
+                      : 'Save Master Item'}
+                  </SplitActionButton>
+                )}
               </div>
             </form>
           </div>

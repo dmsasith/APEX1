@@ -21,6 +21,11 @@ import {
   ProjectMaterialUsage,
   BranchReturn,
   DamagedStockRestoration,
+  ServiceRepairRecord,
+  ServiceRepairLocationType,
+  ServiceRepairApprovedDestination,
+  SerializedAssetUnit,
+  SerializedAssetStatus,
   StockBackup,
   FlushMeta,
   RestoreMeta,
@@ -55,6 +60,7 @@ import {
   normalizeRole,
   isUserAllSites,
   getUserAssignedSiteIds,
+  userHasSiteAccess,
   isSubSite,
   isRegionalSiteBranch,
   getParentSite,
@@ -75,6 +81,7 @@ import {
 } from '../types';
 import { DEFAULT_SECTION_FORMATS, deriveCompanyMonogram } from '../utils/formatAnalyzerUtils';
 import { generateUniqueBarcode, matchItemByScannedCode } from '../utils/barcodeUtils';
+import { isSerializedAssetItem } from '../utils/itemTypeUtils';
 import {
   formatIsoToCountryYyyyMmDd,
   resolveTimestampForDateInput,
@@ -276,6 +283,28 @@ interface StockContextType {
   projectUsages: ProjectMaterialUsage[];
   branchReturns: BranchReturn[];
   damagedRestorations: DamagedStockRestoration[];
+  serviceRepairs: ServiceRepairRecord[];
+  activeServiceRepairs: ServiceRepairRecord[];
+  serializedAssets: SerializedAssetUnit[];
+  activeSerializedAssets: SerializedAssetUnit[];
+  isSerialNumberDuplicate: (
+    serialNumber: string,
+    excludeUnitId?: string
+  ) => { isDuplicate: boolean; existingUnit?: SerializedAssetUnit };
+  getSerializedUnitsForItem: (itemId: string) => SerializedAssetUnit[];
+  registerSerializedUnit: (input: {
+    itemId: string;
+    serialNumber: string;
+    sourceType: SerializedAssetUnit['sourceType'];
+    sourceRef?: string;
+    locationType?: SerializedAssetUnit['locationType'];
+    locationId?: string;
+    locationName?: string;
+    unitCost?: number;
+    notes?: string;
+    supplier?: string;
+    logMainStockEntry?: boolean;
+  }) => SerializedAssetUnit;
   backups: StockBackup[];
   auditLogs: AuditLogEntry[];
   suppliers: Supplier[];
@@ -308,6 +337,7 @@ interface StockContextType {
       notes?: string;
       receiptDate?: string;
       items?: Array<{ itemId: string; quantityToReceive: number }>;
+      serializedUnits?: Record<string, string[]>;
     }
   ) => { success: boolean; message: string; count: number; isPartial?: boolean; newStatus?: PurchaseOrderStatus };
   closePurchaseOrderRemainder: (poId: string, reason?: string) => { success: boolean; message: string };
@@ -342,7 +372,11 @@ interface StockContextType {
     assignedUserIds?: string[]
   ) => Site;
   addUser: (user: Omit<User, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>) => User;
-  addItem: (item: Omit<Item, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>, initialReceivedQty?: number) => Item;
+  addItem: (
+    item: Omit<Item, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>,
+    initialReceivedQty?: number,
+    initialSerialNumber?: string
+  ) => Item;
   addTeam: (team: Omit<Team, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>) => Team;
   addProject: (project: Omit<Project, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>) => Project;
   bulkImportItems: (rows: ExcelItemRow[], mode: 'sync' | 'append' | 'replace') => ImportResult;
@@ -596,6 +630,47 @@ interface StockContextType {
     hasActivity: boolean;
   };
 
+  // Asset Service / Repair Lifecycle & Sub-Site -> Regional Approval Gate
+  canUserApproveServiceRepair: (repair: ServiceRepairRecord) => boolean;
+  createServiceRepairRequest: (payload: {
+    itemId: string;
+    assetId: string;
+    faultDescription: string;
+    quantity?: number;
+    originLocationType: ServiceRepairLocationType;
+    originLocationId: string;
+    directDestination?: 'Head Office' | 'External Service Center';
+    serviceCenterName?: string;
+    sentDate?: string;
+    dispatchNotes?: string;
+  }) => { success: boolean; message: string; record?: ServiceRepairRecord };
+  approveSubSiteServiceRepair: (
+    repairId: string,
+    approvedDestination: 'Head Office' | 'Region',
+    approvalNotes?: string
+  ) => { success: boolean; message: string; record?: ServiceRepairRecord };
+  releaseServiceRepairItem: (
+    repairId: string,
+    payload: {
+      sentDate?: string;
+      serviceCenterName?: string;
+      dispatchNotes?: string;
+    }
+  ) => { success: boolean; message: string; record?: ServiceRepairRecord };
+  completeServiceRepairReturn: (
+    repairId: string,
+    payload: {
+      serviceCenterName: string;
+      repairedDate: string;
+      returnedDate: string;
+      repairNotes: string;
+      repairCost?: number;
+      jobCardRef?: string;
+      receivedLocationType?: ServiceRepairLocationType;
+      receivedLocationId?: string;
+    }
+  ) => { success: boolean; message: string; record?: ServiceRepairRecord };
+
   // Versioned Pre-Flush Backups & Admin System Flush
   restoreBackup: (backupOrId: string | StockBackup) => Promise<void>;
   deleteBackup: (backupId: string) => void;
@@ -614,6 +689,8 @@ interface StockContextType {
     dispatched: number;
     companyDispatched: number;
     focDispatched: number;
+    returnedToSuppliers?: number;
+    inServiceOut: number;
     availableBalance: number;
     threshold: number;
     isLowStock: boolean;
@@ -628,6 +705,7 @@ interface StockContextType {
     returnedFromSubSitesGood: number;
     issued: number;
     issuedToSubSites: number;
+    inServiceOut: number;
     availableBalance: number;
     threshold: number;
     isLowStock: boolean;
@@ -773,6 +851,8 @@ const FLUSHABLE_ARRAY_KEYS = new Set<string>([
   'clients',
   'purchaseOrders',
   'supplierReturns',
+  'serviceRepairs',
+  'serializedAssets',
   'auditLogs',
 ]);
 
@@ -1958,6 +2038,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       'clients',
       'purchaseOrders',
       'supplierReturns',
+      'serviceRepairs',
     ];
     clearedKeys.forEach((k) => {
       try {
@@ -2005,6 +2086,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setClients((prev) => filterPostFlushRecords(targetTenantId, 'clients', prev));
     setPurchaseOrders((prev) => filterPostFlushRecords(targetTenantId, 'purchaseOrders', prev));
     setSupplierReturns((prev) => filterPostFlushRecords(targetTenantId, 'supplierReturns', prev));
+    setServiceRepairs((prev) => filterPostFlushRecords(targetTenantId, 'serviceRepairs', prev));
+    setSerializedAssets((prev) => filterPostFlushRecords(targetTenantId, 'serializedAssets', prev));
     setAuditLogs((prev) => filterPostFlushRecords(targetTenantId, 'auditLogs', prev));
     setTimeout(() => {
       if (!wasFlushing) {
@@ -2265,6 +2348,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           syncCollection<DamagedStockRestoration>('damagedRestorations', setDamagedRestorations),
           syncCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders),
           syncCollection<SupplierReturn>('supplierReturns', setSupplierReturns),
+          syncCollection<ServiceRepairRecord>('serviceRepairs', setServiceRepairs),
+          syncCollection<SerializedAssetUnit>('serializedAssets', setSerializedAssets),
           syncCollection<StockBackup>('backups', setBackups).then(() => {
             try {
               sessionStorage.setItem(autoBackupPruneFlag, '1');
@@ -2376,6 +2461,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               purgeCollection<Client>('clients', setClients);
               purgeCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders);
               purgeCollection<SupplierReturn>('supplierReturns', setSupplierReturns);
+              purgeCollection<ServiceRepairRecord>('serviceRepairs', setServiceRepairs);
+              purgeCollection<SerializedAssetUnit>('serializedAssets', setSerializedAssets);
               purgeCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates);
               purgeCollection<DigitalSignature>('digitalSignatures', setDigitalSignatures);
               purgeCollection<StockBackup>('backups', setBackups);
@@ -2534,6 +2621,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const unsubClients = subscribeOperationalCollection<Client>('clients', setClients);
     const unsubPOs = subscribeOperationalCollection<PurchaseOrder>('purchaseOrders', setPurchaseOrders);
     const unsubSupplierReturns = subscribeOperationalCollection<SupplierReturn>('supplierReturns', setSupplierReturns);
+    const unsubServiceRepairs = subscribeOperationalCollection<ServiceRepairRecord>('serviceRepairs', setServiceRepairs);
+    const unsubSerializedAssets = subscribeOperationalCollection<SerializedAssetUnit>('serializedAssets', setSerializedAssets);
     const unsubAuditLogs = subscribeOperationalCollection<AuditLogEntry>('auditLogs', setAuditLogs);
     const unsubBackups = subscribeOperationalCollection<StockBackup>('backups', setBackups);
     const unsubTemplates = subscribeOperationalCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates);
@@ -2562,6 +2651,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (unsubClients) unsubClients();
       if (unsubPOs) unsubPOs();
       if (unsubSupplierReturns) unsubSupplierReturns();
+      if (unsubServiceRepairs) unsubServiceRepairs();
+      if (unsubSerializedAssets) unsubSerializedAssets();
       if (unsubAuditLogs) unsubAuditLogs();
       if (unsubBackups) unsubBackups();
       if (unsubTemplates) unsubTemplates();
@@ -2769,6 +2860,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [supplierReturns, setSupplierReturns] = useState<SupplierReturn[]>(() =>
     loadTenantData(currentTenantId, 'supplierReturns', isDefaultTenant ? INITIAL_SUPPLIER_RETURNS : [])
   );
+  const [serviceRepairs, setServiceRepairs] = useState<ServiceRepairRecord[]>(() =>
+    loadTenantData(currentTenantId, 'serviceRepairs', [])
+  );
+  const [serializedAssets, setSerializedAssets] = useState<SerializedAssetUnit[]>(() =>
+    loadTenantData(currentTenantId, 'serializedAssets', [])
+  );
 
   const [authUser, setAuthUser] = useState<User>(() => {
     try {
@@ -2948,6 +3045,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const loadedClients = loadTenantData<Client[]>(tenantId, 'clients', isDefault ? INITIAL_CLIENTS : []);
     const loadedPOs = loadTenantData<PurchaseOrder[]>(tenantId, 'purchaseOrders', isDefault ? INITIAL_PURCHASE_ORDERS : []);
     const loadedSupplierReturns = loadTenantData<SupplierReturn[]>(tenantId, 'supplierReturns', isDefault ? INITIAL_SUPPLIER_RETURNS : []);
+    const loadedServiceRepairs = loadTenantData<ServiceRepairRecord[]>(tenantId, 'serviceRepairs', []);
+    const loadedSerializedAssets = loadTenantData<SerializedAssetUnit[]>(tenantId, 'serializedAssets', []);
     const loadedTemplates = loadTenantData<LetterheadTemplate[]>(tenantId, 'letterheadTemplates', DEFAULT_LETTERHEAD_TEMPLATES);
     const loadedSignatures = loadTenantData<DigitalSignature[]>(tenantId, 'digitalSignatures', DEFAULT_DIGITAL_SIGNATURES);
 
@@ -2973,6 +3072,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setClients(loadedClients);
     setPurchaseOrders(loadedPOs);
     setSupplierReturns(loadedSupplierReturns);
+    setServiceRepairs(loadedServiceRepairs);
+    setSerializedAssets(loadedSerializedAssets);
     setLetterheadTemplates(loadedTemplates);
     setDigitalSignatures(loadedSignatures);
 
@@ -4665,6 +4766,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       notes?: string;
       receiptDate?: string;
       items?: Array<{ itemId: string; quantityToReceive: number }>;
+      serializedUnits?: Record<string, string[]>;
     }
   ): { success: boolean; message: string; count: number; isPartial?: boolean; newStatus?: PurchaseOrderStatus } => {
     const po = purchaseOrders.find((p) => p.id === poId);
@@ -4719,14 +4821,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       itemName: string;
       quantityReceived: number;
       unit: string;
+      serialNumber?: string;
     }> = [];
     const newMainStockBatchEntries: MainStockEntry[] = [];
+    const pendingSerializedUnits: SerializedAssetUnit[] = [];
+    const batchSerialsSeen = new Set<string>();
 
     let totalBatchUnits = 0;
     let itemsCreditedCount = 0;
 
     if (batchReceipt && Array.isArray(batchReceipt.items)) {
-      // Consolidate duplicate itemId entries in batch payload so each item receives a single unique GRN entry
       const consolidatedBatchMap = new Map<string, number>();
       batchReceipt.items.forEach((batchItem) => {
         if (!batchItem?.itemId) return;
@@ -4736,35 +4840,65 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       });
 
-      // Partial or custom batch receipt mode
-      consolidatedBatchMap.forEach((requestedReceive, batchItemId) => {
+      for (const [batchItemId, requestedReceive] of consolidatedBatchMap.entries()) {
         const itemIdx = updatedItems.findIndex((it) => it.itemId === batchItemId);
-        if (itemIdx >= 0) {
-          const currentItem = updatedItems[itemIdx];
-          const prevReceived = currentItem.receivedQuantity || 0;
-          const maxRemaining = Math.max(0, currentItem.quantity - prevReceived);
+        if (itemIdx < 0) continue;
+        const currentItem = updatedItems[itemIdx];
+        const prevReceived = currentItem.receivedQuantity || 0;
+        const maxRemaining = Math.max(0, currentItem.quantity - prevReceived);
+        const actualReceive = Math.min(requestedReceive, maxRemaining);
+        if (actualReceive <= 0) continue;
 
-          // Cap at remaining quantity to prevent accidental over-receiving
-          const actualReceive = Math.min(requestedReceive, maxRemaining);
+        const catalogItem = items.find((i) => i.id === currentItem.itemId && !i.isDeleted);
+        const isSer = isSerializedAssetItem(catalogItem || { itemName: currentItem.itemName });
 
-          if (actualReceive > 0) {
-            const newReceivedTotal = prevReceived + actualReceive;
-            updatedItems[itemIdx] = {
-              ...currentItem,
-              receivedQuantity: newReceivedTotal,
+        if (isSer) {
+          const rawSerials = batchReceipt.serializedUnits?.[currentItem.itemId] || [];
+          const cleanSerials = rawSerials.map((s) => (s || '').trim().toUpperCase()).filter(Boolean);
+          if (cleanSerials.length !== actualReceive) {
+            return {
+              success: false,
+              message: `Serialized item "${currentItem.itemName}" requires 1-by-1 Serial Numbers for all ${actualReceive} unit(s) being received (found ${cleanSerials.length}).`,
+              count: 0,
             };
+          }
+          for (const sn of cleanSerials) {
+            if (batchSerialsSeen.has(sn)) {
+              return {
+                success: false,
+                message: `Duplicate Serial Number / Asset ID "${sn}" detected within this GRN batch.`,
+                count: 0,
+              };
+            }
+            const dup = isSerialNumberDuplicate(sn);
+            if (dup.isDuplicate) {
+              return {
+                success: false,
+                message: `Serial Number / Asset ID "${sn}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}" (${dup.existingUnit.status})` : ''}. Duplicate serials are blocked.`,
+                count: 0,
+              };
+            }
+            batchSerialsSeen.add(sn);
+          }
 
+          updatedItems[itemIdx] = {
+            ...currentItem,
+            receivedQuantity: prevReceived + actualReceive,
+          };
+
+          cleanSerials.forEach((sn, unitIdx) => {
             newMainStockBatchEntries.push({
-              id: `mse-grn-${po.id}-${batchGrnNumber}-${currentItem.itemId}`,
+              id: `mse-grn-${po.id}-${batchGrnNumber}-${currentItem.itemId}-u${unitIdx + 1}`,
               timestamp: nowIso,
               receivedBy: receiverName,
               entryType: 'Purchase',
               referenceNo: `${po.poNumber} (${batchGrnNumber})`,
               supplier: po.supplierName,
               itemId: currentItem.itemId,
-              quantity: actualReceive,
+              quantity: 1,
+              serialNumber: sn,
               unitCost: currentItem.unitPrice,
-              notes: `Batch delivery receipt against PO #${po.poNumber} (${batchGrnNumber}). DN: ${batchReceipt.deliveryNoteNo || 'N/A'}. ${batchReceipt.notes || ''}`.trim(),
+              notes: `Serialized unit GRN receipt [S/N: ${sn}] against PO #${po.poNumber} (${batchGrnNumber}). DN: ${batchReceipt.deliveryNoteNo || 'N/A'}. ${batchReceipt.notes || ''}`.trim(),
               reservedProjectId: po.reservedProjectId,
               reservedProjectName: po.reservedProjectName,
             });
@@ -4773,21 +4907,147 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               itemId: currentItem.itemId,
               itemCode: currentItem.itemCode,
               itemName: currentItem.itemName,
-              quantityReceived: actualReceive,
+              quantityReceived: 1,
               unit: currentItem.unit,
+              serialNumber: sn,
             });
 
-            totalBatchUnits += actualReceive;
-            itemsCreditedCount++;
-          }
+            pendingSerializedUnits.push({
+              id: `ser-${Date.now()}-${Math.random().toString(36).substring(2, 6)}-${unitIdx}`,
+              serialNumber: sn,
+              itemId: currentItem.itemId,
+              itemCode: currentItem.itemCode,
+              itemName: currentItem.itemName,
+              category: catalogItem?.category || 'Machinery',
+              status: 'In Main Stock',
+              locationType: 'HQ',
+              locationId: 'MAIN',
+              locationName: 'Main Central Warehouse',
+              sourceType: 'Procurement GRN',
+              sourceRef: `${po.poNumber} (${batchGrnNumber})`,
+              unitCost: currentItem.unitPrice,
+              notes: batchReceipt.notes?.trim() || `Received via GRN ${batchGrnNumber}`,
+              registeredBy: receiverName,
+              registeredAt: nowIso,
+              updatedAt: nowIso,
+              isDeleted: false,
+            });
+          });
+
+          totalBatchUnits += actualReceive;
+          itemsCreditedCount++;
+        } else {
+          const newReceivedTotal = prevReceived + actualReceive;
+          updatedItems[itemIdx] = {
+            ...currentItem,
+            receivedQuantity: newReceivedTotal,
+          };
+
+          newMainStockBatchEntries.push({
+            id: `mse-grn-${po.id}-${batchGrnNumber}-${currentItem.itemId}`,
+            timestamp: nowIso,
+            receivedBy: receiverName,
+            entryType: 'Purchase',
+            referenceNo: `${po.poNumber} (${batchGrnNumber})`,
+            supplier: po.supplierName,
+            itemId: currentItem.itemId,
+            quantity: actualReceive,
+            unitCost: currentItem.unitPrice,
+            notes: `Batch delivery receipt against PO #${po.poNumber} (${batchGrnNumber}). DN: ${batchReceipt.deliveryNoteNo || 'N/A'}. ${batchReceipt.notes || ''}`.trim(),
+            reservedProjectId: po.reservedProjectId,
+            reservedProjectName: po.reservedProjectName,
+          });
+
+          grnReceivedItems.push({
+            itemId: currentItem.itemId,
+            itemCode: currentItem.itemCode,
+            itemName: currentItem.itemName,
+            quantityReceived: actualReceive,
+            unit: currentItem.unit,
+          });
+
+          totalBatchUnits += actualReceive;
+          itemsCreditedCount++;
         }
-      });
+      }
     } else {
-      // Full delivery fallback (receives all remaining unreceived quantity for each item)
-      updatedItems.forEach((it, idx) => {
+      for (let idx = 0; idx < updatedItems.length; idx++) {
+        const it = updatedItems[idx];
         const prevReceived = it.receivedQuantity || 0;
         const remaining = Math.max(0, it.quantity - prevReceived);
-        if (remaining > 0) {
+        if (remaining <= 0) continue;
+
+        const catalogItem = items.find((i) => i.id === it.itemId && !i.isDeleted);
+        const isSer = isSerializedAssetItem(catalogItem || { itemName: it.itemName });
+
+        if (isSer) {
+          const rawSerials = batchReceipt?.serializedUnits?.[it.itemId] || [];
+          const cleanSerials = rawSerials.map((s) => (s || '').trim().toUpperCase()).filter(Boolean);
+          if (cleanSerials.length !== remaining) {
+            return {
+              success: false,
+              message: `Serialized asset "${it.itemName}" requires ${remaining} unique Serial Number(s) via 1-by-1 receiving (bulk auto-receive is disabled for Machinery, Tools & Vehicles).`,
+              count: 0,
+            };
+          }
+          for (const sn of cleanSerials) {
+            if (batchSerialsSeen.has(sn) || isSerialNumberDuplicate(sn).isDuplicate) {
+              return {
+                success: false,
+                message: `Serial Number / Asset ID "${sn}" is duplicated or already registered.`,
+                count: 0,
+              };
+            }
+            batchSerialsSeen.add(sn);
+          }
+          updatedItems[idx] = { ...it, receivedQuantity: it.quantity };
+          cleanSerials.forEach((sn, unitIdx) => {
+            newMainStockBatchEntries.push({
+              id: `mse-grn-${po.id}-${batchGrnNumber}-${it.itemId}-u${unitIdx + 1}`,
+              timestamp: nowIso,
+              receivedBy: receiverName,
+              entryType: 'Purchase',
+              referenceNo: `${po.poNumber} (${batchGrnNumber})`,
+              supplier: po.supplierName,
+              itemId: it.itemId,
+              quantity: 1,
+              serialNumber: sn,
+              unitCost: it.unitPrice,
+              notes: `Serialized unit GRN receipt [S/N: ${sn}] against PO #${po.poNumber}.`,
+              reservedProjectId: po.reservedProjectId,
+              reservedProjectName: po.reservedProjectName,
+            });
+            grnReceivedItems.push({
+              itemId: it.itemId,
+              itemCode: it.itemCode,
+              itemName: it.itemName,
+              quantityReceived: 1,
+              unit: it.unit,
+              serialNumber: sn,
+            });
+            pendingSerializedUnits.push({
+              id: `ser-${Date.now()}-${Math.random().toString(36).substring(2, 6)}-${unitIdx}`,
+              serialNumber: sn,
+              itemId: it.itemId,
+              itemCode: it.itemCode,
+              itemName: it.itemName,
+              category: catalogItem?.category || 'Machinery',
+              status: 'In Main Stock',
+              locationType: 'HQ',
+              locationId: 'MAIN',
+              locationName: 'Main Central Warehouse',
+              sourceType: 'Procurement GRN',
+              sourceRef: `${po.poNumber} (${batchGrnNumber})`,
+              unitCost: it.unitPrice,
+              registeredBy: receiverName,
+              registeredAt: nowIso,
+              updatedAt: nowIso,
+              isDeleted: false,
+            });
+          });
+          totalBatchUnits += remaining;
+          itemsCreditedCount++;
+        } else {
           updatedItems[idx] = {
             ...it,
             receivedQuantity: it.quantity,
@@ -4819,7 +5079,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           totalBatchUnits += remaining;
           itemsCreditedCount++;
         }
-      });
+      }
     }
 
     if (itemsCreditedCount === 0 || totalBatchUnits === 0) {
@@ -4837,10 +5097,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const existingGrnItemKeys = new Set(
           prev
             .filter((e) => e.referenceNo && /GRN-PO-/i.test(e.referenceNo))
-            .map((e) => `${e.itemId}::${e.referenceNo!.trim().toUpperCase()}`)
+            .map((e) => `${e.itemId}::${e.referenceNo!.trim().toUpperCase()}::${(e.serialNumber || '').trim().toUpperCase()}`)
         );
         const dedupedNew = newMainStockBatchEntries.filter((e) => {
-          const refKey = `${e.itemId}::${(e.referenceNo || '').trim().toUpperCase()}`;
+          const refKey = `${e.itemId}::${(e.referenceNo || '').trim().toUpperCase()}::${(e.serialNumber || '').trim().toUpperCase()}`;
           return !existingIds.has(e.id) && !existingGrnItemKeys.has(refKey);
         });
         if (dedupedNew.length === 0) return prev;
@@ -4850,6 +5110,25 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           writeMainStockEntriesToFirebase(next).catch(() => {});
         }
         return next;
+      });
+    }
+
+    if (pendingSerializedUnits.length > 0) {
+      setSerializedAssets((prev) => {
+        const next = [...pendingSerializedUnits, ...prev];
+        saveToStorage('serializedAssets', next);
+        saveTenantData(currentTenantIdRef.current, 'serializedAssets', next);
+        return next;
+      });
+      pendingSerializedUnits.forEach((unit) => {
+        addAuditLog(
+          'SERIALIZED_ASSET_REGISTERED',
+          `${unit.serialNumber} [${batchGrnNumber}]`,
+          'Main Central Warehouse',
+          `Registered serialized unit "${unit.itemName}" [Serial / Asset ID: ${unit.serialNumber}] via Procurement GRN ${batchGrnNumber} (PO #${po.poNumber}) from "${po.supplierName}"`,
+          unit.itemCode,
+          1
+        );
       });
     }
 
@@ -6382,12 +6661,207 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return newUser;
   };
 
+  // Serialized Asset Helpers & Duplicate Prevention (Machinery, Tools, Vehicles)
+  const activeSerializedAssets = useMemo(
+    () => serializedAssets.filter((u) => !u.isDeleted),
+    [serializedAssets]
+  );
+
+  const isSerialNumberDuplicate = useCallback(
+    (serialNumber: string, excludeUnitId?: string): { isDuplicate: boolean; existingUnit?: SerializedAssetUnit } => {
+      const clean = (serialNumber || '').trim().toUpperCase();
+      if (!clean) return { isDuplicate: false };
+      const existing = activeSerializedAssets.find(
+        (u) => u.id !== excludeUnitId && u.serialNumber.trim().toUpperCase() === clean
+      );
+      if (existing) {
+        return { isDuplicate: true, existingUnit: existing };
+      }
+      const existingMse = mainStockEntries.find(
+        (e) => e.serialNumber && e.serialNumber.trim().toUpperCase() === clean
+      );
+      if (existingMse) {
+        const it = items.find((i) => i.id === existingMse.itemId);
+        return {
+          isDuplicate: true,
+          existingUnit: {
+            id: existingMse.id,
+            serialNumber: clean,
+            itemId: existingMse.itemId,
+            itemCode: it?.itemCode || 'ASSET',
+            itemName: it?.itemName || 'Stock Item',
+            category: it?.category || 'Machinery',
+            status: 'In Main Stock',
+            locationType: 'HQ',
+            locationId: 'MAIN',
+            locationName: 'Main Central Warehouse',
+            sourceType: 'Main Stock Receipt',
+            sourceRef: existingMse.referenceNo,
+            registeredBy: existingMse.receivedBy,
+            registeredAt: existingMse.timestamp,
+          },
+        };
+      }
+      for (const foc of clientFreeIssues) {
+        if (foc.isDeleted) continue;
+        const matchedRow = (foc.items || []).find(
+          (r) => r.serialNumber && r.serialNumber.trim().toUpperCase() === clean
+        );
+        if (matchedRow) {
+          const it = items.find((i) => i.id === matchedRow.itemId);
+          return {
+            isDuplicate: true,
+            existingUnit: {
+              id: `${foc.id}-${clean}`,
+              serialNumber: clean,
+              itemId: matchedRow.itemId,
+              itemCode: it?.itemCode || 'ASSET',
+              itemName: it?.itemName || 'FOC Asset',
+              category: it?.category || 'Machinery',
+              status: 'In Main Stock',
+              locationType: 'HQ',
+              locationId: 'MAIN',
+              locationName: foc.storageLocation || 'Main Central Warehouse',
+              sourceType: 'Client FOC',
+              sourceRef: foc.voucherNumber,
+              registeredBy: foc.receivedBy,
+              registeredAt: foc.receivedDate,
+            },
+          };
+        }
+      }
+      return { isDuplicate: false };
+    },
+    [activeSerializedAssets, mainStockEntries, clientFreeIssues, items]
+  );
+
+  const getSerializedUnitsForItem = useCallback(
+    (itemId: string): SerializedAssetUnit[] =>
+      activeSerializedAssets.filter((u) => u.itemId === itemId),
+    [activeSerializedAssets]
+  );
+
+  const registerSerializedUnit: StockContextType['registerSerializedUnit'] = (input) => {
+    const cleanSerial = (input.serialNumber || '').trim().toUpperCase();
+    if (!cleanSerial) {
+      throw new Error('Serial Number / Asset ID is required.');
+    }
+    const item = items.find((i) => i.id === input.itemId && !i.isDeleted);
+    if (!item) {
+      throw new Error('Selected catalog item was not found.');
+    }
+    const dup = isSerialNumberDuplicate(cleanSerial);
+    if (dup.isDuplicate) {
+      throw new Error(
+        `Serial Number / Asset ID "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}" (${dup.existingUnit.status})` : ''}.`
+      );
+    }
+
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const nowIso = new Date().toISOString();
+    const resolvedLocName = input.locationName || 'Main Central Warehouse';
+    const newUnit: SerializedAssetUnit = {
+      id: `ser-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      serialNumber: cleanSerial,
+      itemId: item.id,
+      itemCode: item.itemCode,
+      itemName: item.itemName,
+      category: item.category,
+      status: input.locationType === 'Site' ? 'At Site' : 'In Main Stock',
+      locationType: input.locationType || 'HQ',
+      locationId: input.locationId || 'MAIN',
+      locationName: resolvedLocName,
+      sourceType: input.sourceType,
+      sourceRef: input.sourceRef?.trim() || undefined,
+      unitCost: input.unitCost ?? item.unitPrice,
+      notes: input.notes?.trim() || undefined,
+      registeredBy: actorDisplayName,
+      registeredAt: nowIso,
+      updatedAt: nowIso,
+      isDeleted: false,
+    };
+
+    setSerializedAssets((prev) => {
+      const next = [newUnit, ...prev];
+      saveToStorage('serializedAssets', next);
+      saveTenantData(activeTenantId, 'serializedAssets', next);
+      return next;
+    });
+
+    if (input.logMainStockEntry) {
+      const entryRef = input.sourceRef?.trim() || `REG-${item.itemCode}-${cleanSerial}`;
+      const newEntry: MainStockEntry = {
+        id: `mse-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
+        timestamp: nowIso,
+        entryType: 'Manual Entry',
+        referenceNo: entryRef,
+        supplier: input.supplier?.trim() || 'Serialized Unit Registration',
+        itemId: item.id,
+        quantity: 1,
+        serialNumber: cleanSerial,
+        unitCost: input.unitCost ?? item.unitPrice,
+        notes: input.notes?.trim() || `Registered serialized unit [Serial / Asset ID: ${cleanSerial}]`,
+        receivedBy: actorDisplayName,
+      };
+      setMainStockEntries((prev) => {
+        const next = [newEntry, ...prev];
+        saveTenantData(activeTenantId, 'mainStockEntries', next);
+        if (isMasterWorkspaceActive()) {
+          writeMainStockEntriesToFirebase(next).catch(() => {});
+        }
+        return next;
+      });
+      addAuditLog(
+        'MAIN_STOCK_RECEIPT',
+        entryRef,
+        resolvedLocName,
+        `Logged 1 ${item.unit} of "${item.itemName}" [Serial / Asset ID: ${cleanSerial}] into Main Central Stock`,
+        item.itemCode,
+        1
+      );
+    }
+
+    addAuditLog(
+      'SERIALIZED_ASSET_REGISTERED',
+      cleanSerial,
+      resolvedLocName,
+      `Registered serialized unit "${item.itemName}" [Serial / Asset ID: ${cleanSerial}] (${item.category}) via ${input.sourceType}${input.sourceRef ? ` [${input.sourceRef}]` : ''}`,
+      item.itemCode,
+      1
+    );
+
+    return newUnit;
+  };
+
   const addItem = (
     itemData: Omit<Item, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>,
-    initialReceivedQty?: number
+    initialReceivedQty?: number,
+    initialSerialNumber?: string
   ): Item => {
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const upperCode = (itemData.itemCode || '').trim().toUpperCase();
+    const isSer = isSerializedAssetItem(itemData);
+    const cleanSerial = (initialSerialNumber || '').trim().toUpperCase();
+
+    if (initialReceivedQty && initialReceivedQty > 0 && isSer) {
+      if (initialReceivedQty !== 1) {
+        throw new Error(
+          'Bulk quantity entry is disabled for Machinery, Tools, and Vehicles. Register 1 unit at a time with its unique Serial Number / Asset ID.'
+        );
+      }
+      if (!cleanSerial) {
+        throw new Error(
+          'A unique Serial Number / Asset ID is required when registering stock for Machinery, Tools, or Vehicles.'
+        );
+      }
+      const dup = isSerialNumberDuplicate(cleanSerial);
+      if (dup.isDuplicate) {
+        throw new Error(
+          `Serial Number / Asset ID "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate Serial Numbers are blocked.`
+        );
+      }
+    }
+
     const existingIndex = items.findIndex(
       (i) => !i.isDeleted && i.itemCode.toUpperCase() === upperCode
     );
@@ -6395,7 +6869,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     let savedItem: Item;
 
     if (existingIndex >= 0) {
-      // If item code already exists, update rather than duplicating
       const prev = items[existingIndex];
       const finalBarcode =
         itemData.barcode?.trim().toUpperCase() ||
@@ -6404,6 +6877,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       savedItem = {
         ...prev,
         ...itemData,
+        isSerialized: isSer ? true : (itemData.isSerialized ?? prev.isSerialized),
         itemCode: upperCode,
         barcode: finalBarcode,
         isDeleted: false,
@@ -6432,6 +6906,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         generateUniqueBarcode(upperCode, config.barcodePrefix || 'APX-', items);
       savedItem = {
         ...itemData,
+        isSerialized: isSer ? true : itemData.isSerialized,
         itemCode: upperCode,
         barcode: finalBarcode,
         id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -6451,13 +6926,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'MASTER_ITEM_CREATED',
         savedItem.itemCode,
         'Main Central Warehouse',
-        `Master item registered: ${savedItem.itemCode} [Barcode: ${savedItem.barcode}] - ${savedItem.itemName} (${savedItem.unit})`,
+        `Master item registered: ${savedItem.itemCode} [Barcode: ${savedItem.barcode}] - ${savedItem.itemName} (${savedItem.unit})${isSer ? ' [1-by-1 Serialized Asset]' : ''}`,
         savedItem.itemCode
       );
     }
 
     if (initialReceivedQty && initialReceivedQty > 0) {
-      const entryRef = `INIT-${savedItem.itemCode}`;
+      const entryRef = isSer && cleanSerial ? `INIT-${savedItem.itemCode}-${cleanSerial}` : `INIT-${savedItem.itemCode}`;
       const newEntry: MainStockEntry = {
         id: `mse-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
         timestamp: new Date().toISOString(),
@@ -6465,9 +6940,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         referenceNo: entryRef,
         supplier: 'Initial Master Inventory Setup',
         itemId: savedItem.id,
-        quantity: initialReceivedQty,
+        quantity: isSer ? 1 : initialReceivedQty,
+        ...(isSer && cleanSerial ? { serialNumber: cleanSerial } : {}),
         unitCost: savedItem.unitPrice,
-        notes: 'Initial received stock during item registration',
+        notes: isSer && cleanSerial
+          ? `Initial serialized unit registration [Serial / Asset ID: ${cleanSerial}]`
+          : 'Initial received stock during item registration',
         receivedBy: actorDisplayName,
       };
       setMainStockEntries((prev) => {
@@ -6483,10 +6961,49 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'MAIN_STOCK_RECEIPT',
         entryRef,
         'Main Central Warehouse',
-        `Logged initial stock of ${initialReceivedQty} ${savedItem.unit} for item ${savedItem.itemCode}`,
+        isSer && cleanSerial
+          ? `Logged initial serialized unit (1 ${savedItem.unit}) of ${savedItem.itemCode} [Serial / Asset ID: ${cleanSerial}]`
+          : `Logged initial stock of ${initialReceivedQty} ${savedItem.unit} for item ${savedItem.itemCode}`,
         savedItem.itemCode,
-        initialReceivedQty
+        isSer ? 1 : initialReceivedQty
       );
+
+      if (isSer && cleanSerial) {
+        const nowIso = new Date().toISOString();
+        const unitRecord: SerializedAssetUnit = {
+          id: `ser-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          serialNumber: cleanSerial,
+          itemId: savedItem.id,
+          itemCode: savedItem.itemCode,
+          itemName: savedItem.itemName,
+          category: savedItem.category,
+          status: 'In Main Stock',
+          locationType: 'HQ',
+          locationId: 'MAIN',
+          locationName: 'Main Central Warehouse',
+          sourceType: 'Item Registration',
+          sourceRef: entryRef,
+          unitCost: savedItem.unitPrice,
+          registeredBy: actorDisplayName,
+          registeredAt: nowIso,
+          updatedAt: nowIso,
+          isDeleted: false,
+        };
+        setSerializedAssets((prev) => {
+          const next = [unitRecord, ...prev];
+          saveToStorage('serializedAssets', next);
+          saveTenantData(activeTenantId, 'serializedAssets', next);
+          return next;
+        });
+        addAuditLog(
+          'SERIALIZED_ASSET_REGISTERED',
+          cleanSerial,
+          'Main Central Warehouse',
+          `Registered serialized unit "${savedItem.itemName}" [Serial / Asset ID: ${cleanSerial}] (${savedItem.category}) during catalog registration`,
+          savedItem.itemCode,
+          1
+        );
+      }
     }
 
     return savedItem;
@@ -6567,10 +7084,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const damagedRestorationHits = damagedRestorations.filter(
         (dr) => !dr.isDeleted && dr.itemId === itemId
       ).length;
+      const serializedUnitHits = activeSerializedAssets.filter(
+        (su) => su.itemId === itemId
+      ).length;
 
       const reasons: string[] = [];
       if (poHits > 0) reasons.push(`${poHits} Purchase Order(s)`);
       if (mainStockHits > 0) reasons.push(`${mainStockHits} Main Stock Entry(s)`);
+      if (serializedUnitHits > 0) reasons.push(`${serializedUnitHits} Serialized Unit(s)`);
       if (focHits > 0) reasons.push(`${focHits} Client FOC Voucher(s)`);
       if (transferHits > 0) reasons.push(`${transferHits} Site Transfer/Request(s)`);
       if (teamIssueHits > 0) reasons.push(`${teamIssueHits} Team Issue(s)`);
@@ -6596,6 +7117,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [
       purchaseOrders,
       mainStockEntries,
+      activeSerializedAssets,
       clientFreeIssues,
       stockRequests,
       teamIssues,
@@ -9949,11 +10471,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
       throw new Error('Main stock entry quantity must be a valid number greater than zero.');
     }
+
+    const item = items.find((i) => i.id === entryData.itemId && !i.isDeleted);
+    const isSer = isSerializedAssetItem(item);
+    const cleanSerial = (entryData.serialNumber || '').trim().toUpperCase();
+
+    if (isSer) {
+      if (qtyNum !== 1) {
+        throw new Error(
+          'Bulk quantity entry is disabled for Machinery, Tools, and Vehicles. Receive 1 unit at a time with its unique Serial Number / Asset ID.'
+        );
+      }
+      if (!cleanSerial) {
+        throw new Error(
+          'Serial Number / Asset ID is required for Machinery, Tools, and Vehicles.'
+        );
+      }
+      const dup = isSerialNumberDuplicate(cleanSerial);
+      if (dup.isDuplicate) {
+        throw new Error(
+          `Serial Number / Asset ID "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}" (${dup.existingUnit.status})` : ''}. Duplicate serials are blocked.`
+        );
+      }
+    }
+
+    const nowIso = new Date().toISOString();
     const newEntry: MainStockEntry = {
       ...entryData,
-      quantity: qtyNum,
+      quantity: isSer ? 1 : qtyNum,
+      ...(cleanSerial ? { serialNumber: cleanSerial } : {}),
       id: `mse-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
-      timestamp: new Date().toISOString(),
+      timestamp: nowIso,
       receivedBy: actorDisplayName,
     };
     setMainStockEntries((prev) => {
@@ -9967,12 +10515,48 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return next;
     });
 
-    const item = items.find((i) => i.id === newEntry.itemId);
+    if (isSer && cleanSerial && item) {
+      const newUnit: SerializedAssetUnit = {
+        id: `ser-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        serialNumber: cleanSerial,
+        itemId: item.id,
+        itemCode: item.itemCode,
+        itemName: item.itemName,
+        category: item.category,
+        status: 'In Main Stock',
+        locationType: 'HQ',
+        locationId: 'MAIN',
+        locationName: 'Main Central Warehouse',
+        sourceType: 'Main Stock Receipt',
+        sourceRef: newEntry.referenceNo,
+        unitCost: newEntry.unitCost,
+        notes: newEntry.notes,
+        registeredBy: actorDisplayName,
+        registeredAt: nowIso,
+        updatedAt: nowIso,
+        isDeleted: false,
+      };
+      setSerializedAssets((prev) => {
+        const next = [newUnit, ...prev];
+        saveToStorage('serializedAssets', next);
+        saveTenantData(currentTenantIdRef.current, 'serializedAssets', next);
+        return next;
+      });
+      addAuditLog(
+        'SERIALIZED_ASSET_REGISTERED',
+        cleanSerial,
+        'Main Central Warehouse',
+        `Registered serialized unit "${item.itemName}" [Serial / Asset ID: ${cleanSerial}] (${item.category}) via Main Stock Receipt (${newEntry.referenceNo})`,
+        item.itemCode,
+        1
+      );
+    }
+
     addAuditLog(
       'MAIN_STOCK_RECEIPT',
       newEntry.referenceNo,
       'Main Central Warehouse',
-      `Inbound ${newEntry.entryType}: ${newEntry.quantity} ${item?.unit || 'units'} of ${item?.itemName || 'item'} from ${newEntry.supplier}`,
+      `Inbound ${newEntry.entryType}: ${newEntry.quantity} ${item?.unit || 'units'} of ${item?.itemName || 'item'}${cleanSerial ? ` [Serial / Asset ID: ${cleanSerial}]` : ''} from ${newEntry.supplier}`,
       item?.itemCode,
       newEntry.quantity
     );
@@ -11006,19 +11590,57 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const addClientFreeIssue = (
     data: Omit<ClientFreeIssueEntry, 'id' | 'voucherNumber' | 'createdAt' | 'isDeleted'>
   ): ClientFreeIssueEntry => {
-    // Validate positive quantities and consolidate duplicate item lines
-    const itemMap = new Map<string, { itemId: string; quantity: number; remarks?: string }>();
+    // Validate positive quantities, 1-by-1 serialization for Machinery/Tools/Vehicles, and consolidate only non-serialized rows
+    const itemMap = new Map<string, ClientFreeIssueItemRow>();
+    const voucherSerials = new Set<string>();
+    const serializedRowsToRegister: Array<{ row: ClientFreeIssueItemRow; item: Item; serial: string }> = [];
+
     for (const row of data.items || []) {
       const q = Number(row.quantity || 0);
       if (!row.itemId || !Number.isFinite(q) || q <= 0) {
         throw new Error('Client FOC item quantity must be a valid number greater than zero.');
       }
-      const prevRow = itemMap.get(row.itemId);
-      if (prevRow) {
-        prevRow.quantity += q;
-        if (row.remarks && !prevRow.remarks) prevRow.remarks = row.remarks;
+      const catalogItem = items.find((i) => i.id === row.itemId && !i.isDeleted);
+      const isSer = isSerializedAssetItem(catalogItem);
+
+      if (isSer) {
+        if (q !== 1) {
+          throw new Error(
+            `Bulk quantity is disabled for "${catalogItem?.itemName || 'Serialized Asset'}" in FOC receiving. Enter 1 unit per Serial Number / Asset ID.`
+          );
+        }
+        const cleanSerial = (row.serialNumber || '').trim().toUpperCase();
+        if (!cleanSerial) {
+          throw new Error(
+            `Serial Number / Asset ID is required for "${catalogItem?.itemName || 'Serialized Asset'}".`
+          );
+        }
+        if (voucherSerials.has(cleanSerial)) {
+          throw new Error(`Duplicate Serial Number / Asset ID "${cleanSerial}" found within this FOC voucher.`);
+        }
+        const dup = isSerialNumberDuplicate(cleanSerial);
+        if (dup.isDuplicate) {
+          throw new Error(
+            `Serial Number / Asset ID "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate serials are blocked.`
+          );
+        }
+        voucherSerials.add(cleanSerial);
+        itemMap.set(`${row.itemId}::SN::${cleanSerial}`, {
+          ...row,
+          quantity: 1,
+          serialNumber: cleanSerial,
+        });
+        if (catalogItem) {
+          serializedRowsToRegister.push({ row, item: catalogItem, serial: cleanSerial });
+        }
       } else {
-        itemMap.set(row.itemId, { ...row, quantity: q });
+        const prevRow = itemMap.get(row.itemId);
+        if (prevRow) {
+          prevRow.quantity += q;
+          if (row.remarks && !prevRow.remarks) prevRow.remarks = row.remarks;
+        } else {
+          itemMap.set(row.itemId, { ...row, quantity: q });
+        }
       }
     }
     if (itemMap.size === 0) {
@@ -11026,7 +11648,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
     const cleanItems = Array.from(itemMap.values());
     const focFp = cleanItems
-      .map((r) => `${r.itemId}:${r.quantity}`)
+      .map((r) => `${r.itemId}:${r.quantity}:${r.serialNumber || ''}`)
       .sort()
       .join(',');
     assertNotDuplicateSubmission(`foc-add:${data.projectId}:${data.dispatchNoteNo || ''}:${focFp}`, 2000);
@@ -11055,12 +11677,51 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return next;
     });
 
+    if (serializedRowsToRegister.length > 0) {
+      const newUnits: SerializedAssetUnit[] = serializedRowsToRegister.map((sr, idx) => ({
+        id: `ser-${Date.now()}-${Math.random().toString(36).substring(2, 6)}-${idx}`,
+        serialNumber: sr.serial,
+        itemId: sr.item.id,
+        itemCode: sr.item.itemCode,
+        itemName: sr.item.itemName,
+        category: sr.item.category,
+        status: 'In Main Stock',
+        locationType: 'HQ',
+        locationId: 'MAIN',
+        locationName: newEntry.storageLocation || 'Main Central Warehouse',
+        sourceType: 'Client FOC',
+        sourceRef: voucherNumber,
+        unitCost: sr.item.unitPrice,
+        notes: sr.row.remarks || `Client FOC from ${newEntry.clientName} for ${newEntry.projectName}`,
+        registeredBy: newEntry.receivedBy || actorDisplayName,
+        registeredAt: submissionIso,
+        updatedAt: submissionIso,
+        isDeleted: false,
+      }));
+      setSerializedAssets((prev) => {
+        const next = [...newUnits, ...prev];
+        saveToStorage('serializedAssets', next);
+        saveTenantData(currentTenantIdRef.current, 'serializedAssets', next);
+        return next;
+      });
+      newUnits.forEach((unit) => {
+        addAuditLog(
+          'SERIALIZED_ASSET_REGISTERED',
+          `${unit.serialNumber} [${voucherNumber}]`,
+          newEntry.storageLocation || 'Main Warehouse',
+          `Registered serialized FOC unit "${unit.itemName}" [Serial / Asset ID: ${unit.serialNumber}] from "${newEntry.clientName}" for Project "${newEntry.projectName}"`,
+          unit.itemCode,
+          1
+        );
+      });
+    }
+
     const totalQty = newEntry.items.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
     addAuditLog(
       'CLIENT_FREE_ISSUE_RECEIVED',
       voucherNumber,
       newEntry.storageLocation || 'Main Warehouse',
-      `Received Client Free-Issue Stock: ${totalQty} units across ${newEntry.items.length} item(s) from "${newEntry.clientName}" for Project "${newEntry.projectName}" (Dispatch Note: ${newEntry.dispatchNoteNo})`
+      `Received Client Free-Issue Stock: ${totalQty} units across ${newEntry.items.length} row(s) from "${newEntry.clientName}" for Project "${newEntry.projectName}" (Dispatch Note: ${newEntry.dispatchNoteNo})`
     );
     return newEntry;
   };
@@ -12067,6 +12728,496 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
   };
 
+  // Asset Service / Repair Lifecycle, Strict Sub-Site -> Regional Approval Gate & Immutable History
+  const activeServiceRepairs = useMemo(
+    () => serviceRepairs.filter((r) => !r.isDeleted),
+    [serviceRepairs]
+  );
+
+  const canUserApproveServiceRepair = useCallback(
+    (repair: ServiceRepairRecord): boolean => {
+      if (!currentUser || repair.status !== 'Pending Regional Approval') return false;
+      if (isSuperAdmin(currentUser.role) || isUserAllSites(currentUser)) return true;
+      if (repair.parentRegionId && userHasSiteAccess(currentUser, repair.parentRegionId, sites)) {
+        return true;
+      }
+      const originSite = sites.find((s) => s.id === repair.originLocationId);
+      const parent = originSite ? getParentSite(originSite, sites) : undefined;
+      if (parent && userHasSiteAccess(currentUser, parent.id, sites)) {
+        return true;
+      }
+      return false;
+    },
+    [currentUser, sites]
+  );
+
+  const createServiceRepairRequest: StockContextType['createServiceRepairRequest'] = (payload) => {
+    const cleanAssetId = (payload.assetId || '').trim();
+    const cleanFault = (payload.faultDescription || '').trim();
+    const qty = Math.max(1, Math.round(Number(payload.quantity || 1)));
+
+    if (!payload.itemId) {
+      return { success: false, message: 'Please select a machinery, tool, vehicle, or equipment item.' };
+    }
+    if (!cleanAssetId) {
+      return { success: false, message: 'Unique Asset ID / Serial Number is required (e.g., GEN-004, VEH-WP-1234).' };
+    }
+    if (!cleanFault) {
+      return { success: false, message: 'Fault description / service reason is required.' };
+    }
+
+    const item = items.find((i) => i.id === payload.itemId && !i.isDeleted);
+    if (!item) {
+      return { success: false, message: 'Selected catalog item could not be found.' };
+    }
+
+    // Prevent duplicate active service/repair records for the same Asset ID
+    const duplicateActive = serviceRepairs.find(
+      (r) =>
+        !r.isDeleted &&
+        r.status !== 'Completed / Returned' &&
+        r.assetId.trim().toLowerCase() === cleanAssetId.toLowerCase()
+    );
+    if (duplicateActive) {
+      return {
+        success: false,
+        message: `Asset ID "${cleanAssetId}" already has an active service record (${duplicateActive.repairNumber} — ${duplicateActive.status}). Complete that repair first before creating another.`,
+      };
+    }
+
+    // Resolve Origin Location (HQ vs Region vs Sub-Site)
+    let resolvedType: ServiceRepairLocationType = payload.originLocationType;
+    let resolvedLocationId = (payload.originLocationId || '').trim();
+    let resolvedLocationName = 'Main Central Warehouse';
+    let parentRegionId: string | undefined;
+    let parentRegionName: string | undefined;
+
+    const matchedSite = resolvedLocationId && resolvedLocationId !== 'MAIN'
+      ? sites.find((s) => s.id === resolvedLocationId && !s.isDeleted)
+      : undefined;
+
+    if (resolvedType === 'HQ' || resolvedLocationId === 'MAIN' || matchedSite?.isMainWarehouse) {
+      resolvedType = 'HQ';
+      resolvedLocationId = 'MAIN';
+      resolvedLocationName = matchedSite?.name || 'Main Central Warehouse';
+    } else if (matchedSite) {
+      resolvedLocationId = matchedSite.id;
+      resolvedLocationName = matchedSite.name;
+      if (isSubSite(matchedSite)) {
+        resolvedType = 'Sub-Site';
+        const parent = getParentSite(matchedSite, sites);
+        parentRegionId = parent?.id || matchedSite.parentSiteId;
+        parentRegionName = parent?.name || matchedSite.parentSiteName;
+      } else {
+        resolvedType = 'Region';
+      }
+    } else {
+      return { success: false, message: 'Valid Origin Location (HQ, Region, or Sub-Site) is required.' };
+    }
+
+    // Verify Active Stock Availability at Origin Location
+    const originAvailable =
+      resolvedType === 'HQ'
+        ? getMainWarehouseStock(item.id).availableBalance
+        : getSiteItemStock(resolvedLocationId, item.id).availableBalance;
+
+    if (originAvailable < qty) {
+      return {
+        success: false,
+        message: `Insufficient Active Available Stock at ${resolvedLocationName} for "${item.itemName}". Available: ${originAvailable}, Requested: ${qty}.`,
+      };
+    }
+
+    try {
+      assertNotDuplicateSubmission(`srv-req:${item.id}:${cleanAssetId}:${resolvedLocationId}`, 2000);
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Duplicate submission blocked.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const seq = getNextSequenceNumber(serviceRepairs.map((r) => r.repairNumber));
+    const repairNumber = `SRV-${new Date().getFullYear()}-${String(seq).padStart(4, '0')}`;
+
+    const isOriginSubSite = resolvedType === 'Sub-Site';
+    const resolvedSentDate = payload.sentDate ? resolveTimestampForDateInput(payload.sentDate) : nowIso;
+    const cleanServiceCenter = (payload.serviceCenterName || '').trim() || undefined;
+    const directDest: ServiceRepairApprovedDestination =
+      payload.directDestination === 'Head Office' ? 'Head Office' : 'External Service Center';
+
+    const newRecord: ServiceRepairRecord = {
+      id: `srv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      repairNumber,
+      itemId: item.id,
+      itemName: item.itemName,
+      itemCode: item.itemCode,
+      category: item.category,
+      assetId: cleanAssetId,
+      quantity: qty,
+      originLocationType: resolvedType,
+      originLocationId: resolvedLocationId,
+      originLocationName: resolvedLocationName,
+      parentRegionId,
+      parentRegionName,
+      faultDescription: cleanFault,
+      status: isOriginSubSite ? 'Pending Regional Approval' : 'Sent to Service / Repair',
+      approvedDestination: isOriginSubSite ? null : directDest,
+      requestedBy: actorDisplayName,
+      requestedAt: nowIso,
+      ...(isOriginSubSite
+        ? {}
+        : {
+            approvedBy: actorDisplayName,
+            approvedAt: nowIso,
+            sentDate: resolvedSentDate,
+            releasedBy: actorDisplayName,
+            serviceCenterName:
+              cleanServiceCenter ||
+              (directDest === 'Head Office' ? 'Head Office Maintenance Bay' : undefined),
+            dispatchNotes: payload.dispatchNotes?.trim() || undefined,
+          }),
+      isDeleted: false,
+      updatedAt: nowIso,
+    };
+
+    setServiceRepairs((prev) => {
+      const next = [newRecord, ...prev];
+      saveToStorage('serviceRepairs', next);
+      saveTenantData(currentTenantIdRef.current, 'serviceRepairs', next);
+      return next;
+    });
+
+    if (!isOriginSubSite) {
+      setSerializedAssets((prev) => {
+        let changed = false;
+        const next = prev.map((u) => {
+          if (!u.isDeleted && u.serialNumber.trim().toUpperCase() === cleanAssetId.toUpperCase()) {
+            changed = true;
+            return {
+              ...u,
+              status: 'Under Service / Repair' as SerializedAssetStatus,
+              locationType: 'Service' as const,
+              locationName: cleanServiceCenter || directDest,
+              updatedAt: nowIso,
+            };
+          }
+          return u;
+        });
+        if (changed) {
+          saveToStorage('serializedAssets', next);
+          saveTenantData(currentTenantIdRef.current, 'serializedAssets', next);
+        }
+        return changed ? next : prev;
+      });
+    }
+
+    if (isOriginSubSite) {
+      addAuditLog(
+        'SERVICE_REPAIR_REQUESTED',
+        repairNumber,
+        resolvedLocationName,
+        `Sub-Site raised Service/Repair request for "${item.itemName}" [Asset ID: ${cleanAssetId}] (Qty: ${qty}). Fault: ${cleanFault}. Hard-locked awaiting Parent Region (${parentRegionName || 'Region'}) approval & destination instruction.`,
+        item.itemCode,
+        qty
+      );
+      return {
+        success: true,
+        message: `Service request ${repairNumber} created for Asset ${cleanAssetId}. Dispatch is locked until ${parentRegionName || 'the Parent Region'} approves and instructs destination.`,
+        record: newRecord,
+      };
+    }
+
+    addAuditLog(
+      'SERVICE_REPAIR_REQUESTED',
+      repairNumber,
+      resolvedLocationName,
+      `Created & released Service/Repair order for "${item.itemName}" [Asset ID: ${cleanAssetId}] (Qty: ${qty}) from ${resolvedLocationName} → ${directDest}${cleanServiceCenter ? ` (${cleanServiceCenter})` : ''}. Fault: ${cleanFault}.`,
+      item.itemCode,
+      qty
+    );
+    addAuditLog(
+      'SERVICE_REPAIR_RELEASED',
+      repairNumber,
+      resolvedLocationName,
+      `Dispatched "${item.itemName}" [Asset ID: ${cleanAssetId}] (-${qty} from Active Stock at ${resolvedLocationName}) to ${directDest}${cleanServiceCenter ? ` (${cleanServiceCenter})` : ''} on ${resolvedSentDate.slice(0, 10)}.`,
+      item.itemCode,
+      qty
+    );
+
+    return {
+      success: true,
+      message: `Asset ${cleanAssetId} (${item.itemName}) released to Service / Repair (${directDest}) and deducted from ${resolvedLocationName} Active Stock.`,
+      record: newRecord,
+    };
+  };
+
+  const approveSubSiteServiceRepair: StockContextType['approveSubSiteServiceRepair'] = (
+    repairId,
+    approvedDestination,
+    approvalNotes
+  ) => {
+    const existing = serviceRepairs.find((r) => r.id === repairId && !r.isDeleted);
+    if (!existing) {
+      return { success: false, message: 'Service / Repair record not found.' };
+    }
+    if (existing.status !== 'Pending Regional Approval') {
+      return { success: false, message: `Request ${existing.repairNumber} is already in "${existing.status}" stage.` };
+    }
+    if (!canUserApproveServiceRepair(existing)) {
+      return {
+        success: false,
+        message: `Access Denied: Only ${existing.parentRegionName || 'Parent Regional'} officers or Super Admin can approve Sub-Site service requests.`,
+      };
+    }
+    if (approvedDestination !== 'Head Office' && approvedDestination !== 'Region') {
+      return {
+        success: false,
+        message: 'Regional approval requires selecting either "Head Office" or "Region" destination.',
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const updated: ServiceRepairRecord = {
+      ...existing,
+      status: 'Approved - Ready to Release',
+      approvedDestination,
+      approvedBy: actorDisplayName,
+      approvedAt: nowIso,
+      approvalNotes: approvalNotes?.trim() || undefined,
+      updatedAt: nowIso,
+    };
+
+    setServiceRepairs((prev) => {
+      const next = prev.map((r) => (r.id === repairId ? updated : r));
+      saveToStorage('serviceRepairs', next);
+      saveTenantData(currentTenantIdRef.current, 'serviceRepairs', next);
+      return next;
+    });
+
+    addAuditLog(
+      'SERVICE_REPAIR_REGIONAL_APPROVED',
+      existing.repairNumber,
+      existing.parentRegionName || existing.originLocationName,
+      `Regional Officer approved Sub-Site request for "${existing.itemName}" [Asset ID: ${existing.assetId}] from ${existing.originLocationName}. Destination instruction: Send to ${approvedDestination}.${approvalNotes?.trim() ? ` Note: ${approvalNotes.trim()}` : ''}`,
+      existing.itemCode,
+      existing.quantity
+    );
+
+    return {
+      success: true,
+      message: `Approved ${existing.repairNumber} (${existing.assetId}) — Sub-Site unlocked to Release to ${approvedDestination}.`,
+      record: updated,
+    };
+  };
+
+  const releaseServiceRepairItem: StockContextType['releaseServiceRepairItem'] = (repairId, payload) => {
+    const existing = serviceRepairs.find((r) => r.id === repairId && !r.isDeleted);
+    if (!existing) {
+      return { success: false, message: 'Service / Repair record not found.' };
+    }
+    if (existing.status === 'Pending Regional Approval') {
+      return {
+        success: false,
+        message: `Hard Locked: ${existing.repairNumber} is awaiting Regional Approval from ${existing.parentRegionName || 'Parent Region'} before dispatch.`,
+      };
+    }
+    if (existing.status !== 'Approved - Ready to Release') {
+      return {
+        success: false,
+        message: `Cannot release ${existing.repairNumber}: current status is "${existing.status}".`,
+      };
+    }
+
+    const originAvailable =
+      existing.originLocationType === 'HQ'
+        ? getMainWarehouseStock(existing.itemId).availableBalance
+        : getSiteItemStock(existing.originLocationId, existing.itemId).availableBalance;
+
+    if (originAvailable < existing.quantity) {
+      return {
+        success: false,
+        message: `Insufficient Active Available Stock at ${existing.originLocationName} to release "${existing.itemName}" (Available: ${originAvailable}, Required: ${existing.quantity}).`,
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const sentDateIso = payload.sentDate ? resolveTimestampForDateInput(payload.sentDate) : nowIso;
+    const cleanCenter =
+      (payload.serviceCenterName || '').trim() ||
+      existing.serviceCenterName ||
+      (existing.approvedDestination === 'Head Office'
+        ? 'Head Office Maintenance Workshop'
+        : existing.parentRegionName
+        ? `${existing.parentRegionName} Regional Workshop`
+        : undefined);
+
+    const updated: ServiceRepairRecord = {
+      ...existing,
+      status: 'Sent to Service / Repair',
+      sentDate: sentDateIso,
+      releasedBy: actorDisplayName,
+      serviceCenterName: cleanCenter,
+      dispatchNotes: payload.dispatchNotes?.trim() || existing.dispatchNotes,
+      updatedAt: nowIso,
+    };
+
+    setServiceRepairs((prev) => {
+      const next = prev.map((r) => (r.id === repairId ? updated : r));
+      saveToStorage('serviceRepairs', next);
+      saveTenantData(currentTenantIdRef.current, 'serviceRepairs', next);
+      return next;
+    });
+
+    setSerializedAssets((prev) => {
+      let changed = false;
+      const next = prev.map((u) => {
+        if (!u.isDeleted && u.serialNumber.trim().toUpperCase() === existing.assetId.trim().toUpperCase()) {
+          changed = true;
+          return {
+            ...u,
+            status: 'Under Service / Repair' as SerializedAssetStatus,
+            locationType: 'Service' as const,
+            locationName: cleanCenter || existing.approvedDestination || 'Service Center',
+            updatedAt: nowIso,
+          };
+        }
+        return u;
+      });
+      if (changed) {
+        saveToStorage('serializedAssets', next);
+        saveTenantData(currentTenantIdRef.current, 'serializedAssets', next);
+      }
+      return changed ? next : prev;
+    });
+
+    addAuditLog(
+      'SERVICE_REPAIR_RELEASED',
+      existing.repairNumber,
+      existing.originLocationName,
+      `Released "${existing.itemName}" [Asset ID: ${existing.assetId}] (-${existing.quantity} from Active Stock at ${existing.originLocationName}) to ${existing.approvedDestination || 'Service Center'}${cleanCenter ? ` (${cleanCenter})` : ''} on ${sentDateIso.slice(0, 10)}.`,
+      existing.itemCode,
+      existing.quantity
+    );
+
+    return {
+      success: true,
+      message: `Released Asset ${existing.assetId} to ${existing.approvedDestination || 'Service'} and deducted -${existing.quantity} from ${existing.originLocationName} Active Stock.`,
+      record: updated,
+    };
+  };
+
+  const completeServiceRepairReturn: StockContextType['completeServiceRepairReturn'] = (repairId, payload) => {
+    const existing = serviceRepairs.find((r) => r.id === repairId && !r.isDeleted);
+    if (!existing) {
+      return { success: false, message: 'Service / Repair record not found.' };
+    }
+    if (existing.status !== 'Sent to Service / Repair') {
+      return {
+        success: false,
+        message: `Only assets currently in "Sent to Service / Repair" status can be marked repaired & returned.`,
+      };
+    }
+
+    const cleanCenter = (payload.serviceCenterName || '').trim();
+    if (!cleanCenter) {
+      return { success: false, message: 'Repaired At / Service Center Name is required.' };
+    }
+    if (!payload.repairedDate) {
+      return { success: false, message: 'Repair Completed Date is required.' };
+    }
+    if (!payload.returnedDate) {
+      return { success: false, message: 'Returned to Stock Date is required.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const repairedIso = resolveTimestampForDateInput(payload.repairedDate);
+    const returnedIso = resolveTimestampForDateInput(payload.returnedDate);
+    const parsedCost =
+      payload.repairCost !== undefined && payload.repairCost !== null && !Number.isNaN(Number(payload.repairCost))
+        ? Math.max(0, Number(payload.repairCost))
+        : undefined;
+
+    let receiveType: ServiceRepairLocationType = payload.receivedLocationType || existing.originLocationType;
+    let receiveId = payload.receivedLocationId || existing.originLocationId;
+    let receiveName = existing.originLocationName;
+
+    if (receiveType === 'HQ' || receiveId === 'MAIN') {
+      receiveType = 'HQ';
+      receiveId = 'MAIN';
+      receiveName = 'Main Central Warehouse';
+    } else {
+      const destSite = sites.find((s) => s.id === receiveId && !s.isDeleted);
+      if (destSite) {
+        receiveId = destSite.id;
+        receiveName = destSite.name;
+        receiveType = destSite.isMainWarehouse ? 'HQ' : isSubSite(destSite) ? 'Sub-Site' : 'Region';
+        if (receiveType === 'HQ') {
+          receiveId = 'MAIN';
+        }
+      }
+    }
+
+    const updated: ServiceRepairRecord = {
+      ...existing,
+      status: 'Completed / Returned',
+      serviceCenterName: cleanCenter,
+      repairedDate: repairedIso,
+      returnedDate: returnedIso,
+      returnedBy: actorDisplayName,
+      receivedLocationType: receiveType,
+      receivedLocationId: receiveId,
+      receivedLocationName: receiveName,
+      repairNotes: payload.repairNotes?.trim() || 'Service / Repair completed and returned to serviceable stock',
+      repairCost: parsedCost,
+      jobCardRef: payload.jobCardRef?.trim() || undefined,
+      updatedAt: nowIso,
+    };
+
+    setServiceRepairs((prev) => {
+      const next = prev.map((r) => (r.id === repairId ? updated : r));
+      saveToStorage('serviceRepairs', next);
+      saveTenantData(currentTenantIdRef.current, 'serviceRepairs', next);
+      return next;
+    });
+
+    setSerializedAssets((prev) => {
+      let changed = false;
+      const next = prev.map((u) => {
+        if (!u.isDeleted && u.serialNumber.trim().toUpperCase() === existing.assetId.trim().toUpperCase()) {
+          changed = true;
+          return {
+            ...u,
+            status: (receiveType === 'HQ' ? 'In Main Stock' : 'At Site') as SerializedAssetStatus,
+            locationType: receiveType === 'HQ' ? ('HQ' as const) : ('Site' as const),
+            locationId: receiveId,
+            locationName: receiveName,
+            updatedAt: nowIso,
+          };
+        }
+        return u;
+      });
+      if (changed) {
+        saveToStorage('serializedAssets', next);
+        saveTenantData(currentTenantIdRef.current, 'serializedAssets', next);
+      }
+      return changed ? next : prev;
+    });
+
+    addAuditLog(
+      'SERVICE_REPAIR_RETURNED',
+      existing.repairNumber,
+      receiveName,
+      `Marked "${existing.itemName}" [Asset ID: ${existing.assetId}] Repaired at "${cleanCenter}" (Repaired: ${repairedIso.slice(0, 10)}, Returned: ${returnedIso.slice(0, 10)}) and restored +${existing.quantity} to Active Stock at ${receiveName}.${payload.jobCardRef?.trim() ? ` Ref: ${payload.jobCardRef.trim()}.` : ''}${parsedCost !== undefined ? ` Cost: ${parsedCost}.` : ''}`,
+      existing.itemCode,
+      existing.quantity
+    );
+
+    return {
+      success: true,
+      message: `Asset ${existing.assetId} marked repaired and +${existing.quantity} restored to Active Stock at ${receiveName}.`,
+      record: updated,
+    };
+  };
+
   // Versioned Pre-Flush Backups & Admin Password Protected Full System Flush
   const restoreBackup = async (backupOrId: string | StockBackup): Promise<void> => {
     if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
@@ -12141,8 +13292,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'config', 'sites', 'users', 'items', 'teams', 'projects', 'projectTypes',
         'mainStockEntries', 'stockRequests', 'teamIssues', 'teamReturns', 'projectUsages',
         'crossProjectRequests', 'clientFreeIssues', 'branchReturns', 'damagedRestorations',
-        'suppliers', 'clients', 'purchaseOrders', 'supplierReturns',
-        'letterheadTemplates', 'digitalSignatures', 'auditLogs',
+        'suppliers', 'clients', 'purchaseOrders', 'supplierReturns', 'serviceRepairs',
+        'serializedAssets', 'letterheadTemplates', 'digitalSignatures', 'auditLogs',
       ];
       try {
         localStorage.removeItem(`apex_daily_auto_snapshot_${targetTenantId}`);
@@ -12210,6 +13361,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const restoredClients = normalizeSnapshotArray<Client>(snap.clients);
       const restoredPurchaseOrders = normalizeSnapshotArray<PurchaseOrder>(snap.purchaseOrders);
       const restoredSupplierReturns = normalizeSnapshotArray<SupplierReturn>(snap.supplierReturns);
+      const restoredServiceRepairs = normalizeSnapshotArray<ServiceRepairRecord>(snap.serviceRepairs);
+      const restoredSerializedAssets = normalizeSnapshotArray<SerializedAssetUnit>(snap.serializedAssets);
       const rawTemplates = normalizeSnapshotArray<LetterheadTemplate>(snap.letterheadTemplates);
       const restoredLetterheadTemplates =
         snap.letterheadTemplates !== undefined ? rawTemplates : DEFAULT_LETTERHEAD_TEMPLATES;
@@ -12263,6 +13416,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       persistLocalKey('purchaseOrders', restoredPurchaseOrders);
       setSupplierReturns(restoredSupplierReturns);
       persistLocalKey('supplierReturns', restoredSupplierReturns);
+      setServiceRepairs(restoredServiceRepairs);
+      persistLocalKey('serviceRepairs', restoredServiceRepairs);
+      setSerializedAssets(restoredSerializedAssets);
+      persistLocalKey('serializedAssets', restoredSerializedAssets);
       setLetterheadTemplates(restoredLetterheadTemplates);
       persistLocalKey('letterheadTemplates', restoredLetterheadTemplates);
       setDigitalSignatures(restoredDigitalSignatures);
@@ -12297,6 +13454,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           clients: restoredClients,
           purchaseOrders: restoredPurchaseOrders,
           supplierReturns: restoredSupplierReturns,
+          serviceRepairs: restoredServiceRepairs,
+          serializedAssets: restoredSerializedAssets,
           letterheadTemplates: restoredLetterheadTemplates,
           digitalSignatures: restoredDigitalSignatures,
           auditLogs: restoredAuditLogs,
@@ -12387,6 +13546,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       clients,
       purchaseOrders,
       supplierReturns,
+      serviceRepairs,
+      serializedAssets,
       letterheadTemplates,
       digitalSignatures,
       auditLogs,
@@ -12408,7 +13569,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         branchReturns.length +
         damagedRestorations.length +
         purchaseOrders.length +
-        supplierReturns.length,
+        supplierReturns.length +
+        serviceRepairs.length,
       reason: 'Automatic snapshot preserved prior to full system flush',
       snapshot: JSON.parse(JSON.stringify(rawSnapshot)),
     };
@@ -12499,6 +13661,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'clients',
         'purchaseOrders',
         'supplierReturns',
+        'serviceRepairs',
+        'serializedAssets',
       ];
       const allFlushableKeys = [...clearedArrayKeys, 'sites', 'users', 'projectTypes', 'auditLogs'];
 
@@ -12556,6 +13720,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setClients([]);
       setPurchaseOrders([]);
       setSupplierReturns([]);
+      setServiceRepairs([]);
+      setSerializedAssets([]);
       setAuditLogs([flushLog]);
       setCurrentUser(cleanAdminUser);
 
@@ -12606,6 +13772,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       stockRequests,
       teamIssues,
       supplierReturns,
+      serviceRepairs,
       config.defaultLowStockThreshold,
     ]
   );
@@ -12623,6 +13790,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       projectUsages,
       branchReturns,
       supplierReturns,
+      serviceRepairs,
       config.defaultLowStockThreshold,
     ]
   );
@@ -12794,16 +13962,60 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return sum + rtvQty;
       }, 0);
 
+    // Asset Service / Repair Stock Segregation (only officially released 'Sent to Service / Repair' units deduct from Active Stock)
+    const inServiceOut = serviceRepairs
+      .filter(
+        (sr) =>
+          !sr.isDeleted &&
+          sr.itemId === itemId &&
+          sr.status === 'Sent to Service / Repair' &&
+          sr.originLocationType === 'HQ'
+      )
+      .reduce((sum, sr) => sum + Number(sr.quantity || 1), 0);
+
+    const serviceTransferredOut = serviceRepairs
+      .filter(
+        (sr) =>
+          !sr.isDeleted &&
+          sr.itemId === itemId &&
+          sr.status === 'Completed / Returned' &&
+          sr.originLocationType === 'HQ' &&
+          sr.receivedLocationType &&
+          sr.receivedLocationType !== 'HQ'
+      )
+      .reduce((sum, sr) => sum + Number(sr.quantity || 1), 0);
+
+    const serviceTransferredIn = serviceRepairs
+      .filter(
+        (sr) =>
+          !sr.isDeleted &&
+          sr.itemId === itemId &&
+          sr.status === 'Completed / Returned' &&
+          sr.originLocationType !== 'HQ' &&
+          sr.receivedLocationType === 'HQ'
+      )
+      .reduce((sum, sr) => sum + Number(sr.quantity || 1), 0);
+
     const availableBalance = Math.max(
       0,
-      totalReceived + goodBranchReturnsToMain + goodTeamReturnsToMain + restoredFromDamaged - dispatched - returnedToSuppliers
+      totalReceived +
+        goodBranchReturnsToMain +
+        goodTeamReturnsToMain +
+        restoredFromDamaged +
+        serviceTransferredIn -
+        dispatched -
+        returnedToSuppliers -
+        inServiceOut -
+        serviceTransferredOut
     );
     const hasActivity =
       totalReceived > 0 ||
       goodBranchReturnsToMain > 0 ||
       goodTeamReturnsToMain > 0 ||
       restoredFromDamaged > 0 ||
-      dispatched > 0;
+      dispatched > 0 ||
+      inServiceOut > 0 ||
+      serviceTransferredIn > 0;
     const isLowStock = hasActivity && availableBalance <= threshold;
 
     return {
@@ -12816,6 +14028,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       companyDispatched,
       focDispatched,
       returnedToSuppliers,
+      inServiceOut,
       availableBalance,
       threshold,
       isLowStock,
@@ -12859,6 +14072,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         returnedFromSubSitesGood: 0,
         issued: mainStk.dispatched,
         issuedToSubSites: 0,
+        inServiceOut: mainStk.inServiceOut,
         availableBalance: mainStk.availableBalance,
         threshold: mainStk.threshold,
         isLowStock: mainStk.isLowStock,
@@ -13021,15 +14235,52 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return sum + rtvQty;
       }, 0);
 
+    // Asset Service / Repair Stock Segregation (only officially released 'Sent to Service / Repair' units deduct from Active Site Stock)
+    const inServiceOut = serviceRepairs
+      .filter(
+        (sr) =>
+          !sr.isDeleted &&
+          sr.itemId === itemId &&
+          sr.status === 'Sent to Service / Repair' &&
+          sr.originLocationId === siteId
+      )
+      .reduce((sum, sr) => sum + Number(sr.quantity || 1), 0);
+
+    const serviceTransferredOut = serviceRepairs
+      .filter(
+        (sr) =>
+          !sr.isDeleted &&
+          sr.itemId === itemId &&
+          sr.status === 'Completed / Returned' &&
+          sr.originLocationId === siteId &&
+          sr.receivedLocationId &&
+          sr.receivedLocationId !== siteId
+      )
+      .reduce((sum, sr) => sum + Number(sr.quantity || 1), 0);
+
+    const serviceTransferredIn = serviceRepairs
+      .filter(
+        (sr) =>
+          !sr.isDeleted &&
+          sr.itemId === itemId &&
+          sr.status === 'Completed / Returned' &&
+          sr.receivedLocationId === siteId &&
+          sr.originLocationId !== siteId
+      )
+      .reduce((sum, sr) => sum + Number(sr.quantity || 1), 0);
+
     const availableBalance = Math.max(
       0,
       received +
         returned +
-        returnedFromSubSitesGood -
+        returnedFromSubSitesGood +
+        serviceTransferredIn -
         issued -
         issuedToSubSites -
         returnedToMain -
-        returnedToSuppliersFromSite
+        returnedToSuppliersFromSite -
+        inServiceOut -
+        serviceTransferredOut
     );
     const hasActivity =
       received > 0 ||
@@ -13038,8 +14289,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       returnedFromSubSitesGood > 0 ||
       issued > 0 ||
       issuedToSubSites > 0 ||
-      returnedToMain > 0;
-    const isLowStock = (received > 0 || returned > 0 || returnedFromSubSitesGood > 0 || issued > 0) && availableBalance <= threshold;
+      returnedToMain > 0 ||
+      inServiceOut > 0 ||
+      serviceTransferredIn > 0;
+    const isLowStock =
+      (received > 0 || returned > 0 || returnedFromSubSitesGood > 0 || issued > 0 || inServiceOut > 0) &&
+      availableBalance <= threshold;
 
     return {
       received,
@@ -13050,6 +14305,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       returnedFromSubSitesGood,
       issued,
       issuedToSubSites,
+      inServiceOut,
       availableBalance,
       threshold,
       isLowStock,
@@ -13588,6 +14844,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         damagedRestorations,
         restoreDamagedStockToMain,
         getDamagedStock,
+        serviceRepairs,
+        activeServiceRepairs,
+        serializedAssets,
+        activeSerializedAssets,
+        isSerialNumberDuplicate,
+        getSerializedUnitsForItem,
+        registerSerializedUnit,
+        canUserApproveServiceRepair,
+        createServiceRepairRequest,
+        approveSubSiteServiceRepair,
+        releaseServiceRepairItem,
+        completeServiceRepairReturn,
         restoreBackup,
         deleteBackup,
         flushSystemWithBackup,

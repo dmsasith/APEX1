@@ -71,6 +71,16 @@ export const AuditTrailReportsView: React.FC = () => {
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">Team Issue</span>;
       case 'TEAM_RETURN_LOGGED':
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Team Return</span>;
+      case 'SERVICE_REPAIR_REQUESTED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Service Requested</span>;
+      case 'SERVICE_REPAIR_REGIONAL_APPROVED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">Service Regional Approved</span>;
+      case 'SERVICE_REPAIR_RELEASED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">Sent to Service</span>;
+      case 'SERVICE_REPAIR_RETURNED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Returned from Service</span>;
+      case 'SERIALIZED_ASSET_REGISTERED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">Serialized Asset Registered</span>;
       default:
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">Master Record</span>;
     }
@@ -158,6 +168,8 @@ export const AuditTrailReportsView: React.FC = () => {
             <option value="REQUEST">Branch Transfer Requests</option>
             <option value="ISSUE">Team Dispatches</option>
             <option value="RETURN">Team Returns</option>
+            <option value="SERVICE_REPAIR">Asset Service &amp; Repair</option>
+            <option value="SERIALIZED_ASSET">Serialized Asset Registrations</option>
             <option value="MASTER">Master Setup</option>
           </select>
 

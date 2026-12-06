@@ -148,6 +148,18 @@
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
+        "serviceRepairs": {
+          ".indexOn": ["id", "itemId", "assetId", "status", "originLocationId"],
+          "$idx": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
+          }
+        },
+        "serializedAssets": {
+          ".indexOn": ["id", "serialNumber", "itemId", "status"],
+          "$idx": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString() && newData.child('serialNumber').isString() && newData.child('itemId').isString())"
+          }
+        },
         "deletedRecordIds": {
           "$idx": {
             ".validate": "!newData.exists() || newData.isString()"
@@ -375,6 +387,21 @@
       ".write": true,
       "$idx": {
         ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
+      }
+    },
+    "serviceRepairs": {
+      ".read": true,
+      ".write": true,
+      "$idx": {
+        ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
+      }
+    },
+    "serializedAssets": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["id", "serialNumber", "itemId"],
+      "$idx": {
+        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString())"
       }
     }
   }

@@ -35,6 +35,7 @@ import {
   Truck,
   ShieldCheck,
   PenTool,
+  Lock,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -65,7 +66,8 @@ import { SupplierReturnModal } from './SupplierReturnModal';
 import { DebitNoteModal } from './DebitNoteModal';
 import { SettleReturnModal } from './SettleReturnModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
-import { isMachineryItem } from '../../utils/itemTypeUtils';
+import { SerialNumberScannerField } from '../common/SerialNumberScannerField';
+import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
@@ -95,6 +97,7 @@ export const ProcurementView: React.FC = () => {
     activeProjects,
     projects,
     digitalSignatures,
+    isSerialNumberDuplicate,
     getEffectiveSectionFormat,
   } = useStock();
 
@@ -147,6 +150,8 @@ export const ProcurementView: React.FC = () => {
   const [grnReceivedBy, setGrnReceivedBy] = useState('');
   const [grnReceiptDate, setGrnReceiptDate] = useState(() => getCountryTodayIsoDate());
   const [grnItemInputs, setGrnItemInputs] = useState<Record<string, number | ''>>({});
+  const [grnSerializedInputs, setGrnSerializedInputs] = useState<Record<string, string[]>>({});
+  const [grnSerialFocusKeys, setGrnSerialFocusKeys] = useState<Record<string, number>>({});
   const [grnError, setGrnError] = useState('');
   const [isSubmittingGrn, setIsSubmittingGrn] = useState(false);
   const grnSubmitLockRef = useRef(false);
@@ -731,6 +736,11 @@ export const ProcurementView: React.FC = () => {
   }, [purchaseOrders]);
 
   // ------------------ GOODS RECEIPT NOTE (GRN) HANDLERS ------------------
+  const isPoItemSerialized = (it: PurchaseOrderItem): boolean => {
+    const catalogItem = activeItems.find((a) => a.id === it.itemId);
+    return isSerializedAssetItem(catalogItem || { category: it.category, itemName: it.itemName });
+  };
+
   const openGrnModal = (order: PurchaseOrder) => {
     const latestOrder = purchaseOrders.find((p) => p.id === order.id) || order;
     grnSubmitLockRef.current = false;
@@ -742,34 +752,58 @@ export const ProcurementView: React.FC = () => {
     setGrnReceiptDate(getCountryTodayIsoDate());
     setGrnError('');
 
-    // Pre-populate each item input with remaining balance
+    // Pre-populate consumables with remaining balance; serialized items start with 1 unit slot (1-by-1)
     const inputs: Record<string, number> = {};
+    const serialInputs: Record<string, string[]> = {};
+    const focusKeys: Record<string, number> = {};
     latestOrder.items.forEach((it) => {
       const prevRec = it.receivedQuantity || 0;
       const remaining = Math.max(0, it.quantity - prevRec);
-      inputs[it.itemId] = remaining;
+      if (isPoItemSerialized(it)) {
+        serialInputs[it.itemId] = remaining > 0 ? [''] : [];
+        inputs[it.itemId] = remaining > 0 ? 1 : 0;
+        focusKeys[it.itemId] = 0;
+      } else {
+        inputs[it.itemId] = remaining;
+      }
     });
     setGrnItemInputs(inputs);
+    setGrnSerializedInputs(serialInputs);
+    setGrnSerialFocusKeys(focusKeys);
     setShowGrnModal(true);
   };
 
   const handleFillAllRemaining = () => {
     if (!receivingOrder) return;
     const inputs: Record<string, number> = {};
+    const serialInputs: Record<string, string[]> = {};
     receivingOrder.items.forEach((it) => {
       const prevRec = it.receivedQuantity || 0;
-      inputs[it.itemId] = Math.max(0, it.quantity - prevRec);
+      const remaining = Math.max(0, it.quantity - prevRec);
+      if (isPoItemSerialized(it)) {
+        const existing = grnSerializedInputs[it.itemId] || [];
+        serialInputs[it.itemId] = Array.from({ length: remaining }, (_, i) => existing[i] || '');
+        inputs[it.itemId] = remaining;
+      } else {
+        inputs[it.itemId] = remaining;
+      }
     });
     setGrnItemInputs(inputs);
+    setGrnSerializedInputs(serialInputs);
   };
 
   const handleClearAllGrnInputs = () => {
     if (!receivingOrder) return;
     const inputs: Record<string, number> = {};
+    const serialInputs: Record<string, string[]> = {};
     receivingOrder.items.forEach((it) => {
+      if (isPoItemSerialized(it)) {
+        serialInputs[it.itemId] = [];
+      }
       inputs[it.itemId] = 0;
     });
     setGrnItemInputs(inputs);
+    setGrnSerializedInputs(serialInputs);
   };
 
   const handleGrnItemInputChange = (itemId: string, val: number | '') => {
@@ -779,17 +813,90 @@ export const ProcurementView: React.FC = () => {
     }));
   };
 
+  const handleAddSerializedGrnUnit = (itemId: string, maxRemaining: number) => {
+    setGrnSerializedInputs((prev) => {
+      const current = prev[itemId] || [];
+      if (current.length >= maxRemaining) return prev;
+      return { ...prev, [itemId]: [...current, ''] };
+    });
+    setGrnSerialFocusKeys((prev) => ({ ...prev, [itemId]: (prev[itemId] || 0) + 1 }));
+    setGrnError('');
+  };
+
+  const handleRemoveSerializedGrnUnit = (itemId: string, unitIdx: number) => {
+    setGrnSerializedInputs((prev) => {
+      const current = prev[itemId] || [];
+      return { ...prev, [itemId]: current.filter((_, i) => i !== unitIdx) };
+    });
+    setGrnError('');
+  };
+
+  const handleSerializedGrnValueChange = (itemId: string, unitIdx: number, val: string) => {
+    setGrnSerializedInputs((prev) => {
+      const current = [...(prev[itemId] || [])];
+      current[unitIdx] = val;
+      return { ...prev, [itemId]: current };
+    });
+    if (grnError) setGrnError('');
+  };
+
   const handleConfirmGrnReceipt = (e: React.FormEvent) => {
     e.preventDefault();
     if (!receivingOrder || grnSubmitLockRef.current) return;
 
     const latestOrder = purchaseOrders.find((p) => p.id === receivingOrder.id) || receivingOrder;
     const batchItems: Array<{ itemId: string; quantityToReceive: number }> = [];
+    const serializedUnitsMap: Record<string, string[]> = {};
+    const batchSerialSeen = new Set<string>();
     let totalBatchQty = 0;
 
     for (const it of latestOrder.items) {
       const prevRec = it.receivedQuantity || 0;
       const remaining = Math.max(0, it.quantity - prevRec);
+
+      if (isPoItemSerialized(it)) {
+        const rawSlots = grnSerializedInputs[it.itemId] || [];
+        if (rawSlots.length > remaining) {
+          setGrnError(
+            `Cannot receive ${rawSlots.length} units of "${it.itemName}". Only ${remaining} units remain pending on this PO.`
+          );
+          return;
+        }
+        if (rawSlots.length > 0) {
+          const cleanSerials: string[] = [];
+          for (let sIdx = 0; sIdx < rawSlots.length; sIdx++) {
+            const clean = (rawSlots[sIdx] || '').trim().toUpperCase();
+            if (!clean) {
+              setGrnError(
+                `"${it.itemName}" Unit #${sIdx + 1}: Serial Number / Asset ID is required (1-by-1 tracking).`
+              );
+              return;
+            }
+            if (batchSerialSeen.has(clean)) {
+              setGrnError(
+                `Duplicate Serial Number "${clean}" entered within this GRN batch. Every unit must have a unique Serial Number.`
+              );
+              return;
+            }
+            if (isSerialNumberDuplicate(clean)) {
+              setGrnError(
+                `Serial Number "${clean}" is already registered in the system. Please enter or scan a unique Serial Number.`
+              );
+              return;
+            }
+            batchSerialSeen.add(clean);
+            cleanSerials.push(clean);
+          }
+          serializedUnitsMap[it.itemId] = cleanSerials;
+          batchItems.push({
+            itemId: it.itemId,
+            quantityToReceive: cleanSerials.length,
+          });
+          totalBatchQty += cleanSerials.length;
+        }
+        continue;
+      }
+
       const inputVal = Number(grnItemInputs[it.itemId]) || 0;
 
       if (inputVal < 0) {
@@ -813,7 +920,7 @@ export const ProcurementView: React.FC = () => {
     }
 
     if (totalBatchQty <= 0) {
-      setGrnError('Please enter at least one item quantity to receive in this delivery batch.');
+      setGrnError('Please enter at least one item quantity or serialized unit to receive in this delivery batch.');
       return;
     }
 
@@ -828,6 +935,7 @@ export const ProcurementView: React.FC = () => {
         notes: grnNotes.trim(),
         receiptDate: resolveTimestampForDateInput(grnReceiptDate),
         items: batchItems,
+        serializedUnits: Object.keys(serializedUnitsMap).length > 0 ? serializedUnitsMap : undefined,
       });
 
       if (res.success) {
@@ -3179,7 +3287,12 @@ Email: ${tenantEmail}`;
                           {grn.itemsReceived.map((itemRec, iIdx) => (
                             <span key={iIdx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 text-[11px] font-medium border border-emerald-200">
                               <Check className="w-3 h-3 text-emerald-600" />
-                              {itemRec.itemName}: +{itemRec.quantityReceived} {itemRec.unit}
+                              <span>{itemRec.itemName}: +{itemRec.quantityReceived} {itemRec.unit}</span>
+                              {itemRec.serialNumber && (
+                                <span className="font-mono text-[10px] font-bold text-indigo-800 bg-indigo-50 px-1 rounded border border-indigo-200">
+                                  S/N: {itemRec.serialNumber}
+                                </span>
+                              )}
                             </span>
                           ))}
                         </div>
@@ -3421,73 +3534,161 @@ Email: ${tenantEmail}`;
                       {receivingOrder.items.map((it, idx) => {
                         const prevRec = it.receivedQuantity || 0;
                         const remaining = Math.max(0, it.quantity - prevRec);
+                        const isSer = isPoItemSerialized(it);
+                        const serSlots = grnSerializedInputs[it.itemId] || [];
                         const currentInput = grnItemInputs[it.itemId] !== undefined ? grnItemInputs[it.itemId] : remaining;
-                        const currentInputNum = Number(currentInput || 0);
+                        const currentInputNum = isSer ? serSlots.length : Number(currentInput || 0);
                         const isRemainingFulfilled = currentInputNum >= remaining && remaining > 0;
                         const isPartial = currentInputNum > 0 && currentInputNum < remaining;
 
+                        const allOtherBatchSerials = Object.entries(grnSerializedInputs).flatMap(([k, arr]) =>
+                          k === it.itemId
+                            ? []
+                            : arr.map((s) => s.trim().toUpperCase()).filter(Boolean)
+                        );
+
                         return (
-                          <tr key={idx} className={remaining === 0 ? 'bg-slate-50/60 opacity-60' : 'hover:bg-slate-50/50'}>
-                            <td className="py-2.5 px-3 text-slate-400 font-bold">{idx + 1}</td>
-                            <td className="py-2.5 px-3">
-                              <div className="font-semibold text-slate-800">
-                                {it.itemCode && <span className="text-slate-400 font-mono text-[11px] mr-1">[{it.itemCode}]</span>}
-                                {it.itemName}
-                              </div>
-                              <div className="text-[10px] text-slate-400">
-                                Unit Price: {config.currencySymbol} {formatNumber(it.unitPrice)}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-center font-bold text-slate-700">
-                              {it.quantity} {it.unit}
-                            </td>
-                            <td className="py-2.5 px-3 text-center text-slate-600 font-medium">
-                              {prevRec} {it.unit}
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
-                              {remaining === 0 ? (
-                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                  <Check className="w-3 h-3" /> Fully Rec.
-                                </span>
-                              ) : (
-                                <span className="font-bold text-amber-700 text-xs font-mono">
-                                  {remaining} {it.unit}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-right">
-                              {remaining === 0 ? (
-                                <span className="text-xs text-slate-400 font-medium">Completed</span>
-                              ) : (
-                                <div className="flex items-center justify-end gap-1.5">
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max={remaining}
-                                    step="any"
-                                    value={currentInput}
-                                    onChange={(e) =>
-                                      handleGrnItemInputChange(
-                                        it.itemId,
-                                        e.target.value === '' ? '' : Number(e.target.value)
-                                      )
-                                    }
-                                    placeholder="0"
-                                    className={`w-24 px-2 py-1.5 rounded-lg text-right text-xs font-bold font-mono border focus:outline-none focus:ring-2 ${
-                                      isRemainingFulfilled
-                                        ? 'bg-emerald-50/70 border-emerald-300 text-emerald-900 focus:ring-emerald-500/20'
-                                        : isPartial
-                                        ? 'bg-amber-50/70 border-amber-300 text-amber-900 focus:ring-amber-500/20'
-                                        : 'bg-white border-slate-200 text-slate-700'
-                                    }`}
-                                  />
-                                  <span className="text-xs text-slate-500 font-medium w-8 text-left">
-                                    {it.unit}
-                                  </span>
+                          <React.Fragment key={idx}>
+                            <tr className={remaining === 0 ? 'bg-slate-50/60 opacity-60' : 'hover:bg-slate-50/50'}>
+                              <td className="py-2.5 px-3 text-slate-400 font-bold align-top">{idx + 1}</td>
+                              <td className="py-2.5 px-3 align-top">
+                                <div className="font-semibold text-slate-800 flex flex-wrap items-center gap-1.5">
+                                  {it.itemCode && <span className="text-slate-400 font-mono text-[11px]">[{it.itemCode}]</span>}
+                                  <span>{it.itemName}</span>
+                                  {isSer && (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-bold">
+                                      <Lock className="w-2.5 h-2.5" /> 1-by-1 Serialized
+                                    </span>
+                                  )}
                                 </div>
-                              )}
-                            </td>
-                          </tr>
+                                <div className="text-[10px] text-slate-400 mt-0.5">
+                                  Unit Price: {config.currencySymbol} {formatNumber(it.unitPrice)}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 text-center font-bold text-slate-700 align-top">
+                                {it.quantity} {it.unit}
+                              </td>
+                              <td className="py-2.5 px-3 text-center text-slate-600 font-medium align-top">
+                                {prevRec} {it.unit}
+                              </td>
+                              <td className="py-2.5 px-3 text-center align-top">
+                                {remaining === 0 ? (
+                                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <Check className="w-3 h-3" /> Fully Rec.
+                                  </span>
+                                ) : (
+                                  <span className="font-bold text-amber-700 text-xs font-mono">
+                                    {remaining} {it.unit}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right align-top">
+                                {remaining === 0 ? (
+                                  <span className="text-xs text-slate-400 font-medium">Completed</span>
+                                ) : isSer ? (
+                                  <div className="flex flex-col items-end gap-1">
+                                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-mono text-xs font-bold">
+                                      <Lock className="w-3 h-3 text-indigo-600" />
+                                      <span>{serSlots.length} / {remaining} (1-by-1)</span>
+                                    </span>
+                                    <span className="text-[10px] text-slate-500">
+                                      Qty: 1 per Serial #
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      max={remaining}
+                                      step="any"
+                                      value={currentInput}
+                                      onChange={(e) =>
+                                        handleGrnItemInputChange(
+                                          it.itemId,
+                                          e.target.value === '' ? '' : Number(e.target.value)
+                                        )
+                                      }
+                                      placeholder="0"
+                                      className={`w-24 px-2 py-1.5 rounded-lg text-right text-xs font-bold font-mono border focus:outline-none focus:ring-2 ${
+                                        isRemainingFulfilled
+                                          ? 'bg-emerald-50/70 border-emerald-300 text-emerald-900 focus:ring-emerald-500/20'
+                                          : isPartial
+                                          ? 'bg-amber-50/70 border-amber-300 text-amber-900 focus:ring-amber-500/20'
+                                          : 'bg-white border-slate-200 text-slate-700'
+                                      }`}
+                                    />
+                                    <span className="text-xs text-slate-500 font-medium w-8 text-left">
+                                      {it.unit}
+                                    </span>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                            {isSer && remaining > 0 && (
+                              <tr className="bg-indigo-50/40">
+                                <td colSpan={6} className="px-3 pb-3 pt-1">
+                                  <div className="p-3 rounded-xl bg-white border border-indigo-200/90 space-y-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="text-[11px] font-bold text-indigo-950">
+                                        1-by-1 Serial Numbers / Asset IDs for {it.itemName} ({serSlots.length} of {remaining} units)
+                                      </div>
+                                      <button
+                                        type="button"
+                                        disabled={serSlots.length >= remaining}
+                                        onClick={() => handleAddSerializedGrnUnit(it.itemId, remaining)}
+                                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                        <span>{serSlots.length === 0 ? 'Add Unit #1' : 'Add Another Unit'}</span>
+                                      </button>
+                                    </div>
+                                    {serSlots.length === 0 ? (
+                                      <p className="text-[11px] text-slate-500 italic">
+                                        0 units queued in this batch. Click &quot;Add Unit #1&quot; or &quot;Receive All Remaining&quot; to scan/enter Serial Numbers.
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-2">
+                                        {serSlots.map((snVal, sIdx) => {
+                                          const sameItemOtherSerials = serSlots
+                                            .filter((_, oIdx) => oIdx !== sIdx)
+                                            .map((s) => s.trim().toUpperCase())
+                                            .filter(Boolean);
+                                          return (
+                                            <div key={sIdx} className="flex items-start gap-2">
+                                              <div className="pt-2 px-2 py-1 rounded-md bg-indigo-100 text-indigo-900 font-mono text-[10.5px] font-extrabold shrink-0">
+                                                Unit #{sIdx + 1} · Qty: 1
+                                              </div>
+                                              <div className="flex-1 min-w-0">
+                                                <SerialNumberScannerField
+                                                  compact
+                                                  required
+                                                  value={snVal}
+                                                  onChange={(v) => handleSerializedGrnValueChange(it.itemId, sIdx, v)}
+                                                  extraReservedSerials={[...allOtherBatchSerials, ...sameItemOtherSerials]}
+                                                  autoFocusKey={sIdx === serSlots.length - 1 ? grnSerialFocusKeys[it.itemId] : 0}
+                                                  placeholder={`Unit #${sIdx + 1} Serial / Asset ID (e.g. GEN-00${sIdx + 1})`}
+                                                  scanModalTitle={`Scan ${it.itemName} — Unit #${sIdx + 1}`}
+                                                />
+                                              </div>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleRemoveSerializedGrnUnit(it.itemId, sIdx)}
+                                                className="mt-1 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                                title="Remove this unit from batch"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
                         );
                       })}
                     </tbody>
@@ -3518,7 +3719,9 @@ Email: ${tenantEmail}`;
                 receivingOrder.items.forEach((it) => {
                   const prevRec = it.receivedQuantity || 0;
                   const remaining = Math.max(0, it.quantity - prevRec);
-                  const inputVal = Number(grnItemInputs[it.itemId]) || 0;
+                  const inputVal = isPoItemSerialized(it)
+                    ? (grnSerializedInputs[it.itemId] || []).length
+                    : Number(grnItemInputs[it.itemId]) || 0;
                   batchUnitsTotal += inputVal;
                   const leftOver = Math.max(0, remaining - inputVal);
                   totalRemainingAfterBatch += leftOver;

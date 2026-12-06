@@ -48,6 +48,8 @@ import {
   Client,
   PurchaseOrder,
   SupplierReturn,
+  ServiceRepairRecord,
+  SerializedAssetUnit,
   Tenant,
   PlatformPricingConfig,
 } from './types';
@@ -1245,6 +1247,8 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     [`tenantsData/${tenantId}/clients`]: null,
     [`tenantsData/${tenantId}/purchaseOrders`]: null,
     [`tenantsData/${tenantId}/supplierReturns`]: null,
+    [`tenantsData/${tenantId}/serviceRepairs`]: null,
+    [`tenantsData/${tenantId}/serializedAssets`]: null,
   };
 
   if (isMasterTenant) {
@@ -1271,6 +1275,8 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     updates['clients'] = null;
     updates['purchaseOrders'] = null;
     updates['supplierReturns'] = null;
+    updates['serviceRepairs'] = null;
+    updates['serializedAssets'] = null;
   }
 
   try {
@@ -1316,6 +1322,8 @@ export interface AtomicRestorePayload {
     clients?: Client[];
     purchaseOrders?: PurchaseOrder[];
     supplierReturns?: SupplierReturn[];
+    serviceRepairs?: ServiceRepairRecord[];
+    serializedAssets?: SerializedAssetUnit[];
     letterheadTemplates?: LetterheadTemplate[];
     digitalSignatures?: DigitalSignature[];
     auditLogs?: AuditLogEntry[];
@@ -1452,6 +1460,8 @@ export async function atomicRestoreWorkspaceInFirebase(
   setKey('clients', filterValidIdList(snapshot.clients));
   setKey('purchaseOrders', filterValidIdList(snapshot.purchaseOrders));
   setKey('supplierReturns', filterValidIdList(snapshot.supplierReturns));
+  setKey('serviceRepairs', filterValidIdList(snapshot.serviceRepairs));
+  setKey('serializedAssets', filterValidIdList(snapshot.serializedAssets));
   setKey('letterheadTemplates', filterValidIdList(snapshot.letterheadTemplates));
   setKey('digitalSignatures', filterValidIdList(snapshot.digitalSignatures));
   setKey('auditLogs', cleanAuditLogs);

@@ -29,6 +29,10 @@ import {
   MapPin,
   Gift,
   Package,
+  Wrench,
+  History,
+  Lock,
+  ShieldCheck,
 } from 'lucide-react';
 import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow';
 import { useStock } from '../../context/StockContext';
@@ -36,6 +40,8 @@ import { formatNumber, exportToCsv, formatDateTime } from '../../utils/exportUti
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
 import {
+  Item,
+  ServiceRepairRecord,
   StockTransferRequest,
   ProjectMaterialUsage,
   BranchReturn,
@@ -53,6 +59,10 @@ import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryP
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
+import { SendToServiceModal } from '../maintenance/SendToServiceModal';
+import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
+import { ServiceRepairsPanel } from '../maintenance/ServiceRepairsPanel';
+import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
 
 interface SiteInventoriesViewProps {
   onNavigateToIssueSubSites?: (sourceSiteId: string) => void;
@@ -81,6 +91,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     branchReturns,
     clientFreeIssues,
     getClientFreeStockBalance,
+    activeServiceRepairs,
+    canUserApproveServiceRepair,
   } = useStock();
 
   const nonMainBranchSites = activeSites.filter((s) => !s.isMainWarehouse);
@@ -100,7 +112,10 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
       setSelectedSiteId(branchSites[0].id);
     }
   }, [branchSites, selectedSiteId]);
-  const [activeSection, setActiveSection] = useState<'inventory' | 'foc-materials' | 'damaged-returns' | 'history'>('inventory');
+  const [activeSection, setActiveSection] = useState<'inventory' | 'foc-materials' | 'damaged-returns' | 'service-repairs' | 'history'>('inventory');
+  const [sendServiceItem, setSendServiceItem] = useState<Item | null | undefined>(undefined);
+  const [historyModalItem, setHistoryModalItem] = useState<Item | null>(null);
+  const [regionalApproveModalRecord, setRegionalApproveModalRecord] = useState<ServiceRepairRecord | null>(null);
   const [expandedSiteTraceItemId, setExpandedSiteTraceItemId] = useState<string | null>(null);
   const [expandedFocTabTraceItemId, setExpandedFocTabTraceItemId] = useState<string | null>(null);
 
@@ -957,6 +972,13 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
+            <SplitActionButton
+              tone="amber"
+              icon={Wrench}
+              onClick={() => setSendServiceItem(null)}
+            >
+              Send to Service / Repair
+            </SplitActionButton>
             {activeSection === 'inventory' ? (
               <SplitActionButton
                 tone="lime"
@@ -1303,6 +1325,31 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
 
             <button
               type="button"
+              onClick={() => setActiveSection('service-repairs')}
+              className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                activeSection === 'service-repairs'
+                  ? 'bg-indigo-600 text-white shadow-2xs font-bold'
+                  : 'text-indigo-800 hover:bg-indigo-50'
+              }`}
+            >
+              <Wrench className={`w-4 h-4 ${activeSection === 'service-repairs' ? 'text-white' : 'text-indigo-600'}`} />
+              <span>
+                Sent to Service / Repair (
+                {
+                  activeServiceRepairs.filter(
+                    (r) =>
+                      r.status !== 'Completed / Returned' &&
+                      (r.originLocationId === selectedSiteId ||
+                        r.parentRegionId === selectedSiteId ||
+                        selectedSiteSubSites.some((sub) => sub.id === r.originLocationId))
+                  ).length
+                }
+                )
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveSection('history')}
               className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 activeSection === 'history'
@@ -1435,6 +1482,128 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             </div>
           </div>
         </div>
+        );
+      })()}
+
+      {/* Sub-Site Approval Lock / Unlocked Instruction Banner + Parent Region Approval Alert */}
+      {selectedSite && (() => {
+        const subLocked = isSubSite(selectedSite)
+          ? activeServiceRepairs.filter(
+              (r) => r.originLocationId === selectedSite.id && r.status === 'Pending Regional Approval'
+            )
+          : [];
+        const subUnlocked = isSubSite(selectedSite)
+          ? activeServiceRepairs.filter(
+              (r) => r.originLocationId === selectedSite.id && r.status === 'Approved - Ready to Release'
+            )
+          : [];
+        const regionQueue =
+          !isSubSite(selectedSite) && !selectedSite.isMainWarehouse
+            ? activeServiceRepairs.filter(
+                (r) =>
+                  r.status === 'Pending Regional Approval' &&
+                  (r.parentRegionId === selectedSite.id ||
+                    selectedSiteSubSites.some((sub) => sub.id === r.originLocationId)) &&
+                  canUserApproveServiceRepair(r)
+              )
+            : [];
+
+        if (subLocked.length === 0 && subUnlocked.length === 0 && regionQueue.length === 0) {
+          return null;
+        }
+
+        return (
+          <div className="space-y-2.5">
+            {subUnlocked.map((rec) => (
+              <div
+                key={rec.id}
+                className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+              >
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <div>
+                    <span className="font-extrabold text-emerald-900">
+                      Approved by Region — Release to {rec.approvedDestination || 'Head Office'}
+                    </span>
+                    <span className="text-emerald-800 ml-2">
+                      {rec.itemName} (<strong className="font-mono">{rec.assetId}</strong>) is unlocked for dispatch.
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('service-repairs')}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shrink-0 cursor-pointer"
+                >
+                  Open Service &amp; Release Item
+                </button>
+              </div>
+            ))}
+
+            {subLocked.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span className="text-amber-900 font-semibold">
+                    <strong>Awaiting Regional Approval:</strong> {subLocked.length} Sub-Site service request(s) locked until{' '}
+                    <strong>{selectedSiteParent?.name || 'Parent Region'}</strong> instructs destination (H/O or Region).
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('service-repairs')}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer"
+                >
+                  View Locked Requests ({subLocked.length})
+                </button>
+              </div>
+            )}
+
+            {regionQueue.length > 0 && (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 font-extrabold text-indigo-950">
+                    <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span>
+                      Pending Sub-Site Service Approvals ({regionQueue.length}) for {selectedSite.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('service-repairs')}
+                    className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                  >
+                    Open Service Tab →
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {regionQueue.map((req) => (
+                    <div
+                      key={req.id}
+                      className="bg-white border border-indigo-200 rounded-lg p-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate">
+                          {req.itemName}{' '}
+                          <span className="font-mono text-indigo-700">[{req.assetId}]</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 truncate">
+                          {req.originLocationName} • {req.faultDescription}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRegionalApproveModalRecord(req)}
+                        className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                      >
+                        Approve &amp; Instruct
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         );
       })()}
 
@@ -1964,6 +2133,11 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                   unallocated={isUnallocated}
                                   isLow={stock.isLowStock}
                                 />
+                                {stock.inServiceOut > 0 && (
+                                  <div className="mt-1 text-[10px] font-mono font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 inline-block">
+                                    🔧 In Service: -{formatNumber(stock.inServiceOut)} {item.unit}
+                                  </div>
+                                )}
                                 {(() => {
                                   const pendingInfo = getPendingReservedStock(item.id, {
                                     sourceSiteId: selectedSiteId,
@@ -1985,22 +2159,51 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                               className="py-3 pl-1.5 pr-2.5 text-center whitespace-nowrap"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedSiteTraceItemId((prev) => (prev === item.id ? null : item.id))
-                                }
-                                className={`no-glass-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
-                                  isExpanded
-                                    ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-teal-500/30'
-                                    : hasCentralFoc
-                                    ? 'bg-indigo-700 hover:bg-indigo-800 text-white border-indigo-800'
-                                    : 'bg-slate-800 hover:bg-slate-900 text-white border-slate-800'
-                                }`}
-                              >
-                                <Layers className="w-3.5 h-3.5 shrink-0" />
-                                <span>{isExpanded ? 'Hide Trace' : 'Flow Summary'}</span>
-                              </button>
+                              {(() => {
+                                const repairCount = activeServiceRepairs.filter((r) => r.itemId === item.id).length;
+                                return (
+                                  <div className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedSiteTraceItemId((prev) => (prev === item.id ? null : item.id))
+                                      }
+                                      className={`no-glass-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
+                                        isExpanded
+                                          ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-teal-500/30'
+                                          : hasCentralFoc
+                                          ? 'bg-indigo-700 hover:bg-indigo-800 text-white border-indigo-800'
+                                          : 'bg-slate-800 hover:bg-slate-900 text-white border-slate-800'
+                                      }`}
+                                    >
+                                      <Layers className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{isExpanded ? 'Hide Trace' : 'Flow Summary'}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSendServiceItem(item)}
+                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold shadow-2xs transition-all cursor-pointer"
+                                      title="Send unit from this site to Service / Repair"
+                                    >
+                                      <Wrench className="w-3 h-3 shrink-0" />
+                                      <span>Service</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setHistoryModalItem(item)}
+                                      className={`no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer ${
+                                        repairCount > 0
+                                          ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
+                                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                                      }`}
+                                      title="View Repair History for this Item"
+                                    >
+                                      <History className="w-3 h-3 shrink-0" />
+                                      <span>{repairCount > 0 ? repairCount : 'Hist'}</span>
+                                    </button>
+                                  </div>
+                                );
+                              })()}
                             </td>
                           </tr>
                           {isExpanded && (
@@ -3406,6 +3609,51 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           })}
         />
       )}
+
+      {/* TAB: SENT TO SERVICE / REPAIR (Asset Maintenance & Regional Gate) */}
+      {activeSection === 'service-repairs' && (
+        <ServiceRepairsPanel
+          scopeMode="site"
+          scopedSite={selectedSite || null}
+          onOpenSendToService={(itm) => setSendServiceItem(itm || null)}
+          onOpenItemHistory={(itm) => setHistoryModalItem(itm)}
+        />
+      )}
+
+      <SendToServiceModal
+        isOpen={sendServiceItem !== undefined}
+        onClose={() => setSendServiceItem(undefined)}
+        initialItem={sendServiceItem || null}
+        defaultOriginType={
+          selectedSite
+            ? selectedSite.isMainWarehouse
+              ? 'HQ'
+              : isSubSite(selectedSite)
+              ? 'Sub-Site'
+              : 'Region'
+            : undefined
+        }
+        defaultOriginId={
+          selectedSite ? (selectedSite.isMainWarehouse ? 'MAIN' : selectedSite.id) : undefined
+        }
+        onSuccess={(rec) => {
+          setToastMessage(`Service record ${rec.repairNumber} (${rec.assetId}) — ${rec.status}`);
+        }}
+      />
+
+      <ItemRepairHistoryModal
+        item={historyModalItem}
+        onClose={() => setHistoryModalItem(null)}
+        onSendToService={(itm) => setSendServiceItem(itm)}
+      />
+
+      <RegionalApproveServiceModal
+        repair={regionalApproveModalRecord}
+        onClose={() => setRegionalApproveModalRecord(null)}
+        onApproved={(rec) => {
+          setToastMessage(`Approved ${rec.repairNumber} (${rec.assetId}) — Unlocked for ${rec.approvedDestination}.`);
+        }}
+      />
     </div>
   );
 };

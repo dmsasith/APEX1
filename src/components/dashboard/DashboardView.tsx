@@ -14,13 +14,18 @@ import {
   CheckCircle2,
   Clock,
   ShieldCheck,
+  Wrench,
+  LockOpen,
 } from 'lucide-react';
+import { ServiceRepairRecord } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { getThemeConfig } from '../../utils/themeUtils';
 import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
+import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 
 interface DashboardViewProps {
   onNavigate: (tabId: string) => void;
@@ -60,7 +65,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     allTeamsInHandStock,
     totalLowStockAlertsCount,
     pendingRequestsCount,
+    activeServiceRepairs,
+    canUserApproveServiceRepair,
   } = useStock();
+
+  const [approveServiceRecord, setApproveServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
+  const [showSendServiceModal, setShowSendServiceModal] = React.useState(false);
+
+  const pendingServiceApprovals = React.useMemo(
+    () =>
+      activeServiceRepairs.filter(
+        (r) => r.status === 'Pending Regional Approval' && canUserApproveServiceRepair(r)
+      ),
+    [activeServiceRepairs, canUserApproveServiceRepair]
+  );
+  const activeInServiceCount = React.useMemo(
+    () => activeServiceRepairs.filter((r) => r.status === 'Sent to Service / Repair').length,
+    [activeServiceRepairs]
+  );
+  const readyToReleaseServiceCount = React.useMemo(
+    () => activeServiceRepairs.filter((r) => r.status === 'Approved - Ready to Release').length,
+    [activeServiceRepairs]
+  );
 
   const theme = getThemeConfig(config?.glassTone);
 
@@ -200,6 +226,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               onClick={() => onNavigate('dispatch')}
             >
               Issue to Team
+            </SplitActionButton>
+            <SplitActionButton
+              tone="amber"
+              icon={Wrench}
+              onClick={() => setShowSendServiceModal(true)}
+              title="Send Machinery, Tools, or Vehicles to Service / Repair"
+            >
+              Send to Service
             </SplitActionButton>
           </div>
         </div>
@@ -431,6 +465,75 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         </button>
       </div>
 
+      {/* Asset Service / Repair & Regional Approval Gate Strip */}
+      {(pendingServiceApprovals.length > 0 || activeInServiceCount > 0 || readyToReleaseServiceCount > 0) && (
+        <div className="bg-white/92 rounded-2xl border border-indigo-200/90 border-t-[3px] border-t-indigo-600 shadow-[0_12px_28px_-14px_rgba(79,70,229,0.20)] p-4 sm:p-5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+                <Wrench className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Asset Maintenance &amp; Regional Service Approval Queue
+                </h2>
+                <p className="text-[11.5px] text-slate-600">
+                  <strong className="text-amber-700 tabular-nums">{pendingServiceApprovals.length}</strong> Pending Regional Approval ·{' '}
+                  <strong className="text-sky-700 tabular-nums">{readyToReleaseServiceCount}</strong> Ready to Release ·{' '}
+                  <strong className="text-indigo-700 tabular-nums">{activeInServiceCount}</strong> Currently Out in Service / Repair
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('site-stock')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 cursor-pointer"
+              >
+                Site Service Queues →
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('main-stock')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+              >
+                HQ Service Tracker →
+              </button>
+            </div>
+          </div>
+
+          {pendingServiceApprovals.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
+              {pendingServiceApprovals.slice(0, 6).map((req) => (
+                <div
+                  key={req.id}
+                  className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 truncate">
+                      {req.itemName}{' '}
+                      <span className="font-mono text-indigo-700">[{req.assetId}]</span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 truncate">
+                      Sub-Site: <strong>{req.originLocationName}</strong>
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">{req.faultDescription}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setApproveServiceRecord(req)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                  >
+                    <LockOpen className="w-3 h-3" />
+                    Approve
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Main Grid: Low Stock Threshold Monitor + Recent System Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column: Low Stock Threshold Monitor (Amber/Rose Glass Accent) */}
@@ -621,6 +724,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </div>
       </div>
+
+      <RegionalApproveServiceModal
+        repair={approveServiceRecord}
+        onClose={() => setApproveServiceRecord(null)}
+      />
+
+      <SendToServiceModal
+        isOpen={showSendServiceModal}
+        onClose={() => setShowSendServiceModal(false)}
+      />
     </div>
   );
 };

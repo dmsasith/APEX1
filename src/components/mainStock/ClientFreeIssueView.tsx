@@ -64,6 +64,8 @@ import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryP
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
+import { SerialNumberScannerField } from '../common/SerialNumberScannerField';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
@@ -75,6 +77,8 @@ interface NewItemRow {
   quantity: number | '';
   unit: string;
   remarks: string;
+  serialNumber?: string;
+  autoFocusKey?: number;
 }
 
 export const ClientFreeIssueView: React.FC = () => {
@@ -110,6 +114,7 @@ export const ClientFreeIssueView: React.FC = () => {
     projectUsages,
     digitalSignatures,
     activeTemplate,
+    isSerialNumberDuplicate,
   } = useStock();
 
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
@@ -1095,8 +1100,15 @@ export const ClientFreeIssueView: React.FC = () => {
   );
 
   // Form Row management
+  const isRowSerialized = (row: Pick<NewItemRow, 'itemId' | 'itemName'>): boolean => {
+    if (!row.itemId && !row.itemName) return false;
+    const cat = activeItems.find((i) => i.id === row.itemId) || items.find((i) => i.id === row.itemId);
+    return isSerializedAssetItem(cat || { itemName: row.itemName });
+  };
+
   const handleItemSelect = (index: number, itemId: string) => {
     const selected = activeItems.find((i) => i.id === itemId) || items.find((i) => i.id === itemId);
+    const isSer = isSerializedAssetItem(selected);
     setFormItems((prev) => {
       const updated = [...prev];
       updated[index] = {
@@ -1105,9 +1117,12 @@ export const ClientFreeIssueView: React.FC = () => {
         itemCode: selected?.itemCode || '',
         itemName: selected?.itemName || '',
         unit: selected?.unit || 'units',
+        quantity: isSer ? 1 : updated[index].quantity,
+        serialNumber: isSer ? '' : undefined,
       };
       return updated;
     });
+    setFormError(null);
   };
 
   const handleRowChange = (index: number, field: keyof NewItemRow, value: any) => {
@@ -1119,13 +1134,33 @@ export const ClientFreeIssueView: React.FC = () => {
       };
       return updated;
     });
+    if (formError) setFormError(null);
   };
 
   const handleAddRow = () => {
     setFormItems((prev) => [
       ...prev,
-      { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '' },
+      { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumber: '' },
     ]);
+  };
+
+  const handleAddAnotherSerializedRow = (index: number) => {
+    setFormItems((prev) => {
+      const source = prev[index];
+      if (!source) return prev;
+      const cloned: NewItemRow = {
+        itemId: source.itemId,
+        itemCode: source.itemCode,
+        itemName: source.itemName,
+        quantity: 1,
+        unit: source.unit,
+        remarks: source.remarks,
+        serialNumber: '',
+        autoFocusKey: Date.now(),
+      };
+      return [...prev.slice(0, index + 1), cloned, ...prev.slice(index + 1)];
+    });
+    setFormError(null);
   };
 
   const handleRemoveRow = (index: number) => {
@@ -1203,8 +1238,9 @@ export const ClientFreeIssueView: React.FC = () => {
             quantity: it.quantity,
             unit: it.unit || 'units',
             remarks: it.remarks || '',
+            serialNumber: it.serialNumber || '',
           }))
-        : [{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '' }]
+        : [{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumber: '' }]
     );
     setFormError(null);
     setShowLogModal(true);
@@ -1231,6 +1267,12 @@ export const ClientFreeIssueView: React.FC = () => {
       return;
     }
 
+    const existingVoucherSerials = new Set(
+      (editingVoucher?.items || [])
+        .map((prevIt) => (prevIt.serialNumber || '').trim().toUpperCase())
+        .filter(Boolean)
+    );
+    const seenBatchSerials = new Set<string>();
     const validRows: ClientFreeIssueItemRow[] = [];
     for (let i = 0; i < formItems.length; i++) {
       const row = formItems[i];
@@ -1238,10 +1280,28 @@ export const ClientFreeIssueView: React.FC = () => {
         setFormError(`Row #${i + 1}: Please select a material item.`);
         return;
       }
-      const qty = Number(row.quantity);
+      const isSer = isRowSerialized(row);
+      const qty = isSer ? 1 : Number(row.quantity);
       if (!qty || qty <= 0) {
         setFormError(`Row #${i + 1}: Please enter a valid quantity greater than zero.`);
         return;
+      }
+      let cleanSerial: string | undefined;
+      if (isSer) {
+        cleanSerial = (row.serialNumber || '').trim().toUpperCase();
+        if (!cleanSerial) {
+          setFormError(`Row #${i + 1} (${row.itemName}): Serial Number / Asset ID is required (1-by-1 tracking).`);
+          return;
+        }
+        if (seenBatchSerials.has(cleanSerial)) {
+          setFormError(`Row #${i + 1}: Duplicate Serial Number "${cleanSerial}" in this voucher. Each unit must have a unique Serial Number.`);
+          return;
+        }
+        if (!existingVoucherSerials.has(cleanSerial) && isSerialNumberDuplicate(cleanSerial)) {
+          setFormError(`Row #${i + 1}: Serial Number "${cleanSerial}" is already registered in the system.`);
+          return;
+        }
+        seenBatchSerials.add(cleanSerial);
       }
       validRows.push({
         itemId: row.itemId,
@@ -1249,6 +1309,7 @@ export const ClientFreeIssueView: React.FC = () => {
         itemName: row.itemName,
         quantity: qty,
         unit: row.unit,
+        serialNumber: cleanSerial,
         remarks: row.remarks?.trim() || undefined,
       });
     }
@@ -1341,6 +1402,7 @@ export const ClientFreeIssueView: React.FC = () => {
         'Received Date': formatDate(v.receivedDate),
         'Item Code': it.itemCode,
         'Item Name': it.itemName,
+        'Serial / Asset ID': it.serialNumber || '',
         'Quantity Received': it.quantity,
         'Unit': it.unit,
         'Storage Location': v.storageLocation || 'Main Central Warehouse',
@@ -3815,67 +3877,118 @@ export const ClientFreeIssueView: React.FC = () => {
                 </div>
 
                 <div className="space-y-2.5">
-                  {formItems.map((row, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-white border border-slate-200/90 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-end shadow-2xs"
-                    >
-                      <div className="sm:col-span-5">
-                        <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1">
-                          {idx + 1}. Material / Cable Item <span className="text-rose-500">*</span>
-                        </label>
-                        <SearchableItemSelect
-                          selectedItemId={row.itemId}
-                          onSelectItem={(selected) => handleItemSelect(idx, selected.id)}
-                          placeholder="-- Search & Select Material / Cable --"
-                          showStockBadge={true}
-                        />
-                      </div>
+                  {formItems.map((row, idx) => {
+                    const isSer = isRowSerialized(row);
+                    const otherRowSerials = formItems
+                      .filter((_, oIdx) => oIdx !== idx)
+                      .map((r) => (r.serialNumber || '').trim().toUpperCase())
+                      .filter(Boolean);
 
-                      <div className="sm:col-span-3">
-                        <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1">
-                          Quantity ({row.unit || 'units'}) <span className="text-rose-500">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          min="0.1"
-                          step="any"
-                          required
-                          placeholder="0"
-                          value={row.quantity}
-                          onChange={(e) =>
-                            handleRowChange(idx, 'quantity', e.target.value === '' ? '' : Number(e.target.value))
-                          }
-                          className="w-full h-9 px-3 font-mono font-bold text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-right"
-                        />
-                      </div>
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-3 bg-white border rounded-xl space-y-2.5 shadow-2xs ${
+                          isSer ? 'border-indigo-200/90' : 'border-slate-200/90'
+                        }`}
+                      >
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                          <div className="sm:col-span-5">
+                            <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1 flex items-center justify-between gap-1">
+                              <span>
+                                {idx + 1}. Material / Asset Item <span className="text-rose-500">*</span>
+                              </span>
+                              {isSer && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 text-[9.5px] font-bold normal-case">
+                                  <Lock className="w-2.5 h-2.5" /> 1-by-1 Serialized
+                                </span>
+                              )}
+                            </label>
+                            <SearchableItemSelect
+                              selectedItemId={row.itemId}
+                              onSelectItem={(selected) => handleItemSelect(idx, selected.id)}
+                              placeholder="-- Search & Select Material / Asset --"
+                              showStockBadge={true}
+                            />
+                          </div>
 
-                      <div className="sm:col-span-3">
-                        <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1">
-                          Drum / Serial / Batch Remarks
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Drum #DR-8821, Batch #B-04"
-                          value={row.remarks}
-                          onChange={(e) => handleRowChange(idx, 'remarks', e.target.value)}
-                          className="w-full h-9 px-2.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-                      </div>
+                          <div className="sm:col-span-3">
+                            <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1">
+                              Quantity ({row.unit || 'units'}) <span className="text-rose-500">*</span>
+                            </label>
+                            <input
+                              type="number"
+                              min="0.1"
+                              step="any"
+                              required
+                              placeholder="0"
+                              value={isSer ? 1 : row.quantity}
+                              readOnly={isSer}
+                              onChange={(e) => {
+                                if (isSer) return;
+                                handleRowChange(idx, 'quantity', e.target.value === '' ? '' : Number(e.target.value));
+                              }}
+                              className={`w-full h-9 px-3 font-mono font-bold text-xs border rounded-lg focus:outline-none text-right ${
+                                isSer
+                                  ? 'bg-indigo-50/70 border-indigo-200 text-indigo-900 cursor-not-allowed'
+                                  : 'bg-slate-50 focus:bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-indigo-500'
+                              }`}
+                            />
+                          </div>
 
-                      <div className="sm:col-span-1 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveRow(idx)}
-                          disabled={formItems.length <= 1}
-                          className="h-9 w-9 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 disabled:opacity-30 disabled:pointer-events-none rounded-lg cursor-pointer transition-colors"
-                          title="Remove Item Line"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                          <div className="sm:col-span-3">
+                            <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1">
+                              Drum / Batch Remarks
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Drum #DR-8821, Batch #B-04"
+                              value={row.remarks}
+                              onChange={(e) => handleRowChange(idx, 'remarks', e.target.value)}
+                              className="w-full h-9 px-2.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveRow(idx)}
+                              disabled={formItems.length <= 1}
+                              className="h-9 w-9 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 disabled:opacity-30 disabled:pointer-events-none rounded-lg cursor-pointer transition-colors"
+                              title="Remove Item Line"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isSer && (
+                          <div className="pt-2 border-t border-indigo-100 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 bg-indigo-50/40 -mx-1 px-2.5 py-2 rounded-lg">
+                            <div className="flex-1 min-w-0">
+                              <SerialNumberScannerField
+                                compact
+                                required
+                                label={`Unit Serial Number / Asset ID (${row.itemCode || '1-by-1'})`}
+                                value={row.serialNumber || ''}
+                                onChange={(val) => handleRowChange(idx, 'serialNumber', val)}
+                                extraReservedSerials={otherRowSerials}
+                                autoFocusKey={row.autoFocusKey}
+                                placeholder="Scan or enter unique Serial # (e.g. GEN-004)"
+                                scanModalTitle={`Scan Serial Number — ${row.itemName || 'FOC Asset'}`}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAddAnotherSerializedRow(idx)}
+                              className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors shadow-2xs"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add Another Unit</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -4031,7 +4144,16 @@ export const ClientFreeIssueView: React.FC = () => {
                               }`}
                             >
                               <td className="py-2 px-3 font-mono font-bold text-slate-900">{it.itemCode}</td>
-                              <td className="py-2 px-3 font-semibold text-slate-800">{it.itemName}</td>
+                              <td className="py-2 px-3 font-semibold text-slate-800">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span>{it.itemName}</span>
+                                  {it.serialNumber && (
+                                    <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10.5px] font-bold text-indigo-800">
+                                      S/N: {it.serialNumber}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
                               <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">
                                 {formatNumber(it.quantity)} {it.unit}
                               </td>

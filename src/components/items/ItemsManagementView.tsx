@@ -22,6 +22,7 @@ import {
   ScanLine,
   Printer,
   Wrench,
+  History,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { Item, ExcelItemRow, ImportResult, isSuperAdmin } from '../../types';
@@ -33,6 +34,7 @@ import {
 import { formatNumber, formatDate } from '../../utils/exportUtils';
 import {
   isMachineryItem,
+  isSerializedAssetItem,
   getItemClassification,
   INDUSTRY_ITEM_CATEGORIES,
   GENERAL_MATERIAL_CATEGORIES,
@@ -44,12 +46,15 @@ import {
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { BarcodeLabelModal } from '../common/BarcodeLabelModal';
+import { SerialNumberScannerField } from '../common/SerialNumberScannerField';
 import { ItemImageUploader } from '../common/ItemImageUploader';
 import { generateUniqueBarcode, generateNextSequentialItemCode } from '../../utils/barcodeUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
+import { SendToServiceModal } from '../maintenance/SendToServiceModal';
+import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
 
 interface ItemsManagementViewProps {
   initialType?: 'all' | 'Material' | 'Machinery';
@@ -66,6 +71,10 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     bulkImportItems,
     getMainWarehouseStock,
     getItemFlowLockStatus,
+    activeServiceRepairs,
+    getSerializedUnitsForItem,
+    isSerialNumberDuplicate,
+    registerSerializedUnit,
     config,
     currentUser,
   } = useStock();
@@ -109,6 +118,18 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   const [newItemDesc, setNewItemDesc] = useState('');
   const [newItemImageUrl, setNewItemImageUrl] = useState<string | undefined>(undefined);
   const [newItemImageSizeKb, setNewItemImageSizeKb] = useState<number | undefined>(undefined);
+  const [newItemOpeningQty, setNewItemOpeningQty] = useState<number | ''>('');
+  const [newItemSerialNumber, setNewItemSerialNumber] = useState('');
+  const [serialFocusKey, setSerialFocusKey] = useState(0);
+  const [savedModelForAddAnother, setSavedModelForAddAnother] = useState<Item | null>(null);
+  const [sessionSavedSerials, setSessionSavedSerials] = useState<string[]>([]);
+  const [awaitingAddAnotherStep, setAwaitingAddAnotherStep] = useState(false);
+
+  const isCreateSerialized = isSerializedAssetItem({
+    itemType: newItemType,
+    category: newItemCategory,
+    itemName: newItemName,
+  });
 
   // Custom Material Categories (+ Add New)
   const [customMaterialCategories, setCustomMaterialCategories] = useState<string[]>(() => {
@@ -183,6 +204,10 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   // Barcode Scanner & Label Printing Modals
   const [scannerTarget, setScannerTarget] = useState<'search' | 'create' | 'edit' | null>(null);
   const [labelPrintItems, setLabelPrintItems] = useState<Item[] | null>(null);
+
+  // Service / Repair & Item History Modals
+  const [sendServiceItem, setSendServiceItem] = useState<Item | null | undefined>(undefined);
+  const [historyModalItem, setHistoryModalItem] = useState<Item | null>(null);
 
   // Toast & Notifications
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -293,9 +318,56 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Create single item
+  const resetCreateModalState = (nextType: 'Material' | 'Machinery' = newItemType) => {
+    setNewItemCode(generateNextSequentialItemCode(items, nextType));
+    setNewItemBarcode('');
+    setNewItemName('');
+    setNewItemDesc('');
+    setNewItemImageUrl(undefined);
+    setNewItemImageSizeKb(undefined);
+    setNewItemOpeningQty('');
+    setNewItemSerialNumber('');
+    setSavedModelForAddAnother(null);
+    setSessionSavedSerials([]);
+    setAwaitingAddAnotherStep(false);
+  };
+
+  // Create single item (with strict 1-by-1 serialized unit flow for Machinery / Tools / Vehicles)
   const handleCreateSingleItem = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (savedModelForAddAnother) {
+      const cleanSerial = newItemSerialNumber.trim().toUpperCase();
+      if (!cleanSerial) {
+        showToast('Serial Number / Asset ID is required for each unit.', 'error');
+        return;
+      }
+      const dup = isSerialNumberDuplicate(cleanSerial);
+      if (dup.isDuplicate) {
+        showToast(
+          `Serial Number "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate serials are blocked.`,
+          'error'
+        );
+        return;
+      }
+      try {
+        registerSerializedUnit({
+          itemId: savedModelForAddAnother.id,
+          serialNumber: cleanSerial,
+          sourceType: 'Item Registration',
+          sourceRef: `INIT-${savedModelForAddAnother.itemCode}-${cleanSerial}`,
+          unitCost: savedModelForAddAnother.unitPrice,
+          logMainStockEntry: true,
+        });
+        setSessionSavedSerials((prev) => [...prev, cleanSerial]);
+        setAwaitingAddAnotherStep(true);
+        showToast(`Unit [${cleanSerial}] registered under ${savedModelForAddAnother.itemCode}!`);
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to register serialized unit.', 'error');
+      }
+      return;
+    }
+
     if (!newItemCode.trim() || !newItemName.trim()) return;
 
     const codeUpper = newItemCode.trim().toUpperCase();
@@ -304,28 +376,76 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
       return;
     }
 
-    addItem({
-      itemCode: codeUpper,
-      barcode: newItemBarcode.trim() || undefined,
-      itemName: newItemName.trim(),
-      category: newItemCategory.trim(),
-      itemType: newItemType,
-      unit: newItemUnit.trim() || 'Pcs',
-      unitPrice: Number(newItemPrice) || 0,
-      lowStockThreshold: Number(newItemThreshold) || config.defaultLowStockThreshold,
-      description: newItemDesc.trim() || newItemName.trim(),
-      imageUrl: newItemImageUrl,
-      imageSizeKb: newItemImageSizeKb,
-    });
+    if (isCreateSerialized) {
+      const cleanSerial = newItemSerialNumber.trim().toUpperCase();
+      if (!cleanSerial) {
+        showToast('Please enter or scan a unique Serial Number / Asset ID for Machinery, Tools, or Vehicles.', 'error');
+        return;
+      }
+      const dup = isSerialNumberDuplicate(cleanSerial);
+      if (dup.isDuplicate) {
+        showToast(
+          `Serial Number "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate serials are blocked.`,
+          'error'
+        );
+        return;
+      }
+      try {
+        const created = addItem(
+          {
+            itemCode: codeUpper,
+            barcode: newItemBarcode.trim() || undefined,
+            itemName: newItemName.trim(),
+            category: newItemCategory.trim(),
+            itemType: newItemType,
+            unit: newItemUnit.trim() || 'Nos',
+            unitPrice: Number(newItemPrice) || 0,
+            lowStockThreshold: Number(newItemThreshold) || config.defaultLowStockThreshold,
+            description: newItemDesc.trim() || newItemName.trim(),
+            imageUrl: newItemImageUrl,
+            imageSizeKb: newItemImageSizeKb,
+            isSerialized: true,
+          },
+          1,
+          cleanSerial
+        );
+        setSavedModelForAddAnother(created);
+        setSessionSavedSerials([cleanSerial]);
+        setAwaitingAddAnotherStep(true);
+        showToast(`Registered ${codeUpper} (${created.itemName}) with Serial [${cleanSerial}]!`);
+      } catch (err: any) {
+        showToast(err?.message || 'Could not register serialized unit.', 'error');
+      }
+      return;
+    }
+
+    const openingQty = Number(newItemOpeningQty || 0);
+    addItem(
+      {
+        itemCode: codeUpper,
+        barcode: newItemBarcode.trim() || undefined,
+        itemName: newItemName.trim(),
+        category: newItemCategory.trim(),
+        itemType: newItemType,
+        unit: newItemUnit.trim() || 'Pcs',
+        unitPrice: Number(newItemPrice) || 0,
+        lowStockThreshold: Number(newItemThreshold) || config.defaultLowStockThreshold,
+        description: newItemDesc.trim() || newItemName.trim(),
+        imageUrl: newItemImageUrl,
+        imageSizeKb: newItemImageSizeKb,
+      },
+      openingQty > 0 ? openingQty : undefined
+    );
 
     showToast(`Master Item ${codeUpper} created successfully!`);
     setShowCreateModal(false);
-    setNewItemCode(generateNextSequentialItemCode(items, newItemType));
-    setNewItemBarcode('');
-    setNewItemName('');
-    setNewItemDesc('');
-    setNewItemImageUrl(undefined);
-    setNewItemImageSizeKb(undefined);
+    resetCreateModalState(newItemType);
+  };
+
+  const handleAddAnotherUnitCreateModal = () => {
+    setNewItemSerialNumber('');
+    setAwaitingAddAnotherStep(false);
+    setSerialFocusKey((k) => k + 1);
   };
 
   // Update item
@@ -516,6 +636,15 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               Print Barcode Labels ({filteredItems.length})
             </SplitActionButton>
 
+            <SplitActionButton
+              tone="amber"
+              icon={Wrench}
+              onClick={() => setSendServiceItem(null)}
+              title="Send Machinery, Tools, or Vehicles to Service / Repair with unique Asset ID tracking"
+            >
+              Send to Service / Repair
+            </SplitActionButton>
+
             {isCentralAdmin ? (
               <SplitActionButton
                 tone="emerald"
@@ -523,7 +652,14 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                 onClick={() => {
                   const defaultType = selectedItemType === 'Machinery' ? 'Machinery' : 'Material';
                   setNewItemType(defaultType);
-                  setNewItemCode(generateNextSequentialItemCode(items, defaultType));
+                  if (defaultType === 'Machinery') {
+                    setNewItemCategory('Machinery');
+                    setNewItemUnit('Nos');
+                  } else {
+                    setNewItemCategory(INDUSTRY_ITEM_CATEGORIES[0]);
+                    setNewItemUnit('Pcs');
+                  }
+                  resetCreateModalState(defaultType);
                   setShowCreateModal(true);
                 }}
               >
@@ -739,13 +875,13 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
             <thead className="bg-slate-50/80 text-slate-700 font-semibold border-b border-slate-200">
               <tr>
                 <th className="py-2.5 px-2 w-[4%] text-center">#</th>
-                <th className="py-2.5 px-2.5 w-[17%]">Unit Designation (Code)</th>
-                <th className="py-2.5 px-2.5 w-[28%]">Description of Assembly Unit</th>
-                <th className="py-2.5 px-2 w-[17%]">Category</th>
+                <th className="py-2.5 px-2 w-[17%]">Unit Designation (Code)</th>
+                <th className="py-2.5 px-2.5 w-[24%]">Description of Assembly Unit</th>
+                <th className="py-2.5 px-2 w-[16%]">Category</th>
                 <th className="py-2.5 px-1.5 text-center w-[6%]">Unit</th>
                 <th className="py-2.5 px-2 text-right w-[10%]">Standard Price</th>
-                <th className="py-2.5 px-2 text-right w-[10%]">Central Balance</th>
-                <th className="py-2.5 px-2 text-center w-[8%]">Actions</th>
+                <th className="py-2.5 px-2 text-right w-[11%]">Central Balance</th>
+                <th className="py-2.5 px-2 text-center w-[12%]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -783,13 +919,23 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                             {item.itemCode}
                           </span>
                           {isMachineryItem(item) ? (
-                            <span
-                              className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-amber-800"
-                              title="Plant, Machinery, Fleet or Heavy Tool"
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#cfa96e] shrink-0" />
-                              <span>Machinery &amp; Plant</span>
-                            </span>
+                            <div className="flex flex-col gap-0.5">
+                              <span
+                                className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-amber-800"
+                                title="Plant, Machinery, Tools, or Vehicles (1-by-1 Serialized)"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#cfa96e] shrink-0" />
+                                <span>Machinery / Serialized</span>
+                              </span>
+                              {(() => {
+                                const serialCount = getSerializedUnitsForItem(item.id).length;
+                                return serialCount > 0 ? (
+                                  <span className="text-[10px] font-mono font-semibold text-slate-600">
+                                    {serialCount} Serialized Unit{serialCount === 1 ? '' : 's'}
+                                  </span>
+                                ) : null;
+                              })()}
+                            </div>
                           ) : (
                             <span
                               className="inline-flex items-center gap-1.5 text-[11px] font-sans font-medium text-slate-600"
@@ -861,44 +1007,75 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                         >
                           {formatNumber(stock.availableBalance)} {item.unit}
                         </span>
+                        {stock.inServiceOut > 0 && (
+                          <div className="mt-1 text-[10px] font-bold text-amber-700">
+                            🔧 Service: -{stock.inServiceOut}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setLabelPrintItems([item])}
-                            className="p-1 rounded text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer"
-                            title="Print Barcode Sticker for this Item"
-                          >
-                            <ScanLine className="w-3.5 h-3.5" />
-                          </button>
-                          {isCentralAdmin && (
-                            <>
+                        {(() => {
+                          const itemRepairCount = activeServiceRepairs.filter((r) => r.itemId === item.id).length;
+                          return (
+                            <div className="flex items-center justify-center gap-1 flex-wrap">
                               <button
-                                onClick={() => setEditingItem({ ...item })}
-                                className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                                title="Edit Item Details"
+                                type="button"
+                                onClick={() => setSendServiceItem(item)}
+                                className="p-1 rounded text-amber-600 hover:text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer"
+                                title="Send Unit of this Item to Service / Repair"
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Wrench className="w-3.5 h-3.5" />
                               </button>
                               <button
-                                onClick={() => handleDeleteItem(item)}
-                                className={`p-1 rounded transition-colors cursor-pointer ${
-                                  getItemFlowLockStatus(item.id).isLocked
-                                    ? 'text-amber-500/80 hover:text-rose-600 hover:bg-amber-50'
-                                    : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                type="button"
+                                onClick={() => setHistoryModalItem(item)}
+                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors cursor-pointer ${
+                                  itemRepairCount > 0
+                                    ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
+                                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
                                 }`}
-                                title={
-                                  getItemFlowLockStatus(item.id).isLocked
-                                    ? `Locked (${getItemFlowLockStatus(item.id).summaryText}) — Cannot delete once flow has started`
-                                    : 'Move to Recycle Bin'
-                                }
+                                title="View Chronological Repair History"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <History className="w-3 h-3" />
+                                <span>{itemRepairCount > 0 ? itemRepairCount : 'Hist'}</span>
                               </button>
-                            </>
-                          )}
-                        </div>
+                              <button
+                                type="button"
+                                onClick={() => setLabelPrintItems([item])}
+                                className="p-1 rounded text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                title="Print Barcode Sticker for this Item"
+                              >
+                                <ScanLine className="w-3.5 h-3.5" />
+                              </button>
+                              {isCentralAdmin && (
+                                <>
+                                  <button
+                                    onClick={() => setEditingItem({ ...item })}
+                                    className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                    title="Edit Item Details"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteItem(item)}
+                                    className={`p-1 rounded transition-colors cursor-pointer ${
+                                      getItemFlowLockStatus(item.id).isLocked
+                                        ? 'text-amber-500/80 hover:text-rose-600 hover:bg-amber-50'
+                                        : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                    }`}
+                                    title={
+                                      getItemFlowLockStatus(item.id).isLocked
+                                        ? `Locked (${getItemFlowLockStatus(item.id).summaryText}) — Cannot delete once flow has started`
+                                        : 'Move to Recycle Bin'
+                                    }
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                     </tr>
                   );
@@ -1140,17 +1317,18 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
+                      disabled={Boolean(savedModelForAddAnother)}
                       onClick={() => {
                         setNewItemType('Material');
                         if (!newItemCode.trim() || newItemCode.startsWith('MCH-') || newItemCode.startsWith('ITM-')) {
                           setNewItemCode(generateNextSequentialItemCode(items, 'Material'));
                         }
                         if (STANDARD_MACHINERY_CATEGORIES.includes(newItemCategory as any)) {
-                          setNewItemCategory('Assembly Units (Manholes & Handholes)');
+                          setNewItemCategory(INDUSTRY_ITEM_CATEGORIES[0]);
                         }
                         setNewItemUnit('Pcs');
                       }}
-                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                         newItemType === 'Material'
                           ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -1161,27 +1339,60 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     </button>
                     <button
                       type="button"
+                      disabled={Boolean(savedModelForAddAnother)}
                       onClick={() => {
                         setNewItemType('Machinery');
                         if (!newItemCode.trim() || newItemCode.startsWith('ITM-') || newItemCode.startsWith('MCH-')) {
                           setNewItemCode(generateNextSequentialItemCode(items, 'Machinery'));
                         }
                         if (!STANDARD_MACHINERY_CATEGORIES.includes(newItemCategory as any)) {
-                          setNewItemCategory('Excavator');
+                          setNewItemCategory('Machinery');
                         }
                         setNewItemUnit('Nos');
                         if (newItemPrice === 150) setNewItemPrice('');
                       }}
-                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                         newItemType === 'Machinery'
                           ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <span>🚜 Machinery / Equipment</span>
+                      <span>🚜 Machinery / Tools / Vehicles</span>
                     </button>
                   </div>
                 </div>
+
+                {savedModelForAddAnother && (
+                  <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/80 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-emerald-950">
+                        Model Selected: <span className="font-mono">{savedModelForAddAnother.itemCode}</span> — {savedModelForAddAnother.itemName}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => resetCreateModalState(newItemType)}
+                        className="text-[11px] font-bold text-slate-600 hover:text-slate-900 underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        New Item Model
+                      </button>
+                    </div>
+                    {sessionSavedSerials.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-emerald-800">
+                          Registered ({sessionSavedSerials.length}):
+                        </span>
+                        {sessionSavedSerials.map((sn) => (
+                          <span
+                            key={sn}
+                            className="px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-900 font-mono text-[11px] font-bold"
+                          >
+                            {sn}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Item Code & Barcode side-by-side */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1460,23 +1671,94 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   }}
                   compact
                 />
+
+                {/* Opening Stock & 1-by-1 Serialized Unit Control */}
+                {isCreateSerialized ? (
+                  <div className="p-3.5 rounded-xl border border-amber-300 bg-amber-50/70 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-amber-950">
+                          1-by-1 Serialized Asset Registration
+                        </div>
+                        <div className="text-[11px] text-amber-800">
+                          Bulk quantity is disabled for Machinery, Tools &amp; Vehicles. Each unit requires a unique Serial Number / Asset ID.
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white font-mono text-xs font-bold whitespace-nowrap shrink-0">
+                        <Lock className="w-3 h-3" />
+                        <span>Qty: 1 (Locked)</span>
+                      </span>
+                    </div>
+
+                    {awaitingAddAnotherStep ? (
+                      <div className="p-3 rounded-lg bg-white border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>
+                            Saved unit <span className="font-mono">{sessionSavedSerials[sessionSavedSerials.length - 1]}</span>! Ready to add more units for this model?
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleAddAnotherUnitCreateModal}
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                        >
+                          Add Another Unit
+                        </button>
+                      </div>
+                    ) : (
+                      <SerialNumberScannerField
+                        value={newItemSerialNumber}
+                        onChange={setNewItemSerialNumber}
+                        autoFocusKey={serialFocusKey}
+                        label="Unit Serial Number / Asset ID"
+                        placeholder="Scan or type e.g. GEN-004, VEH-WP-1234, DRL-012"
+                        helperText="Supports Camera/QR Scan, USB barcode scanner gun, or direct keyboard entry."
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50">
+                    <label className="block text-xs font-bold text-emerald-950 mb-1">
+                      Initial Opening Stock Quantity (Optional — Main Stock)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="0 (Enter bulk quantity for consumables/materials if in stock)"
+                      value={newItemOpeningQty}
+                      onChange={(e) => setNewItemOpeningQty(e.target.value === '' ? '' : Number(e.target.value))}
+                      className="w-full px-3 py-2 border border-emerald-300 rounded-lg text-xs font-mono bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Always-visible Sticky Footer */}
               <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-slate-50/80 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white cursor-pointer"
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    resetCreateModalState(newItemType);
+                  }}
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Cancel
+                  {savedModelForAddAnother ? 'Done & Close' : 'Cancel'}
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
-                >
-                  Create Item
-                </button>
+                {!awaitingAddAnotherStep && (
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {isCreateSerialized
+                      ? savedModelForAddAnother
+                        ? 'Save Unit (Qty: 1)'
+                        : 'Save Item & Unit (Qty: 1)'
+                      : 'Create Item'}
+                  </button>
+                )}
               </div>
             </form>
           </div>
@@ -2092,6 +2374,20 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
           </div>
         </div>
       )}
+      <SendToServiceModal
+        isOpen={sendServiceItem !== undefined}
+        onClose={() => setSendServiceItem(undefined)}
+        initialItem={sendServiceItem || null}
+        onSuccess={(rec) => {
+          showToast(`Asset ${rec.assetId} logged under ${rec.repairNumber} (${rec.status}).`, 'success');
+        }}
+      />
+
+      <ItemRepairHistoryModal
+        item={historyModalItem}
+        onClose={() => setHistoryModalItem(null)}
+        onSendToService={(itm) => setSendServiceItem(itm)}
+      />
     </div>
   );
 };

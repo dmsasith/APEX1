@@ -494,6 +494,7 @@ export interface Item {
   isProjectReserved?: boolean; // Optional: Flag indicating item is restricted to assigned project
   imageUrl?: string; // Optional: Client-side compressed <200KB base64 data URL or image link
   imageSizeKb?: number; // Optional: Compressed image size in KB (guaranteed <= 200KB)
+  isSerialized?: boolean; // True when unit requires 1-by-1 Serial Number / Asset ID tracking
   createdAt: string;
   updatedAt?: string;
   isDeleted?: boolean;
@@ -602,6 +603,7 @@ export interface MainStockEntry {
   supplier: string;
   itemId: string;
   quantity: number;
+  serialNumber?: string; // Unique Serial Number / Asset ID when receiving serialized Machinery/Tools/Vehicles (Qty = 1)
   unitCost: number;
   notes: string;
   receivedBy: string;
@@ -769,6 +771,11 @@ export type AuditAction =
   | 'CLIENT_CREATED'
   | 'CLIENT_UPDATED'
   | 'CLIENT_DELETED'
+  | 'SERVICE_REPAIR_REQUESTED'
+  | 'SERVICE_REPAIR_REGIONAL_APPROVED'
+  | 'SERVICE_REPAIR_RELEASED'
+  | 'SERVICE_REPAIR_RETURNED'
+  | 'SERIALIZED_ASSET_REGISTERED'
   | 'OTHER';
 
 export type RecycleEntityType = 'item' | 'site' | 'user' | 'team' | 'project';
@@ -997,6 +1004,7 @@ export interface ClientFreeIssueItemRow {
   itemName?: string;
   unit?: string;
   quantity: number;
+  serialNumber?: string;
   remarks?: string;
   notes?: string;
 }
@@ -1061,6 +1069,87 @@ export interface DamagedStockRestoration {
   isDeleted?: boolean;
 }
 
+export type ServiceRepairStatus =
+  | 'Pending Regional Approval'
+  | 'Approved - Ready to Release'
+  | 'Sent to Service / Repair'
+  | 'Completed / Returned';
+
+export type ServiceRepairLocationType = 'HQ' | 'Region' | 'Sub-Site';
+
+export type ServiceRepairApprovedDestination =
+  | 'Head Office'
+  | 'Region'
+  | 'External Service Center';
+
+export interface ServiceRepairRecord {
+  id: string;
+  repairNumber: string; // e.g., SRV-2026-0001
+  itemId: string;
+  itemName: string;
+  itemCode?: string;
+  category: string;
+  assetId: string; // Required unique Asset ID / Serial Number (e.g. GEN-004, VEH-WP-1234)
+  quantity: number; // Default 1
+  originLocationType: ServiceRepairLocationType;
+  originLocationId: string; // 'MAIN' for HQ or site.id for Region / Sub-Site
+  originLocationName: string;
+  parentRegionId?: string;
+  parentRegionName?: string;
+  faultDescription: string;
+  status: ServiceRepairStatus;
+  approvedDestination: ServiceRepairApprovedDestination | null;
+  requestedBy: string;
+  requestedAt: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  approvalNotes?: string;
+  sentDate?: string; // Exact date/time physically dispatched/released for repair
+  releasedBy?: string;
+  dispatchNotes?: string;
+  serviceCenterName?: string; // Workshop / vendor / service center where repair was performed
+  repairedDate?: string; // Exact date repair work was completed
+  returnedDate?: string; // Exact date received back into active stock
+  returnedBy?: string;
+  receivedLocationType?: ServiceRepairLocationType;
+  receivedLocationId?: string;
+  receivedLocationName?: string;
+  repairNotes?: string; // Work performed / parts replaced
+  repairCost?: number;
+  jobCardRef?: string;
+  isDeleted?: boolean;
+  updatedAt?: string;
+}
+
+export type SerializedAssetStatus =
+  | 'In Main Stock'
+  | 'At Site'
+  | 'With Team'
+  | 'Under Service / Repair'
+  | 'Returned to Supplier'
+  | 'Retired';
+
+export interface SerializedAssetUnit {
+  id: string;
+  serialNumber: string; // Globally unique Serial Number / Asset ID (e.g., GEN-004, VEH-WP-1234, DRL-012)
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  category: string;
+  status: SerializedAssetStatus;
+  locationType: 'HQ' | 'Site' | 'Service' | 'External';
+  locationId?: string;
+  locationName?: string;
+  sourceType: 'Item Registration' | 'Main Stock Receipt' | 'Procurement GRN' | 'Client FOC' | 'Manual';
+  sourceRef?: string;
+  unitCost?: number;
+  notes?: string;
+  registeredBy: string;
+  registeredAt: string;
+  updatedAt?: string;
+  isDeleted?: boolean;
+}
+
 export interface StockBackup {
   id: string;
   backupNumber: number;
@@ -1098,6 +1187,8 @@ export interface StockBackup {
     clients?: Client[];
     purchaseOrders?: PurchaseOrder[];
     supplierReturns?: SupplierReturn[];
+    serviceRepairs?: ServiceRepairRecord[];
+    serializedAssets?: SerializedAssetUnit[];
     sites: Site[];
     teams: Team[];
     users: User[];
@@ -1316,6 +1407,7 @@ export interface GoodsReceiptRecord {
     itemCode: string;
     itemName: string;
     quantityReceived: number;
+    serialNumber?: string;
     unit: string;
   }>;
 }

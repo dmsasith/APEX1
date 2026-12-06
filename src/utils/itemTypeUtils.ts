@@ -77,6 +77,54 @@ export function getItemClassification(item: {
   return isMachineryItem(item) ? 'Machinery' : 'Material';
 }
 
+/**
+ * Categories & keywords that enforce 1-by-1 serialized asset registration & stock receiving
+ * (Machinery, Tools, Vehicles, Heavy Equipment). Standard consumables (cables, hooks, etc.)
+ * stay in normal bulk quantity mode.
+ */
+const SERIALIZED_CATEGORY_KEYWORDS = [
+  'machinery',
+  'machine',
+  'tool',
+  'tools',
+  'power tool',
+  'vehicle',
+  'vehicles',
+  'equipment',
+  'excavator',
+  'compactor',
+  'generator',
+  'genset',
+  'welding plant',
+  'welder',
+  'heavy machinery',
+  'crane',
+  'lorry',
+  'truck',
+  'forklift',
+  'backhoe',
+  'roller',
+];
+
+/**
+ * Checks if an item belongs to a serialized asset category (Machinery, Tools, or Vehicles)
+ * requiring 1-by-1 Serial Number / Asset ID entry instead of bulk quantities.
+ */
+export function isSerializedAssetItem(item?: {
+  itemType?: 'Material' | 'Machinery';
+  category?: string;
+  itemName?: string;
+  description?: string;
+  isSerialized?: boolean;
+} | null): boolean {
+  if (!item) return false;
+  if (item.isSerialized === true) return true;
+  if (item.itemType === 'Machinery') return true;
+  const catLower = (item.category || '').trim().toLowerCase();
+  if (!catLower) return false;
+  return SERIALIZED_CATEGORY_KEYWORDS.some((kw) => catLower.includes(kw));
+}
+
 export const INDUSTRY_ITEM_CATEGORIES = [
   'Electrical & Power',
   'Telecom, FTTH & Fiber',
@@ -108,9 +156,12 @@ export const STANDARD_MATERIAL_CATEGORIES = [
 export type StandardMaterialCategory = (typeof STANDARD_MATERIAL_CATEGORIES)[number];
 
 /**
- * Standard categories requested specifically for Machinery & Equipment
+ * Standard categories for serialized Machinery, Tools & Vehicles
  */
 export const STANDARD_MACHINERY_CATEGORIES = [
+  'Machinery',
+  'Tools',
+  'Vehicles',
   'Excavator',
   'Compactor',
   'Generator',
