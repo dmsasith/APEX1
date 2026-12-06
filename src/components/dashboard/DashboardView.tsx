@@ -17,11 +17,16 @@ import {
   Wrench,
   LockOpen,
 } from 'lucide-react';
-import { ServiceRepairRecord } from '../../types';
+import {
+  ServiceRepairRecord,
+  isCentralOrAllSiteAdmin,
+  isUserAllSites,
+} from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { getThemeConfig } from '../../utils/themeUtils';
 import { isMachineryItem } from '../../utils/itemTypeUtils';
+import { roundCurrency } from '../../utils/quantityUnitUtils';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
@@ -56,13 +61,15 @@ function formatTransactionReference(refNo?: string, actionType?: string): string
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const {
     config,
+    currentUser,
+    activeSite,
     activeItems,
     activeSites,
     activeTeams,
     auditLogs,
     getMainWarehouseStock,
-    getSiteItemStock,
     allTeamsInHandStock,
+    lowStockAlertsList,
     totalLowStockAlertsCount,
     pendingRequestsCount,
     activeServiceRepairs,
@@ -72,6 +79,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const [approveServiceRecord, setApproveServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
   const [showSendServiceModal, setShowSendServiceModal] = React.useState(false);
 
+  const isCentralViewer = React.useMemo(
+    () =>
+      !currentUser ||
+      isCentralOrAllSiteAdmin(currentUser.role) ||
+      isUserAllSites(currentUser) ||
+      currentUser.username === 'admin',
+    [currentUser]
+  );
+
+  // Audit H2: Scope Service/Repair KPI counts strictly to activeSite.id for non-central Branch/Sub-Site users
+  const scopedServiceRepairs = React.useMemo(() => {
+    if (isCentralViewer || !activeSite || activeSite.isMainWarehouse) {
+      return activeServiceRepairs;
+    }
+    return activeServiceRepairs.filter((r) => r.originLocationId === activeSite.id);
+  }, [activeServiceRepairs, isCentralViewer, activeSite]);
+
   const pendingServiceApprovals = React.useMemo(
     () =>
       activeServiceRepairs.filter(
@@ -80,63 +104,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     [activeServiceRepairs, canUserApproveServiceRepair]
   );
   const activeInServiceCount = React.useMemo(
-    () => activeServiceRepairs.filter((r) => r.status === 'Sent to Service / Repair').length,
-    [activeServiceRepairs]
+    () => scopedServiceRepairs.filter((r) => r.status === 'Sent to Service / Repair').length,
+    [scopedServiceRepairs]
   );
   const readyToReleaseServiceCount = React.useMemo(
-    () => activeServiceRepairs.filter((r) => r.status === 'Approved - Ready to Release').length,
-    [activeServiceRepairs]
+    () => scopedServiceRepairs.filter((r) => r.status === 'Approved - Ready to Release').length,
+    [scopedServiceRepairs]
   );
 
   const theme = getThemeConfig(config?.glassTone);
 
-  // Aggregate low stock alerts across Main and Branches
-  const lowStockItemsList: Array<{
-    locationName: string;
-    locationType: 'Main Warehouse' | 'Site Branch';
-    itemCode: string;
-    itemName: string;
-    unit: string;
-    balance: number;
-    threshold: number;
-  }> = [];
-
-  // 1. Check Main Warehouse
-  activeItems.forEach((item) => {
-    const mainStk = getMainWarehouseStock(item.id);
-    if (mainStk.isLowStock && (mainStk.totalReceived > 0 || mainStk.availableBalance > 0)) {
-      lowStockItemsList.push({
-        locationName: 'Main Central Warehouse',
-        locationType: 'Main Warehouse',
-        itemCode: item.itemCode,
-        itemName: item.itemName,
-        unit: item.unit,
-        balance: mainStk.availableBalance,
-        threshold: mainStk.threshold,
-      });
-    }
-  });
-
-  // 2. Check Site Branches
-  activeSites
-    .filter((s) => !s.isMainWarehouse)
-    .forEach((site) => {
-      activeItems.forEach((item) => {
-        const siteStk = getSiteItemStock(site.id, item.id);
-        if (siteStk.isLowStock && (siteStk.received > 0 || siteStk.availableBalance > 0)) {
-          lowStockItemsList.push({
-            locationName: site.name,
-            locationType: 'Site Branch',
-            itemCode: item.itemCode,
-            itemName: item.itemName,
-            unit: item.unit,
-            balance: siteStk.availableBalance,
-            threshold: siteStk.threshold,
-          });
-        }
-      });
-    });
-
+  // Audit H2: Shared lowStockAlertsList ensures KPI badge, Sidebar badge, and Alerts Table match 100%
+  const lowStockItemsList = lowStockAlertsList;
   const lowStockPagination = usePagination(lowStockItemsList, DEFAULT_PAGE_SIZE);
 
   // Summary Metrics (Separated cleanly by Meters, Pieces, Machinery, and other units)
@@ -164,11 +143,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
   const otherMaterialUnitEntries = Object.entries(otherMaterialUnitsMap).filter(([, qty]) => qty > 0);
 
-  const totalMainStockValue = activeItems.reduce(
-    (sum, item) =>
-      sum + getMainWarehouseStock(item.id).availableBalance * (item.unitPrice || 0),
-    0
-  );
+  // Audit H2: Exclude $0 Client Free-Issue (FOC) available quantity from Company-Owned HQ valuation
+  const { totalMainStockValue, totalMainFocUnits } = React.useMemo(() => {
+    let companyVal = 0;
+    let focQty = 0;
+    activeItems.forEach((item) => {
+      const mainStk = getMainWarehouseStock(item.id);
+      const companyQty = mainStk.companyAvailableBalance ?? mainStk.availableBalance;
+      const focAvailable = mainStk.focAvailableBalance ?? 0;
+      companyVal = roundCurrency(companyVal + roundCurrency(companyQty * (item.unitPrice || 0)));
+      focQty += focAvailable;
+    });
+    return { totalMainStockValue: companyVal, totalMainFocUnits: focQty };
+  }, [activeItems, getMainWarehouseStock]);
 
   const totalInHandUnitsHeldByTeams = allTeamsInHandStock.reduce(
     (sum, t) => sum + t.totalUnitsHeld + (t.totalUnitsToReturnFromPreviousSites || 0),
@@ -347,10 +334,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
           <div className="relative z-10 pt-2.5 border-t border-white/15 flex items-center justify-between gap-2 w-full text-xs">
             <span
-              className="font-mono text-[11.5px] text-indigo-100 font-semibold tabular-nums whitespace-nowrap"
-              title={`${config.currencySymbol}${formatNumber(Math.round(totalMainStockValue))} Est.`}
+              className="font-mono text-[11.5px] text-indigo-100 font-semibold tabular-nums truncate"
+              title={`Company-Owned Valuation: ${config.currencySymbol}${formatNumber(Math.round(totalMainStockValue))}${totalMainFocUnits > 0 ? ` (Excludes ${formatNumber(totalMainFocUnits)} $0 Client FOC units)` : ''}`}
             >
               {config.currencySymbol}{formatNumber(Math.round(totalMainStockValue))} Est.
+              {totalMainFocUnits > 0 && (
+                <span className="ml-1 text-[10px] text-indigo-200/90 font-sans font-semibold">
+                  (Excl. {formatNumber(totalMainFocUnits)} FOC)
+                </span>
+              )}
             </span>
             <span className="text-white font-bold whitespace-nowrap inline-flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
               <span>Main Stock</span>

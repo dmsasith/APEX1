@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Wrench,
   X,
@@ -112,10 +112,14 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
   const [sentDate, setSentDate] = useState<string>(() => getCountryTodayIsoDate());
   const [dispatchNotes, setDispatchNotes] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const submitLockRef = useRef<boolean>(false);
 
   // Resolve initial state whenever opened
   useEffect(() => {
     if (!isOpen) return;
+    submitLockRef.current = false;
+    setIsSubmitting(false);
     setErrorMsg('');
     setAssetId(initialAssetId || '');
     setFaultDescription('');
@@ -255,6 +259,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMsg('');
 
     if (!selectedItem) {
@@ -294,28 +299,35 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       return;
     }
 
-    const cleanSerialUpper = assetId.trim().toUpperCase();
-    const res = createServiceRepairRequest({
-      itemId: selectedItem.id,
-      assetId: cleanSerialUpper,
-      ...(isSelectedItemSerialized ? { serialNumbers: [cleanSerialUpper] } : {}),
-      faultDescription: faultDescription.trim(),
-      quantity: 1,
-      originLocationType: selectedOrigin.type,
-      originLocationId: selectedOrigin.id,
-      directDestination: isOriginSubSite ? undefined : directDestination,
-      serviceCenterName: isOriginSubSite ? undefined : serviceCenterName.trim() || undefined,
-      sentDate: isOriginSubSite ? undefined : sentDate,
-      dispatchNotes: isOriginSubSite ? undefined : dispatchNotes.trim() || undefined,
-    });
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+    try {
+      const cleanSerialUpper = assetId.trim().toUpperCase();
+      const res = createServiceRepairRequest({
+        itemId: selectedItem.id,
+        assetId: cleanSerialUpper,
+        ...(isSelectedItemSerialized ? { serialNumbers: [cleanSerialUpper] } : {}),
+        faultDescription: faultDescription.trim(),
+        quantity: 1,
+        originLocationType: selectedOrigin.type,
+        originLocationId: selectedOrigin.id,
+        directDestination: isOriginSubSite ? undefined : directDestination,
+        serviceCenterName: isOriginSubSite ? undefined : serviceCenterName.trim() || undefined,
+        sentDate: isOriginSubSite ? undefined : sentDate,
+        dispatchNotes: isOriginSubSite ? undefined : dispatchNotes.trim() || undefined,
+      });
 
-    if (!res.success || !res.record) {
-      setErrorMsg(res.message);
-      return;
+      if (!res.success || !res.record) {
+        setErrorMsg(res.message);
+        return;
+      }
+
+      if (onSuccess) onSuccess(res.record);
+      onClose();
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
-
-    if (onSuccess) onSuccess(res.record);
-    onClose();
   };
 
   return (
@@ -698,14 +710,16 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
           <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={
+                isSubmitting ||
                 originAvailableStock < 1 ||
                 Boolean(activeDuplicateAsset) ||
                 (isSelectedItemSerialized && !isEnteredSerialValidAtOrigin)
@@ -716,7 +730,9 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
                   : 'bg-indigo-600 hover:bg-indigo-700'
               }`}
             >
-              {isOriginSubSite ? (
+              {isSubmitting ? (
+                <span>Processing...</span>
+              ) : isOriginSubSite ? (
                 <>
                   <ShieldAlert className="w-4 h-4" />
                   Submit for Regional Approval

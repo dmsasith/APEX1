@@ -631,12 +631,20 @@ export interface RequestItemRow {
   requestedQty: number;
   approvedQty?: number;
   receivedQty?: number;
+  shortQty?: number; // Unreceived shortage qty (approvedQty - receivedQty) pending sender resolution
   serialNumbers?: string[]; // Exact Serial Numbers / Asset IDs selected during approval/dispatch
   receivedSerialNumbers?: string[]; // Exact Serial Numbers confirmed received at destination
+  discrepancySerialNumbers?: string[]; // Dispatched serials not confirmed received at destination
   willNotIssue?: boolean;
   shortClosedQty?: number;
   shortfallStatus?: 'short-closed' | 'out-of-stock';
 }
+
+export type TransferDiscrepancyStatus =
+  | 'None'
+  | 'Pending Sender Resolution'
+  | 'Resolved - Returned to Stock'
+  | 'Resolved - Written Off';
 
 export interface StockTransferRequest {
   id: string;
@@ -662,6 +670,10 @@ export interface StockTransferRequest {
   acceptanceDate?: string;
   acceptedBy?: string;
   acceptanceNotes?: string;
+  discrepancyStatus?: TransferDiscrepancyStatus;
+  discrepancyResolvedAt?: string;
+  discrepancyResolvedBy?: string;
+  discrepancyResolutionNotes?: string;
   updatedAt?: string;
 }
 
@@ -1078,6 +1090,9 @@ export interface BranchReturn {
   returnedBy: string;
   returnDate: string;
   receivedAtMainBy?: string;
+  stockSource?: 'company' | 'foc';
+  focProjectId?: string;
+  focClientName?: string;
   isDeleted?: boolean;
   batchItems?: Array<{
     itemId: string;
@@ -1159,6 +1174,7 @@ export type SerializedUnitStatus =
   | 'Pending Regional Approval'
   | 'Approved - Ready to Release'
   | 'Sent to Service / Repair'
+  | 'In-Transit Discrepancy'
   | 'Scrapped'
   | 'Returned to Supplier'
   | 'Consumed';
@@ -1495,6 +1511,7 @@ export interface PurchaseOrder {
   taxRatePercent?: number;
   taxAmount?: number;
   grandTotal: number;
+  currencySymbol?: string; // Snapshot of workspace currency symbol at PO creation
   notes?: string;
   preparedBy: string;
   approvedBy?: string;

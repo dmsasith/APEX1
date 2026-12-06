@@ -28,6 +28,8 @@ const getStatusBadgeClasses = (status: SerializedUnit['status'], inTransit?: boo
       return 'bg-indigo-50 text-indigo-800 border border-indigo-200';
     case 'Sent to Service / Repair':
       return 'bg-violet-50 text-violet-800 border border-violet-300';
+    case 'In-Transit Discrepancy':
+      return 'bg-amber-100 text-amber-900 border border-amber-400';
     case 'Scrapped':
       return 'bg-rose-50 text-rose-800 border border-rose-200';
     case 'Returned to Supplier':

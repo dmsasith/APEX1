@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Send,
   Plus,
@@ -43,6 +43,7 @@ import {
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { isDiscreteUnit, getUnitStep, getUnitMin } from '../../utils/quantityUnitUtils';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 interface IssueToSubSitesViewProps {
@@ -64,6 +65,8 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
 
   const [selectedTransferForPrint, setSelectedTransferForPrint] = useState<StockTransferRequest | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   // Check if current user is restricted to specific site(s)
   const isAllSitesUser = isUserAllSites(currentUser) || isCentralOrAllSiteAdmin(currentUser.role);
@@ -282,6 +285,7 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
 
   const handleProcessSubSiteIssue = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMessage('');
 
     if (!selectedSourceSiteId) {
@@ -316,6 +320,12 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
         setErrorMessage(`Please enter a valid quantity greater than zero for ${itm?.itemCode || 'item'}.`);
         return;
       }
+      if (itm && isDiscreteUnit(itm.unit) && !Number.isInteger(qtyNum)) {
+        setErrorMessage(
+          `Quantity for "${itm.itemName}" (${qtyNum} ${itm.unit}) must be a whole integer number.`
+        );
+        return;
+      }
       if (qtyNum > stock.availableBalance) {
         setErrorMessage(
           `Insufficient stock at Regional Branch for ${itm?.itemCode}. Available: ${stock.availableBalance} ${itm?.unit}, requested: ${qtyNum}.`
@@ -337,6 +347,8 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
       }
     }
 
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       const newTransfer = issueStockToSubSite({
         sourceSiteId: selectedSourceSiteId,
@@ -370,6 +382,9 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
       setPriority('Normal');
     } catch (err: any) {
       setErrorMessage(err?.message || 'Could not issue stock to Sub-Site.');
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -793,9 +808,9 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
                               <div className="flex items-center justify-end gap-1">
                                 <input
                                   type="number"
-                                  min={isRowSerialized ? '1' : '0.01'}
+                                  min={getUnitMin(itm?.unit, isRowSerialized)}
                                   max={stock.availableBalance}
-                                  step={isRowSerialized ? '1' : 'any'}
+                                  step={getUnitStep(itm?.unit, isRowSerialized)}
                                   value={row.quantity}
                                   onChange={(e) =>
                                     handleQuantityChange(
@@ -872,6 +887,7 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
               size="lg"
               icon={Send}
               disabled={
+                isSubmitting ||
                 !dispatchItemsList.length ||
                 !selectedSubSiteId ||
                 !selectedSourceSiteId ||
@@ -881,7 +897,7 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
               onClick={handleProcessSubSiteIssue}
               className="w-full"
             >
-              Confirm &amp; Issue Stock to Sub-Site
+              {isSubmitting ? 'Issuing to Sub-Site...' : 'Confirm & Issue Stock to Sub-Site'}
             </SplitActionButton>
           </div>
         </div>

@@ -41,6 +41,7 @@ import {
 } from '../../utils/barcodeUtils';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { isDiscreteUnit, getUnitStep, getUnitMin } from '../../utils/quantityUnitUtils';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 export const BranchStockReturnView: React.FC = () => {
@@ -283,6 +284,12 @@ export const BranchStockReturnView: React.FC = () => {
       totalsByItem.set(r.itemId, (totalsByItem.get(r.itemId) || 0) + Number(r.quantity));
 
       const catItem = items.find((c) => c.id === r.itemId);
+      if (catItem && isDiscreteUnit(catItem.unit) && !Number.isInteger(Number(r.quantity))) {
+        setErrorMsg(
+          `Row #${i + 1} (${catItem.itemName}): Quantity (${r.quantity} ${catItem.unit}) must be a whole integer number.`
+        );
+        return;
+      }
       if (catItem && isSerializedAssetItem(catItem)) {
         const qtyNum = Number(r.quantity);
         if (!Number.isInteger(qtyNum)) {
@@ -748,9 +755,9 @@ export const BranchStockReturnView: React.FC = () => {
                             <div className="relative">
                               <input
                                 type="number"
-                                min={rowEntry && isSerializedAssetItem(rowEntry.item) ? '1' : '0.01'}
+                                min={getUnitMin(rowEntry?.item.unit, Boolean(rowEntry && isSerializedAssetItem(rowEntry.item)))}
                                 max={maxAvail || 1}
-                                step={rowEntry && isSerializedAssetItem(rowEntry.item) ? '1' : 'any'}
+                                step={getUnitStep(rowEntry?.item.unit, Boolean(rowEntry && isSerializedAssetItem(rowEntry.item)))}
                                 value={row.quantity}
                                 onChange={(e) =>
                                   handleUpdateReturnRow(

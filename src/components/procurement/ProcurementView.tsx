@@ -51,6 +51,7 @@ import {
 } from '../../types';
 import { getThemeConfig } from '../../utils/themeUtils';
 import { formatNumber, formatDate, formatDateTime } from '../../utils/exportUtils';
+import { roundCurrency, isDiscreteUnit, getUnitStep, getUnitMin } from '../../utils/quantityUnitUtils';
 import {
   getCountryOffsetIsoDate,
   getCountryTodayIsoDate,
@@ -429,6 +430,8 @@ export const ProcurementView: React.FC = () => {
     Array<Omit<PurchaseOrderItem, 'quantity' | 'unitPrice'> & { quantity: number | ''; unitPrice: number | '' }>
   >([]);
   const [orderError, setOrderError] = useState('');
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const orderSubmitLockRef = useRef(false);
 
   const selectedSupplier = useMemo(
     () => activeSuppliers.find((s) => s.id === selectedSupplierId),
@@ -559,8 +562,8 @@ export const ProcurementView: React.FC = () => {
           itemName: catalogItem.itemName,
           category: catalogItem.category,
           unit: catalogItem.unit,
-          unitPrice: nextPrice,
-          lineTotal: nextPrice * Number(updated[index].quantity || 0),
+          unitPrice: roundCurrency(nextPrice),
+          lineTotal: roundCurrency(roundCurrency(nextPrice) * Number(updated[index].quantity || 0)),
         };
       }
       return updated;
@@ -574,7 +577,7 @@ export const ProcurementView: React.FC = () => {
       updated[index] = {
         ...updated[index],
         quantity: validQty,
-        lineTotal: Number(validQty || 0) * Number(updated[index].unitPrice || 0),
+        lineTotal: roundCurrency(Number(validQty || 0) * Number(updated[index].unitPrice || 0)),
       };
       return updated;
     });
@@ -587,7 +590,7 @@ export const ProcurementView: React.FC = () => {
       updated[index] = {
         ...updated[index],
         unitPrice: validPrice,
-        lineTotal: Number(updated[index].quantity || 0) * Number(validPrice || 0),
+        lineTotal: roundCurrency(Number(updated[index].quantity || 0) * Number(validPrice || 0)),
       };
       return updated;
     });
@@ -603,23 +606,32 @@ export const ProcurementView: React.FC = () => {
 
   // Calculations & PO Integrity Checks (Discount deducted FIRST, then VAT/Tax calculated on Taxable Subtotal)
   const calculatedSubtotal = useMemo(() => {
-    return orderItems.reduce((acc, row) => acc + (row.lineTotal || 0), 0);
+    return roundCurrency(orderItems.reduce((acc, row) => acc + roundCurrency(row.lineTotal || 0), 0));
   }, [orderItems]);
 
-  const calculatedDiscount = useMemo(() => {
-    return Math.max(0, Number(discountAmount || 0));
+  const rawEnteredDiscount = useMemo(() => {
+    return Math.max(0, roundCurrency(Number(discountAmount || 0)));
   }, [discountAmount]);
 
+  const isDiscountExceedingSubtotal = useMemo(() => {
+    return rawEnteredDiscount > calculatedSubtotal;
+  }, [rawEnteredDiscount, calculatedSubtotal]);
+
+  const calculatedDiscount = useMemo(() => {
+    return Math.min(rawEnteredDiscount, calculatedSubtotal);
+  }, [rawEnteredDiscount, calculatedSubtotal]);
+
   const calculatedTaxableAmount = useMemo(() => {
-    return Math.max(0, calculatedSubtotal - calculatedDiscount);
+    return Math.max(0, roundCurrency(calculatedSubtotal - calculatedDiscount));
   }, [calculatedSubtotal, calculatedDiscount]);
 
   const calculatedTaxAmount = useMemo(() => {
-    return calculatedTaxableAmount * (Number(taxPercent || 0) / 100);
+    const rate = Math.max(0, roundCurrency(Number(taxPercent || 0)));
+    return roundCurrency((calculatedTaxableAmount * rate) / 100);
   }, [calculatedTaxableAmount, taxPercent]);
 
   const calculatedGrandTotal = useMemo(() => {
-    return calculatedTaxableAmount + calculatedTaxAmount;
+    return roundCurrency(calculatedTaxableAmount + calculatedTaxAmount);
   }, [calculatedTaxableAmount, calculatedTaxAmount]);
 
   const poValidationState = useMemo(() => {
@@ -649,15 +661,50 @@ export const ProcurementView: React.FC = () => {
           reason: `Duplicate item "${row.itemName}" found. Combine quantities into a single row.`,
         };
       }
-      if (Number(row.quantity || 0) <= 0) {
+      const qtyNum = Number(row.quantity || 0);
+      if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
         return { valid: false, reason: `Enter a quantity greater than 0 for "${row.itemName}".` };
+      }
+      if (isDiscreteUnit(row.unit) && !Number.isInteger(qtyNum)) {
+        return {
+          valid: false,
+          reason: `Quantity for "${row.itemName}" (${qtyNum} ${row.unit}) must be a whole integer number.`,
+        };
+      }
+      const priceNum = Number(row.unitPrice ?? 0);
+      if (!Number.isFinite(priceNum) || priceNum < 0) {
+        return { valid: false, reason: `Unit price for "${row.itemName}" cannot be negative.` };
       }
       seen.add(row.itemId);
     }
+    if (Number(discountAmount || 0) < 0) {
+      return { valid: false, reason: 'Discount amount cannot be negative.' };
+    }
+    if (isDiscountExceedingSubtotal) {
+      return {
+        valid: false,
+        reason: `Discount (${config.currencySymbol} ${formatNumber(rawEnteredDiscount)}) cannot exceed Subtotal (${config.currencySymbol} ${formatNumber(calculatedSubtotal)}).`,
+      };
+    }
+    if (Number(taxPercent || 0) < 0) {
+      return { valid: false, reason: 'VAT / Tax percentage cannot be negative.' };
+    }
     return { valid: true, reason: '' };
-  }, [selectedSupplier, selectedSupplierItems.length, orderItems, selectedSupplierItemIdSet]);
+  }, [
+    selectedSupplier,
+    selectedSupplierItems.length,
+    orderItems,
+    selectedSupplierItemIdSet,
+    discountAmount,
+    isDiscountExceedingSubtotal,
+    rawEnteredDiscount,
+    calculatedSubtotal,
+    taxPercent,
+    config.currencySymbol,
+  ]);
 
   const handleSaveOrder = (status: PurchaseOrderStatus = 'Order Sent') => {
+    if (orderSubmitLockRef.current || isSubmittingOrder) return;
     setOrderError('');
     if (!poNumber.trim()) {
       setOrderError('PO Receipt Number is required.');
@@ -675,20 +722,24 @@ export const ProcurementView: React.FC = () => {
 
     const normalizedOrderItems: PurchaseOrderItem[] = orderItems.map((row) => {
       const authoritativeItem = selectedSupplierItems.find((it) => it.id === row.itemId);
+      const qty = Number(row.quantity || 0);
+      const price = roundCurrency(Number(row.unitPrice || 0));
       return {
         ...row,
         itemCode: authoritativeItem?.itemCode || row.itemCode,
         itemName: authoritativeItem?.itemName || row.itemName,
         category: authoritativeItem?.category || row.category,
         unit: authoritativeItem?.unit || row.unit,
-        quantity: Number(row.quantity || 0),
-        unitPrice: Number(row.unitPrice || 0),
-        lineTotal: Number(row.quantity || 0) * Number(row.unitPrice || 0),
+        quantity: qty,
+        unitPrice: price,
+        lineTotal: roundCurrency(qty * price),
       };
     });
 
     const selectedProj = activeProjects.find((p) => p.id === poReservedProjectId) || projects.find((p) => p.id === poReservedProjectId);
 
+    orderSubmitLockRef.current = true;
+    setIsSubmittingOrder(true);
     try {
       const newOrder = addPurchaseOrder({
         poNumber: poNumber.trim(),
@@ -707,9 +758,10 @@ export const ProcurementView: React.FC = () => {
         subtotal: calculatedSubtotal,
         discountAmount: calculatedDiscount,
         taxableAmount: calculatedTaxableAmount,
-        taxRatePercent: Number(taxPercent || 0),
+        taxRatePercent: roundCurrency(Math.max(0, Number(taxPercent || 0))),
         taxAmount: calculatedTaxAmount,
         grandTotal: calculatedGrandTotal,
+        currencySymbol: config.currencySymbol || 'Rs.',
         notes: orderNotes,
         preparedBy: actorDisplayName,
         reservedProjectId: poReservedProjectId !== 'none' ? poReservedProjectId : undefined,
@@ -721,6 +773,9 @@ export const ProcurementView: React.FC = () => {
       setViewingOrder(newOrder);
     } catch (err: any) {
       setOrderError(err?.message || 'Unable to create Purchase Order. Please verify supplier items.');
+    } finally {
+      orderSubmitLockRef.current = false;
+      setIsSubmittingOrder(false);
     }
   };
 
@@ -961,7 +1016,7 @@ export const ProcurementView: React.FC = () => {
 
   // ------------------ EMAIL & EXPORT HELPERS ------------------
   const generateEmailBody = (po: PurchaseOrder): string => {
-    const currency = config.currencySymbol || 'Rs.';
+    const currency = po.currencySymbol || config.currencySymbol || 'Rs.';
     const itemsFormatted = po.items
       .map(
         (it, idx) =>
@@ -1632,7 +1687,7 @@ Email: ${tenantEmail}`;
                                 )}
                               </span>
                               <span className="font-mono tabular-nums text-slate-600 text-[11px]">
-                                {config.currencySymbol} {formatNumber(it.lineTotal)}
+                                {po.currencySymbol || config.currencySymbol} {formatNumber(it.lineTotal)}
                               </span>
                             </div>
                           ))}
@@ -1643,7 +1698,7 @@ Email: ${tenantEmail}`;
                       <div className="flex items-baseline justify-between text-xs font-bold pt-1">
                         <span className="text-slate-500">Grand Total</span>
                         <span className="text-base font-extrabold text-slate-900 font-mono tabular-nums">
-                          {config.currencySymbol} {formatNumber(po.grandTotal)}
+                          {po.currencySymbol || config.currencySymbol} {formatNumber(po.grandTotal)}
                         </span>
                       </div>
                     </div>
@@ -2763,8 +2818,8 @@ Email: ${tenantEmail}`;
                                 </label>
                                 <input
                                   type="number"
-                                  min="0.01"
-                                  step="any"
+                                  min={getUnitMin(item.unit)}
+                                  step={getUnitStep(item.unit)}
                                   value={item.quantity}
                                   onChange={(e) =>
                                     handleItemQuantityChange(
@@ -2874,8 +2929,8 @@ Email: ${tenantEmail}`;
                                 <td className="py-3 px-3 w-32 align-middle">
                                   <input
                                     type="number"
-                                    min="0.01"
-                                    step="any"
+                                    min={getUnitMin(item.unit)}
+                                    step={getUnitStep(item.unit)}
                                     value={item.quantity}
                                     onChange={(e) =>
                                       handleItemQuantityChange(
@@ -2955,24 +3010,36 @@ Email: ${tenantEmail}`;
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>Discount:</span>
-                    <span className="flex items-center gap-1">
-                      <span className="text-slate-400 font-mono">- {config.currencySymbol}</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={discountAmount}
-                        onChange={(e) =>
-                          setDiscountAmount(
-                            e.target.value === '' ? '' : Math.max(0, Number(e.target.value))
-                          )
-                        }
-                        className="w-24 px-2 py-0.5 bg-white border border-slate-200 rounded text-right text-xs font-mono tabular-nums font-bold text-slate-900"
-                        placeholder="0"
-                      />
-                    </span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>Discount:</span>
+                      <span className="flex items-center gap-1">
+                        <span className="text-slate-400 font-mono">- {config.currencySymbol}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          max={calculatedSubtotal}
+                          step="0.01"
+                          value={discountAmount}
+                          onChange={(e) =>
+                            setDiscountAmount(
+                              e.target.value === '' ? '' : Math.max(0, Number(e.target.value))
+                            )
+                          }
+                          className={`w-24 px-2 py-0.5 bg-white border rounded text-right text-xs font-mono tabular-nums font-bold ${
+                            isDiscountExceedingSubtotal
+                              ? 'border-rose-400 bg-rose-50 text-rose-700'
+                              : 'border-slate-200 text-slate-900'
+                          }`}
+                          placeholder="0"
+                        />
+                      </span>
+                    </div>
+                    {isDiscountExceedingSubtotal && (
+                      <div className="text-[11px] font-semibold text-rose-600 text-right">
+                        Discount cannot exceed Subtotal ({config.currencySymbol} {formatNumber(calculatedSubtotal)}).
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 text-slate-600">
@@ -3016,37 +3083,38 @@ Email: ${tenantEmail}`;
             <div className="pt-3 border-t border-slate-200 shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               <button
                 type="button"
-                disabled={!poValidationState.valid}
+                disabled={!poValidationState.valid || isSubmittingOrder}
                 onClick={() => handleSaveOrder('Draft')}
                 className={`w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold transition text-center whitespace-nowrap ${
-                  !poValidationState.valid
+                  !poValidationState.valid || isSubmittingOrder
                     ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer'
                 }`}
               >
-                Save as Draft
+                {isSubmittingOrder ? 'Saving...' : 'Save as Draft'}
               </button>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
+                  disabled={isSubmittingOrder}
                   onClick={() => setShowOrderModal(false)}
-                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition cursor-pointer text-center whitespace-nowrap"
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition cursor-pointer text-center whitespace-nowrap disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  disabled={!poValidationState.valid}
+                  disabled={!poValidationState.valid || isSubmittingOrder}
                   onClick={() => handleSaveOrder('Order Sent')}
                   title={!poValidationState.valid ? poValidationState.reason : undefined}
                   className={`flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-xs font-bold transition shadow-sm text-center whitespace-nowrap ${
-                    !poValidationState.valid
+                    !poValidationState.valid || isSubmittingOrder
                       ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
                       : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95'
                   }`}
                 >
-                  Create & Issue PO
+                  {isSubmittingOrder ? 'Creating PO...' : 'Create & Issue PO'}
                 </button>
               </div>
             </div>
@@ -3131,7 +3199,7 @@ Email: ${tenantEmail}`;
                       <th className="py-2.5 px-3 text-center">Received</th>
                       <th className="py-2.5 px-3 text-center">Remaining</th>
                       <th className="py-2.5 px-3 text-right">Unit Price</th>
-                      <th className="py-2.5 px-3 text-right">Total ({config.currencySymbol})</th>
+                      <th className="py-2.5 px-3 text-right">Total ({viewingOrder.currencySymbol || config.currencySymbol})</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -3193,12 +3261,12 @@ Email: ${tenantEmail}`;
                   <tfoot className="bg-slate-50 border-t border-slate-200 font-bold">
                     <tr>
                       <td colSpan={6} className="py-2 px-3 text-right text-slate-600">Subtotal:</td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(viewingOrder.subtotal)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{viewingOrder.currencySymbol || config.currencySymbol} {formatNumber(viewingOrder.subtotal)}</td>
                     </tr>
                     {viewingOrder.discountAmount ? (
                       <tr>
                         <td colSpan={6} className="py-1 px-3 text-right text-slate-600">Discount:</td>
-                        <td className="py-1 px-3 text-right font-mono tabular-nums text-rose-700">- {config.currencySymbol} {formatNumber(viewingOrder.discountAmount)}</td>
+                        <td className="py-1 px-3 text-right font-mono tabular-nums text-rose-700">- {viewingOrder.currencySymbol || config.currencySymbol} {formatNumber(viewingOrder.discountAmount)}</td>
                       </tr>
                     ) : null}
                     {viewingOrder.taxAmount ? (
@@ -3207,17 +3275,17 @@ Email: ${tenantEmail}`;
                           VAT / Tax ({viewingOrder.taxRatePercent || 0}%)
                           {viewingOrder.discountAmount ? (
                             <span className="text-[11px] font-normal text-slate-400 ml-1">
-                              (on {config.currencySymbol} {formatNumber(viewingOrder.taxableAmount ?? Math.max(0, viewingOrder.subtotal - (viewingOrder.discountAmount || 0)))})
+                              (on {viewingOrder.currencySymbol || config.currencySymbol} {formatNumber(viewingOrder.taxableAmount ?? Math.max(0, roundCurrency(viewingOrder.subtotal - (viewingOrder.discountAmount || 0))))})
                             </span>
                           ) : null}
                           :
                         </td>
-                        <td className="py-1 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(viewingOrder.taxAmount)}</td>
+                        <td className="py-1 px-3 text-right font-mono tabular-nums">{viewingOrder.currencySymbol || config.currencySymbol} {formatNumber(viewingOrder.taxAmount)}</td>
                       </tr>
                     ) : null}
                     <tr>
                       <td colSpan={6} className="py-2 px-3 text-right text-slate-900 text-sm">Grand Total:</td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums text-sm text-emerald-700">{config.currencySymbol} {formatNumber(viewingOrder.grandTotal)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums text-sm text-emerald-700">{viewingOrder.currencySymbol || config.currencySymbol} {formatNumber(viewingOrder.grandTotal)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -3548,7 +3616,7 @@ Email: ${tenantEmail}`;
                                   )}
                                 </div>
                                 <div className="text-[10px] text-slate-400 mt-0.5">
-                                  Unit Price: {config.currencySymbol} {formatNumber(it.unitPrice)}
+                                  Unit Price: {receivingOrder.currencySymbol || config.currencySymbol} {formatNumber(it.unitPrice)}
                                 </div>
                               </td>
                               <td className="py-2.5 px-3 text-center font-bold text-slate-700 align-top">
@@ -3577,7 +3645,7 @@ Email: ${tenantEmail}`;
                                       type="number"
                                       min="0"
                                       max={remaining}
-                                      step={isSer ? '1' : 'any'}
+                                      step={getUnitStep(it.unit, isSer)}
                                       value={currentInput}
                                       onChange={(e) =>
                                         handleGrnItemInputChange(
@@ -3865,7 +3933,7 @@ Email: ${tenantEmail}`;
                     <th className="py-2.5 px-3 w-20 text-center">{poFormat.colUnitLabel || 'Unit'}</th>
                     <th className="py-2.5 px-3 w-20 text-center">{poFormat.colQtyLabel || 'Qty'}</th>
                     <th className="py-2.5 px-3 w-28 text-right">{poFormat.colSecondaryLabel || 'Unit Price'}</th>
-                    <th className="py-2.5 px-3 w-32 text-right">{poFormat.colRemarksLabel || 'Amount'} ({config.currencySymbol})</th>
+                    <th className="py-2.5 px-3 w-32 text-right">{poFormat.colRemarksLabel || 'Amount'} ({printingOrder.currencySymbol || config.currencySymbol})</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -3893,12 +3961,12 @@ Email: ${tenantEmail}`;
                 <tfoot className="border-t border-slate-300 bg-slate-50 font-bold">
                   <tr>
                     <td colSpan={5} className="py-2 px-3 text-right text-slate-600">SUBTOTAL</td>
-                    <td className="py-2 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(printingOrder.subtotal)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{printingOrder.currencySymbol || config.currencySymbol} {formatNumber(printingOrder.subtotal)}</td>
                   </tr>
                   {printingOrder.discountAmount ? (
                     <tr>
                       <td colSpan={5} className="py-1 px-3 text-right text-slate-600">DISCOUNT</td>
-                      <td className="py-1 px-3 text-right font-mono tabular-nums">- {config.currencySymbol} {formatNumber(printingOrder.discountAmount)}</td>
+                      <td className="py-1 px-3 text-right font-mono tabular-nums">- {printingOrder.currencySymbol || config.currencySymbol} {formatNumber(printingOrder.discountAmount)}</td>
                     </tr>
                   ) : null}
                   {printingOrder.taxAmount ? (
@@ -3907,16 +3975,16 @@ Email: ${tenantEmail}`;
                         VAT / TAX ({printingOrder.taxRatePercent || 0}%)
                         {printingOrder.discountAmount ? (
                           <span className="text-[10px] font-normal text-slate-500 ml-1">
-                            (on {config.currencySymbol} {formatNumber(printingOrder.taxableAmount ?? Math.max(0, printingOrder.subtotal - (printingOrder.discountAmount || 0)))})
+                            (on {printingOrder.currencySymbol || config.currencySymbol} {formatNumber(printingOrder.taxableAmount ?? Math.max(0, roundCurrency(printingOrder.subtotal - (printingOrder.discountAmount || 0))))})
                           </span>
                         ) : null}
                       </td>
-                      <td className="py-1 px-3 text-right font-mono tabular-nums">{config.currencySymbol} {formatNumber(printingOrder.taxAmount)}</td>
+                      <td className="py-1 px-3 text-right font-mono tabular-nums">{printingOrder.currencySymbol || config.currencySymbol} {formatNumber(printingOrder.taxAmount)}</td>
                     </tr>
                   ) : null}
                   <tr className="border-t-2 border-slate-400 text-sm">
                     <td colSpan={5} className="py-2.5 px-3 text-right font-black text-slate-900">GRAND TOTAL</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-black text-slate-900">{config.currencySymbol} {formatNumber(printingOrder.grandTotal)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-black text-slate-900">{printingOrder.currencySymbol || config.currencySymbol} {formatNumber(printingOrder.grandTotal)}</td>
                   </tr>
                 </tfoot>
               </table>

@@ -39,6 +39,7 @@ import {
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { isDiscreteUnit, getUnitStep, getUnitMin } from '../../utils/quantityUnitUtils';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 export const TeamReturnsView: React.FC = () => {
@@ -310,6 +311,12 @@ export const TeamReturnsView: React.FC = () => {
       totalsByItem.set(r.itemId, (totalsByItem.get(r.itemId) || 0) + Number(r.quantity));
 
       const catItem = items.find((c) => c.id === r.itemId);
+      if (catItem && isDiscreteUnit(catItem.unit) && !Number.isInteger(Number(r.quantity))) {
+        setErrorMsg(
+          `Row #${i + 1} (${catItem.itemName}): Quantity (${r.quantity} ${catItem.unit}) must be a whole integer number.`
+        );
+        return;
+      }
       if (catItem && isSerializedAssetItem(catItem)) {
         const qtyNum = Number(r.quantity);
         if (!Number.isInteger(qtyNum)) {
@@ -795,12 +802,12 @@ export const TeamReturnsView: React.FC = () => {
                               type="number"
                               min={(() => {
                                 const c = items.find((x) => x.id === row.itemId);
-                                return c && isSerializedAssetItem(c) ? '1' : '0.01';
+                                return getUnitMin(c?.unit, Boolean(c && isSerializedAssetItem(c)));
                               })()}
                               max={maxBalance || 99999}
                               step={(() => {
                                 const c = items.find((x) => x.id === row.itemId);
-                                return c && isSerializedAssetItem(c) ? '1' : 'any';
+                                return getUnitStep(c?.unit, Boolean(c && isSerializedAssetItem(c)));
                               })()}
                               placeholder={`Max ${maxBalance}`}
                               value={row.quantity}

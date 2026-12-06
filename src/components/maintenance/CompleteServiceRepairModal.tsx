@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   X,
@@ -33,6 +33,8 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
   const [jobCardRef, setJobCardRef] = useState('');
   const [receiveTargetKey, setReceiveTargetKey] = useState('ORIGIN');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const sentDateDay = useMemo(() => {
     if (!repair) return '';
@@ -54,6 +56,8 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
     setJobCardRef('');
     setReceiveTargetKey('ORIGIN');
     setErrorMsg('');
+    submitLockRef.current = false;
+    setIsSubmitting(false);
   }, [repair, sentDateDay, currentTenant?.country]);
 
   const receiveOptions = useMemo(() => {
@@ -98,6 +102,7 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMsg('');
 
     if (!serviceCenterName.trim()) {
@@ -133,24 +138,31 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
         ? Math.max(0, Number(repairCost))
         : undefined;
 
-    const res = completeServiceRepairReturn(repair.id, {
-      serviceCenterName: serviceCenterName.trim(),
-      repairedDate,
-      returnedDate,
-      repairNotes: repairNotes.trim(),
-      repairCost: parsedCost,
-      jobCardRef: jobCardRef.trim() || undefined,
-      receivedLocationType: chosenTarget?.type,
-      receivedLocationId: chosenTarget?.id,
-    });
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+    try {
+      const res = completeServiceRepairReturn(repair.id, {
+        serviceCenterName: serviceCenterName.trim(),
+        repairedDate,
+        returnedDate,
+        repairNotes: repairNotes.trim(),
+        repairCost: parsedCost,
+        jobCardRef: jobCardRef.trim() || undefined,
+        receivedLocationType: chosenTarget?.type,
+        receivedLocationId: chosenTarget?.id,
+      });
 
-    if (!res.success || !res.record) {
-      setErrorMsg(res.message);
-      return;
+      if (!res.success || !res.record) {
+        setErrorMsg(res.message);
+        return;
+      }
+
+      if (onCompleted) onCompleted(res.record);
+      onClose();
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
-
-    if (onCompleted) onCompleted(res.record);
-    onClose();
   };
 
   return (
@@ -335,17 +347,19 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Confirm Repair &amp; Restore (+1 Stock)
+              {isSubmitting ? 'Restoring Stock...' : 'Confirm Repair & Restore (+1 Stock)'}
             </button>
           </div>
         </form>

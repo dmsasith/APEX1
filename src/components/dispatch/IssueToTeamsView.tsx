@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Send,
   Plus,
@@ -42,6 +42,7 @@ import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtil
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { isDiscreteUnit, getUnitStep, getUnitMin } from '../../utils/quantityUnitUtils';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 export const IssueToTeamsView: React.FC = () => {
@@ -61,6 +62,8 @@ export const IssueToTeamsView: React.FC = () => {
 
   const [selectedIssueForPrint, setSelectedIssueForPrint] = useState<TeamIssue | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   // Check if current user is restricted to specific site(s)
   const isAllSitesUser = isUserAllSites(currentUser) || isCentralOrAllSiteAdmin(currentUser.role);
@@ -225,6 +228,7 @@ export const IssueToTeamsView: React.FC = () => {
 
   const handleProcessDispatch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMessage('');
 
     if (isSiteRestricted && !userHasSiteAccess(currentUser, selectedSiteId, activeSites)) {
@@ -251,6 +255,12 @@ export const IssueToTeamsView: React.FC = () => {
         setErrorMessage(`Please enter a valid quantity for item ${itm?.itemCode}.`);
         return;
       }
+      if (itm && isDiscreteUnit(itm.unit) && !Number.isInteger(qtyNum)) {
+        setErrorMessage(
+          `Quantity for "${itm.itemName}" (${qtyNum} ${itm.unit}) must be a whole integer number.`
+        );
+        return;
+      }
       if (qtyNum > stock.availableBalance) {
         setErrorMessage(
           `Insufficient stock for ${itm?.itemCode}. Available: ${stock.availableBalance} ${itm?.unit}, requested: ${qtyNum}.`
@@ -272,10 +282,11 @@ export const IssueToTeamsView: React.FC = () => {
       }
     }
 
-    // Execute issuance with state-level stock validation guard
-    let newIssue;
+    // Execute issuance with state-level stock validation guard & double-submit lock
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
-      newIssue = issueStockToTeam({
+      const newIssue = issueStockToTeam({
         siteId: selectedSiteId,
         teamId: selectedTeamId,
         workOrderRef: workOrderRef.trim() || 'WO-GENERAL',
@@ -291,18 +302,20 @@ export const IssueToTeamsView: React.FC = () => {
         }),
         notes: notes.trim(),
       });
+
+      setSuccessToast(`Stock successfully dispatched! Issue Note ${newIssue.issueNoteNumber} generated.`);
+      setSelectedIssueForPrint(newIssue);
+
+      // Reset form
+      setDispatchItemsList([]);
+      setNotes('');
+      setWorkOrderRef(`WO-${new Date().getFullYear()}-${String(teamIssues.length + 2).padStart(4, '0')}`);
     } catch (err: any) {
       setErrorMessage(err?.message || 'Insufficient accepted stock at this site to complete dispatch.');
-      return;
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
-
-    setSuccessToast(`Stock successfully dispatched! Issue Note ${newIssue.issueNoteNumber} generated.`);
-    setSelectedIssueForPrint(newIssue);
-
-    // Reset form
-    setDispatchItemsList([]);
-    setNotes('');
-    setWorkOrderRef(`WO-${new Date().getFullYear()}-${String(teamIssues.length + 2).padStart(4, '0')}`);
   };
 
   const selectedTeam = teams.find((t) => t.id === selectedTeamId);
@@ -709,9 +722,9 @@ export const IssueToTeamsView: React.FC = () => {
                               <div className="flex items-center justify-end gap-1">
                                 <input
                                   type="number"
-                                  min={isRowSerialized ? '1' : '0.01'}
+                                  min={getUnitMin(itm?.unit, isRowSerialized)}
                                   max={stock.availableBalance}
-                                  step={isRowSerialized ? '1' : 'any'}
+                                  step={getUnitStep(itm?.unit, isRowSerialized)}
                                   value={row.quantity}
                                   onChange={(e) =>
                                     handleQuantityChange(
@@ -785,11 +798,11 @@ export const IssueToTeamsView: React.FC = () => {
               tone="sky"
               size="lg"
               icon={Send}
-              disabled={!dispatchItemsList.length || !selectedTeamId || hasIncompleteSerials}
+              disabled={isSubmitting || !dispatchItemsList.length || !selectedTeamId || hasIncompleteSerials}
               onClick={handleProcessDispatch}
               className="w-full"
             >
-              Issue Stock &amp; Generate Official Issue Note
+              {isSubmitting ? 'Issuing Stock...' : 'Issue Stock & Generate Official Issue Note'}
             </SplitActionButton>
           </div>
         </div>
