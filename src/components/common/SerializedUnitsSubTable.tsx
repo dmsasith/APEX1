@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { History, Search, Wrench, X } from 'lucide-react';
-import { Item, SerializedUnit, SerializedUnitLocationType } from '../../types';
+import { CheckCircle2, History, MapPin, RotateCcw, Search, Wrench, X } from 'lucide-react';
+import { Item, SerializedUnit, SerializedUnitLocationType, ServiceRepairRecord } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatDate } from '../../utils/exportUtils';
+import { formatServiceRepairCurrentLocation } from '../../utils/serviceRepairUtils';
+import { CompleteServiceRepairModal } from '../maintenance/CompleteServiceRepairModal';
 
 interface SerializedUnitsSubTableProps {
   item: Item;
@@ -25,7 +27,7 @@ const getStatusBadgeClasses = (status: SerializedUnit['status'], inTransit?: boo
     case 'Approved - Ready to Release':
       return 'bg-indigo-50 text-indigo-800 border border-indigo-200';
     case 'Sent to Service / Repair':
-      return 'bg-violet-50 text-violet-800 border border-violet-200';
+      return 'bg-violet-50 text-violet-800 border border-violet-300';
     case 'Scrapped':
       return 'bg-rose-50 text-rose-800 border border-rose-200';
     default:
@@ -44,6 +46,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
   const { getSerializedUnitsAtLocation, activeServiceRepairs } = useStock();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'in-repair'>('all');
+  const [completingRepair, setCompletingRepair] = useState<ServiceRepairRecord | null>(null);
 
   const units = useMemo(
     () =>
@@ -54,6 +57,16 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
       }),
     [getSerializedUnitsAtLocation, item.id, locationType, locationId]
   );
+
+  const activeRepairBySerial = useMemo(() => {
+    const map = new Map<string, ServiceRepairRecord>();
+    activeServiceRepairs
+      .filter((r) => r.status !== 'Completed / Returned' && r.assetId?.trim())
+      .forEach((r) => {
+        map.set(r.assetId.trim().toUpperCase(), r);
+      });
+    return map;
+  }, [activeServiceRepairs]);
 
   const counts = useMemo(() => {
     let active = 0;
@@ -90,14 +103,17 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
             u.status === 'Sent to Service / Repair';
       if (!matchesStatus) return false;
       if (!q) return true;
+      const activeRec = activeRepairBySerial.get(u.serialNumber.trim().toUpperCase());
+      const locText = activeRec ? formatServiceRepairCurrentLocation(activeRec).toLowerCase() : '';
       return (
         u.serialNumber.toLowerCase().includes(q) ||
         (u.grnRef && u.grnRef.toLowerCase().includes(q)) ||
         (u.poRef && u.poRef.toLowerCase().includes(q)) ||
-        u.status.toLowerCase().includes(q)
+        u.status.toLowerCase().includes(q) ||
+        locText.includes(q)
       );
     });
-  }, [units, search, statusFilter]);
+  }, [units, search, statusFilter, activeRepairBySerial]);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
@@ -105,7 +121,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
       <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-bold text-slate-900">
-            Individual Serialized Units at {locationName}
+            Individual Serialized Units Owned by {locationName}
           </span>
           <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800 tabular-nums">
             Total: {counts.total}
@@ -114,8 +130,8 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
             Active: {counts.active}
           </span>
           {counts.inRepair > 0 && (
-            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 tabular-nums">
-              In Repair: {counts.inRepair}
+            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-violet-100 text-violet-900 border border-violet-200 tabular-nums">
+              Sent to Repair: {counts.inRepair}
             </span>
           )}
           {counts.inTransit > 0 && (
@@ -149,7 +165,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
               type="button"
               onClick={() => setStatusFilter('in-repair')}
               className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
-                statusFilter === 'in-repair' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                statusFilter === 'in-repair' ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               In Repair ({counts.inRepair})
@@ -162,8 +178,8 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter Serial # or GRN..."
-              className="pl-7 pr-6 py-1 border border-slate-200 rounded-lg text-xs font-mono bg-white text-slate-800 focus:ring-2 focus:ring-slate-900 focus:outline-none w-44"
+              placeholder="Filter Serial #, GRN, Location..."
+              className="pl-7 pr-6 py-1 border border-slate-200 rounded-lg text-xs font-mono bg-white text-slate-800 focus:ring-2 focus:ring-slate-900 focus:outline-none w-48"
             />
             {search && (
               <button
@@ -193,6 +209,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                 <th className="py-2 px-3 w-10 text-center">#</th>
                 <th className="py-2 px-3">Serial Number / Asset ID</th>
                 <th className="py-2 px-3">Status</th>
+                <th className="py-2 px-3">Currently In (Location)</th>
                 <th className="py-2 px-3">GRN / Inbound Ref</th>
                 <th className="py-2 px-3">Received Date</th>
                 <th className="py-2 px-3 text-right whitespace-nowrap">Unit Actions</th>
@@ -200,12 +217,24 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredUnits.map((unit, idx) => {
+                const snKey = unit.serialNumber.trim().toUpperCase();
                 const unitRepairsCount = activeServiceRepairs.filter(
-                  (r) => r.assetId.trim().toUpperCase() === unit.serialNumber.trim().toUpperCase()
+                  (r) => r.assetId.trim().toUpperCase() === snKey
                 ).length;
+                const activeRepair = activeRepairBySerial.get(snKey);
+                const isSentToRepair = unit.status === 'Sent to Service / Repair';
                 const canSendToService = unit.status === 'Active' && !unit.inTransitRequestId;
+                const canReceiveBack = Boolean(
+                  activeRepair && activeRepair.status === 'Sent to Service / Repair'
+                );
+
                 return (
-                  <tr key={unit.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr
+                    key={unit.id}
+                    className={`transition-colors ${
+                      isSentToRepair ? 'bg-violet-50/35 hover:bg-violet-50/70' : 'hover:bg-slate-50/80'
+                    }`}
+                  >
                     <td className="py-2 px-3 text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </td>
@@ -214,13 +243,57 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                     </td>
                     <td className="py-2 px-3 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold ${getStatusBadgeClasses(
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold ${getStatusBadgeClasses(
                           unit.status,
                           Boolean(unit.inTransitRequestId)
                         )}`}
                       >
-                        {unit.inTransitRequestId ? 'In-Transit (Dispatched)' : unit.status}
+                        {isSentToRepair && <Wrench className="w-3 h-3 shrink-0" />}
+                        {unit.inTransitRequestId
+                          ? 'In-Transit (Dispatched)'
+                          : isSentToRepair
+                          ? 'Sent to Repair'
+                          : unit.status}
                       </span>
+                    </td>
+                    <td className="py-2 px-3">
+                      {isSentToRepair && activeRepair ? (
+                        <div className="flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-900">
+                            <MapPin className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                            <span>
+                              Currently in: {formatServiceRepairCurrentLocation(activeRepair)}
+                            </span>
+                          </span>
+                          {activeRepair.sentDate && (
+                            <span className="text-[10px] text-slate-500 pl-4.5">
+                              Sent {formatDate(activeRepair.sentDate)} · Owner: {locationName}
+                            </span>
+                          )}
+                        </div>
+                      ) : activeRepair &&
+                        (unit.status === 'Pending Regional Approval' ||
+                          unit.status === 'Approved - Ready to Release') ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800">
+                          <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>{formatServiceRepairCurrentLocation(activeRepair)}</span>
+                        </span>
+                      ) : unit.inTransitRequestId ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800">
+                          <MapPin className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                          <span>In-Transit (Dispatched from {locationName})</span>
+                        </span>
+                      ) : unit.status === 'Scrapped' ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700">
+                          <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                          <span>Quarantined at {locationName}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Active in Yard · {locationName}</span>
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
                       {unit.grnRef || '—'}
@@ -233,21 +306,33 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                     </td>
                     <td className="py-2 px-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        {onSendUnitToService && (
+                        {canReceiveBack && activeRepair ? (
                           <button
                             type="button"
-                            disabled={!canSendToService}
-                            onClick={() => onSendUnitToService(item, unit.serialNumber)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 disabled:bg-slate-100 disabled:text-slate-400 text-amber-800 border border-amber-300 disabled:border-slate-200 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
-                            title={
-                              canSendToService
-                                ? `Send ${unit.serialNumber} to Service / Repair`
-                                : `Cannot send while status is ${unit.inTransitRequestId ? 'In-Transit' : unit.status}`
-                            }
+                            onClick={() => setCompletingRepair(activeRepair)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                            title={`Mark ${unit.serialNumber} repaired & return to Active stock at ${locationName}`}
                           >
-                            <Wrench className="w-3 h-3 shrink-0" />
-                            <span>Send to Service</span>
+                            <RotateCcw className="w-3 h-3 shrink-0" />
+                            <span>Receive Back (Active)</span>
                           </button>
+                        ) : (
+                          onSendUnitToService && (
+                            <button
+                              type="button"
+                              disabled={!canSendToService}
+                              onClick={() => onSendUnitToService(item, unit.serialNumber)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 disabled:bg-slate-100 disabled:text-slate-400 text-amber-800 border border-amber-300 disabled:border-slate-200 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                              title={
+                                canSendToService
+                                  ? `Send ${unit.serialNumber} to Service / Repair`
+                                  : `Cannot send while status is ${unit.inTransitRequestId ? 'In-Transit' : unit.status}`
+                              }
+                            >
+                              <Wrench className="w-3 h-3 shrink-0" />
+                              <span>Send to Service</span>
+                            </button>
+                          )
                         )}
                         {onViewUnitHistory && (
                           <button
@@ -275,6 +360,12 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
           </table>
         </div>
       )}
+
+      <CompleteServiceRepairModal
+        repair={completingRepair}
+        onClose={() => setCompletingRepair(null)}
+      />
     </div>
   );
 };
+

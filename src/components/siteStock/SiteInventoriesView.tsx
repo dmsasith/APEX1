@@ -63,7 +63,12 @@ import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
 import { ServiceRepairsPanel } from '../maintenance/ServiceRepairsPanel';
 import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
+import { CompleteServiceRepairModal } from '../maintenance/CompleteServiceRepairModal';
 import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import {
+  formatServiceRepairCurrentLocation,
+  summarizeActiveRepairsLocations,
+} from '../../utils/serviceRepairUtils';
 import { SerializedUnitsSubTable } from '../common/SerializedUnitsSubTable';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
@@ -123,6 +128,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const [historyModalItem, setHistoryModalItem] = useState<Item | null>(null);
   const [historyModalAssetId, setHistoryModalAssetId] = useState<string | undefined>(undefined);
   const [regionalApproveModalRecord, setRegionalApproveModalRecord] = useState<ServiceRepairRecord | null>(null);
+  const [completingServiceRepair, setCompletingServiceRepair] = useState<ServiceRepairRecord | null>(null);
   const [expandedSiteTraceItemId, setExpandedSiteTraceItemId] = useState<string | null>(null);
   const [expandedFocTabTraceItemId, setExpandedFocTabTraceItemId] = useState<string | null>(null);
 
@@ -881,10 +887,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
       if (!selectedSiteId) return false;
       if (scope === 'all') return true;
       const stock = getSiteItemStock(selectedSiteId, item.id);
-      if (scope === 'in-hand') return stock.availableBalance > 0;
+      if (scope === 'in-hand') return stock.availableBalance > 0 || stock.inServiceOut > 0;
       const rec = siteItemReconciliationMap.get(item.id);
       if (scope === 'allocated') {
-        return stock.hasActivity || stock.availableBalance > 0 || Boolean(rec?.hasCentralFoc);
+        return (
+          stock.hasActivity ||
+          stock.availableBalance > 0 ||
+          stock.inServiceOut > 0 ||
+          Boolean(rec?.hasCentralFoc)
+        );
       }
       if (scope === 'central-foc') return Boolean(rec?.hasCentralFoc);
       if (scope === 'low-stock') return stock.isLowStock;
@@ -996,6 +1007,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     const rows = filteredItems.map((item) => {
       const stock = getSiteItemStock(selectedSite.id, item.id);
       const rec = siteItemReconciliationMap.get(item.id);
+      const itemSentRepairs = activeServiceRepairs.filter(
+        (r) =>
+          r.itemId === item.id &&
+          r.originLocationId === selectedSite.id &&
+          r.status === 'Sent to Service / Repair'
+      );
+      const repairLocationsCsv = summarizeActiveRepairsLocations(itemSentRepairs)
+        .map((g) => `${g.location} (${g.count})`)
+        .join('; ');
       return {
         'Site Name': selectedSite.name,
         'Site Tier': isSubSite(selectedSite) ? 'Sub-Site Branch' : 'Regional Site Branch',
@@ -1020,6 +1040,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         '5a. Site FOC Returnable Balance': rec?.stage5SiteFocReturnableBalance || 0,
         '5b. Total Client Returnable (Site + Central)': rec?.stage5TotalClientReturnableBalance || 0,
         'Available Physical Site Yard Stock': stock.availableBalance,
+        'Sent to Service / Repair': stock.inServiceOut,
+        'Currently In (Repair Location)': repairLocationsCsv || 'In Yard',
         'Min Threshold': stock.threshold,
         'Low Stock Status': stock.isLowStock ? 'LOW STOCK' : 'Adequate',
       };
@@ -2153,6 +2175,22 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                           u.status === 'Approved - Ready to Release' ||
                           u.status === 'Sent to Service / Repair'
                       ).length;
+                      const itemActiveRepairs = activeServiceRepairs.filter(
+                        (r) =>
+                          r.itemId === item.id &&
+                          r.originLocationId === selectedSiteId &&
+                          r.status !== 'Completed / Returned'
+                      );
+                      const sentToRepairRecords = itemActiveRepairs.filter(
+                        (r) => r.status === 'Sent to Service / Repair'
+                      );
+                      const pendingApprovalRepairs = itemActiveRepairs.filter(
+                        (r) =>
+                          r.status === 'Pending Regional Approval' ||
+                          r.status === 'Approved - Ready to Release'
+                      );
+                      const repairLocationSummaries =
+                        summarizeActiveRepairsLocations(sentToRepairRecords);
 
                       return (
                         <React.Fragment key={item.id}>
@@ -2163,6 +2201,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             className={`transition-colors cursor-pointer ${
                               isExpanded
                                 ? 'bg-slate-100/85'
+                                : sentToRepairRecords.length > 0 && stock.availableBalance <= 0
+                                ? 'bg-violet-50/30 hover:bg-violet-50/60'
                                 : 'hover:bg-slate-50/90'
                             }`}
                           >
@@ -2170,6 +2210,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                               className={`py-3.5 pl-3 pr-2 font-mono font-bold text-slate-900 whitespace-nowrap ${
                                 hasCentralFoc
                                   ? 'ledger-stripe-violet'
+                                  : sentToRepairRecords.length > 0
+                                  ? 'ledger-stripe-indigo'
                                   : isUnallocated || stock.availableBalance <= 0
                                   ? 'ledger-stripe-slate'
                                   : stock.isLowStock
@@ -2203,7 +2245,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             </td>
 
                             <td className="py-3 px-1.5 text-slate-900 font-bold">
-                              <div className="max-w-[155px] xl:max-w-[195px]">
+                              <div className="max-w-[185px] xl:max-w-[235px]">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="text-xs sm:text-[12.5px] leading-snug break-words">{item.itemName}</span>
                                   {isSerialized && (
@@ -2215,6 +2257,48 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                 <div className="text-[10px] font-normal text-slate-500 mt-0.5 leading-tight">
                                   {item.category} ({item.unit})
                                 </div>
+                                {repairLocationSummaries.length > 0 && (
+                                  <div className="mt-1.5 space-y-1">
+                                    {repairLocationSummaries.slice(0, 2).map((locGroup) => (
+                                      <div
+                                        key={locGroup.location}
+                                        className="rounded-lg bg-violet-50 border border-violet-200/90 px-2 py-1 text-[10px] font-sans leading-snug"
+                                      >
+                                        <div className="flex items-center gap-1 font-extrabold text-violet-900">
+                                          <Wrench className="w-3 h-3 text-violet-600 shrink-0" />
+                                          <span>
+                                            Sent to Repair ({locGroup.count})
+                                          </span>
+                                          {locGroup.assetIds.length > 0 && (
+                                            <span className="font-mono text-[9.5px] font-bold text-violet-700 truncate">
+                                              · {locGroup.assetIds.slice(0, 2).join(', ')}
+                                              {locGroup.assetIds.length > 2 ? ` +${locGroup.assetIds.length - 2}` : ''}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="flex items-start gap-1 text-violet-800 font-semibold mt-0.5">
+                                          <MapPin className="w-3 h-3 text-violet-600 shrink-0 mt-0.5" />
+                                          <span className="break-words">
+                                            Currently in: <strong>{locGroup.location}</strong>
+                                          </span>
+                                        </div>
+                                      </div>
+                                    ))}
+                                    {repairLocationSummaries.length > 2 && (
+                                      <div className="text-[9.5px] font-semibold text-violet-700">
+                                        +{repairLocationSummaries.length - 2} more repair location(s)
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {pendingApprovalRepairs.length > 0 && (
+                                  <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 text-[9.5px] font-bold">
+                                    <Lock className="w-2.5 h-2.5 shrink-0" />
+                                    <span className="truncate">
+                                      {formatServiceRepairCurrentLocation(pendingApprovalRepairs[0])}
+                                    </span>
+                                  </div>
+                                )}
                                 {rec?.primaryFocClientName && (
                                   <div
                                     className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-extrabold max-w-full truncate"
@@ -2347,23 +2431,64 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                     Normal Bal: <strong>{formatNumber(rec?.stage5SiteNormalBalance || 0)} {item.unit}</strong>
                                   </div>
                                 )}
-                                <StockBalanceCell
-                                  balance={stock.availableBalance}
-                                  threshold={stock.threshold}
-                                  unit={item.unit}
-                                  unallocated={isUnallocated}
-                                  isLow={stock.isLowStock}
-                                />
+                                {stock.availableBalance === 0 && stock.inServiceOut > 0 ? (
+                                  <div className="flex flex-col items-end gap-1">
+                                    <span className="text-[11px] font-mono font-bold text-slate-600">
+                                      0 {item.unit} Active in Yard
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-extrabold bg-violet-100 text-violet-900 border border-violet-300">
+                                      <Wrench className="w-3 h-3 text-violet-700 shrink-0" />
+                                      Sent to Repair: {formatNumber(stock.inServiceOut)} {item.unit}
+                                    </span>
+                                    <span className="text-[9.5px] font-semibold text-violet-700">
+                                      Site Owned: {formatNumber(stock.inServiceOut)} {item.unit}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <StockBalanceCell
+                                    balance={stock.availableBalance}
+                                    threshold={stock.threshold}
+                                    unit={item.unit}
+                                    unallocated={isUnallocated}
+                                    isLow={stock.isLowStock}
+                                  />
+                                )}
                                 {isSerialized && siteUnits.length > 0 && (
                                   <div className="mt-0.5 text-[10px] font-mono font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 tabular-nums">
-                                    Total: {siteUnits.length} · Active: {activeUnitsCount}
+                                    Owned: {siteUnits.length} · Active: {activeUnitsCount}
                                     {inRepairUnitsCount > 0 ? ` · In Repair: ${inRepairUnitsCount}` : ''}
                                   </div>
                                 )}
-                                {stock.inServiceOut > 0 && (
-                                  <div className="mt-1 text-[10px] font-mono font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 inline-block">
-                                    🔧 In Service: -{formatNumber(stock.inServiceOut)} {item.unit}
+                                {stock.inServiceOut > 0 && stock.availableBalance > 0 && (
+                                  <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-bold text-violet-900 bg-violet-50 border border-violet-200 rounded-md px-1.5 py-0.5">
+                                    <Wrench className="w-3 h-3 text-violet-600 shrink-0" />
+                                    <span>
+                                      Sent to Repair: {formatNumber(stock.inServiceOut)} {item.unit} (Owned:{' '}
+                                      {formatNumber(stock.availableBalance + stock.inServiceOut)})
+                                    </span>
                                   </div>
+                                )}
+                                {sentToRepairRecords.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (sentToRepairRecords.length === 1) {
+                                        setCompletingServiceRepair(sentToRepairRecords[0]);
+                                      } else {
+                                        setActiveSection('service-repairs');
+                                      }
+                                    }}
+                                    className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                    title="Mark repaired & restore back to Active stock at this site"
+                                  >
+                                    <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                                    <span>
+                                      {sentToRepairRecords.length === 1
+                                        ? 'Receive Back (Active)'
+                                        : `Receive Back (${sentToRepairRecords.length})`}
+                                    </span>
+                                  </button>
                                 )}
                                 {(() => {
                                   const pendingInfo = getPendingReservedStock(item.id, {
@@ -4043,6 +4168,17 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         onClose={() => setRegionalApproveModalRecord(null)}
         onApproved={(rec) => {
           setToastMessage(`Approved ${rec.repairNumber} (${rec.assetId}) — Unlocked for ${rec.approvedDestination}.`);
+        }}
+      />
+
+      <CompleteServiceRepairModal
+        repair={completingServiceRepair}
+        onClose={() => setCompletingServiceRepair(null)}
+        onCompleted={(rec) => {
+          setToastMessage(
+            `Asset ${rec.assetId} (${rec.itemName}) returned from repair and restored to Active stock at ${rec.receivedLocationName || selectedSite?.name || 'Site'}.`
+          );
+          setTimeout(() => setToastMessage(null), 5000);
         }}
       />
     </div>

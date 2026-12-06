@@ -25,11 +25,20 @@ import {
   ChevronDown,
   ChevronUp,
   Layers,
+  MapPin,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
-import { MainStockEntryType, Item, BranchReturn, DamagedStockRestoration, isSuperAdmin } from '../../types';
+import {
+  MainStockEntryType,
+  Item,
+  BranchReturn,
+  DamagedStockRestoration,
+  ServiceRepairRecord,
+  isSuperAdmin,
+} from '../../types';
 import { formatNumber, formatDateTime, exportToCsv } from '../../utils/exportUtils';
 import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { summarizeActiveRepairsLocations } from '../../utils/serviceRepairUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { SerialBatchEntryPanel } from '../common/SerialBatchEntryPanel';
@@ -42,6 +51,7 @@ import { RibbonButton } from '../common/RibbonButton';
 import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
 import { ServiceRepairsPanel } from '../maintenance/ServiceRepairsPanel';
+import { CompleteServiceRepairModal } from '../maintenance/CompleteServiceRepairModal';
 
 export const MainStockView: React.FC = () => {
   const {
@@ -70,6 +80,7 @@ export const MainStockView: React.FC = () => {
   const [sendServiceAssetId, setSendServiceAssetId] = useState<string | undefined>(undefined);
   const [historyModalItem, setHistoryModalItem] = useState<Item | null>(null);
   const [historyModalAssetId, setHistoryModalAssetId] = useState<string | undefined>(undefined);
+  const [completingServiceRepair, setCompletingServiceRepair] = useState<ServiceRepairRecord | null>(null);
   const [showLogModal, setShowLogModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -249,9 +260,12 @@ export const MainStockView: React.FC = () => {
   // Filtered Inventory
   const categories = Array.from(new Set(activeItems.map((i) => i.category)));
 
-  // Available stock count (items with availableBalance > 0)
+  // Available stock count (items with active balance > 0 OR HQ-owned units currently sent to repair)
   const availableStockItemsCount = useMemo(() => {
-    return activeItems.filter((item) => getMainWarehouseStock(item.id).availableBalance > 0).length;
+    return activeItems.filter((item) => {
+      const s = getMainWarehouseStock(item.id);
+      return s.availableBalance > 0 || s.inServiceOut > 0;
+    }).length;
   }, [activeItems, getMainWarehouseStock]);
 
   const materialsCount = useMemo(() => {
@@ -270,7 +284,10 @@ export const MainStockView: React.FC = () => {
   }, [activeItems, getMainWarehouseStock]);
 
   const outOfStockCount = useMemo(() => {
-    return activeItems.filter((item) => getMainWarehouseStock(item.id).availableBalance <= 0).length;
+    return activeItems.filter((item) => {
+      const s = getMainWarehouseStock(item.id);
+      return s.availableBalance <= 0 && s.inServiceOut <= 0;
+    }).length;
   }, [activeItems, getMainWarehouseStock]);
 
   const filteredItems = activeItems.filter((item) => {
@@ -287,15 +304,19 @@ export const MainStockView: React.FC = () => {
       return false;
     }
 
-    // Filter to show only stock available items
+    // Filter to show only stock available items (keep HQ-owned items out for repair visible)
     const stock = getMainWarehouseStock(item.id);
-    if ((onlyAvailable || availabilityFilter === 'in-stock') && stock.availableBalance <= 0) {
+    if (
+      (onlyAvailable || availabilityFilter === 'in-stock') &&
+      stock.availableBalance <= 0 &&
+      stock.inServiceOut <= 0
+    ) {
       return false;
     }
     if (availabilityFilter === 'low-stock' && (!stock.isLowStock || stock.availableBalance <= 0)) {
       return false;
     }
-    if (availabilityFilter === 'out-of-stock' && stock.availableBalance > 0) {
+    if (availabilityFilter === 'out-of-stock' && (stock.availableBalance > 0 || stock.inServiceOut > 0)) {
       return false;
     }
 
@@ -1078,16 +1099,76 @@ export const MainStockView: React.FC = () => {
                             )}
                           </td>
                           <td className="py-3.5 px-4 text-right">
-                            <StockBalanceCell
-                              balance={stock.availableBalance}
-                              threshold={stock.threshold}
-                              unit={item.unit}
-                            />
-                            {stock.inServiceOut > 0 && (
-                              <div className="mt-1 text-[10.5px] font-mono font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 inline-block">
-                                🔧 In Service: -{formatNumber(stock.inServiceOut)} {item.unit}
+                            {stock.availableBalance === 0 && stock.inServiceOut > 0 ? (
+                              <div className="flex flex-col items-end gap-1">
+                                <span className="text-xs font-mono font-bold text-slate-600">
+                                  0 {item.unit} Active in Yard
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-[10.5px] font-mono font-extrabold text-violet-900 bg-violet-100 border border-violet-300 rounded-md px-2 py-0.5">
+                                  <Wrench className="w-3 h-3 text-violet-700 shrink-0" />
+                                  Sent to Repair: {formatNumber(stock.inServiceOut)} {item.unit}
+                                </span>
                               </div>
+                            ) : (
+                              <StockBalanceCell
+                                balance={stock.availableBalance}
+                                threshold={stock.threshold}
+                                unit={item.unit}
+                              />
                             )}
+                            {stock.inServiceOut > 0 && (() => {
+                              const hqSentRepairs = activeServiceRepairs.filter(
+                                (r) =>
+                                  r.itemId === item.id &&
+                                  (r.originLocationType === 'HQ' || r.originLocationId === 'MAIN') &&
+                                  r.status === 'Sent to Service / Repair'
+                              );
+                              const locs = summarizeActiveRepairsLocations(hqSentRepairs);
+                              return (
+                                <div className="mt-1 flex flex-col items-end gap-1">
+                                  {stock.availableBalance > 0 && (
+                                    <div className="inline-flex items-center gap-1 text-[10.5px] font-mono font-bold text-violet-900 bg-violet-50 border border-violet-200 rounded-md px-1.5 py-0.5">
+                                      <Wrench className="w-3 h-3 text-violet-600 shrink-0" />
+                                      <span>
+                                        Sent to Repair: {formatNumber(stock.inServiceOut)} {item.unit}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {locs.slice(0, 2).map((g) => (
+                                    <div
+                                      key={g.location}
+                                      className="inline-flex items-center gap-1 text-[10px] font-sans font-semibold text-violet-800 bg-violet-50/80 border border-violet-200 rounded px-1.5 py-0.5 max-w-[220px]"
+                                    >
+                                      <MapPin className="w-3 h-3 text-violet-600 shrink-0" />
+                                      <span className="truncate" title={`Currently in: ${g.location}`}>
+                                        Currently in: <strong>{g.location}</strong>
+                                      </span>
+                                    </div>
+                                  ))}
+                                  {hqSentRepairs.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (hqSentRepairs.length === 1) {
+                                          setCompletingServiceRepair(hqSentRepairs[0]);
+                                        } else {
+                                          setActiveTab('service-repairs');
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                    >
+                                      <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                                      <span>
+                                        {hqSentRepairs.length === 1
+                                          ? 'Receive Back (Active)'
+                                          : `Receive Back (${hqSentRepairs.length})`}
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })()}
                             {(() => {
                               const pendingInfo = getPendingReservedStock(item.id, { requestCategory: 'normal' });
                               if (pendingInfo.pendingReserved <= 0) return null;
@@ -2333,10 +2414,15 @@ export const MainStockView: React.FC = () => {
           setHistoryModalItem(null);
           setHistoryModalAssetId(undefined);
         }}
-        onSendToService={(itm) => {
-          setSendServiceAssetId(undefined);
+        onSendToService={(itm, assetId) => {
+          setSendServiceAssetId(assetId);
           setSendServiceItem(itm);
         }}
+      />
+
+      <CompleteServiceRepairModal
+        repair={completingServiceRepair}
+        onClose={() => setCompletingServiceRepair(null)}
       />
     </div>
   );
