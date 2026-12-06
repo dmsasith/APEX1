@@ -40,6 +40,8 @@ import {
   playScanBeep,
 } from '../../utils/barcodeUtils';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 export const BranchStockReturnView: React.FC = () => {
   const {
@@ -101,12 +103,13 @@ export const BranchStockReturnView: React.FC = () => {
 
   // Multi-item return rows state
   const [returnRows, setReturnRows] = useState<
-    Array<{ itemId: string; quantity: number | ''; condition: ReturnCondition }>
+    Array<{ itemId: string; quantity: number | ''; condition: ReturnCondition; serialNumbers?: string[] }>
   >([
     {
       itemId: availableStockItems[0]?.item.id || '',
       quantity: '',
       condition: 'Good / Restock',
+      serialNumbers: [],
     },
   ]);
 
@@ -223,13 +226,26 @@ export const BranchStockReturnView: React.FC = () => {
       prev.map((row, idx) => {
         if (idx !== index) return row;
         if (field === 'itemId') {
-          return { ...row, itemId: String(value), quantity: '' };
+          return { ...row, itemId: String(value), quantity: '', serialNumbers: [] };
         }
         if (field === 'condition') {
           return { ...row, condition: value as ReturnCondition };
         }
-        return { ...row, quantity: value === '' ? '' : Number(value) };
+        const nextQty = value === '' ? '' : Number(value);
+        const maxKeep = Math.max(0, Math.floor(Number(nextQty) || 0));
+        return {
+          ...row,
+          quantity: nextQty,
+          serialNumbers: (row.serialNumbers || []).slice(0, maxKeep),
+        };
       })
+    );
+  };
+
+  const handleUpdateReturnRowSerials = (index: number, nextSerials: string[]) => {
+    setErrorMsg('');
+    setReturnRows((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, serialNumbers: nextSerials } : row))
     );
   };
 
@@ -265,6 +281,34 @@ export const BranchStockReturnView: React.FC = () => {
         return;
       }
       totalsByItem.set(r.itemId, (totalsByItem.get(r.itemId) || 0) + Number(r.quantity));
+
+      const catItem = items.find((c) => c.id === r.itemId);
+      if (catItem && isSerializedAssetItem(catItem)) {
+        const qtyNum = Number(r.quantity);
+        if (!Number.isInteger(qtyNum)) {
+          setErrorMsg(`Row #${i + 1} (${catItem.itemName}): Serialized return quantity must be a whole number.`);
+          return;
+        }
+        const selectedSNs = (r.serialNumbers || []).map((s) => s.trim().toUpperCase()).filter(Boolean);
+        if (selectedSNs.length !== qtyNum) {
+          setErrorMsg(
+            `Row #${i + 1} (${catItem.itemName}): Select exactly ${qtyNum} Serial Number(s) to return (${selectedSNs.length} selected).`
+          );
+          return;
+        }
+      }
+    }
+
+    const usedSerialsGlobal = new Set<string>();
+    for (const r of activeRows) {
+      for (const sn of r.serialNumbers || []) {
+        const norm = sn.trim().toUpperCase();
+        if (usedSerialsGlobal.has(norm)) {
+          setErrorMsg(`Duplicate Serial Number "${norm}" selected across multiple rows.`);
+          return;
+        }
+        usedSerialsGlobal.add(norm);
+      }
     }
 
     for (const [itmId, totalQty] of totalsByItem.entries()) {
@@ -289,11 +333,17 @@ export const BranchStockReturnView: React.FC = () => {
         toSiteId: parentReturnTarget?.id,
         toSiteName: isSelectedSubSite ? returnDestinationName : undefined,
         reason: reason.trim() || `Excess/surplus stock returned to ${returnDestinationName}.`,
-        items: activeRows.map((r) => ({
-          itemId: r.itemId,
-          quantity: Number(r.quantity),
-          condition: r.condition,
-        })),
+        items: activeRows.map((r) => {
+          const catItem = items.find((c) => c.id === r.itemId);
+          return {
+            itemId: r.itemId,
+            quantity: Number(r.quantity),
+            condition: r.condition,
+            ...(catItem && isSerializedAssetItem(catItem) && r.serialNumbers && r.serialNumbers.length > 0
+              ? { serialNumbers: r.serialNumbers }
+              : {}),
+          };
+        }),
       });
 
       if (createdReturns.length > 0) {
@@ -698,9 +748,9 @@ export const BranchStockReturnView: React.FC = () => {
                             <div className="relative">
                               <input
                                 type="number"
-                                min="0.01"
+                                min={rowEntry && isSerializedAssetItem(rowEntry.item) ? '1' : '0.01'}
                                 max={maxAvail || 1}
-                                step="any"
+                                step={rowEntry && isSerializedAssetItem(rowEntry.item) ? '1' : 'any'}
                                 value={row.quantity}
                                 onChange={(e) =>
                                   handleUpdateReturnRow(
@@ -735,6 +785,27 @@ export const BranchStockReturnView: React.FC = () => {
                             </select>
                           </div>
                         </div>
+
+                        {rowEntry &&
+                          isSerializedAssetItem(rowEntry.item) &&
+                          Math.floor(Number(row.quantity) || 0) > 0 &&
+                          selectedSiteId && (
+                            <SerialUnitSelector
+                              itemId={row.itemId}
+                              itemName={rowEntry.item.itemName}
+                              locationType={isSelectedSubSite ? 'Sub-Site' : 'Region'}
+                              locationId={selectedSiteId}
+                              locationLabel={currentBranchObj?.name || 'Site Branch'}
+                              requiredQty={Math.floor(Number(row.quantity) || 0)}
+                              selectedSerials={row.serialNumbers || []}
+                              excludedSerials={returnRows
+                                .filter((_, otherIdx) => otherIdx !== idx)
+                                .flatMap((otherRow) => otherRow.serialNumbers || [])}
+                              allowScrapped={row.condition === 'Damaged / Scrap'}
+                              onChange={(nextSerials) => handleUpdateReturnRowSerials(idx, nextSerials)}
+                              compact
+                            />
+                          )}
                       </div>
                     );
                   })}

@@ -32,7 +32,8 @@ import { formatNumber, formatDateTime, exportToCsv } from '../../utils/exportUti
 import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
-import { SerialNumberScannerField } from '../common/SerialNumberScannerField';
+import { SerialBatchEntryPanel } from '../common/SerialBatchEntryPanel';
+import { SerializedUnitsSubTable } from '../common/SerializedUnitsSubTable';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
@@ -58,6 +59,7 @@ export const MainStockView: React.FC = () => {
     getPendingReservedStock,
     activeServiceRepairs,
     isSerialNumberDuplicate,
+    getSerializedUnitsAtLocation,
     currentUser,
     activeProjects,
     projects,
@@ -65,7 +67,9 @@ export const MainStockView: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'inventory' | 'returned-sites' | 'damaged-returned' | 'service-repairs' | 'history'>('inventory');
   const [sendServiceItem, setSendServiceItem] = useState<Item | null | undefined>(undefined);
+  const [sendServiceAssetId, setSendServiceAssetId] = useState<string | undefined>(undefined);
   const [historyModalItem, setHistoryModalItem] = useState<Item | null>(null);
+  const [historyModalAssetId, setHistoryModalAssetId] = useState<string | undefined>(undefined);
   const [showLogModal, setShowLogModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -114,10 +118,7 @@ export const MainStockView: React.FC = () => {
   const [unitCost, setUnitCost] = useState<number | ''>('');
   const [notes, setNotes] = useState('');
   const [reservedProjectId, setReservedProjectId] = useState<string>('none');
-  const [serialNumber, setSerialNumber] = useState('');
-  const [serialFocusKey, setSerialFocusKey] = useState(0);
-  const [mainSavedUnitSerials, setMainSavedUnitSerials] = useState<string[]>([]);
-  const [mainAwaitingAddAnother, setMainAwaitingAddAnother] = useState(false);
+  const [serialNumbers, setSerialNumbers] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
 
   const selectedItem = activeItems.find((i) => i.id === selectedItemId) || items.find((i) => i.id === selectedItemId);
@@ -125,32 +126,20 @@ export const MainStockView: React.FC = () => {
 
   React.useEffect(() => {
     if (!showLogModal) {
-      setMainAwaitingAddAnother(false);
-      setMainSavedUnitSerials([]);
-      setSerialNumber('');
+      setSerialNumbers([]);
       setErrorMsg('');
       return;
     }
-    if (!mainAwaitingAddAnother) {
-      setReferenceNo(getNextMainStockReferenceNo(entryType));
-    }
+    setReferenceNo(getNextMainStockReferenceNo(entryType));
   }, [mainStockEntries.length, showLogModal]);
 
-  React.useEffect(() => {
-    if (showLogModal && isSelectedSerialized) {
-      setQuantity(1);
-    }
-  }, [showLogModal, isSelectedSerialized]);
-
   const handleClearFormFields = () => {
-    setQuantity(isSelectedSerialized ? 1 : '');
+    setQuantity('');
     setUnitCost('');
     setSupplier('');
     setNotes('');
     setReservedProjectId('none');
-    setSerialNumber('');
-    setMainSavedUnitSerials([]);
-    setMainAwaitingAddAnother(false);
+    setSerialNumbers([]);
     setErrorMsg('');
     setReferenceNo(getNextMainStockReferenceNo(entryType));
   };
@@ -161,13 +150,8 @@ export const MainStockView: React.FC = () => {
     const itm = activeItems.find((i) => i.id === itemId) || items.find((i) => i.id === itemId);
     if (itm) {
       setUnitCost(itm.unitPrice);
-      if (isSerializedAssetItem(itm)) {
-        setQuantity(1);
-      }
     }
-    setSerialNumber('');
-    setMainSavedUnitSerials([]);
-    setMainAwaitingAddAnother(false);
+    setSerialNumbers([]);
     setErrorMsg('');
   };
 
@@ -190,8 +174,8 @@ export const MainStockView: React.FC = () => {
       setErrorMsg('Please select an item.');
       return;
     }
-    const effectiveQty = isSelectedSerialized ? 1 : Number(quantity);
-    if (!effectiveQty || effectiveQty <= 0) {
+    const rawQty = Number(quantity);
+    if (!rawQty || rawQty <= 0) {
       setErrorMsg('Please enter a valid incoming quantity greater than zero.');
       return;
     }
@@ -200,17 +184,38 @@ export const MainStockView: React.FC = () => {
       return;
     }
 
-    let cleanSerial: string | undefined;
+    let cleanSerials: string[] | undefined;
     if (isSelectedSerialized) {
-      cleanSerial = serialNumber.trim().toUpperCase();
-      if (!cleanSerial) {
-        setErrorMsg('Serial Number / Asset ID is required for Machinery, Tools, and Vehicles (1-by-1 tracking).');
+      const qtyInt = Math.floor(rawQty);
+      if (qtyInt !== rawQty) {
+        setErrorMsg('Serialized items must be received in whole number quantities.');
         return;
       }
-      if (isSerialNumberDuplicate(cleanSerial)) {
-        setErrorMsg(`Serial Number "${cleanSerial}" is already registered in the system. Please scan or enter a unique Serial Number.`);
+      const cleaned = serialNumbers.map((s) => s.trim().toUpperCase()).filter(Boolean);
+      if (cleaned.length !== qtyInt) {
+        setErrorMsg(
+          `Enter, scan, or auto-generate exactly ${qtyInt} unique Serial Number(s) before saving (currently ${cleaned.length} entered).`
+        );
         return;
       }
+      const seen = new Set<string>();
+      for (const sn of cleaned) {
+        if (seen.has(sn)) {
+          setErrorMsg(`Duplicate Serial Number "${sn}" in this batch.`);
+          return;
+        }
+        const dup = isSerialNumberDuplicate(sn);
+        if (dup.isDuplicate) {
+          setErrorMsg(
+            `Serial Number "${sn}" is already registered in the system${
+              dup.existingUnit ? ` (${dup.existingUnit.itemName})` : ''
+            }.`
+          );
+          return;
+        }
+        seen.add(sn);
+      }
+      cleanSerials = cleaned;
     }
 
     const selectedProj = activeProjects.find((p) => p.id === reservedProjectId) || projects.find((p) => p.id === reservedProjectId);
@@ -221,37 +226,24 @@ export const MainStockView: React.FC = () => {
         referenceNo: referenceNo.trim(),
         supplier: supplier.trim() || (entryType === 'Purchase' ? 'Standard Supplier' : 'Internal Audit'),
         itemId: selectedItemId,
-        quantity: effectiveQty,
+        quantity: isSelectedSerialized ? Math.floor(rawQty) : rawQty,
         unitCost: Number(unitCost) || 0,
         notes: notes.trim(),
-        serialNumber: cleanSerial,
+        serialNumber: cleanSerials?.[0],
+        serialNumbers: cleanSerials,
         reservedProjectId: reservedProjectId !== 'none' ? reservedProjectId : undefined,
         reservedProjectName: reservedProjectId !== 'none' ? (selectedProj?.projectName || selectedProj?.projectId) : undefined,
       });
 
-      if (isSelectedSerialized && cleanSerial) {
-        setMainSavedUnitSerials((prev) => [...prev, cleanSerial as string]);
-        setSerialNumber('');
-        setQuantity(1);
-        setMainAwaitingAddAnother(true);
-      } else {
-        setQuantity('');
-        setNotes('');
-        setReservedProjectId('none');
-        setReferenceNo(getNextMainStockReferenceNo(entryType, 1));
-        setShowLogModal(false);
-      }
+      setQuantity('');
+      setNotes('');
+      setSerialNumbers([]);
+      setReservedProjectId('none');
+      setReferenceNo(getNextMainStockReferenceNo(entryType, 1));
+      setShowLogModal(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to log Main Warehouse stock entry.');
     }
-  };
-
-  const handleAddAnotherSerializedUnit = () => {
-    setSerialNumber('');
-    setQuantity(1);
-    setErrorMsg('');
-    setMainAwaitingAddAnother(false);
-    setSerialFocusKey((k) => k + 1);
   };
 
   // Filtered Inventory
@@ -972,6 +964,23 @@ export const MainStockView: React.FC = () => {
                   inventoryPagination.paginatedItems.map((item) => {
                     const stock = getMainWarehouseStock(item.id);
                     const isExpanded = expandedTraceItemId === item.id;
+                    const isSerialized = isSerializedAssetItem(item);
+                    const hqSerializedUnits = isSerialized
+                      ? getSerializedUnitsAtLocation(item.id, 'HQ', 'MAIN', {
+                          includeInRepair: true,
+                          includeScrapped: false,
+                          excludeInTransit: false,
+                        })
+                      : [];
+                    const hqActiveUnitsCount = hqSerializedUnits.filter((u) => u.status === 'Active').length;
+                    const hqInRepairUnitsCount = hqSerializedUnits.filter(
+                      (u) =>
+                        u.status === 'Pending Regional Approval' ||
+                        u.status === 'Approved - Ready to Release' ||
+                        u.status === 'Sent to Service / Repair'
+                    ).length;
+                    const hqTotalUnitsCount = hqSerializedUnits.length;
+
                     return (
                       <React.Fragment key={item.id}>
                         <tr
@@ -1007,9 +1016,32 @@ export const MainStockView: React.FC = () => {
                             </div>
                           </td>
                           <td className="py-3.5 px-4 text-slate-900 font-bold whitespace-normal break-words">
-                            <div className="text-sm flex items-center gap-2">
+                            <div className="text-sm flex flex-wrap items-center gap-1.5">
                               <span>{item.itemName}</span>
+                              {isSerialized && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold whitespace-nowrap">
+                                  Serialized
+                                </span>
+                              )}
                             </div>
+                            {isSerialized && hqTotalUnitsCount > 0 && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 font-bold">
+                                  Total: {hqTotalUnitsCount}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                                  Active: {hqActiveUnitsCount}
+                                </span>
+                                {hqInRepairUnitsCount > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-bold">
+                                    In Repair: {hqInRepairUnitsCount}
+                                  </span>
+                                )}
+                                <span className="font-sans text-[10.5px] text-slate-500 font-medium">
+                                  (Click row to view Serials)
+                                </span>
+                              </div>
+                            )}
                             {stock.focReceived > 0 && (
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
@@ -1089,11 +1121,20 @@ export const MainStockView: React.FC = () => {
                                     }`}
                                   >
                                     <Layers className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{isExpanded ? 'Hide Trace' : 'Summary'}</span>
+                                    <span>
+                                      {isExpanded
+                                        ? 'Hide'
+                                        : isSerialized
+                                        ? `Serials (${hqTotalUnitsCount})`
+                                        : 'Summary'}
+                                    </span>
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => setSendServiceItem(item)}
+                                    onClick={() => {
+                                      setSendServiceAssetId(undefined);
+                                      setSendServiceItem(item);
+                                    }}
                                     className="no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                                     title="Send unit from HQ Main Stock to Service / Repair"
                                   >
@@ -1102,7 +1143,10 @@ export const MainStockView: React.FC = () => {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => setHistoryModalItem(item)}
+                                    onClick={() => {
+                                      setHistoryModalAssetId(undefined);
+                                      setHistoryModalItem(item);
+                                    }}
                                     className={`no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
                                       repairCount > 0
                                         ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
@@ -1118,6 +1162,7 @@ export const MainStockView: React.FC = () => {
                                     onClick={() => {
                                       setSelectedItemId(item.id);
                                       setUnitCost(item.unitPrice);
+                                      setSerialNumbers([]);
                                       setShowLogModal(true);
                                     }}
                                     className="no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 hover:border-teal-400 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
@@ -1131,7 +1176,23 @@ export const MainStockView: React.FC = () => {
                         </tr>
                         {isExpanded && (
                           <tr className="bg-slate-100/70">
-                            <td colSpan={8} className="p-2 sm:p-3">
+                            <td colSpan={8} className="p-2.5 sm:p-3.5 space-y-3">
+                              {isSerialized && (
+                                <SerializedUnitsSubTable
+                                  item={item}
+                                  locationType="HQ"
+                                  locationId="MAIN"
+                                  locationName="HQ Main Warehouse"
+                                  onSendUnitToService={(itm, sn) => {
+                                    setSendServiceAssetId(sn);
+                                    setSendServiceItem(itm);
+                                  }}
+                                  onViewUnitHistory={(itm, sn) => {
+                                    setHistoryModalAssetId(sn);
+                                    setHistoryModalItem(itm);
+                                  }}
+                                />
+                              )}
                               <ItemTraceabilitySummaryPanel
                                 item={item}
                                 mode="central"
@@ -1846,58 +1907,6 @@ export const MainStockView: React.FC = () => {
               </div>
             )}
 
-            {mainAwaitingAddAnother && selectedItem ? (
-              <div className="space-y-4 py-2">
-                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-extrabold text-emerald-950">
-                        Serialized Unit Recorded into Main Warehouse ({mainSavedUnitSerials.length}{' '}
-                        {mainSavedUnitSerials.length === 1 ? 'unit' : 'units'} logged)
-                      </p>
-                      <p className="text-xs text-emerald-800 mt-0.5">
-                        Model: <strong className="font-mono">[{selectedItem.itemCode}]</strong> {selectedItem.itemName} · Ref:{' '}
-                        <strong className="font-mono">{referenceNo}</strong>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {mainSavedUnitSerials.map((sn, idx) => (
-                      <span
-                        key={sn + idx}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 font-mono text-xs font-bold"
-                      >
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>#{idx + 1}: {sn}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Click <strong>Add Another Unit</strong> to keep <strong className="text-slate-800">{selectedItem.itemName}</strong>, the PO/Ref, Supplier, and Project Allocation selected and immediately scan or enter the next unit&apos;s Serial Number.
-                </p>
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => setShowLogModal(false)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Done &amp; Close
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddAnotherSerializedUnit}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-colors shadow-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>Add Another Unit</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
             <form onSubmit={handleSubmitEntry} className="space-y-4">
               {/* Entry Type Toggle */}
               <div>
@@ -1996,32 +2005,34 @@ export const MainStockView: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
                     <span>Received Quantity *</span>
                     {isSelectedSerialized && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-bold">
-                        <Lock className="w-2.5 h-2.5" /> 1-by-1 Serialized
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-bold">
+                        Serialized
                       </span>
                     )}
                   </label>
                   <input
                     type="number"
                     min="1"
-                    step="any"
-                    value={isSelectedSerialized ? 1 : quantity}
-                    readOnly={isSelectedSerialized}
+                    step={isSelectedSerialized ? '1' : 'any'}
+                    value={quantity}
                     onChange={(e) => {
-                      if (isSelectedSerialized) return;
-                      setQuantity(e.target.value === '' ? '' : Number(e.target.value));
+                      const nextVal = e.target.value === '' ? '' : Number(e.target.value);
+                      if (isSelectedSerialized && typeof nextVal === 'number') {
+                        const cleanInt = Math.max(0, Math.floor(nextVal));
+                        setQuantity(cleanInt);
+                        setSerialNumbers((prev) => (prev.length > cleanInt ? prev.slice(0, cleanInt) : prev));
+                      } else {
+                        setQuantity(nextVal);
+                      }
+                      if (errorMsg) setErrorMsg('');
                     }}
                     placeholder="0"
-                    className={`w-full px-3 py-2 border rounded-lg text-xs font-mono font-bold focus:outline-none ${
-                      isSelectedSerialized
-                        ? 'border-indigo-200 bg-indigo-50/70 text-indigo-900 cursor-not-allowed'
-                        : 'border-slate-300 focus:ring-2 focus:ring-slate-900'
-                    }`}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold focus:ring-2 focus:ring-slate-900 focus:outline-none"
                     required
                   />
                   {isSelectedSerialized && (
-                    <p className="text-[10.5px] text-indigo-700 mt-1 font-medium">
-                      Machinery, Tools &amp; Vehicles are received 1 unit per Serial Number.
+                    <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
+                      Enter total units delivered, then scan, type, or auto-generate each Serial Number below.
                     </p>
                   )}
                 </div>
@@ -2042,31 +2053,21 @@ export const MainStockView: React.FC = () => {
                 </div>
               </div>
 
-              {isSelectedSerialized && (
-                <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-2">
-                  <SerialNumberScannerField
-                    value={serialNumber}
-                    onChange={(val) => {
-                      setSerialNumber(val);
-                      if (errorMsg) setErrorMsg('');
-                    }}
-                    required
-                    autoFocusKey={serialFocusKey}
-                    label="Unit Serial Number / Asset ID"
-                    helperText="Scan barcode/QR with camera or USB scanner, or type manually. Each serial is validated for system-wide uniqueness."
-                    scanModalTitle={`Scan Serial Number — ${selectedItem?.itemName || 'Asset'}`}
-                  />
-                  {mainSavedUnitSerials.length > 0 && (
-                    <div className="text-[11px] text-emerald-800 font-semibold flex flex-wrap items-center gap-1 pt-1">
-                      <span>Logged in this batch:</span>
-                      {mainSavedUnitSerials.map((sn, i) => (
-                        <span key={sn + i} className="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono text-[10.5px]">
-                          {sn}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+              {isSelectedSerialized && selectedItem && Math.floor(Number(quantity) || 0) > 0 && (
+                <SerialBatchEntryPanel
+                  item={{
+                    id: selectedItem.id,
+                    itemCode: selectedItem.itemCode,
+                    itemName: selectedItem.itemName,
+                    category: selectedItem.category,
+                  }}
+                  requiredQty={Math.floor(Number(quantity) || 0)}
+                  serials={serialNumbers}
+                  onChange={(next) => {
+                    setSerialNumbers(next);
+                    if (errorMsg) setErrorMsg('');
+                  }}
+                />
               )}
 
               <div>
@@ -2103,7 +2104,7 @@ export const MainStockView: React.FC = () => {
                 <span>Total Shipment Valuation:</span>
                 <span className="font-mono font-bold text-slate-900 text-sm">
                   {config.currencySymbol}
-                  {formatNumber(Math.round((isSelectedSerialized ? 1 : Number(quantity || 0)) * Number(unitCost || 0)))}
+                  {formatNumber(Math.round(Number(quantity || 0) * Number(unitCost || 0)))}
                 </span>
               </div>
 
@@ -2129,12 +2130,11 @@ export const MainStockView: React.FC = () => {
                     type="submit"
                     className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
                   >
-                    {isSelectedSerialized ? 'Save Serialized Unit (Qty: 1)' : 'Record Inbound Receipt'}
+                    Record Inbound Receipt
                   </button>
                 </div>
               </div>
             </form>
-            )}
           </div>
         </div>
       )}
@@ -2316,16 +2316,27 @@ export const MainStockView: React.FC = () => {
 
       <SendToServiceModal
         isOpen={sendServiceItem !== undefined}
-        onClose={() => setSendServiceItem(undefined)}
+        onClose={() => {
+          setSendServiceItem(undefined);
+          setSendServiceAssetId(undefined);
+        }}
         initialItem={sendServiceItem || null}
+        initialAssetId={sendServiceAssetId}
         defaultOriginType="HQ"
         defaultOriginId="MAIN"
       />
 
       <ItemRepairHistoryModal
         item={historyModalItem}
-        onClose={() => setHistoryModalItem(null)}
-        onSendToService={(itm) => setSendServiceItem(itm)}
+        initialAssetId={historyModalAssetId}
+        onClose={() => {
+          setHistoryModalItem(null);
+          setHistoryModalAssetId(undefined);
+        }}
+        onSendToService={(itm) => {
+          setSendServiceAssetId(undefined);
+          setSendServiceItem(itm);
+        }}
       />
     </div>
   );

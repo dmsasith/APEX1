@@ -60,7 +60,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     purchaseOrders,
     supplierReturns,
     serviceRepairs,
-    serializedAssets,
+    serializedUnits,
     letterheadTemplates,
     digitalSignatures,
     auditLogs,
@@ -125,7 +125,8 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     teamReturns.length +
     projectUsages.length +
     branchReturns.length +
-    serviceRepairs.length;
+    serviceRepairs.length +
+    serializedUnits.length;
 
   const handleExecuteFlush = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,7 +250,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
         purchaseOrders,
         supplierReturns,
         serviceRepairs,
-        serializedAssets,
+        serializedUnits,
         letterheadTemplates,
         digitalSignatures,
         auditLogs,
@@ -310,7 +311,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
           purchaseOrders,
           supplierReturns,
           serviceRepairs,
-          serializedAssets,
+          serializedUnits,
           letterheadTemplates,
           digitalSignatures,
           auditLogs,

@@ -35,6 +35,7 @@ import { formatNumber, formatDate } from '../../utils/exportUtils';
 import {
   isMachineryItem,
   isSerializedAssetItem,
+  defaultIsSerializedForCategory,
   getItemClassification,
   INDUSTRY_ITEM_CATEGORIES,
   GENERAL_MATERIAL_CATEGORIES,
@@ -46,7 +47,6 @@ import {
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { BarcodeLabelModal } from '../common/BarcodeLabelModal';
-import { SerialNumberScannerField } from '../common/SerialNumberScannerField';
 import { ItemImageUploader } from '../common/ItemImageUploader';
 import { generateUniqueBarcode, generateNextSequentialItemCode } from '../../utils/barcodeUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
@@ -73,8 +73,6 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     getItemFlowLockStatus,
     activeServiceRepairs,
     getSerializedUnitsForItem,
-    isSerialNumberDuplicate,
-    registerSerializedUnit,
     config,
     currentUser,
   } = useStock();
@@ -119,17 +117,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   const [newItemImageUrl, setNewItemImageUrl] = useState<string | undefined>(undefined);
   const [newItemImageSizeKb, setNewItemImageSizeKb] = useState<number | undefined>(undefined);
   const [newItemOpeningQty, setNewItemOpeningQty] = useState<number | ''>('');
-  const [newItemSerialNumber, setNewItemSerialNumber] = useState('');
-  const [serialFocusKey, setSerialFocusKey] = useState(0);
-  const [savedModelForAddAnother, setSavedModelForAddAnother] = useState<Item | null>(null);
-  const [sessionSavedSerials, setSessionSavedSerials] = useState<string[]>([]);
-  const [awaitingAddAnotherStep, setAwaitingAddAnotherStep] = useState(false);
-
-  const isCreateSerialized = isSerializedAssetItem({
-    itemType: newItemType,
-    category: newItemCategory,
-    itemName: newItemName,
-  });
+  const [newItemIsSerialized, setNewItemIsSerialized] = useState<boolean>(false);
 
   // Custom Material Categories (+ Add New)
   const [customMaterialCategories, setCustomMaterialCategories] = useState<string[]>(() => {
@@ -187,6 +175,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     }
     if (mode === 'create') {
       setNewItemCategory(chosen);
+      setNewItemIsSerialized(defaultIsSerializedForCategory(chosen, newItemType));
       setCreateCustomCategoryInput('');
       setShowCreateAddCategory(false);
     } else if (editingItem) {
@@ -319,55 +308,22 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   };
 
   const resetCreateModalState = (nextType: 'Material' | 'Machinery' = newItemType) => {
+    const nextCat = nextType === 'Machinery' ? 'Machinery' : INDUSTRY_ITEM_CATEGORIES[0];
     setNewItemCode(generateNextSequentialItemCode(items, nextType));
     setNewItemBarcode('');
     setNewItemName('');
+    setNewItemCategory(nextCat);
+    setNewItemUnit(nextType === 'Machinery' ? 'Nos' : 'Pcs');
     setNewItemDesc('');
     setNewItemImageUrl(undefined);
     setNewItemImageSizeKb(undefined);
     setNewItemOpeningQty('');
-    setNewItemSerialNumber('');
-    setSavedModelForAddAnother(null);
-    setSessionSavedSerials([]);
-    setAwaitingAddAnotherStep(false);
+    setNewItemIsSerialized(defaultIsSerializedForCategory(nextCat, nextType));
   };
 
-  // Create single item (with strict 1-by-1 serialized unit flow for Machinery / Tools / Vehicles)
+  // Create generic Item / Model in Catalog (NO serial numbers entered at Catalog stage)
   const handleCreateSingleItem = (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (savedModelForAddAnother) {
-      const cleanSerial = newItemSerialNumber.trim().toUpperCase();
-      if (!cleanSerial) {
-        showToast('Serial Number / Asset ID is required for each unit.', 'error');
-        return;
-      }
-      const dup = isSerialNumberDuplicate(cleanSerial);
-      if (dup.isDuplicate) {
-        showToast(
-          `Serial Number "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate serials are blocked.`,
-          'error'
-        );
-        return;
-      }
-      try {
-        registerSerializedUnit({
-          itemId: savedModelForAddAnother.id,
-          serialNumber: cleanSerial,
-          sourceType: 'Item Registration',
-          sourceRef: `INIT-${savedModelForAddAnother.itemCode}-${cleanSerial}`,
-          unitCost: savedModelForAddAnother.unitPrice,
-          logMainStockEntry: true,
-        });
-        setSessionSavedSerials((prev) => [...prev, cleanSerial]);
-        setAwaitingAddAnotherStep(true);
-        showToast(`Unit [${cleanSerial}] registered under ${savedModelForAddAnother.itemCode}!`);
-      } catch (err: any) {
-        showToast(err?.message || 'Failed to register serialized unit.', 'error');
-      }
-      return;
-    }
-
     if (!newItemCode.trim() || !newItemName.trim()) return;
 
     const codeUpper = newItemCode.trim().toUpperCase();
@@ -376,50 +332,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
       return;
     }
 
-    if (isCreateSerialized) {
-      const cleanSerial = newItemSerialNumber.trim().toUpperCase();
-      if (!cleanSerial) {
-        showToast('Please enter or scan a unique Serial Number / Asset ID for Machinery, Tools, or Vehicles.', 'error');
-        return;
-      }
-      const dup = isSerialNumberDuplicate(cleanSerial);
-      if (dup.isDuplicate) {
-        showToast(
-          `Serial Number "${cleanSerial}" is already registered${dup.existingUnit ? ` for "${dup.existingUnit.itemName}"` : ''}. Duplicate serials are blocked.`,
-          'error'
-        );
-        return;
-      }
-      try {
-        const created = addItem(
-          {
-            itemCode: codeUpper,
-            barcode: newItemBarcode.trim() || undefined,
-            itemName: newItemName.trim(),
-            category: newItemCategory.trim(),
-            itemType: newItemType,
-            unit: newItemUnit.trim() || 'Nos',
-            unitPrice: Number(newItemPrice) || 0,
-            lowStockThreshold: Number(newItemThreshold) || config.defaultLowStockThreshold,
-            description: newItemDesc.trim() || newItemName.trim(),
-            imageUrl: newItemImageUrl,
-            imageSizeKb: newItemImageSizeKb,
-            isSerialized: true,
-          },
-          1,
-          cleanSerial
-        );
-        setSavedModelForAddAnother(created);
-        setSessionSavedSerials([cleanSerial]);
-        setAwaitingAddAnotherStep(true);
-        showToast(`Registered ${codeUpper} (${created.itemName}) with Serial [${cleanSerial}]!`);
-      } catch (err: any) {
-        showToast(err?.message || 'Could not register serialized unit.', 'error');
-      }
-      return;
-    }
-
-    const openingQty = Number(newItemOpeningQty || 0);
+    const openingQty = newItemIsSerialized ? 0 : Number(newItemOpeningQty || 0);
     addItem(
       {
         itemCode: codeUpper,
@@ -427,25 +340,24 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
         itemName: newItemName.trim(),
         category: newItemCategory.trim(),
         itemType: newItemType,
-        unit: newItemUnit.trim() || 'Pcs',
+        unit: newItemUnit.trim() || (newItemType === 'Machinery' ? 'Nos' : 'Pcs'),
         unitPrice: Number(newItemPrice) || 0,
         lowStockThreshold: Number(newItemThreshold) || config.defaultLowStockThreshold,
         description: newItemDesc.trim() || newItemName.trim(),
         imageUrl: newItemImageUrl,
         imageSizeKb: newItemImageSizeKb,
+        isSerialized: newItemIsSerialized,
       },
       openingQty > 0 ? openingQty : undefined
     );
 
-    showToast(`Master Item ${codeUpper} created successfully!`);
+    showToast(
+      newItemIsSerialized
+        ? `Master Item ${codeUpper} created (Serialized — record individual Serial Numbers during GRN / Inbound Receiving).`
+        : `Master Item ${codeUpper} created successfully!`
+    );
     setShowCreateModal(false);
     resetCreateModalState(newItemType);
-  };
-
-  const handleAddAnotherUnitCreateModal = () => {
-    setNewItemSerialNumber('');
-    setAwaitingAddAnotherStep(false);
-    setSerialFocusKey((k) => k + 1);
   };
 
   // Update item
@@ -918,19 +830,19 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                           <span className="project-code-font px-2 py-0.5 rounded-md bg-slate-100/90 font-semibold text-slate-900 border border-slate-200/90 text-[12px] w-fit">
                             {item.itemCode}
                           </span>
-                          {isMachineryItem(item) ? (
+                          {isSerializedAssetItem(item) ? (
                             <div className="flex flex-col gap-0.5">
                               <span
                                 className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold text-amber-800"
-                                title="Plant, Machinery, Tools, or Vehicles (1-by-1 Serialized)"
+                                title="Serialized Asset — 1-by-1 Serial Numbers tracked at GRN, Transfer & Repair"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#cfa96e] shrink-0" />
-                                <span>Machinery / Serialized</span>
+                                <span>{isMachineryItem(item) ? 'Machinery · Serialized' : 'Serialized'}</span>
                               </span>
                               {(() => {
                                 const serialCount = getSerializedUnitsForItem(item.id).length;
                                 return serialCount > 0 ? (
-                                  <span className="text-[10px] font-mono font-semibold text-slate-600">
+                                  <span className="text-[10px] font-mono font-semibold text-slate-600 tabular-nums">
                                     {serialCount} Serialized Unit{serialCount === 1 ? '' : 's'}
                                   </span>
                                 ) : null;
@@ -939,10 +851,10 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                           ) : (
                             <span
                               className="inline-flex items-center gap-1.5 text-[11px] font-sans font-medium text-slate-600"
-                              title="Consumable Raw Material"
+                              title="Consumable / Bulk Material"
                             >
                               <span className="w-1.5 h-1.5 rounded-full bg-[#77b3aa] shrink-0" />
-                              <span>Material</span>
+                              <span>{isMachineryItem(item) ? 'Machinery (Bulk)' : 'Material'}</span>
                             </span>
                           )}
                         </div>
@@ -1317,18 +1229,19 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      disabled={Boolean(savedModelForAddAnother)}
                       onClick={() => {
+                        const nextCat = STANDARD_MACHINERY_CATEGORIES.includes(newItemCategory as any)
+                          ? INDUSTRY_ITEM_CATEGORIES[0]
+                          : newItemCategory;
                         setNewItemType('Material');
                         if (!newItemCode.trim() || newItemCode.startsWith('MCH-') || newItemCode.startsWith('ITM-')) {
                           setNewItemCode(generateNextSequentialItemCode(items, 'Material'));
                         }
-                        if (STANDARD_MACHINERY_CATEGORIES.includes(newItemCategory as any)) {
-                          setNewItemCategory(INDUSTRY_ITEM_CATEGORIES[0]);
-                        }
+                        setNewItemCategory(nextCat);
                         setNewItemUnit('Pcs');
+                        setNewItemIsSerialized(defaultIsSerializedForCategory(nextCat, 'Material'));
                       }}
-                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
+                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         newItemType === 'Material'
                           ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -1339,19 +1252,20 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     </button>
                     <button
                       type="button"
-                      disabled={Boolean(savedModelForAddAnother)}
                       onClick={() => {
+                        const nextCat = STANDARD_MACHINERY_CATEGORIES.includes(newItemCategory as any)
+                          ? newItemCategory
+                          : 'Machinery';
                         setNewItemType('Machinery');
                         if (!newItemCode.trim() || newItemCode.startsWith('ITM-') || newItemCode.startsWith('MCH-')) {
                           setNewItemCode(generateNextSequentialItemCode(items, 'Machinery'));
                         }
-                        if (!STANDARD_MACHINERY_CATEGORIES.includes(newItemCategory as any)) {
-                          setNewItemCategory('Machinery');
-                        }
+                        setNewItemCategory(nextCat);
                         setNewItemUnit('Nos');
+                        setNewItemIsSerialized(true);
                         if (newItemPrice === 150) setNewItemPrice('');
                       }}
-                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
+                      className={`py-2 px-3 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         newItemType === 'Machinery'
                           ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -1361,38 +1275,6 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     </button>
                   </div>
                 </div>
-
-                {savedModelForAddAnother && (
-                  <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/80 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-bold text-emerald-950">
-                        Model Selected: <span className="font-mono">{savedModelForAddAnother.itemCode}</span> — {savedModelForAddAnother.itemName}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => resetCreateModalState(newItemType)}
-                        className="text-[11px] font-bold text-slate-600 hover:text-slate-900 underline whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        New Item Model
-                      </button>
-                    </div>
-                    {sessionSavedSerials.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-semibold text-emerald-800">
-                          Registered ({sessionSavedSerials.length}):
-                        </span>
-                        {sessionSavedSerials.map((sn) => (
-                          <span
-                            key={sn}
-                            className="px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-900 font-mono text-[11px] font-bold"
-                          >
-                            {sn}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 {/* Item Code & Barcode side-by-side */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1500,7 +1382,10 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                           <button
                             key={cat}
                             type="button"
-                            onClick={() => setNewItemCategory(cat)}
+                            onClick={() => {
+                              setNewItemCategory(cat);
+                              setNewItemIsSerialized(defaultIsSerializedForCategory(cat, newItemType));
+                            }}
                             className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all cursor-pointer ${
                               newItemCategory === cat
                                 ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
@@ -1515,7 +1400,10 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                         type="text"
                         placeholder="Or specify custom category..."
                         value={newItemCategory}
-                        onChange={(e) => setNewItemCategory(e.target.value)}
+                        onChange={(e) => {
+                          setNewItemCategory(e.target.value);
+                          setNewItemIsSerialized(defaultIsSerializedForCategory(e.target.value, newItemType));
+                        }}
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none"
                         required
                       />
@@ -1530,6 +1418,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                             return;
                           }
                           setNewItemCategory(e.target.value);
+                          setNewItemIsSerialized(defaultIsSerializedForCategory(e.target.value, newItemType));
                         }}
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-medium"
                       >
@@ -1672,67 +1561,49 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   compact
                 />
 
-                {/* Opening Stock & 1-by-1 Serialized Unit Control */}
-                {isCreateSerialized ? (
-                  <div className="p-3.5 rounded-xl border border-amber-300 bg-amber-50/70 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-bold text-amber-950">
-                          1-by-1 Serialized Asset Registration
-                        </div>
-                        <div className="text-[11px] text-amber-800">
-                          Bulk quantity is disabled for Machinery, Tools &amp; Vehicles. Each unit requires a unique Serial Number / Asset ID.
-                        </div>
+                {/* Serialized Asset Tracking Flag (No serial numbers entered at Catalog stage) */}
+                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2.5">
+                  <label className="flex items-start justify-between gap-3 cursor-pointer">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900">
+                        Serialized Asset Tracking (1-by-1 Serial Numbers)
                       </div>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white font-mono text-xs font-bold whitespace-nowrap shrink-0">
-                        <Lock className="w-3 h-3" />
-                        <span>Qty: 1 (Locked)</span>
-                      </span>
+                      <div className="text-[11px] text-slate-600 leading-snug">
+                        Auto-enabled for Machinery, Tools &amp; Vehicles. Bulk PO ordering stays normal; unique Serial Numbers are captured at GRN / Inbound Receiving.
+                      </div>
                     </div>
-
-                    {awaitingAddAnotherStep ? (
-                      <div className="p-3 rounded-lg bg-white border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>
-                            Saved unit <span className="font-mono">{sessionSavedSerials[sessionSavedSerials.length - 1]}</span>! Ready to add more units for this model?
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleAddAnotherUnitCreateModal}
-                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
-                        >
-                          Add Another Unit
-                        </button>
-                      </div>
-                    ) : (
-                      <SerialNumberScannerField
-                        value={newItemSerialNumber}
-                        onChange={setNewItemSerialNumber}
-                        autoFocusKey={serialFocusKey}
-                        label="Unit Serial Number / Asset ID"
-                        placeholder="Scan or type e.g. GEN-004, VEH-WP-1234, DRL-012"
-                        helperText="Supports Camera/QR Scan, USB barcode scanner gun, or direct keyboard entry."
-                      />
-                    )}
-                  </div>
-                ) : (
-                  <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50">
-                    <label className="block text-xs font-bold text-emerald-950 mb-1">
-                      Initial Opening Stock Quantity (Optional — Main Stock)
-                    </label>
                     <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      placeholder="0 (Enter bulk quantity for consumables/materials if in stock)"
-                      value={newItemOpeningQty}
-                      onChange={(e) => setNewItemOpeningQty(e.target.value === '' ? '' : Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-emerald-300 rounded-lg text-xs font-mono bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+                      type="checkbox"
+                      checked={newItemIsSerialized}
+                      onChange={(e) => {
+                        setNewItemIsSerialized(e.target.checked);
+                        if (e.target.checked) setNewItemOpeningQty('');
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-600 cursor-pointer shrink-0"
                     />
-                  </div>
-                )}
+                  </label>
+
+                  {newItemIsSerialized ? (
+                    <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900">
+                      Catalog registers the generic Item / Model only. Physical units and individual Serial Numbers / Asset IDs are recorded during GRN / Inbound Receiving.
+                    </div>
+                  ) : (
+                    <div className="pt-2 border-t border-slate-200">
+                      <label className="block text-xs font-bold text-emerald-950 mb-1">
+                        Initial Opening Stock Quantity (Optional — Main Stock)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0 (Enter bulk quantity for consumables/materials if in stock)"
+                        value={newItemOpeningQty}
+                        onChange={(e) => setNewItemOpeningQty(e.target.value === '' ? '' : Number(e.target.value))}
+                        className="w-full px-3 py-2 border border-emerald-300 rounded-lg text-xs font-mono bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Always-visible Sticky Footer */}
@@ -1745,20 +1616,14 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   }}
                   className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {savedModelForAddAnother ? 'Done & Close' : 'Cancel'}
+                  Cancel
                 </button>
-                {!awaitingAddAnotherStep && (
-                  <button
-                    type="submit"
-                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {isCreateSerialized
-                      ? savedModelForAddAnother
-                        ? 'Save Unit (Qty: 1)'
-                        : 'Save Item & Unit (Qty: 1)'
-                      : 'Create Item'}
-                  </button>
-                )}
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Create Catalog Item
+                </button>
               </div>
             </form>
           </div>
@@ -2097,6 +1962,30 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
                     className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none"
                   />
+                </div>
+
+                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/80">
+                  <label className="flex items-start justify-between gap-3 cursor-pointer">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900">
+                        Serialized Asset Tracking
+                      </div>
+                      <div className="text-[11px] text-slate-600 leading-snug">
+                        When enabled, individual Serial Numbers are required during GRN / Inbound Receiving, transfers, and service/repair.
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={isSerializedAssetItem(editingItem)}
+                      onChange={(e) =>
+                        setEditingItem({
+                          ...editingItem,
+                          isSerialized: e.target.checked,
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-600 cursor-pointer shrink-0"
+                    />
+                  </label>
                 </div>
 
                 <ItemImageUploader

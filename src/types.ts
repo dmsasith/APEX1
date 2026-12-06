@@ -603,7 +603,8 @@ export interface MainStockEntry {
   supplier: string;
   itemId: string;
   quantity: number;
-  serialNumber?: string; // Unique Serial Number / Asset ID when receiving serialized Machinery/Tools/Vehicles (Qty = 1)
+  serialNumber?: string; // Legacy single Serial Number / Asset ID
+  serialNumbers?: string[]; // Exact Serial Numbers / Asset IDs received in this GRN / Inbound batch
   unitCost: number;
   notes: string;
   receivedBy: string;
@@ -624,6 +625,8 @@ export interface RequestItemRow {
   requestedQty: number;
   approvedQty?: number;
   receivedQty?: number;
+  serialNumbers?: string[]; // Exact Serial Numbers / Asset IDs selected during approval/dispatch
+  receivedSerialNumbers?: string[]; // Exact Serial Numbers confirmed received at destination
   willNotIssue?: boolean;
   shortClosedQty?: number;
   shortfallStatus?: 'short-closed' | 'out-of-stock';
@@ -682,6 +685,7 @@ export interface CrossProjectOverrideRequest {
 export interface IssueItemRow {
   itemId: string;
   quantity: number;
+  serialNumbers?: string[];
 }
 
 export interface TeamIssue {
@@ -707,11 +711,13 @@ export interface TeamReturn {
   returnDate: string;
   itemId: string;
   quantity: number;
+  serialNumbers?: string[];
   condition: ReturnCondition;
   reason: string;
   batchItems?: Array<{
     itemId: string;
     quantity: number;
+    serialNumbers?: string[];
     condition: ReturnCondition;
   }>;
 }
@@ -776,6 +782,9 @@ export type AuditAction =
   | 'SERVICE_REPAIR_RELEASED'
   | 'SERVICE_REPAIR_RETURNED'
   | 'SERIALIZED_ASSET_REGISTERED'
+  | 'SERIALIZED_GRN_RECEIPT'
+  | 'SERIALIZED_UNIT_TRANSFER'
+  | 'SERIALIZED_UNIT_RETURN'
   | 'OTHER';
 
 export type RecycleEntityType = 'item' | 'site' | 'user' | 'team' | 'project';
@@ -1005,6 +1014,7 @@ export interface ClientFreeIssueItemRow {
   unit?: string;
   quantity: number;
   serialNumber?: string;
+  serialNumbers?: string[];
   remarks?: string;
   notes?: string;
 }
@@ -1045,6 +1055,7 @@ export interface BranchReturn {
   toSiteName?: string; // Destination site display name
   itemId: string;
   quantity: number;
+  serialNumbers?: string[];
   condition: ReturnCondition;
   reason: string;
   returnedBy: string;
@@ -1054,6 +1065,7 @@ export interface BranchReturn {
   batchItems?: Array<{
     itemId: string;
     quantity: number;
+    serialNumbers?: string[];
     condition: ReturnCondition;
   }>;
 }
@@ -1121,34 +1133,42 @@ export interface ServiceRepairRecord {
   updatedAt?: string;
 }
 
-export type SerializedAssetStatus =
-  | 'In Main Stock'
-  | 'At Site'
-  | 'With Team'
-  | 'Under Service / Repair'
-  | 'Returned to Supplier'
-  | 'Retired';
+export type SerializedUnitLocationType = 'HQ' | 'Region' | 'Sub-Site' | 'Team';
 
-export interface SerializedAssetUnit {
+export type SerializedUnitStatus =
+  | 'Active'
+  | 'Pending Regional Approval'
+  | 'Approved - Ready to Release'
+  | 'Sent to Service / Repair'
+  | 'Scrapped';
+
+export interface SerializedUnit {
   id: string;
-  serialNumber: string; // Globally unique Serial Number / Asset ID (e.g., GEN-004, VEH-WP-1234, DRL-012)
+  serialNumber: string; // Globally unique Serial Number / Asset ID (e.g., GEN-004, VEH-WP-1234, DRL-2026-001)
   itemId: string;
   itemCode: string;
   itemName: string;
   category: string;
-  status: SerializedAssetStatus;
-  locationType: 'HQ' | 'Site' | 'Service' | 'External';
-  locationId?: string;
-  locationName?: string;
-  sourceType: 'Item Registration' | 'Main Stock Receipt' | 'Procurement GRN' | 'Client FOC' | 'Manual';
-  sourceRef?: string;
+  grnRef?: string;
+  poRef?: string;
+  receivedDate: string;
+  currentLocationType: SerializedUnitLocationType;
+  currentLocationId: string; // 'MAIN' for HQ, site.id for Region/Sub-Site, team.id for Team
+  currentLocationName: string;
+  status: SerializedUnitStatus;
+  inTransitRequestId?: string;
+  inTransitToLocationType?: SerializedUnitLocationType;
+  inTransitToLocationId?: string;
+  inTransitToLocationName?: string;
   unitCost?: number;
   notes?: string;
-  registeredBy: string;
-  registeredAt: string;
+  registeredBy?: string;
   updatedAt?: string;
   isDeleted?: boolean;
 }
+
+export type SerializedAssetStatus = SerializedUnitStatus;
+export type SerializedAssetUnit = SerializedUnit;
 
 export interface StockBackup {
   id: string;
@@ -1188,7 +1208,8 @@ export interface StockBackup {
     purchaseOrders?: PurchaseOrder[];
     supplierReturns?: SupplierReturn[];
     serviceRepairs?: ServiceRepairRecord[];
-    serializedAssets?: SerializedAssetUnit[];
+    serializedUnits?: SerializedUnit[];
+    serializedAssets?: SerializedUnit[];
     sites: Site[];
     teams: Team[];
     users: User[];

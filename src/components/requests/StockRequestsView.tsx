@@ -47,12 +47,13 @@ import {
   isTelecomNewConnectionSection,
 } from '../../types';
 import { formatNumber, formatDateTime, formatDateTimeParts } from '../../utils/exportUtils';
-import { isMachineryItem } from '../../utils/itemTypeUtils';
+import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 export const StockRequestsView: React.FC = () => {
   const {
@@ -78,6 +79,7 @@ export const StockRequestsView: React.FC = () => {
     clientFreeIssues,
     getClientFreeStockBalance,
     getProjectFreeStockList,
+    serializedUnits,
   } = useStock();
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -213,7 +215,13 @@ export const StockRequestsView: React.FC = () => {
   // Approval Modal State
   const [reviewingRequest, setReviewingRequest] = useState<StockTransferRequest | null>(null);
   const [approvalItems, setApprovalItems] = useState<
-    Array<{ itemId: string; approvedQty: number | ''; willNotIssue: boolean; previousApprovedQty?: number }>
+    Array<{
+      itemId: string;
+      approvedQty: number | '';
+      willNotIssue: boolean;
+      previousApprovedQty?: number;
+      serialNumbers?: string[];
+    }>
   >([]);
   const [approvalNotes, setApprovalNotes] = useState('');
   const [approvalError, setApprovalError] = useState('');
@@ -222,7 +230,9 @@ export const StockRequestsView: React.FC = () => {
 
   // Site Acceptance Modal State (Edit Received Amount or Direct Accept)
   const [acceptingRequest, setAcceptingRequest] = useState<StockTransferRequest | null>(null);
-  const [receivedItems, setReceivedItems] = useState<Array<{ itemId: string; receivedQty: number | '' }>>([]);
+  const [receivedItems, setReceivedItems] = useState<
+    Array<{ itemId: string; receivedQty: number | ''; receivedSerialNumbers?: string[] }>
+  >([]);
   const [acceptanceNotes, setAcceptanceNotes] = useState('');
   const [acceptanceError, setAcceptanceError] = useState('');
 
@@ -704,6 +714,7 @@ export const StockRequestsView: React.FC = () => {
           approvedQty: qty,
           willNotIssue: isIdle,
           previousApprovedQty: isOutOfStock ? 0 : row.requestedQty,
+          serialNumbers: [],
         };
       })
     );
@@ -727,10 +738,15 @@ export const StockRequestsView: React.FC = () => {
       const avail = getRequestSourceAvailableStock(reviewingRequest, item.itemId);
       const qty = item.willNotIssue || avail <= 0 ? 0 : Math.max(0, Number(item.approvedQty || 0));
       const isWillNotIssue = item.willNotIssue || avail <= 0 || qty <= 0;
+      const itmObj = items.find((i) => i.id === item.itemId);
+      const isSer = Boolean(itmObj && isSerializedAssetItem(itmObj));
       return {
         itemId: item.itemId,
         approvedQty: qty,
         willNotIssue: isWillNotIssue,
+        ...(isSer && !isWillNotIssue && item.serialNumbers && item.serialNumbers.length > 0
+          ? { serialNumbers: item.serialNumbers }
+          : {}),
       };
     });
 
@@ -747,12 +763,23 @@ export const StockRequestsView: React.FC = () => {
         violations.push(`${label} is Out of Stock (0 available)`);
       } else if (qty > avail) {
         violations.push(`${label}: entered ${formatNumber(qty)} exceeds available ${formatNumber(avail)} ${itmObj?.unit || ''}`);
+      } else if (itmObj && isSerializedAssetItem(itmObj)) {
+        if (!Number.isInteger(qty)) {
+          violations.push(`${label}: serialized item quantity must be a whole number`);
+        } else {
+          const pickedCount = (item.serialNumbers || []).length;
+          if (pickedCount !== qty) {
+            violations.push(
+              `${label}: select exact ${qty} Serial Number(s) to dispatch (${pickedCount} selected)`
+            );
+          }
+        }
       }
     }
 
     if (violations.length > 0) {
       setApprovalError(
-        `Dispatch Blocked — ${violations.join(' · ')}. Click "Send Available Only" to dispatch available stock and short-close the remainder.`
+        `Dispatch Blocked — ${violations.join(' · ')}.`
       );
       return;
     }
@@ -802,6 +829,7 @@ export const StockRequestsView: React.FC = () => {
             previousApprovedQty: currentNum > 0 ? currentNum : (item.previousApprovedQty || fallbackQty),
             approvedQty: 0,
             willNotIssue: true,
+            serialNumbers: [],
           };
         }
         const desiredQty =
@@ -813,6 +841,7 @@ export const StockRequestsView: React.FC = () => {
           ...item,
           approvedQty: safeRestored,
           willNotIssue: safeRestored <= 0,
+          serialNumbers: (item.serialNumbers || []).slice(0, Math.floor(safeRestored)),
         };
       })
     );
@@ -838,6 +867,7 @@ export const StockRequestsView: React.FC = () => {
           approvedQty: capped,
           willNotIssue: capped <= 0,
           previousApprovedQty: capped > 0 ? capped : 0,
+          serialNumbers: (item.serialNumbers || []).slice(0, Math.floor(capped)),
         };
       })
     );
@@ -856,6 +886,7 @@ export const StockRequestsView: React.FC = () => {
           previousApprovedQty: 0,
           approvedQty: 0,
           willNotIssue: true,
+          serialNumbers: [],
         };
       })
     );
@@ -887,6 +918,9 @@ export const StockRequestsView: React.FC = () => {
       return {
         itemId: r.itemId,
         receivedQty: isNotIssued ? 0 : (r.approvedQty ?? r.requestedQty),
+        ...(r.serialNumbers && r.serialNumbers.length > 0
+          ? { receivedSerialNumbers: isNotIssued ? [] : [...r.serialNumbers] }
+          : {}),
       };
     });
     try {
@@ -905,6 +939,7 @@ export const StockRequestsView: React.FC = () => {
         return {
           itemId: r.itemId,
           receivedQty: isNotIssued ? 0 : (r.receivedQty ?? (r.approvedQty ?? r.requestedQty)),
+          receivedSerialNumbers: isNotIssued ? [] : r.serialNumbers ? [...r.serialNumbers] : [],
         };
       })
     );
@@ -916,12 +951,16 @@ export const StockRequestsView: React.FC = () => {
     if (!acceptingRequest) return;
     setAcceptanceError('');
 
-    const normalizedReceived: Array<{ itemId: string; receivedQty: number }> = [];
+    const normalizedReceived: Array<{
+      itemId: string;
+      receivedQty: number;
+      receivedSerialNumbers?: string[];
+    }> = [];
     for (const origRow of acceptingRequest.items) {
       const isNotIssued =
         Boolean(origRow.willNotIssue) || (origRow.approvedQty !== undefined && Number(origRow.approvedQty) <= 0);
       if (isNotIssued) {
-        normalizedReceived.push({ itemId: origRow.itemId, receivedQty: 0 });
+        normalizedReceived.push({ itemId: origRow.itemId, receivedQty: 0, receivedSerialNumbers: [] });
         continue;
       }
       const dispatchedQty = Math.max(0, Number(origRow.approvedQty ?? origRow.requestedQty) || 0);
@@ -939,9 +978,36 @@ export const StockRequestsView: React.FC = () => {
         );
         return;
       }
+      const dispatchedSerials = origRow.serialNumbers || [];
+      let receivedSerialNumbers: string[] | undefined = undefined;
+      if (dispatchedSerials.length > 0) {
+        if (!Number.isInteger(rawRecv)) {
+          setAcceptanceError(
+            `"${itmObj?.itemName || origRow.itemId}" is serialized — received quantity must be a whole number.`
+          );
+          return;
+        }
+        if (rawRecv === 0) {
+          receivedSerialNumbers = [];
+        } else if (rawRecv === dispatchedSerials.length) {
+          receivedSerialNumbers = [...dispatchedSerials];
+        } else {
+          const picked = (match?.receivedSerialNumbers || [])
+            .map((s) => s.trim().toUpperCase())
+            .filter((sn) => dispatchedSerials.some((d) => d.toUpperCase() === sn));
+          if (picked.length !== rawRecv) {
+            setAcceptanceError(
+              `"${itmObj?.itemName || origRow.itemId}": Select the exact ${rawRecv} Serial Number(s) that physically arrived (${picked.length} selected).`
+            );
+            return;
+          }
+          receivedSerialNumbers = picked;
+        }
+      }
       normalizedReceived.push({
         itemId: origRow.itemId,
         receivedQty: rawRecv,
+        ...(receivedSerialNumbers !== undefined ? { receivedSerialNumbers } : {}),
       });
     }
 
@@ -3175,6 +3241,17 @@ export const StockRequestsView: React.FC = () => {
           return avail <= 0 || qty > avail;
         });
         const exceedingCount = exceedingItems.length;
+        const sourceLocType = isParentBranchSupply ? ('Region' as const) : ('HQ' as const);
+        const sourceLocId = isParentBranchSupply && reviewSourceSite ? reviewSourceSite.id : 'MAIN';
+        const incompleteSerialsCount = approvalItems.filter((item) => {
+          if (item.willNotIssue) return false;
+          const qty = Number(item.approvedQty || 0);
+          if (qty <= 0) return false;
+          const itmObj = items.find((i) => i.id === item.itemId);
+          if (!itmObj || !isSerializedAssetItem(itmObj)) return false;
+          if (!Number.isInteger(qty)) return true;
+          return (item.serialNumbers || []).length !== qty;
+        }).length;
         const shortClosedPreviewCount = reviewingRequest.items.filter((row) => {
           const entry = approvalItems.find((a) => a.itemId === row.itemId);
           const qty = entry?.willNotIssue ? 0 : Number(entry?.approvedQty || 0);
@@ -3492,10 +3569,11 @@ export const StockRequestsView: React.FC = () => {
                         !isIdle && !isExceeding && approvedNum > 0 && approvedNum < row.requestedQty
                           ? Number((row.requestedQty - approvedNum).toFixed(4))
                           : 0;
+                      const isRowSerialized = Boolean(itm && isSerializedAssetItem(itm));
 
                       return (
+                        <React.Fragment key={row.itemId}>
                         <tr
-                          key={row.itemId}
                           className={`transition-colors ${
                             isZeroStock
                               ? 'bg-rose-50/75 hover:bg-rose-50 border-l-4 border-l-rose-600'
@@ -3520,6 +3598,11 @@ export const StockRequestsView: React.FC = () => {
                               ) : (
                                 <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   📦 Material
+                                </span>
+                              )}
+                              {isRowSerialized && (
+                                <span className="px-1.5 py-0.5 rounded text-[10.5px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 uppercase">
+                                  Serialized
                                 </span>
                               )}
                               {isZeroStock ? (
@@ -3605,7 +3688,7 @@ export const StockRequestsView: React.FC = () => {
                                     type="number"
                                     min="0"
                                     max={avail}
-                                    step="any"
+                                    step={isRowSerialized ? '1' : 'any'}
                                     value={approvedVal}
                                     onChange={(e) => {
                                       setApprovalError('');
@@ -3619,6 +3702,10 @@ export const StockRequestsView: React.FC = () => {
                                                 willNotIssue: false,
                                                 previousApprovedQty:
                                                   typeof val === 'number' && val > 0 ? val : item.previousApprovedQty,
+                                                serialNumbers: (item.serialNumbers || []).slice(
+                                                  0,
+                                                  Math.max(0, Math.floor(Number(val) || 0))
+                                                ),
                                               }
                                             : item
                                         )
@@ -3744,6 +3831,31 @@ export const StockRequestsView: React.FC = () => {
                             )}
                           </td>
                         </tr>
+                        {isRowSerialized && !isIdle && !isExceeding && approvedNum > 0 && (
+                          <tr className="bg-slate-50/75">
+                            <td colSpan={5} className="p-3">
+                              <SerialUnitSelector
+                                itemId={row.itemId}
+                                itemName={itm?.itemName}
+                                locationType={sourceLocType}
+                                locationId={sourceLocId}
+                                locationLabel={sourceWarehouseLabel}
+                                requiredQty={Math.floor(approvedNum)}
+                                selectedSerials={entry?.serialNumbers || []}
+                                onChange={(nextSerials) => {
+                                  setApprovalError('');
+                                  setApprovalItems((prev) =>
+                                    prev.map((item) =>
+                                      item.itemId === row.itemId ? { ...item, serialNumbers: nextSerials } : item
+                                    )
+                                  );
+                                }}
+                                compact
+                              />
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                       );
                     })}
                   </tbody>
@@ -3796,24 +3908,28 @@ export const StockRequestsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleConfirmApproval}
-                    disabled={issuingCount === 0 || exceedingCount > 0}
+                    disabled={issuingCount === 0 || exceedingCount > 0 || incompleteSerialsCount > 0}
                     className={`px-5 py-2 rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 ${
-                      issuingCount === 0 || exceedingCount > 0
+                      issuingCount === 0 || exceedingCount > 0 || incompleteSerialsCount > 0
                         ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
                         : 'bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer'
                     }`}
                     title={
                       exceedingCount > 0
                         ? 'Dispatch blocked: reduce quantities or click "Send Available Only"'
+                        : incompleteSerialsCount > 0
+                        ? `Select exact Serial Numbers for ${incompleteSerialsCount} serialized item(s)`
                         : issuingCount === 0
                         ? 'Approve at least one in-stock item or click Reject Entire Request'
                         : 'Approve issued items and record Request Note'
                     }
                   >
-                    <CheckCircle className={`w-4 h-4 ${issuingCount === 0 || exceedingCount > 0 ? 'text-slate-400' : 'text-emerald-200'}`} />
+                    <CheckCircle className={`w-4 h-4 ${issuingCount === 0 || exceedingCount > 0 || incompleteSerialsCount > 0 ? 'text-slate-400' : 'text-emerald-200'}`} />
                     <span>
                       {exceedingCount > 0
                         ? 'Blocked (Exceeds Stock)'
+                        : incompleteSerialsCount > 0
+                        ? `Select Serials (${incompleteSerialsCount} Pending)`
                         : shortClosedPreviewCount > 0
                         ? 'Approve Partial & Short-Close Rest'
                         : 'Approve & Issue Request Note'}
@@ -3837,10 +3953,21 @@ export const StockRequestsView: React.FC = () => {
           const rv = Number(receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? dispatchedQty);
           return !Number.isFinite(rv) || rv < 0 || rv > dispatchedQty;
         });
+        const hasIncompleteReceivedSerials = issuedRows.some((row) => {
+          const dispSNs = row.serialNumbers || [];
+          if (dispSNs.length === 0) return false;
+          const recRow = receivedItems.find((r) => r.itemId === row.itemId);
+          const rv = Number(recRow?.receivedQty ?? dispSNs.length);
+          if (rv <= 0 || rv >= dispSNs.length) return false;
+          if (!Number.isInteger(rv)) return true;
+          return (recRow?.receivedSerialNumbers || []).length !== rv;
+        });
+        const destSiteObj = sites.find((s) => s.id === acceptingRequest.siteId);
+        const destLocType = destSiteObj && isSubSite(destSiteObj) ? ('Sub-Site' as const) : ('Region' as const);
 
         return (
-          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
-            <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full p-6 border border-slate-200">
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs overflow-y-auto">
+            <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 border border-slate-200 my-auto max-h-[92vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                 <div className="flex items-center gap-2">
                   <FileCheck2 className="w-5 h-5 text-emerald-700" />
@@ -3860,7 +3987,7 @@ export const StockRequestsView: React.FC = () => {
               </div>
 
               <p className="text-xs text-slate-600 mb-3">
-                Site Admin Receiving Verification: Check physical count delivered to the site gate. Received quantity cannot exceed the dispatched quantity.
+                Site Admin Receiving Verification: Check physical count delivered to the site gate. Received quantity cannot exceed the dispatched quantity. For partial serialized deliveries, select the exact Serial Numbers physically received.
               </p>
 
               {heldRowsCount > 0 && (
@@ -3890,67 +4017,140 @@ export const StockRequestsView: React.FC = () => {
                     {issuedRows.map((row) => {
                       const itm = items.find((i) => i.id === row.itemId);
                       const dispatchedQty = Math.max(0, Number(row.approvedQty ?? row.requestedQty) || 0);
-                      const recvVal =
-                        receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? dispatchedQty;
+                      const recEntry = receivedItems.find((r) => r.itemId === row.itemId);
+                      const recvVal = recEntry?.receivedQty ?? dispatchedQty;
                       const recvNum = Number(recvVal || 0);
                       const isRecvOver = recvNum > dispatchedQty || recvNum < 0;
+                      const dispatchedSerials = row.serialNumbers || [];
+                      const needsPartialSerialSelection =
+                        dispatchedSerials.length > 0 && recvNum > 0 && recvNum < dispatchedSerials.length;
+                      const dispatchedUnitObjects = dispatchedSerials.map((sn) => {
+                        const existing = serializedUnits.find(
+                          (u) => u.serialNumber.toUpperCase() === sn.toUpperCase()
+                        );
+                        return (
+                          existing || {
+                            id: `disp-${row.itemId}-${sn}`,
+                            itemId: row.itemId,
+                            itemCode: itm?.itemCode || 'ITEM',
+                            itemName: itm?.itemName || 'Item',
+                            category: itm?.category || 'General',
+                            serialNumber: sn,
+                            status: 'Active' as const,
+                            currentLocationType: 'HQ' as const,
+                            currentLocationId: 'MAIN',
+                            currentLocationName: 'In-Transit',
+                            receivedDate: new Date().toISOString().split('T')[0],
+                            createdAt: new Date().toISOString(),
+                          }
+                        );
+                      });
 
                       return (
-                        <tr key={row.itemId} className={isRecvOver ? 'bg-rose-50/70' : ''}>
-                          <td className="py-3 px-3.5">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded text-xs border border-slate-200">
-                                {itm?.itemCode}
-                              </span>
-                              {itm && isMachineryItem(itm) ? (
-                                <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                  🚜 Machinery
+                        <React.Fragment key={row.itemId}>
+                          <tr className={isRecvOver ? 'bg-rose-50/70' : ''}>
+                            <td className="py-3 px-3.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded text-xs border border-slate-200">
+                                  {itm?.itemCode}
                                 </span>
-                              ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                  📦 Material
-                                </span>
+                                {itm && isMachineryItem(itm) ? (
+                                  <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                    🚜 Machinery
+                                  </span>
+                                ) : (
+                                  <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    📦 Material
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-sm font-bold text-slate-900 mt-1">{itm?.itemName}</div>
+                              {dispatchedSerials.length > 0 && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {dispatchedSerials.map((sn) => (
+                                    <span
+                                      key={sn}
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[10px] font-bold"
+                                    >
+                                      {sn}
+                                    </span>
+                                  ))}
+                                </div>
                               )}
-                            </div>
-                            <div className="text-sm font-bold text-slate-900 mt-1">{itm?.itemName}</div>
-                          </td>
-                          <td className="py-3 px-3.5 text-center font-medium text-slate-600">{itm?.unit}</td>
-                          <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-600">
-                            {formatNumber(dispatchedQty)}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <div className="flex flex-col items-end gap-1">
-                              <input
-                                type="number"
-                                min="0"
-                                max={dispatchedQty}
-                                step="any"
-                                value={recvVal}
-                                onChange={(e) => {
-                                  setAcceptanceError('');
-                                  const val = e.target.value === '' ? '' : Number(e.target.value);
-                                  setReceivedItems((prev) =>
-                                    prev.map((item) =>
-                                      item.itemId === row.itemId ? { ...item, receivedQty: val } : item
-                                    )
-                                  );
-                                }}
-                                placeholder="0"
-                                className={`w-24 px-2 py-1 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
-                                  isRecvOver
-                                    ? 'border-2 border-rose-500 bg-rose-50 text-rose-900 focus:ring-2 focus:ring-rose-500'
-                                    : 'border-emerald-400 bg-emerald-50/40 focus:ring-2 focus:ring-emerald-600'
-                                }`}
-                                required
-                              />
-                              {isRecvOver && (
-                                <span className="text-[10px] font-bold text-rose-700">
-                                  Max {formatNumber(dispatchedQty)} allowed
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
+                            </td>
+                            <td className="py-3 px-3.5 text-center font-medium text-slate-600">{itm?.unit}</td>
+                            <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-600">
+                              {formatNumber(dispatchedQty)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="flex flex-col items-end gap-1">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={dispatchedQty}
+                                  step={dispatchedSerials.length > 0 ? '1' : 'any'}
+                                  value={recvVal}
+                                  onChange={(e) => {
+                                    setAcceptanceError('');
+                                    const val = e.target.value === '' ? '' : Number(e.target.value);
+                                    setReceivedItems((prev) =>
+                                      prev.map((item) => {
+                                        if (item.itemId !== row.itemId) return item;
+                                        const nextNum = Number(val || 0);
+                                        const nextSNs =
+                                          dispatchedSerials.length > 0 && nextNum === dispatchedSerials.length
+                                            ? [...dispatchedSerials]
+                                            : nextNum <= 0
+                                            ? []
+                                            : (item.receivedSerialNumbers || []).slice(0, Math.floor(nextNum));
+                                        return { ...item, receivedQty: val, receivedSerialNumbers: nextSNs };
+                                      })
+                                    );
+                                  }}
+                                  placeholder="0"
+                                  className={`w-24 px-2 py-1 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
+                                    isRecvOver
+                                      ? 'border-2 border-rose-500 bg-rose-50 text-rose-900 focus:ring-2 focus:ring-rose-500'
+                                      : 'border-emerald-400 bg-emerald-50/40 focus:ring-2 focus:ring-emerald-600'
+                                  }`}
+                                  required
+                                />
+                                {isRecvOver && (
+                                  <span className="text-[10px] font-bold text-rose-700">
+                                    Max {formatNumber(dispatchedQty)} allowed
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                          {needsPartialSerialSelection && (
+                            <tr className="bg-amber-50/40">
+                              <td colSpan={4} className="p-3">
+                                <SerialUnitSelector
+                                  itemId={row.itemId}
+                                  itemName={itm?.itemName}
+                                  locationType={destLocType}
+                                  locationId={acceptingRequest.siteId}
+                                  locationLabel={`Dispatched Shipment ${acceptingRequest.requestNoteNumber}`}
+                                  requiredQty={Math.floor(recvNum)}
+                                  selectedSerials={recEntry?.receivedSerialNumbers || []}
+                                  onChange={(nextSerials) => {
+                                    setAcceptanceError('');
+                                    setReceivedItems((prev) =>
+                                      prev.map((item) =>
+                                        item.itemId === row.itemId
+                                          ? { ...item, receivedSerialNumbers: nextSerials }
+                                          : item
+                                      )
+                                    );
+                                  }}
+                                  availableUnitsOverride={dispatchedUnitObjects}
+                                  compact
+                                />
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })}
                   </tbody>
@@ -3982,14 +4182,18 @@ export const StockRequestsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleConfirmAcceptance}
-                  disabled={hasExceedingReceived}
+                  disabled={hasExceedingReceived || hasIncompleteReceivedSerials}
                   className={`px-4 py-2 rounded-lg text-xs font-semibold shadow-xs ${
-                    hasExceedingReceived
+                    hasExceedingReceived || hasIncompleteReceivedSerials
                       ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
                       : 'bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer'
                   }`}
                 >
-                  {hasExceedingReceived ? 'Exceeds Dispatched Qty' : 'Accept & Update Site Inventory'}
+                  {hasExceedingReceived
+                    ? 'Exceeds Dispatched Qty'
+                    : hasIncompleteReceivedSerials
+                    ? 'Select Received Serials'
+                    : 'Accept & Update Site Inventory'}
                 </button>
               </div>
             </div>

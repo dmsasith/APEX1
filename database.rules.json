@@ -160,6 +160,12 @@
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString() && newData.child('serialNumber').isString() && newData.child('itemId').isString())"
           }
         },
+        "serializedUnits": {
+          ".indexOn": ["id", "serialNumber", "itemId", "status", "currentLocationId"],
+          "$idx": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString() && newData.child('serialNumber').isString() && newData.child('itemId').isString())"
+          }
+        },
         "deletedRecordIds": {
           "$idx": {
             ".validate": "!newData.exists() || newData.isString()"
@@ -400,6 +406,14 @@
       ".read": true,
       ".write": true,
       ".indexOn": ["id", "serialNumber", "itemId"],
+      "$idx": {
+        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString())"
+      }
+    },
+    "serializedUnits": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["id", "serialNumber", "itemId", "status", "currentLocationId"],
       "$idx": {
         ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString())"
       }

@@ -42,6 +42,8 @@ import {
 } from '../../utils/barcodeUtils';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 interface IssueToSubSitesViewProps {
   initialSourceSiteId?: string;
@@ -148,7 +150,7 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
 
   const [searchItemQuery, setSearchItemQuery] = useState('');
   const [dispatchItemsList, setDispatchItemsList] = useState<
-    Array<{ itemId: string; quantity: number | '' }>
+    Array<{ itemId: string; quantity: number | ''; serialNumbers?: string[] }>
   >([]);
   const [errorMessage, setErrorMessage] = useState('');
   const [successToast, setSuccessToast] = useState<string | null>(null);
@@ -209,7 +211,11 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
       ...prev,
       {
         itemId: item.id,
-        quantity: fromBarcodeScan ? 1 : Math.min(10, siteStock.availableBalance),
+        quantity:
+          fromBarcodeScan || isSerializedAssetItem(item)
+            ? 1
+            : Math.min(10, siteStock.availableBalance),
+        serialNumbers: [],
       },
     ]);
     if (fromBarcodeScan) {
@@ -241,7 +247,22 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
 
   const handleQuantityChange = (itemId: string, qty: number | '') => {
     setDispatchItemsList((prev) =>
-      prev.map((r) => (r.itemId === itemId ? { ...r, quantity: qty } : r))
+      prev.map((r) => {
+        if (r.itemId !== itemId) return r;
+        const maxKeep = Math.max(0, Math.floor(Number(qty) || 0));
+        return {
+          ...r,
+          quantity: qty,
+          serialNumbers: (r.serialNumbers || []).slice(0, maxKeep),
+        };
+      })
+    );
+  };
+
+  const handleSerialsChange = (itemId: string, nextSerials: string[]) => {
+    setErrorMessage('');
+    setDispatchItemsList((prev) =>
+      prev.map((r) => (r.itemId === itemId ? { ...r, serialNumbers: nextSerials } : r))
     );
   };
 
@@ -249,6 +270,14 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
     if (!selectedSourceSiteId) return false;
     const stock = getSiteItemStock(selectedSourceSiteId, row.itemId);
     return Number(row.quantity || 0) > stock.availableBalance;
+  });
+
+  const hasIncompleteSerials = dispatchItemsList.some((row) => {
+    const itm = items.find((i) => i.id === row.itemId);
+    if (!itm || !isSerializedAssetItem(itm)) return false;
+    const qtyNum = Number(row.quantity || 0);
+    if (!Number.isInteger(qtyNum) || qtyNum <= 0) return true;
+    return (row.serialNumbers || []).length !== qtyNum;
   });
 
   const handleProcessSubSiteIssue = (e: React.FormEvent) => {
@@ -293,16 +322,35 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
         );
         return;
       }
+      if (itm && isSerializedAssetItem(itm)) {
+        if (!Number.isInteger(qtyNum)) {
+          setErrorMessage(`"${itm.itemName}" is serialized — issue quantity must be a whole number.`);
+          return;
+        }
+        const selectedSNs = (r.serialNumbers || []).map((s) => s.trim().toUpperCase()).filter(Boolean);
+        if (selectedSNs.length !== qtyNum) {
+          setErrorMessage(
+            `"${itm.itemName}" is serialized — select exactly ${qtyNum} Serial Number(s) to issue (${selectedSNs.length} selected).`
+          );
+          return;
+        }
+      }
     }
 
     try {
       const newTransfer = issueStockToSubSite({
         sourceSiteId: selectedSourceSiteId,
         subSiteId: selectedSubSiteId,
-        items: dispatchItemsList.map((r) => ({
-          itemId: r.itemId,
-          quantity: Number(r.quantity),
-        })),
+        items: dispatchItemsList.map((r) => {
+          const itm = items.find((i) => i.id === r.itemId);
+          return {
+            itemId: r.itemId,
+            quantity: Number(r.quantity),
+            ...(itm && isSerializedAssetItem(itm) && r.serialNumbers && r.serialNumbers.length > 0
+              ? { serialNumbers: r.serialNumbers }
+              : {}),
+          };
+        }),
         purpose: purpose.trim() || undefined,
         priority,
         autoAccept,
@@ -703,74 +751,102 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
                     {dispatchItemsList.map((row) => {
                       const itm = items.find((i) => i.id === row.itemId);
                       const stock = getSiteItemStock(selectedSourceSiteId, row.itemId);
-                      const isExceeding = Number(row.quantity || 0) > stock.availableBalance;
+                      const qtyNum = Number(row.quantity || 0);
+                      const isExceeding = qtyNum > stock.availableBalance;
+                      const isRowSerialized = Boolean(itm && isSerializedAssetItem(itm));
 
                       return (
-                        <tr key={row.itemId} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              {itm?.imageUrl ? (
-                                <img
-                                  src={itm.imageUrl}
-                                  alt={itm.itemName}
-                                  className="w-8 h-8 rounded-lg object-cover border border-slate-200 bg-white shrink-0 shadow-2xs"
+                        <React.Fragment key={row.itemId}>
+                          <tr className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {itm?.imageUrl ? (
+                                  <img
+                                    src={itm.imageUrl}
+                                    alt={itm.itemName}
+                                    className="w-8 h-8 rounded-lg object-cover border border-slate-200 bg-white shrink-0 shadow-2xs"
+                                  />
+                                ) : (
+                                  <div className="w-8 h-8 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 text-slate-400">
+                                    <Package className="w-3.5 h-3.5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-mono font-semibold text-slate-900">{itm?.itemCode}</span>
+                                    {isRowSerialized && (
+                                      <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[9.5px] font-bold uppercase">
+                                        Serialized
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 truncate max-w-[160px]">
+                                    {itm?.itemName}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-600">
+                              {formatNumber(stock.availableBalance)} {itm?.unit}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <input
+                                  type="number"
+                                  min={isRowSerialized ? '1' : '0.01'}
+                                  max={stock.availableBalance}
+                                  step={isRowSerialized ? '1' : 'any'}
+                                  value={row.quantity}
+                                  onChange={(e) =>
+                                    handleQuantityChange(
+                                      row.itemId,
+                                      e.target.value === '' ? '' : Number(e.target.value)
+                                    )
+                                  }
+                                  placeholder="0"
+                                  className={`w-24 px-2 py-1 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
+                                    isExceeding
+                                      ? 'border-red-500 bg-red-50 text-red-700'
+                                      : 'border-slate-300 focus:ring-2 focus:ring-sky-600'
+                                  }`}
+                                  required
                                 />
-                              ) : (
-                                <div className="w-8 h-8 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 text-slate-400">
-                                  <Package className="w-3.5 h-3.5" />
+                                <span className="text-[11px] text-slate-500">{itm?.unit}</span>
+                              </div>
+                              {isExceeding && (
+                                <div className="text-[10px] text-red-600 font-semibold mt-0.5 text-right">
+                                  Exceeds Regional stock!
                                 </div>
                               )}
-                              <div className="min-w-0">
-                                <span className="font-mono font-semibold text-slate-900">{itm?.itemCode}</span>
-                                <div className="text-[10px] text-slate-500 truncate max-w-[160px]">
-                                  {itm?.itemName}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-slate-600">
-                            {formatNumber(stock.availableBalance)} {itm?.unit}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <input
-                                type="number"
-                                min="0.01"
-                                max={stock.availableBalance}
-                                step="any"
-                                value={row.quantity}
-                                onChange={(e) =>
-                                  handleQuantityChange(
-                                    row.itemId,
-                                    e.target.value === '' ? '' : Number(e.target.value)
-                                  )
-                                }
-                                placeholder="0"
-                                className={`w-24 px-2 py-1 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
-                                  isExceeding
-                                    ? 'border-red-500 bg-red-50 text-red-700'
-                                    : 'border-slate-300 focus:ring-2 focus:ring-sky-600'
-                                }`}
-                                required
-                              />
-                              <span className="text-[11px] text-slate-500">{itm?.unit}</span>
-                            </div>
-                            {isExceeding && (
-                              <div className="text-[10px] text-red-600 font-semibold mt-0.5 text-right">
-                                Exceeds Regional stock!
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-2 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveDispatchItem(row.itemId)}
-                              className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
+                            </td>
+                            <td className="py-2.5 px-2 text-center">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveDispatchItem(row.itemId)}
+                                className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                          {isRowSerialized && qtyNum > 0 && selectedSourceSiteId && (
+                            <tr className="bg-slate-50/70">
+                              <td colSpan={4} className="p-2.5">
+                                <SerialUnitSelector
+                                  itemId={row.itemId}
+                                  itemName={itm?.itemName}
+                                  locationType="Region"
+                                  locationId={selectedSourceSiteId}
+                                  locationLabel={selectedSourceSite?.name || 'Regional Branch'}
+                                  requiredQty={Math.floor(qtyNum)}
+                                  selectedSerials={row.serialNumbers || []}
+                                  onChange={(nextSerials) => handleSerialsChange(row.itemId, nextSerials)}
+                                  compact
+                                />
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })}
                   </tbody>
@@ -795,7 +871,13 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
               tone="sky"
               size="lg"
               icon={Send}
-              disabled={!dispatchItemsList.length || !selectedSubSiteId || !selectedSourceSiteId || hasExceedingQty}
+              disabled={
+                !dispatchItemsList.length ||
+                !selectedSubSiteId ||
+                !selectedSourceSiteId ||
+                hasExceedingQty ||
+                hasIncompleteSerials
+              }
               onClick={handleProcessSubSiteIssue}
               className="w-full"
             >
@@ -928,19 +1010,33 @@ export const IssueToSubSitesView: React.FC<IssueToSubSitesViewProps> = ({ initia
                             return (
                               <div
                                 key={row.itemId}
-                                className="flex items-center justify-between gap-3 bg-slate-50/90 px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-slate-800"
+                                className="bg-slate-50/90 px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-slate-800 space-y-1"
                               >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="project-code-font font-semibold text-slate-800 bg-white px-1.5 py-0.5 rounded text-[11.5px] border border-slate-200 shrink-0 whitespace-nowrap">
-                                    {itm?.itemCode}
-                                  </span>
-                                  <span className="font-semibold text-slate-900 text-[13px] truncate" title={itm?.itemName || 'Material Item'}>
-                                    {itm?.itemName || 'Material Item'}
+                                <div className="flex items-center justify-between gap-3">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="project-code-font font-semibold text-slate-800 bg-white px-1.5 py-0.5 rounded text-[11.5px] border border-slate-200 shrink-0 whitespace-nowrap">
+                                      {itm?.itemCode}
+                                    </span>
+                                    <span className="font-semibold text-slate-900 text-[13px] truncate" title={itm?.itemName || 'Material Item'}>
+                                      {itm?.itemName || 'Material Item'}
+                                    </span>
+                                  </div>
+                                  <span className="project-code-font font-bold text-teal-700 text-[12.5px] shrink-0 whitespace-nowrap">
+                                    {formatNumber(qty)} {itm?.unit}
                                   </span>
                                 </div>
-                                <span className="project-code-font font-bold text-teal-700 text-[12.5px] shrink-0 whitespace-nowrap">
-                                  {formatNumber(qty)} {itm?.unit}
-                                </span>
+                                {row.serialNumbers && row.serialNumbers.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 pt-0.5">
+                                    {row.serialNumbers.map((sn) => (
+                                      <span
+                                        key={sn}
+                                        className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[10px] font-bold"
+                                      >
+                                        {sn}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}

@@ -107,8 +107,24 @@ const SERIALIZED_CATEGORY_KEYWORDS = [
 ];
 
 /**
- * Checks if an item belongs to a serialized asset category (Machinery, Tools, or Vehicles)
- * requiring 1-by-1 Serial Number / Asset ID entry instead of bulk quantities.
+ * Determines the default `isSerialized` flag for a new Item Catalog record:
+ * automatically `true` for Machinery, Tools, and Vehicles, and `false` for consumables/materials.
+ */
+export function defaultIsSerializedForCategory(
+  category?: string,
+  itemType?: 'Material' | 'Machinery'
+): boolean {
+  if (itemType === 'Machinery') return true;
+  const catLower = (category || '').trim().toLowerCase();
+  if (!catLower) return false;
+  return SERIALIZED_CATEGORY_KEYWORDS.some((kw) => catLower.includes(kw));
+}
+
+/**
+ * Checks if an item requires 1-by-1 Serial Number / Asset ID tracking during GRN/Inbound,
+ * transfers, returns, and service/repair workflows.
+ * Explicitly respects boolean `item.isSerialized` when set (`true` or `false`), and falls back
+ * to `defaultIsSerializedForCategory` for legacy items without the flag.
  */
 export function isSerializedAssetItem(item?: {
   itemType?: 'Material' | 'Machinery';
@@ -119,10 +135,8 @@ export function isSerializedAssetItem(item?: {
 } | null): boolean {
   if (!item) return false;
   if (item.isSerialized === true) return true;
-  if (item.itemType === 'Machinery') return true;
-  const catLower = (item.category || '').trim().toLowerCase();
-  if (!catLower) return false;
-  return SERIALIZED_CATEGORY_KEYWORDS.some((kw) => catLower.includes(kw));
+  if (item.isSerialized === false) return false;
+  return defaultIsSerializedForCategory(item.category, item.itemType);
 }
 
 export const INDUSTRY_ITEM_CATEGORIES = [

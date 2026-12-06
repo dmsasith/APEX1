@@ -64,7 +64,7 @@ import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryP
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
-import { SerialNumberScannerField } from '../common/SerialNumberScannerField';
+import { SerialBatchEntryPanel } from '../common/SerialBatchEntryPanel';
 import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
@@ -78,7 +78,7 @@ interface NewItemRow {
   unit: string;
   remarks: string;
   serialNumber?: string;
-  autoFocusKey?: number;
+  serialNumbers?: string[];
 }
 
 export const ClientFreeIssueView: React.FC = () => {
@@ -1117,8 +1117,9 @@ export const ClientFreeIssueView: React.FC = () => {
         itemCode: selected?.itemCode || '',
         itemName: selected?.itemName || '',
         unit: selected?.unit || 'units',
-        quantity: isSer ? 1 : updated[index].quantity,
-        serialNumber: isSer ? '' : undefined,
+        quantity: isSer ? (updated[index].quantity || 1) : updated[index].quantity,
+        serialNumber: undefined,
+        serialNumbers: isSer ? [] : undefined,
       };
       return updated;
     });
@@ -1128,10 +1129,18 @@ export const ClientFreeIssueView: React.FC = () => {
   const handleRowChange = (index: number, field: keyof NewItemRow, value: any) => {
     setFormItems((prev) => {
       const updated = [...prev];
-      updated[index] = {
+      const nextRow: NewItemRow = {
         ...updated[index],
         [field]: value,
       };
+      if (field === 'quantity' && isRowSerialized(nextRow) && typeof value === 'number') {
+        const cleanQty = Math.max(0, Math.floor(value));
+        nextRow.quantity = cleanQty;
+        if (nextRow.serialNumbers && nextRow.serialNumbers.length > cleanQty) {
+          nextRow.serialNumbers = nextRow.serialNumbers.slice(0, cleanQty);
+        }
+      }
+      updated[index] = nextRow;
       return updated;
     });
     if (formError) setFormError(null);
@@ -1140,27 +1149,8 @@ export const ClientFreeIssueView: React.FC = () => {
   const handleAddRow = () => {
     setFormItems((prev) => [
       ...prev,
-      { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumber: '' },
+      { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumbers: [] },
     ]);
-  };
-
-  const handleAddAnotherSerializedRow = (index: number) => {
-    setFormItems((prev) => {
-      const source = prev[index];
-      if (!source) return prev;
-      const cloned: NewItemRow = {
-        itemId: source.itemId,
-        itemCode: source.itemCode,
-        itemName: source.itemName,
-        quantity: 1,
-        unit: source.unit,
-        remarks: source.remarks,
-        serialNumber: '',
-        autoFocusKey: Date.now(),
-      };
-      return [...prev.slice(0, index + 1), cloned, ...prev.slice(index + 1)];
-    });
-    setFormError(null);
   };
 
   const handleRemoveRow = (index: number) => {
@@ -1239,8 +1229,14 @@ export const ClientFreeIssueView: React.FC = () => {
             unit: it.unit || 'units',
             remarks: it.remarks || '',
             serialNumber: it.serialNumber || '',
+            serialNumbers:
+              it.serialNumbers && it.serialNumbers.length > 0
+                ? it.serialNumbers
+                : it.serialNumber
+                ? [it.serialNumber]
+                : [],
           }))
-        : [{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumber: '' }]
+        : [{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumbers: [] }]
     );
     setFormError(null);
     setShowLogModal(true);
@@ -1268,9 +1264,15 @@ export const ClientFreeIssueView: React.FC = () => {
     }
 
     const existingVoucherSerials = new Set(
-      (editingVoucher?.items || [])
-        .map((prevIt) => (prevIt.serialNumber || '').trim().toUpperCase())
-        .filter(Boolean)
+      (editingVoucher?.items || []).flatMap((prevIt) => {
+        const list =
+          prevIt.serialNumbers && prevIt.serialNumbers.length > 0
+            ? prevIt.serialNumbers
+            : prevIt.serialNumber
+            ? [prevIt.serialNumber]
+            : [];
+        return list.map((s) => s.trim().toUpperCase()).filter(Boolean);
+      })
     );
     const seenBatchSerials = new Set<string>();
     const validRows: ClientFreeIssueItemRow[] = [];
@@ -1281,35 +1283,57 @@ export const ClientFreeIssueView: React.FC = () => {
         return;
       }
       const isSer = isRowSerialized(row);
-      const qty = isSer ? 1 : Number(row.quantity);
+      const qty = Number(row.quantity);
       if (!qty || qty <= 0) {
         setFormError(`Row #${i + 1}: Please enter a valid quantity greater than zero.`);
         return;
       }
-      let cleanSerial: string | undefined;
+      let cleanSerials: string[] | undefined;
       if (isSer) {
-        cleanSerial = (row.serialNumber || '').trim().toUpperCase();
-        if (!cleanSerial) {
-          setFormError(`Row #${i + 1} (${row.itemName}): Serial Number / Asset ID is required (1-by-1 tracking).`);
+        const qtyInt = Math.floor(qty);
+        if (qtyInt !== qty) {
+          setFormError(`Row #${i + 1} (${row.itemName}): Serialized quantity must be a whole number.`);
           return;
         }
-        if (seenBatchSerials.has(cleanSerial)) {
-          setFormError(`Row #${i + 1}: Duplicate Serial Number "${cleanSerial}" in this voucher. Each unit must have a unique Serial Number.`);
+        const entered = (row.serialNumbers || [])
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean);
+        if (entered.length !== qtyInt) {
+          setFormError(
+            `Row #${i + 1} (${row.itemName}): Enter exactly ${qtyInt} unique Serial Number(s) before saving (currently ${entered.length}).`
+          );
           return;
         }
-        if (!existingVoucherSerials.has(cleanSerial) && isSerialNumberDuplicate(cleanSerial)) {
-          setFormError(`Row #${i + 1}: Serial Number "${cleanSerial}" is already registered in the system.`);
-          return;
+        for (const sn of entered) {
+          if (seenBatchSerials.has(sn)) {
+            setFormError(
+              `Row #${i + 1}: Duplicate Serial Number "${sn}" in this voucher. Each unit must have a unique Serial Number.`
+            );
+            return;
+          }
+          if (!existingVoucherSerials.has(sn)) {
+            const dup = isSerialNumberDuplicate(sn);
+            if (dup.isDuplicate) {
+              setFormError(
+                `Row #${i + 1}: Serial Number "${sn}" is already registered in the system${
+                  dup.existingUnit ? ` (${dup.existingUnit.itemName})` : ''
+                }.`
+              );
+              return;
+            }
+          }
+          seenBatchSerials.add(sn);
         }
-        seenBatchSerials.add(cleanSerial);
+        cleanSerials = entered;
       }
       validRows.push({
         itemId: row.itemId,
         itemCode: row.itemCode,
         itemName: row.itemName,
-        quantity: qty,
+        quantity: isSer ? Math.floor(qty) : qty,
         unit: row.unit,
-        serialNumber: cleanSerial,
+        serialNumber: cleanSerials?.[0],
+        serialNumbers: cleanSerials,
         remarks: row.remarks?.trim() || undefined,
       });
     }
@@ -3879,16 +3903,17 @@ export const ClientFreeIssueView: React.FC = () => {
                 <div className="space-y-2.5">
                   {formItems.map((row, idx) => {
                     const isSer = isRowSerialized(row);
+                    const catalogItem = activeItems.find((i) => i.id === row.itemId) || items.find((i) => i.id === row.itemId);
                     const otherRowSerials = formItems
                       .filter((_, oIdx) => oIdx !== idx)
-                      .map((r) => (r.serialNumber || '').trim().toUpperCase())
-                      .filter(Boolean);
+                      .flatMap((r) => (r.serialNumbers || []).map((s) => s.trim().toUpperCase()).filter(Boolean));
+                    const qtyInt = Math.max(0, Math.floor(Number(row.quantity) || 0));
 
                     return (
                       <div
                         key={idx}
                         className={`p-3 bg-white border rounded-xl space-y-2.5 shadow-2xs ${
-                          isSer ? 'border-indigo-200/90' : 'border-slate-200/90'
+                          isSer ? 'border-amber-200/90' : 'border-slate-200/90'
                         }`}
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -3898,8 +3923,8 @@ export const ClientFreeIssueView: React.FC = () => {
                                 {idx + 1}. Material / Asset Item <span className="text-rose-500">*</span>
                               </span>
                               {isSer && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 text-[9.5px] font-bold normal-case">
-                                  <Lock className="w-2.5 h-2.5" /> 1-by-1 Serialized
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[9.5px] font-bold normal-case">
+                                  Serialized
                                 </span>
                               )}
                             </label>
@@ -3917,21 +3942,19 @@ export const ClientFreeIssueView: React.FC = () => {
                             </label>
                             <input
                               type="number"
-                              min="0.1"
-                              step="any"
+                              min={isSer ? '1' : '0.1'}
+                              step={isSer ? '1' : 'any'}
                               required
                               placeholder="0"
-                              value={isSer ? 1 : row.quantity}
-                              readOnly={isSer}
-                              onChange={(e) => {
-                                if (isSer) return;
-                                handleRowChange(idx, 'quantity', e.target.value === '' ? '' : Number(e.target.value));
-                              }}
-                              className={`w-full h-9 px-3 font-mono font-bold text-xs border rounded-lg focus:outline-none text-right ${
-                                isSer
-                                  ? 'bg-indigo-50/70 border-indigo-200 text-indigo-900 cursor-not-allowed'
-                                  : 'bg-slate-50 focus:bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-indigo-500'
-                              }`}
+                              value={row.quantity}
+                              onChange={(e) =>
+                                handleRowChange(
+                                  idx,
+                                  'quantity',
+                                  e.target.value === '' ? '' : Number(e.target.value)
+                                )
+                              }
+                              className="w-full h-9 px-3 font-mono font-bold text-xs border rounded-lg focus:outline-none text-right bg-slate-50 focus:bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-indigo-500"
                             />
                           </div>
 
@@ -3961,29 +3984,21 @@ export const ClientFreeIssueView: React.FC = () => {
                           </div>
                         </div>
 
-                        {isSer && (
-                          <div className="pt-2 border-t border-indigo-100 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 bg-indigo-50/40 -mx-1 px-2.5 py-2 rounded-lg">
-                            <div className="flex-1 min-w-0">
-                              <SerialNumberScannerField
-                                compact
-                                required
-                                label={`Unit Serial Number / Asset ID (${row.itemCode || '1-by-1'})`}
-                                value={row.serialNumber || ''}
-                                onChange={(val) => handleRowChange(idx, 'serialNumber', val)}
-                                extraReservedSerials={otherRowSerials}
-                                autoFocusKey={row.autoFocusKey}
-                                placeholder="Scan or enter unique Serial # (e.g. GEN-004)"
-                                scanModalTitle={`Scan Serial Number — ${row.itemName || 'FOC Asset'}`}
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleAddAnotherSerializedRow(idx)}
-                              className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors shadow-2xs"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Add Another Unit</span>
-                            </button>
+                        {isSer && qtyInt > 0 && (
+                          <div className="pt-1">
+                            <SerialBatchEntryPanel
+                              compact
+                              item={{
+                                id: row.itemId,
+                                itemCode: row.itemCode || catalogItem?.itemCode || 'AST',
+                                itemName: row.itemName || catalogItem?.itemName || 'Asset',
+                                category: catalogItem?.category || 'Machinery',
+                              }}
+                              requiredQty={qtyInt}
+                              serials={row.serialNumbers || []}
+                              onChange={(nextSerials) => handleRowChange(idx, 'serialNumbers', nextSerials)}
+                              extraReservedSerials={otherRowSerials}
+                            />
                           </div>
                         )}
                       </div>

@@ -63,6 +63,9 @@ import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
 import { ServiceRepairsPanel } from '../maintenance/ServiceRepairsPanel';
 import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { SerializedUnitsSubTable } from '../common/SerializedUnitsSubTable';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 interface SiteInventoriesViewProps {
   onNavigateToIssueSubSites?: (sourceSiteId: string) => void;
@@ -93,6 +96,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     getClientFreeStockBalance,
     activeServiceRepairs,
     canUserApproveServiceRepair,
+    serializedUnits,
+    getSerializedUnitsAtLocation,
   } = useStock();
 
   const nonMainBranchSites = activeSites.filter((s) => !s.isMainWarehouse);
@@ -114,7 +119,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   }, [branchSites, selectedSiteId]);
   const [activeSection, setActiveSection] = useState<'inventory' | 'foc-materials' | 'damaged-returns' | 'service-repairs' | 'history'>('inventory');
   const [sendServiceItem, setSendServiceItem] = useState<Item | null | undefined>(undefined);
+  const [sendServiceAssetId, setSendServiceAssetId] = useState<string | undefined>(undefined);
   const [historyModalItem, setHistoryModalItem] = useState<Item | null>(null);
+  const [historyModalAssetId, setHistoryModalAssetId] = useState<string | undefined>(undefined);
   const [regionalApproveModalRecord, setRegionalApproveModalRecord] = useState<ServiceRepairRecord | null>(null);
   const [expandedSiteTraceItemId, setExpandedSiteTraceItemId] = useState<string | null>(null);
   const [expandedFocTabTraceItemId, setExpandedFocTabTraceItemId] = useState<string | null>(null);
@@ -434,7 +441,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   // Receiving state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [acceptingShipment, setAcceptingShipment] = useState<StockTransferRequest | null>(null);
-  const [receivedItems, setReceivedItems] = useState<Array<{ itemId: string; receivedQty: number | '' }>>([]);
+  const [receivedItems, setReceivedItems] = useState<
+    Array<{ itemId: string; receivedQty: number | ''; receivedSerialNumbers?: string[] }>
+  >([]);
   const [receivingNotes, setReceivingNotes] = useState('');
   const [receiveError, setReceiveError] = useState('');
 
@@ -452,7 +461,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const [selectedDamagedItemIds, setSelectedDamagedItemIds] = useState<string[]>([]);
   const [showDamagedReturnModal, setShowDamagedReturnModal] = useState(false);
   const [damagedReturnRows, setDamagedReturnRows] = useState<
-    Array<{ itemId: string; quantity: number | ''; maxAvailable: number }>
+    Array<{ itemId: string; quantity: number | ''; maxAvailable: number; serialNumbers?: string[] }>
   >([]);
   const [damagedReturnReason, setDamagedReturnReason] = useState('');
   const [damagedReturnError, setDamagedReturnError] = useState('');
@@ -593,6 +602,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         itemId: r.item.id,
         quantity: r.availableDamagedBalance,
         maxAvailable: r.availableDamagedBalance,
+        serialNumbers: [] as string[],
       }));
 
     if (rows.length === 0) return;
@@ -624,6 +634,20 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         );
         return;
       }
+      if (itm && isSerializedAssetItem(itm)) {
+        const expectedCount = Math.round(qty);
+        if (!Number.isInteger(qty)) {
+          setDamagedReturnError(`"${itm.itemName}" is serialized — quantity must be a whole number.`);
+          return;
+        }
+        const selectedSNs = (r.serialNumbers || []).map((s) => s.trim().toUpperCase()).filter(Boolean);
+        if (selectedSNs.length !== expectedCount) {
+          setDamagedReturnError(
+            `"${itm.itemName}" is serialized — select exactly ${expectedCount} Serial Number(s) to return (${selectedSNs.length} selected).`
+          );
+          return;
+        }
+      }
     }
 
     try {
@@ -637,11 +661,17 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         reason:
           damagedReturnReason.trim() ||
           `Damaged / scrap stock returned upstream to ${damagedReturnDestName}.`,
-        items: validRows.map((r) => ({
-          itemId: r.itemId,
-          quantity: Number(r.quantity),
-          condition: 'Damaged / Scrap',
-        })),
+        items: validRows.map((r) => {
+          const itm = items.find((i) => i.id === r.itemId);
+          return {
+            itemId: r.itemId,
+            quantity: Number(r.quantity),
+            condition: 'Damaged / Scrap',
+            ...(itm && isSerializedAssetItem(itm) && r.serialNumbers && r.serialNumbers.length > 0
+              ? { serialNumbers: r.serialNumbers }
+              : {}),
+          };
+        }),
       });
 
       setShowDamagedReturnModal(false);
@@ -732,6 +762,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
       return {
         itemId: r.itemId,
         receivedQty: isNotIssued ? 0 : (r.approvedQty ?? r.requestedQty),
+        ...(r.serialNumbers && r.serialNumbers.length > 0
+          ? { receivedSerialNumbers: isNotIssued ? [] : [...r.serialNumbers] }
+          : {}),
       };
     });
     acceptStockRequest(req.id, fullItems, 'Direct received into site yard.');
@@ -747,6 +780,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         return {
           itemId: r.itemId,
           receivedQty: isNotIssued ? 0 : (r.receivedQty ?? (r.approvedQty ?? r.requestedQty)),
+          receivedSerialNumbers: isNotIssued ? [] : r.serialNumbers ? [...r.serialNumbers] : [],
         };
       })
     );
@@ -757,13 +791,17 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const handleConfirmEditReceive = () => {
     if (!acceptingShipment) return;
     setReceiveError('');
-    const normalizedReceived: Array<{ itemId: string; receivedQty: number }> = [];
+    const normalizedReceived: Array<{
+      itemId: string;
+      receivedQty: number;
+      receivedSerialNumbers?: string[];
+    }> = [];
 
     for (const origRow of acceptingShipment.items) {
       const isNotIssued =
         Boolean(origRow.willNotIssue) || (origRow.approvedQty !== undefined && Number(origRow.approvedQty) <= 0);
       if (isNotIssued) {
-        normalizedReceived.push({ itemId: origRow.itemId, receivedQty: 0 });
+        normalizedReceived.push({ itemId: origRow.itemId, receivedQty: 0, receivedSerialNumbers: [] });
         continue;
       }
       const dispatchedQty = Math.max(0, Number(origRow.approvedQty ?? origRow.requestedQty) || 0);
@@ -780,9 +818,36 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         );
         return;
       }
+      const dispatchedSerials = origRow.serialNumbers || [];
+      let receivedSerialNumbers: string[] | undefined = undefined;
+      if (dispatchedSerials.length > 0) {
+        if (!Number.isInteger(rawRecv)) {
+          setReceiveError(
+            `"${itmObj?.itemName || origRow.itemId}" is serialized — received quantity must be a whole number.`
+          );
+          return;
+        }
+        if (rawRecv === 0) {
+          receivedSerialNumbers = [];
+        } else if (rawRecv === dispatchedSerials.length) {
+          receivedSerialNumbers = [...dispatchedSerials];
+        } else {
+          const picked = (match?.receivedSerialNumbers || [])
+            .map((s) => s.trim().toUpperCase())
+            .filter((sn) => dispatchedSerials.some((d) => d.toUpperCase() === sn));
+          if (picked.length !== rawRecv) {
+            setReceiveError(
+              `"${itmObj?.itemName || origRow.itemId}": Short delivery — select the exact ${rawRecv} Serial Number(s) that arrived (${picked.length} selected).`
+            );
+            return;
+          }
+          receivedSerialNumbers = picked;
+        }
+      }
       normalizedReceived.push({
         itemId: origRow.itemId,
         receivedQty: rawRecv,
+        ...(receivedSerialNumbers !== undefined ? { receivedSerialNumbers } : {}),
       });
     }
 
@@ -1939,6 +2004,22 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                       const hasCentralFoc = Boolean(rec?.hasCentralFoc);
                       const isUnallocated = !stock.hasActivity && stock.availableBalance <= 0 && !hasCentralFoc;
                       const isExpanded = expandedSiteTraceItemId === item.id;
+                      const isSerialized = isSerializedAssetItem(item);
+                      const siteLocType = isSelectedSiteSub ? 'Sub-Site' : 'Region';
+                      const siteUnits = isSerialized
+                        ? getSerializedUnitsAtLocation(item.id, siteLocType, selectedSiteId, {
+                            includeInRepair: true,
+                            includeScrapped: false,
+                            excludeInTransit: false,
+                          })
+                        : [];
+                      const activeUnitsCount = siteUnits.filter((u) => u.status === 'Active').length;
+                      const inRepairUnitsCount = siteUnits.filter(
+                        (u) =>
+                          u.status === 'Pending Regional Approval' ||
+                          u.status === 'Approved - Ready to Release' ||
+                          u.status === 'Sent to Service / Repair'
+                      ).length;
 
                       return (
                         <React.Fragment key={item.id}>
@@ -1989,8 +2070,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             </td>
 
                             <td className="py-3 px-1.5 text-slate-900 font-bold">
-                              <div className="max-w-[150px] xl:max-w-[190px]">
-                                <div className="text-xs sm:text-[12.5px] leading-snug break-words">{item.itemName}</div>
+                              <div className="max-w-[155px] xl:max-w-[195px]">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-xs sm:text-[12.5px] leading-snug break-words">{item.itemName}</span>
+                                  {isSerialized && (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[9.5px] font-bold uppercase tracking-wide whitespace-nowrap">
+                                      Serialized
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="text-[10px] font-normal text-slate-500 mt-0.5 leading-tight">
                                   {item.category} ({item.unit})
                                 </div>
@@ -2133,6 +2221,12 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                   unallocated={isUnallocated}
                                   isLow={stock.isLowStock}
                                 />
+                                {isSerialized && siteUnits.length > 0 && (
+                                  <div className="mt-0.5 text-[10px] font-mono font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 tabular-nums">
+                                    Total: {siteUnits.length} · Active: {activeUnitsCount}
+                                    {inRepairUnitsCount > 0 ? ` · In Repair: ${inRepairUnitsCount}` : ''}
+                                  </div>
+                                )}
                                 {stock.inServiceOut > 0 && (
                                   <div className="mt-1 text-[10px] font-mono font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 inline-block">
                                     🔧 In Service: -{formatNumber(stock.inServiceOut)} {item.unit}
@@ -2177,11 +2271,22 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                       }`}
                                     >
                                       <Layers className="w-3.5 h-3.5 shrink-0" />
-                                      <span>{isExpanded ? 'Hide Trace' : 'Flow Summary'}</span>
+                                      <span>
+                                        {isExpanded
+                                          ? isSerialized
+                                            ? 'Hide Serials'
+                                            : 'Hide Trace'
+                                          : isSerialized
+                                          ? `Serials (${siteUnits.length})`
+                                          : 'Flow Summary'}
+                                      </span>
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => setSendServiceItem(item)}
+                                      onClick={() => {
+                                        setSendServiceAssetId(undefined);
+                                        setSendServiceItem(item);
+                                      }}
                                       className="no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold shadow-2xs transition-all cursor-pointer"
                                       title="Send unit from this site to Service / Repair"
                                     >
@@ -2190,7 +2295,10 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => setHistoryModalItem(item)}
+                                      onClick={() => {
+                                        setHistoryModalAssetId(undefined);
+                                        setHistoryModalItem(item);
+                                      }}
                                       className={`no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer ${
                                         repairCount > 0
                                           ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
@@ -2208,7 +2316,23 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                           </tr>
                           {isExpanded && (
                             <tr className="bg-slate-100/70">
-                              <td colSpan={8} className="p-2 sm:p-3">
+                              <td colSpan={8} className="p-2 sm:p-3 space-y-3">
+                                {isSerialized && (
+                                  <SerializedUnitsSubTable
+                                    item={item}
+                                    locationType={siteLocType}
+                                    locationId={selectedSiteId}
+                                    locationName={selectedSite?.name || 'Site Yard'}
+                                    onSendUnitToService={(itm, sn) => {
+                                      setSendServiceAssetId(sn);
+                                      setSendServiceItem(itm);
+                                    }}
+                                    onViewUnitHistory={(itm, sn) => {
+                                      setHistoryModalAssetId(sn);
+                                      setHistoryModalItem(itm);
+                                    }}
+                                  />
+                                )}
                                 <ItemTraceabilitySummaryPanel
                                   item={item}
                                   mode="site"
@@ -3246,8 +3370,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
 
       {/* Verification / Count Modal for Site Receiving */}
       {acceptingShipment && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full p-6 border border-slate-200">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 border border-slate-200 my-auto max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
               <div className="flex items-center gap-2">
                 <FileCheck2 className="w-5 h-5 text-emerald-700" />
@@ -3269,7 +3393,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 mb-4">
-              Verify actual materials delivered to site gate. If all items match what was dispatched, keep the default quantities. If any items arrived damaged or short, enter the actual count.
+              Verify actual materials delivered to site gate. If all items match what was dispatched, keep the default quantities. If any serialized items arrived short, check the exact Serial Numbers physically received.
             </p>
 
             <div className="border border-slate-200 rounded-lg overflow-x-auto mb-4">
@@ -3288,56 +3412,129 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                     .map((row) => {
                       const itm = items.find((i) => i.id === row.itemId);
                       const apprv = Math.max(0, Number(row.approvedQty ?? row.requestedQty) || 0);
-                      const currentRecv =
-                        receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? apprv;
+                      const recvEntry = receivedItems.find((r) => r.itemId === row.itemId);
+                      const currentRecv = recvEntry?.receivedQty ?? apprv;
                       const recvNum = Number(currentRecv || 0);
                       const isRecvOver = recvNum > apprv || recvNum < 0;
+                      const dispatchedSerials = row.serialNumbers || [];
+                      const needsPartialSerialSelection =
+                        dispatchedSerials.length > 0 && recvNum > 0 && recvNum < dispatchedSerials.length;
+                      const dispatchedUnitObjects = dispatchedSerials.map((sn) => {
+                        const existing = serializedUnits.find(
+                          (u) => u.serialNumber.toUpperCase() === sn.toUpperCase()
+                        );
+                        return (
+                          existing || {
+                            id: `disp-${row.itemId}-${sn}`,
+                            itemId: row.itemId,
+                            itemCode: itm?.itemCode || 'ITEM',
+                            itemName: itm?.itemName || 'Item',
+                            category: itm?.category || 'General',
+                            serialNumber: sn,
+                            status: 'Active' as const,
+                            currentLocationType: 'HQ' as const,
+                            currentLocationId: 'MAIN',
+                            currentLocationName: 'In-Transit',
+                            receivedDate: new Date().toISOString().split('T')[0],
+                            createdAt: new Date().toISOString(),
+                          }
+                        );
+                      });
 
                       return (
-                        <tr key={row.itemId} className={isRecvOver ? 'bg-rose-50/70' : ''}>
-                          <td className="py-2.5 px-3">
-                            <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded text-[11px] border border-slate-200">
-                              {itm?.itemCode}
-                            </span>
-                            <div className="text-xs font-semibold text-slate-800 mt-0.5">{itm?.itemName}</div>
-                          </td>
-                          <td className="py-2.5 px-3 text-center text-slate-600">{itm?.unit}</td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-700">
-                            {formatNumber(apprv)}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <div className="flex flex-col items-end gap-1">
-                              <input
-                                type="number"
-                                min="0"
-                                max={apprv}
-                                step="any"
-                                value={currentRecv}
-                                onChange={(e) => {
-                                  setReceiveError('');
-                                  const val = e.target.value === '' ? '' : Number(e.target.value);
-                                  setReceivedItems((prev) =>
-                                    prev.map((item) =>
-                                      item.itemId === row.itemId ? { ...item, receivedQty: val } : item
-                                    )
-                                  );
-                                }}
-                                placeholder="0"
-                                className={`w-24 px-2 py-1.5 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
-                                  isRecvOver
-                                    ? 'border-2 border-rose-500 bg-rose-50 text-rose-900 focus:ring-2 focus:ring-rose-500'
-                                    : 'border-emerald-400 bg-emerald-50/40 focus:ring-2 focus:ring-emerald-600'
-                                }`}
-                                required
-                              />
-                              {isRecvOver && (
-                                <span className="text-[10px] font-bold text-rose-700">
-                                  Max {formatNumber(apprv)} allowed
-                                </span>
+                        <React.Fragment key={row.itemId}>
+                          <tr className={isRecvOver ? 'bg-rose-50/70' : ''}>
+                            <td className="py-2.5 px-3">
+                              <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded text-[11px] border border-slate-200">
+                                {itm?.itemCode}
+                              </span>
+                              <div className="text-xs font-semibold text-slate-800 mt-0.5">{itm?.itemName}</div>
+                              {dispatchedSerials.length > 0 && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {dispatchedSerials.map((sn) => (
+                                    <span
+                                      key={sn}
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[10px] font-bold"
+                                    >
+                                      {sn}
+                                    </span>
+                                  ))}
+                                </div>
                               )}
-                            </div>
-                          </td>
-                        </tr>
+                            </td>
+                            <td className="py-2.5 px-3 text-center text-slate-600">{itm?.unit}</td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-700">
+                              {formatNumber(apprv)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="flex flex-col items-end gap-1">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={apprv}
+                                  step={dispatchedSerials.length > 0 ? '1' : 'any'}
+                                  value={currentRecv}
+                                  onChange={(e) => {
+                                    setReceiveError('');
+                                    const val = e.target.value === '' ? '' : Number(e.target.value);
+                                    setReceivedItems((prev) =>
+                                      prev.map((item) => {
+                                        if (item.itemId !== row.itemId) return item;
+                                        const nextNum = Number(val || 0);
+                                        const nextSNs =
+                                          dispatchedSerials.length > 0 && nextNum === dispatchedSerials.length
+                                            ? [...dispatchedSerials]
+                                            : nextNum <= 0
+                                            ? []
+                                            : (item.receivedSerialNumbers || []).slice(0, Math.floor(nextNum));
+                                        return { ...item, receivedQty: val, receivedSerialNumbers: nextSNs };
+                                      })
+                                    );
+                                  }}
+                                  placeholder="0"
+                                  className={`w-24 px-2 py-1.5 border rounded text-xs font-mono font-bold text-right focus:outline-none ${
+                                    isRecvOver
+                                      ? 'border-2 border-rose-500 bg-rose-50 text-rose-900 focus:ring-2 focus:ring-rose-500'
+                                      : 'border-emerald-400 bg-emerald-50/40 focus:ring-2 focus:ring-emerald-600'
+                                  }`}
+                                  required
+                                />
+                                {isRecvOver && (
+                                  <span className="text-[10px] font-bold text-rose-700">
+                                    Max {formatNumber(apprv)} allowed
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                          {needsPartialSerialSelection && (
+                            <tr className="bg-amber-50/40">
+                              <td colSpan={4} className="p-3">
+                                <SerialUnitSelector
+                                  itemId={row.itemId}
+                                  itemName={itm?.itemName}
+                                  locationType={isSelectedSiteSub ? 'Sub-Site' : 'Region'}
+                                  locationId={selectedSiteId}
+                                  locationLabel={`Dispatched Shipment ${acceptingShipment.requestNoteNumber}`}
+                                  requiredQty={Math.floor(recvNum)}
+                                  selectedSerials={recvEntry?.receivedSerialNumbers || []}
+                                  onChange={(nextSerials) => {
+                                    setReceiveError('');
+                                    setReceivedItems((prev) =>
+                                      prev.map((item) =>
+                                        item.itemId === row.itemId
+                                          ? { ...item, receivedSerialNumbers: nextSerials }
+                                          : item
+                                      )
+                                    );
+                                  }}
+                                  availableUnitsOverride={dispatchedUnitObjects}
+                                  compact
+                                />
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })}
                 </tbody>
@@ -3381,8 +3578,16 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                   .filter((row) => !row.willNotIssue && (row.approvedQty ?? row.requestedQty) > 0)
                   .some((row) => {
                     const apprv = Math.max(0, Number(row.approvedQty ?? row.requestedQty) || 0);
-                    const rv = Number(receivedItems.find((r) => r.itemId === row.itemId)?.receivedQty ?? apprv);
-                    return !Number.isFinite(rv) || rv < 0 || rv > apprv;
+                    const recRow = receivedItems.find((r) => r.itemId === row.itemId);
+                    const rv = Number(recRow?.receivedQty ?? apprv);
+                    if (!Number.isFinite(rv) || rv < 0 || rv > apprv) return true;
+                    const dispSNs = row.serialNumbers || [];
+                    if (dispSNs.length > 0 && rv > 0 && rv < dispSNs.length) {
+                      if (!Number.isInteger(rv)) return true;
+                      const pickedCount = (recRow?.receivedSerialNumbers || []).length;
+                      if (pickedCount !== rv) return true;
+                    }
+                    return false;
                   })}
                 className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
               >
@@ -3472,64 +3677,106 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                 )}
               </div>
 
-              <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
                 {damagedReturnRows.map((row, idx) => {
                   const itm = items.find((i) => i.id === row.itemId);
+                  const isRowSerialized = Boolean(itm && isSerializedAssetItem(itm));
+                  const rowQtyNum = Math.floor(Number(row.quantity) || 0);
+                  const otherSelectedSerials = damagedReturnRows
+                    .filter((_, i) => i !== idx)
+                    .flatMap((r) => r.serialNumbers || []);
                   return (
                     <div
                       key={row.itemId}
-                      className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs text-slate-900">
-                            {itm?.itemCode || 'ITEM'}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
-                            Damaged / Scrap
-                          </span>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-xs text-slate-900">
+                              {itm?.itemCode || 'ITEM'}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                              Damaged / Scrap
+                            </span>
+                            {isRowSerialized && (
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">
+                                Serialized
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-bold text-xs text-slate-800 truncate mt-0.5">
+                            {itm?.itemName || 'Material Item'}
+                          </div>
                         </div>
-                        <div className="font-bold text-xs text-slate-800 truncate mt-0.5">
-                          {itm?.itemName || 'Material Item'}
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="text-right">
+                            <div className="text-[10px] font-bold text-slate-500">
+                              Max Damaged: <span className="font-mono text-amber-800">{formatNumber(row.maxAvailable)} {itm?.unit}</span>
+                            </div>
+                            <input
+                              type="number"
+                              min={isRowSerialized ? '1' : '0.01'}
+                              max={row.maxAvailable}
+                              step={isRowSerialized ? '1' : 'any'}
+                              value={row.quantity}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                setDamagedReturnRows((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? {
+                                          ...r,
+                                          quantity: raw === '' ? '' : Number(raw),
+                                          serialNumbers: (r.serialNumbers || []).slice(
+                                            0,
+                                            Math.max(0, Math.floor(Number(raw) || 0))
+                                          ),
+                                        }
+                                      : r
+                                  )
+                                );
+                              }}
+                              className="w-28 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-right bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none"
+                              required
+                            />
+                          </div>
+                          {damagedReturnRows.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDamagedReturnRows((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+                              title="Remove item from voucher"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="text-right">
-                          <div className="text-[10px] font-bold text-slate-500">
-                            Max Damaged: <span className="font-mono text-amber-800">{formatNumber(row.maxAvailable)} {itm?.unit}</span>
-                          </div>
-                          <input
-                            type="number"
-                            min="0.01"
-                            max={row.maxAvailable}
-                            step="any"
-                            value={row.quantity}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              setDamagedReturnRows((prev) =>
-                                prev.map((r, i) =>
-                                  i === idx ? { ...r, quantity: raw === '' ? '' : Number(raw) } : r
-                                )
-                              );
-                            }}
-                            className="w-28 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-right bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none"
-                            required
-                          />
-                        </div>
-                        {damagedReturnRows.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDamagedReturnRows((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
-                            title="Remove item from voucher"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
+                      {isRowSerialized && rowQtyNum > 0 && (
+                        <SerialUnitSelector
+                          itemId={row.itemId}
+                          itemName={itm?.itemName}
+                          locationType={isSelectedSiteSub ? 'Sub-Site' : 'Region'}
+                          locationId={selectedSite.id}
+                          locationLabel={selectedSite.name}
+                          requiredQty={rowQtyNum}
+                          selectedSerials={row.serialNumbers || []}
+                          excludedSerials={otherSelectedSerials}
+                          allowScrapped
+                          compact
+                          onChange={(nextSerials) => {
+                            setDamagedReturnError('');
+                            setDamagedReturnRows((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, serialNumbers: nextSerials } : r))
+                            );
+                          }}
+                        />
+                      )}
                     </div>
                   );
                 })}
@@ -3622,8 +3869,12 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
 
       <SendToServiceModal
         isOpen={sendServiceItem !== undefined}
-        onClose={() => setSendServiceItem(undefined)}
+        onClose={() => {
+          setSendServiceItem(undefined);
+          setSendServiceAssetId(undefined);
+        }}
         initialItem={sendServiceItem || null}
+        initialAssetId={sendServiceAssetId}
         defaultOriginType={
           selectedSite
             ? selectedSite.isMainWarehouse
@@ -3643,8 +3894,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
 
       <ItemRepairHistoryModal
         item={historyModalItem}
-        onClose={() => setHistoryModalItem(null)}
-        onSendToService={(itm) => setSendServiceItem(itm)}
+        initialAssetId={historyModalAssetId}
+        onClose={() => {
+          setHistoryModalItem(null);
+          setHistoryModalAssetId(undefined);
+        }}
+        onSendToService={(itm, assetId) => {
+          setSendServiceAssetId(assetId);
+          setSendServiceItem(itm);
+        }}
       />
 
       <RegionalApproveServiceModal

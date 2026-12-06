@@ -79,6 +79,12 @@ export const AuditTrailReportsView: React.FC = () => {
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">Sent to Service</span>;
       case 'SERVICE_REPAIR_RETURNED':
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Returned from Service</span>;
+      case 'SERIALIZED_GRN_RECEIPT':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Serialized GRN Receipt</span>;
+      case 'SERIALIZED_UNIT_TRANSFER':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">Serialized Unit Transfer</span>;
+      case 'SERIALIZED_UNIT_RETURN':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Serialized Unit Return</span>;
       case 'SERIALIZED_ASSET_REGISTERED':
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">Serialized Asset Registered</span>;
       default:
@@ -169,7 +175,7 @@ export const AuditTrailReportsView: React.FC = () => {
             <option value="ISSUE">Team Dispatches</option>
             <option value="RETURN">Team Returns</option>
             <option value="SERVICE_REPAIR">Asset Service &amp; Repair</option>
-            <option value="SERIALIZED_ASSET">Serialized Asset Registrations</option>
+            <option value="SERIALIZED_">Serialized Assets &amp; Units</option>
             <option value="MASTER">Master Setup</option>
           </select>
 

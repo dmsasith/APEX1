@@ -1,0 +1,280 @@
+import React, { useMemo, useState } from 'react';
+import { History, Search, Wrench, X } from 'lucide-react';
+import { Item, SerializedUnit, SerializedUnitLocationType } from '../../types';
+import { useStock } from '../../context/StockContext';
+import { formatDate } from '../../utils/exportUtils';
+
+interface SerializedUnitsSubTableProps {
+  item: Item;
+  locationType: SerializedUnitLocationType;
+  locationId: string;
+  locationName: string;
+  onSendUnitToService?: (item: Item, serialNumber: string) => void;
+  onViewUnitHistory?: (item: Item, serialNumber: string) => void;
+}
+
+const getStatusBadgeClasses = (status: SerializedUnit['status'], inTransit?: boolean): string => {
+  if (inTransit) {
+    return 'bg-sky-50 text-sky-800 border border-sky-200';
+  }
+  switch (status) {
+    case 'Active':
+      return 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+    case 'Pending Regional Approval':
+      return 'bg-amber-50 text-amber-800 border border-amber-200';
+    case 'Approved - Ready to Release':
+      return 'bg-indigo-50 text-indigo-800 border border-indigo-200';
+    case 'Sent to Service / Repair':
+      return 'bg-violet-50 text-violet-800 border border-violet-200';
+    case 'Scrapped':
+      return 'bg-rose-50 text-rose-800 border border-rose-200';
+    default:
+      return 'bg-slate-100 text-slate-700 border border-slate-200';
+  }
+};
+
+export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = ({
+  item,
+  locationType,
+  locationId,
+  locationName,
+  onSendUnitToService,
+  onViewUnitHistory,
+}) => {
+  const { getSerializedUnitsAtLocation, activeServiceRepairs } = useStock();
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'in-repair'>('all');
+
+  const units = useMemo(
+    () =>
+      getSerializedUnitsAtLocation(item.id, locationType, locationId, {
+        includeInRepair: true,
+        includeScrapped: true,
+        excludeInTransit: false,
+      }),
+    [getSerializedUnitsAtLocation, item.id, locationType, locationId]
+  );
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let inRepair = 0;
+    let scrapped = 0;
+    let inTransit = 0;
+    units.forEach((u) => {
+      if (u.status === 'Scrapped') {
+        scrapped += 1;
+      } else if (
+        u.status === 'Pending Regional Approval' ||
+        u.status === 'Approved - Ready to Release' ||
+        u.status === 'Sent to Service / Repair'
+      ) {
+        inRepair += 1;
+      } else {
+        active += 1;
+        if (u.inTransitRequestId) inTransit += 1;
+      }
+    });
+    return { total: units.length, active, inRepair, scrapped, inTransit };
+  }, [units]);
+
+  const filteredUnits = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return units.filter((u) => {
+      const matchesStatus =
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'active'
+          ? u.status === 'Active'
+          : u.status === 'Pending Regional Approval' ||
+            u.status === 'Approved - Ready to Release' ||
+            u.status === 'Sent to Service / Repair';
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      return (
+        u.serialNumber.toLowerCase().includes(q) ||
+        (u.grnRef && u.grnRef.toLowerCase().includes(q)) ||
+        (u.poRef && u.poRef.toLowerCase().includes(q)) ||
+        u.status.toLowerCase().includes(q)
+      );
+    });
+  }, [units, search, statusFilter]);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+      {/* Sub-Table Header */}
+      <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-bold text-slate-900">
+            Individual Serialized Units at {locationName}
+          </span>
+          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800 tabular-nums">
+            Total: {counts.total}
+          </span>
+          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 tabular-nums">
+            Active: {counts.active}
+          </span>
+          {counts.inRepair > 0 && (
+            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 tabular-nums">
+              In Repair: {counts.inRepair}
+            </span>
+          )}
+          {counts.inTransit > 0 && (
+            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-900 tabular-nums">
+              In-Transit: {counts.inTransit}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('all')}
+              className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                statusFilter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              All ({counts.total})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('active')}
+              className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                statusFilter === 'active' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Active ({counts.active})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('in-repair')}
+              className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                statusFilter === 'in-repair' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              In Repair ({counts.inRepair})
+            </button>
+          </div>
+
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter Serial # or GRN..."
+              className="pl-7 pr-6 py-1 border border-slate-200 rounded-lg text-xs font-mono bg-white text-slate-800 focus:ring-2 focus:ring-slate-900 focus:outline-none w-44"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-Table Body */}
+      {filteredUnits.length === 0 ? (
+        <div className="px-4 py-6 text-center text-xs text-slate-500">
+          {units.length === 0
+            ? `No individual serialized units recorded at ${locationName} yet. Receive units via GRN / Inbound Receiving or transfer them to this location.`
+            : 'No serialized units match your current filter.'}
+        </div>
+      ) : (
+        <div className="overflow-x-auto max-h-72 overflow-y-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50/90 text-slate-600 font-bold uppercase text-[10.5px] tracking-wider border-b border-slate-200 sticky top-0">
+              <tr>
+                <th className="py-2 px-3 w-10 text-center">#</th>
+                <th className="py-2 px-3">Serial Number / Asset ID</th>
+                <th className="py-2 px-3">Status</th>
+                <th className="py-2 px-3">GRN / Inbound Ref</th>
+                <th className="py-2 px-3">Received Date</th>
+                <th className="py-2 px-3 text-right whitespace-nowrap">Unit Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredUnits.map((unit, idx) => {
+                const unitRepairsCount = activeServiceRepairs.filter(
+                  (r) => r.assetId.trim().toUpperCase() === unit.serialNumber.trim().toUpperCase()
+                ).length;
+                const canSendToService = unit.status === 'Active' && !unit.inTransitRequestId;
+                return (
+                  <tr key={unit.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-2 px-3 text-center font-mono text-slate-400 tabular-nums">
+                      {idx + 1}
+                    </td>
+                    <td className="py-2 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                      {unit.serialNumber}
+                    </td>
+                    <td className="py-2 px-3 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold ${getStatusBadgeClasses(
+                          unit.status,
+                          Boolean(unit.inTransitRequestId)
+                        )}`}
+                      >
+                        {unit.inTransitRequestId ? 'In-Transit (Dispatched)' : unit.status}
+                      </span>
+                    </td>
+                    <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
+                      {unit.grnRef || '—'}
+                      {unit.poRef && unit.poRef !== unit.grnRef && (
+                        <span className="ml-1.5 text-[10px] text-slate-400">({unit.poRef})</span>
+                      )}
+                    </td>
+                    <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
+                      {unit.receivedDate ? formatDate(unit.receivedDate) : '—'}
+                    </td>
+                    <td className="py-2 px-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {onSendUnitToService && (
+                          <button
+                            type="button"
+                            disabled={!canSendToService}
+                            onClick={() => onSendUnitToService(item, unit.serialNumber)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 disabled:bg-slate-100 disabled:text-slate-400 text-amber-800 border border-amber-300 disabled:border-slate-200 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                            title={
+                              canSendToService
+                                ? `Send ${unit.serialNumber} to Service / Repair`
+                                : `Cannot send while status is ${unit.inTransitRequestId ? 'In-Transit' : unit.status}`
+                            }
+                          >
+                            <Wrench className="w-3 h-3 shrink-0" />
+                            <span>Send to Service</span>
+                          </button>
+                        )}
+                        {onViewUnitHistory && (
+                          <button
+                            type="button"
+                            onClick={() => onViewUnitHistory(item, unit.serialNumber)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                              unitRepairsCount > 0
+                                ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
+                                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                            }`}
+                            title={`View Repair History for ${unit.serialNumber}`}
+                          >
+                            <History className="w-3 h-3 shrink-0" />
+                            <span>
+                              Repair History{unitRepairsCount > 0 ? ` (${unitRepairsCount})` : ''}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};

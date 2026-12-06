@@ -38,6 +38,8 @@ import {
 } from '../../utils/barcodeUtils';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 export const TeamReturnsView: React.FC = () => {
   const {
@@ -115,12 +117,13 @@ export const TeamReturnsView: React.FC = () => {
 
   // Multi-item return rows state
   const [returnRows, setReturnRows] = useState<
-    Array<{ itemId: string; quantity: number | ''; condition: ReturnCondition }>
+    Array<{ itemId: string; quantity: number | ''; condition: ReturnCondition; serialNumbers?: string[] }>
   >([
     {
       itemId: eligibleItems[0]?.itemId || '',
       quantity: '',
       condition: 'Good / Restock',
+      serialNumbers: [],
     },
   ]);
 
@@ -241,13 +244,26 @@ export const TeamReturnsView: React.FC = () => {
       prev.map((row, idx) => {
         if (idx !== index) return row;
         if (field === 'itemId') {
-          return { ...row, itemId: String(value), quantity: '' };
+          return { ...row, itemId: String(value), quantity: '', serialNumbers: [] };
         }
         if (field === 'condition') {
           return { ...row, condition: value as ReturnCondition };
         }
-        return { ...row, quantity: value === '' ? '' : Number(value) };
+        const nextQty = value === '' ? '' : Number(value);
+        const maxKeep = Math.max(0, Math.floor(Number(nextQty) || 0));
+        return {
+          ...row,
+          quantity: nextQty,
+          serialNumbers: (row.serialNumbers || []).slice(0, maxKeep),
+        };
       })
+    );
+  };
+
+  const handleUpdateReturnRowSerials = (index: number, nextSerials: string[]) => {
+    setErrorMsg('');
+    setReturnRows((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, serialNumbers: nextSerials } : row))
     );
   };
 
@@ -292,6 +308,34 @@ export const TeamReturnsView: React.FC = () => {
         return;
       }
       totalsByItem.set(r.itemId, (totalsByItem.get(r.itemId) || 0) + Number(r.quantity));
+
+      const catItem = items.find((c) => c.id === r.itemId);
+      if (catItem && isSerializedAssetItem(catItem)) {
+        const qtyNum = Number(r.quantity);
+        if (!Number.isInteger(qtyNum)) {
+          setErrorMsg(`Row #${i + 1} (${catItem.itemName}): Serialized return quantity must be a whole number.`);
+          return;
+        }
+        const selectedSNs = (r.serialNumbers || []).map((s) => s.trim().toUpperCase()).filter(Boolean);
+        if (selectedSNs.length !== qtyNum) {
+          setErrorMsg(
+            `Row #${i + 1} (${catItem.itemName}): Select exactly ${qtyNum} Serial Number(s) being returned (${selectedSNs.length} selected).`
+          );
+          return;
+        }
+      }
+    }
+
+    const usedSerialsGlobal = new Set<string>();
+    for (const r of activeRows) {
+      for (const sn of r.serialNumbers || []) {
+        const norm = sn.trim().toUpperCase();
+        if (usedSerialsGlobal.has(norm)) {
+          setErrorMsg(`Duplicate Serial Number "${norm}" selected across multiple rows.`);
+          return;
+        }
+        usedSerialsGlobal.add(norm);
+      }
     }
 
     for (const [itmId, totalQty] of totalsByItem.entries()) {
@@ -311,11 +355,17 @@ export const TeamReturnsView: React.FC = () => {
         teamId: selectedTeamId,
         returnedBy,
         reason: reason.trim() || 'Work completed, remaining balance returned to site branch.',
-        items: activeRows.map((r) => ({
-          itemId: r.itemId,
-          quantity: Number(r.quantity),
-          condition: r.condition,
-        })),
+        items: activeRows.map((r) => {
+          const catItem = items.find((c) => c.id === r.itemId);
+          return {
+            itemId: r.itemId,
+            quantity: Number(r.quantity),
+            condition: r.condition,
+            ...(catItem && isSerializedAssetItem(catItem) && r.serialNumbers && r.serialNumbers.length > 0
+              ? { serialNumbers: r.serialNumbers }
+              : {}),
+          };
+        }),
       });
 
       if (createdReturns.length > 0) {
@@ -743,9 +793,15 @@ export const TeamReturnsView: React.FC = () => {
                             </div>
                             <input
                               type="number"
-                              min="0.01"
+                              min={(() => {
+                                const c = items.find((x) => x.id === row.itemId);
+                                return c && isSerializedAssetItem(c) ? '1' : '0.01';
+                              })()}
                               max={maxBalance || 99999}
-                              step="any"
+                              step={(() => {
+                                const c = items.find((x) => x.id === row.itemId);
+                                return c && isSerializedAssetItem(c) ? '1' : 'any';
+                              })()}
                               placeholder={`Max ${maxBalance}`}
                               value={row.quantity}
                               onChange={(e) =>
@@ -775,6 +831,31 @@ export const TeamReturnsView: React.FC = () => {
                             </select>
                           </div>
                         </div>
+
+                        {(() => {
+                          const catItem = items.find((c) => c.id === row.itemId);
+                          const qtyNum = Math.floor(Number(row.quantity) || 0);
+                          if (!catItem || !isSerializedAssetItem(catItem) || qtyNum <= 0 || !selectedTeamId) {
+                            return null;
+                          }
+                          const otherRowSerials = returnRows
+                            .filter((_, otherIdx) => otherIdx !== idx)
+                            .flatMap((otherRow) => otherRow.serialNumbers || []);
+                          return (
+                            <SerialUnitSelector
+                              itemId={row.itemId}
+                              itemName={catItem.itemName}
+                              locationType="Team"
+                              locationId={selectedTeamId}
+                              locationLabel={teamInHand?.team.teamName || 'Field Team'}
+                              requiredQty={qtyNum}
+                              selectedSerials={row.serialNumbers || []}
+                              excludedSerials={otherRowSerials}
+                              onChange={(nextSerials) => handleUpdateReturnRowSerials(idx, nextSerials)}
+                              compact
+                            />
+                          );
+                        })()}
 
                         {!isRowDoc && (
                           <div className="p-2 bg-rose-50 border border-rose-200 rounded-lg text-[11px] text-rose-800 flex items-center gap-1.5">

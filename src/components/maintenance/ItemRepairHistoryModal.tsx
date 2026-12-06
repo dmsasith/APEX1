@@ -17,8 +17,9 @@ import { formatIsoToCountryYyyyMmDd } from '../../utils/countryTimezoneUtils';
 
 interface ItemRepairHistoryModalProps {
   item: Item | null;
+  initialAssetId?: string;
   onClose: () => void;
-  onSendToService?: (item: Item) => void;
+  onSendToService?: (item: Item, assetId?: string) => void;
 }
 
 export function calculateDowntimeDays(record: ServiceRepairRecord): {
@@ -47,15 +48,16 @@ export function calculateDowntimeDays(record: ServiceRepairRecord): {
 
 export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
   item,
+  initialAssetId,
   onClose,
   onSendToService,
 }) => {
-  const { activeServiceRepairs, config } = useStock();
-  const [selectedAssetId, setSelectedAssetId] = useState<string>('ALL');
+  const { activeServiceRepairs, activeSerializedUnits, config } = useStock();
+  const [selectedAssetId, setSelectedAssetId] = useState<string>(initialAssetId?.trim() || 'ALL');
 
   useEffect(() => {
-    setSelectedAssetId('ALL');
-  }, [item?.id]);
+    setSelectedAssetId(initialAssetId?.trim() || 'ALL');
+  }, [item?.id, initialAssetId]);
 
   const itemRepairs = useMemo(() => {
     if (!item) return [];
@@ -66,11 +68,19 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
 
   const distinctAssetIds = useMemo(() => {
     const set = new Set<string>();
+    if (initialAssetId?.trim()) {
+      set.add(initialAssetId.trim());
+    }
+    if (item) {
+      activeSerializedUnits
+        .filter((u) => u.itemId === item.id && u.serialNumber?.trim())
+        .forEach((u) => set.add(u.serialNumber.trim()));
+    }
     itemRepairs.forEach((r) => {
       if (r.assetId?.trim()) set.add(r.assetId.trim());
     });
     return Array.from(set).sort();
-  }, [itemRepairs]);
+  }, [itemRepairs, activeSerializedUnits, item, initialAssetId]);
 
   const filteredRepairs = useMemo(() => {
     if (selectedAssetId === 'ALL') return itemRepairs;
@@ -151,7 +161,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
                 type="button"
                 onClick={() => {
                   onClose();
-                  onSendToService(item);
+                  onSendToService(item, selectedAssetId !== 'ALL' ? selectedAssetId : undefined);
                 }}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs cursor-pointer"
               >
@@ -219,7 +229,11 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
           {filteredRepairs.length === 0 ? (
             <div className="text-center py-10 px-4 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
               <Wrench className="w-9 h-9 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm font-bold text-slate-700">No service or repair events recorded yet</p>
+              <p className="text-sm font-bold text-slate-700">
+                {selectedAssetId !== 'ALL'
+                  ? `No service or repair events recorded yet for ${selectedAssetId}`
+                  : 'No service or repair events recorded yet'}
+              </p>
               <p className="text-xs text-slate-500 mt-1">
                 Whenever any unit of this item is sent for maintenance or repair, every dispatch, service center, cost, and downtime day is permanently logged here.
               </p>

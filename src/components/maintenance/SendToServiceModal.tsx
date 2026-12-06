@@ -32,6 +32,7 @@ interface SendToServiceModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialItem?: Item | null;
+  initialAssetId?: string;
   defaultOriginType?: ServiceRepairLocationType;
   defaultOriginId?: string;
   onSuccess?: (record: ServiceRepairRecord) => void;
@@ -41,6 +42,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
   isOpen,
   onClose,
   initialItem,
+  initialAssetId,
   defaultOriginType,
   defaultOriginId,
   onSuccess,
@@ -51,7 +53,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     currentUser,
     activeSite,
     activeServiceRepairs,
-    activeSerializedAssets,
+    getSerializedUnitsAtLocation,
     getMainWarehouseStock,
     getSiteItemStock,
     createServiceRepairRequest,
@@ -115,7 +117,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
-    setAssetId('');
+    setAssetId(initialAssetId || '');
     setFaultDescription('');
     setServiceCenterName('');
     setDispatchNotes('');
@@ -157,7 +159,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     } else if (availableOrigins.length > 0) {
       setOriginId(availableOrigins[0].id);
     }
-  }, [isOpen, initialItem, defaultOriginId, defaultOriginType, activeSite, availableOrigins, activeItems, activeSites]);
+  }, [isOpen, initialItem, initialAssetId, defaultOriginId, defaultOriginType, activeSite, availableOrigins, activeItems, activeSites]);
 
   const filteredItems = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
@@ -484,20 +486,25 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
                 </p>
               )}
               {(() => {
-                const registeredForModel = (activeSerializedAssets || []).filter(
-                  (u) =>
-                    u.itemId === selectedItemId &&
-                    u.status !== 'Under Service / Repair' &&
-                    u.status !== 'Retired'
+                if (!selectedItemId || !selectedOrigin) return null;
+                const registeredForModel = getSerializedUnitsAtLocation(
+                  selectedItemId,
+                  selectedOrigin.type,
+                  selectedOrigin.id,
+                  {
+                    includeInRepair: false,
+                    includeScrapped: false,
+                    excludeInTransit: true,
+                  }
                 );
                 if (registeredForModel.length === 0) return null;
                 return (
                   <div className="mt-2 space-y-1">
                     <p className="text-[10.5px] font-bold text-indigo-700 uppercase tracking-wide">
-                      Quick-Pick Registered Serial Numbers ({registeredForModel.length}):
+                      Active Serials at {selectedOrigin.name} ({registeredForModel.length}):
                     </p>
-                    <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
-                      {registeredForModel.slice(0, 12).map((u) => (
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                      {registeredForModel.map((u) => (
                         <button
                           key={u.id}
                           type="button"
