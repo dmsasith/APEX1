@@ -1041,10 +1041,10 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
     y += 4;
 
     const phases = [
-      'Phase 1 - Initial Setup (Ch. 01-04): Register Items/Suppliers/Clients, Regional & Sub-Site Branches, Project Sections/Projects, Field Teams & Staff Accounts.',
-      'Phase 2 - Inbound Stock (Ch. 05): Issue Supplier POs, confirm GRN receipts into Central Warehouse & log Client Free Stock (FOC).',
-      'Phase 3 - Daily Site Operations (Ch. 06-09): Submit Requisitions (RN), Issue to Sub-Sites, Issue to Teams (IN), log Daily Usage (PU) & handle Returns (RV/BRM/RTV).',
-      'Phase 4 - Reports & Controls (Ch. 10): View End-to-End Item Traceability PDFs, set Document Formats & Signatures, check Audit Trail & export Backups.',
+      'Phase 1 - Initial Setup (Ch. 01-04): Register Master Items (Materials & Serialized Machinery/Tools/Vehicles), Suppliers/Clients, Regional & Sub-Site Branches, Project Sections/Projects, Field Teams & Staff Accounts.',
+      'Phase 2 - Inbound Stock (Ch. 05): Issue Bulk Supplier POs, confirm GRN receipts with 1-by-1 Serial Numbers for Machinery/Tools/Vehicles into Central Warehouse & log Client Free Stock (FOC).',
+      'Phase 3 - Daily Site Operations & Service (Ch. 06-10): Submit Requisitions (RN), Issue to Sub-Sites, Issue to Teams (IN), log Daily Usage (PU), handle Returns (RV/BRM/RTV) & manage Asset Service / Repair.',
+      'Phase 4 - Reports & Controls (Ch. 11): View End-to-End Item Traceability PDFs, set Document Formats & Signatures, check Audit Trail & export Backups.',
     ];
 
     doc.setFont('helvetica', 'normal');
@@ -1375,10 +1375,10 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
     current.y += 30;
 
     const siPhases = [
-      'අදියර 01 — මූලික සැකසුම් (01–04): Items/Suppliers/Clients, ශාඛා හා Sub-Sites, Project Sections/Projects, Field Teams සහ Users සැකසීම.',
-      'අදියර 02 — ගබඩාවට භාණ්ඩ ගැනීම (05): සැපයුම්කරු PO යවා GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client Free Stock (FOC) සටහන් කිරීම.',
-      'අදියර 03 — දෛනික වැඩබිම් මෙහෙයුම් (06–09): බඩු ඉල්ලුම් (RN), Sub-Sites/Teams වෙත බඩු නිකුත් කිරීම (IN), දෛනික Usage (PU) සහ Returns (RV/BRM/RTV).',
-      'අදියර 04 — වාර්තා සහ පාලනය (10): සම්පූර්ණ භාණ්ඩ වාර්තා (A4/PDF), Document Formats/අත්සන්, Audit Trail සහ 1-Click JSON Backups.',
+      'අදියර 01 — මූලික සැකසුම් (01–04): Materials සහ Machinery/Tools/Vehicles, Suppliers/Clients, ශාඛා හා Sub-Sites, Project Sections/Projects, Field Teams සහ Users සැකසීම.',
+      'අදියර 02 — ගබඩාවට භාණ්ඩ ගැනීම (05): සැපයුම්කරු Bulk PO යවා 1-by-1 Serial Numbers සමඟ GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client FOC සටහන් කිරීම.',
+      'අදියර 03 — දෛනික වැඩබිම් මෙහෙයුම් සහ Service (06–10): බඩු ඉල්ලුම් (RN), Sub-Sites/Teams වෙත බඩු නිකුත් කිරීම (IN), දෛනික Usage (PU), Returns (RV/BRM/RTV) සහ Asset Service / Repair.',
+      'අදියර 04 — වාර්තා සහ පාලනය (11): සම්පූර්ණ භාණ්ඩ වාර්තා (A4/PDF), Document Formats/අත්සන්, Audit Trail සහ 1-Click JSON Backups.',
     ];
 
     current.ctx.font = `600 16.5px ${fontStack}`;
@@ -1620,25 +1620,25 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             phase: 'අදියර 01 · පරිච්ඡේද 01–04',
             category: 'setup',
             title: 'මූලික සැකසුම් (Head Office)',
-            desc: 'Items, Suppliers, Clients, ශාඛා/Sub-Sites, Project Sections/Projects, Field Teams සහ Staff Users ලියාපදිංචිය.',
+            desc: 'Materials හා Machinery/Tools/Vehicles, Suppliers, Clients, ශාඛා/Sub-Sites, Project Sections/Projects, Field Teams සහ Users ලියාපදිංචිය.',
             icon: Building2,
           },
           {
             phase: 'අදියර 02 · පරිච්ඡේදය 05',
             category: 'inbound',
             title: 'ගබඩාවට භාණ්ඩ ගැනීම',
-            desc: 'සැපයුම්කරු PO යවා GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client Free Stock (FOC) ඇතුළත් කිරීම.',
+            desc: 'සැපයුම්කරු Bulk PO යවා 1-by-1 Serial Numbers සමඟ GRN භාරගැනීම සහ Client Free Stock (FOC) ඇතුළත් කිරීම.',
             icon: Gift,
           },
           {
-            phase: 'අදියර 03 · පරිච්ඡේද 06–09',
+            phase: 'අදියර 03 · පරිච්ඡේද 06–10',
             category: 'operations',
-            title: 'දෛනික වැඩබිම් මෙහෙයුම්',
-            desc: 'බඩු ඉල්ලුම් (RN), Sub-Sites හා Teams නිකුත් කිරීම් (IN), දෛනික Usage (PU) සහ Returns (RV/BRM/RTV).',
+            title: 'දෛනික මෙහෙයුම් සහ Service',
+            desc: 'බඩු ඉල්ලුම් (RN), Sub-Sites හා Teams නිකුත් කිරීම් (IN), දෛනික Usage (PU), Returns (RV/BRM/RTV) සහ Asset Service / Repair.',
             icon: Truck,
           },
           {
-            phase: 'අදියර 04 · පරිච්ඡේදය 10',
+            phase: 'අදියර 04 · පරිච්ඡේදය 11',
             category: 'reports',
             title: 'වාර්තා, Formats සහ ආරක්ෂාව',
             desc: 'සම්පූර්ණ භාණ්ඩ වාර්තා (A4/PDF), Letterhead Formats, Digital/Hand අත්සන්, Audit Trail සහ Backups.',
@@ -1650,25 +1650,25 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             phase: 'Phase 01 · Chapters 01–04',
             category: 'setup',
             title: 'Initial Setup (Head Office)',
-            desc: 'Register Master Items, Suppliers, Clients, Regional & Sub-Sites, Project Sections/Projects, Field Teams & Staff Users.',
+            desc: 'Register Materials & Machinery/Tools/Vehicles, Suppliers, Clients, Regional & Sub-Sites, Project Sections/Projects, Field Teams & Staff Users.',
             icon: Building2,
           },
           {
             phase: 'Phase 02 · Chapter 05',
             category: 'inbound',
             title: 'Inbound Stock (HQ)',
-            desc: 'Send Supplier Purchase Orders (PO), confirm GRN deliveries into Main Stock & log Client Free Stock (FOC).',
+            desc: 'Send Bulk Supplier POs, confirm GRN deliveries with 1-by-1 Serial Numbers into Main Stock & log Client Free Stock (FOC).',
             icon: Gift,
           },
           {
-            phase: 'Phase 03 · Chapters 06–09',
+            phase: 'Phase 03 · Chapters 06–10',
             category: 'operations',
-            title: 'Daily Site Operations',
-            desc: 'Submit Stock Requisitions (RN), Issue to Sub-Sites & Teams (IN), log Daily Usage (PU) & handle Returns (RV/BRM/RTV).',
+            title: 'Daily Site Operations & Service',
+            desc: 'Submit Stock Requisitions (RN), Issue to Sub-Sites & Teams (IN), log Daily Usage (PU), handle Returns (RV/BRM/RTV) & Asset Service / Repair.',
             icon: Truck,
           },
           {
-            phase: 'Phase 04 · Chapter 10',
+            phase: 'Phase 04 · Chapter 11',
             category: 'reports',
             title: 'Reports, Formats & Safety',
             desc: 'Export End-to-End Traceability A4/PDFs, set Company Formats & Signatures, review Audit Trail & take JSON Backups.',
@@ -1873,7 +1873,9 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                     onClick={() => setSelectedCategory('all')}
                     className="text-[11px] font-bold text-amber-700 hover:underline self-start sm:self-auto cursor-pointer"
                   >
-                    {guideLang === 'si' ? 'සියලුම පරිච්ඡේද පෙන්වන්න' : 'Show all 10 chapters'}
+                    {guideLang === 'si'
+                      ? `සියලුම පරිච්ඡේද (${activeChapters.length}) පෙන්වන්න`
+                      : `Show all ${activeChapters.length} chapters`}
                   </button>
                 )}
               </div>
@@ -1937,18 +1939,18 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
               {(guideLang === 'si'
                 ? [
-                    { id: 'all', label: 'සියලුම පරිච්ඡේද (10)' },
+                    { id: 'all', label: `සියලුම පරිච්ඡේද (${activeChapters.length})` },
                     { id: 'setup', label: '01–04. මූලික සැකසුම්' },
-                    { id: 'inbound', label: '05. PO, GRN සහ FOC' },
-                    { id: 'operations', label: '06–09. ශාඛා, Teams, Usage & Returns' },
-                    { id: 'reports', label: '10. වාර්තා, Formats & Backups' },
+                    { id: 'inbound', label: '05. PO, Serial GRN සහ FOC' },
+                    { id: 'operations', label: '06–10. මෙහෙයුම්, Returns & Service' },
+                    { id: 'reports', label: '11. වාර්තා, Formats & Backups' },
                   ]
                 : [
-                    { id: 'all', label: 'All Chapters (10)' },
+                    { id: 'all', label: `All Chapters (${activeChapters.length})` },
                     { id: 'setup', label: '01–04. Initial Setup' },
-                    { id: 'inbound', label: '05. PO, GRN & FOC' },
-                    { id: 'operations', label: '06–09. Branches, Teams, Usage & Returns' },
-                    { id: 'reports', label: '10. Reports, Formats & Backups' },
+                    { id: 'inbound', label: '05. PO, Serial GRN & FOC' },
+                    { id: 'operations', label: '06–10. Operations, Returns & Service' },
+                    { id: 'reports', label: '11. Reports, Formats & Backups' },
                   ]
               ).map((tab) => (
                 <button
@@ -1974,8 +1976,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   guideLang === 'si'
-                    ? 'උපදෙස් සොයන්න (උදා: GRN, Team, FOC, Return)...'
-                    : 'Search guide (e.g. GRN, Team, FOC, Return)...'
+                    ? 'උපදෙස් සොයන්න (උදා: GRN, Serial, Service, Team, FOC)...'
+                    : 'Search guide (e.g. GRN, Serial, Service, Team, FOC)...'
                 }
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
