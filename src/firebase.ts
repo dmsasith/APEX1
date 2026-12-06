@@ -1363,7 +1363,7 @@ export async function atomicRestoreWorkspaceInFirebase(
         companyName: 'Apex Developer',
         systemName: 'ApexStox Stock & Site Management System',
         defaultLowStockThreshold: 15,
-        currencySymbol: 'Rs.',
+        currencySymbol: '$',
       };
   const safeCompanyName =
     typeof rawConfig.companyName === 'string' && rawConfig.companyName.trim().length > 0

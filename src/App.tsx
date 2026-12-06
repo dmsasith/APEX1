@@ -180,9 +180,110 @@ function AccessDeniedFallback({
   );
 }
 
+// Audit H9: Explicit allowlist of valid application module routes for URL persistence & history sync
+const VALID_APP_TABS = new Set<string>([
+  'dashboard',
+  'items',
+  'items-management',
+  'machinery',
+  'machinery-equipment',
+  'main-stock',
+  'client-free-stock',
+  'client-free-issue',
+  'foc-stock',
+  'procurement',
+  'purchase-orders',
+  'projects',
+  'project-management',
+  'projects-sections',
+  'project-usage',
+  'registrations',
+  'master-registrations',
+  'manage-users',
+  'users',
+  'sites',
+  'teams',
+  'requests',
+  'dispatch',
+  'issue-sub-sites',
+  'returns',
+  'branch-returns',
+  'team-stock',
+  'site-stock',
+  'service-repairs',
+  'repair-tracker',
+  'branch-directory',
+  'branch-staff-teams',
+  'audit',
+  'templates',
+  'letterhead',
+  'recycle-bin',
+  'saas-owner',
+  'saas-master',
+]);
+
+function sanitizeRouteSiteId(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.length > 100 || !/^[A-Za-z0-9_.-]+$/.test(cleaned)) return '';
+  return cleaned;
+}
+
+function readRouteFromUrl(): { tab: string; siteId: string } {
+  if (typeof window === 'undefined') {
+    return { tab: 'dashboard', siteId: '' };
+  }
+  const rawHash = (window.location.hash || '').replace(/^#\/?/, '');
+  if (rawHash) {
+    const [rawPath, hashQuery] = rawHash.split('?');
+    let candidateTab = '';
+    try {
+      candidateTab = decodeURIComponent((rawPath || '').trim());
+    } catch {
+      candidateTab = (rawPath || '').trim();
+    }
+    if (VALID_APP_TABS.has(candidateTab)) {
+      const hashParams = new URLSearchParams(hashQuery || '');
+      const siteId = sanitizeRouteSiteId(hashParams.get('siteId'));
+      return { tab: candidateTab, siteId };
+    }
+  }
+
+  const searchParams = new URLSearchParams(window.location.search);
+  const queryTab = (searchParams.get('tab') || '').trim();
+  if (VALID_APP_TABS.has(queryTab)) {
+    const siteId = sanitizeRouteSiteId(searchParams.get('siteId'));
+    return { tab: queryTab, siteId };
+  }
+
+  return { tab: 'dashboard', siteId: '' };
+}
+
+function syncRouteToUrl(tab: string, siteId?: string, mode: 'push' | 'replace' = 'push'): void {
+  if (typeof window === 'undefined') return;
+  const safeTab = VALID_APP_TABS.has(tab) ? tab : 'dashboard';
+  const cleanSiteId = safeTab === 'issue-sub-sites' ? sanitizeRouteSiteId(siteId) : '';
+  const nextHash = `#/${encodeURIComponent(safeTab)}${
+    cleanSiteId ? `?siteId=${encodeURIComponent(cleanSiteId)}` : ''
+  }`;
+  const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextUrl === currentUrl) return;
+  try {
+    if (mode === 'replace') {
+      window.history.replaceState({ tab: safeTab, siteId: cleanSiteId }, '', nextUrl);
+    } else {
+      window.history.pushState({ tab: safeTab, siteId: cleanSiteId }, '', nextUrl);
+    }
+  } catch {
+    // Ignore history API errors in restricted iframe sandboxes
+  }
+}
+
 function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void } = {}) {
-  const [currentTab, setCurrentTab] = useState('dashboard');
-  const [subSiteIssueSourceSiteId, setSubSiteIssueSourceSiteId] = useState<string>('');
+  const initialRoute = readRouteFromUrl();
+  const [currentTab, setCurrentTab] = useState<string>(initialRoute.tab);
+  const [subSiteIssueSourceSiteId, setSubSiteIssueSourceSiteId] = useState<string>(initialRoute.siteId);
   const [showMobileGlassMenu, setShowMobileGlassMenu] = useState(false);
   const [paymentToast, setPaymentToast] = useState<{ type: 'success' | 'info' | 'warn'; text: string } | null>(null);
   const {
@@ -219,6 +320,27 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     },
     [isMasterOwner, canAccessProcurement, isCentralAdmin]
   );
+
+  // Sync canonical initial route to URL hash on mount and respond to browser Back/Forward (popstate / hashchange)
+  useEffect(() => {
+    syncRouteToUrl(currentTab, subSiteIssueSourceSiteId, 'replace');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const handleHistoryChange = () => {
+      const next = readRouteFromUrl();
+      setCurrentTab(next.tab);
+      setSubSiteIssueSourceSiteId(next.siteId);
+      setShowMobileGlassMenu(false);
+    };
+    window.addEventListener('popstate', handleHistoryChange);
+    window.addEventListener('hashchange', handleHistoryChange);
+    return () => {
+      window.removeEventListener('popstate', handleHistoryChange);
+      window.removeEventListener('hashchange', handleHistoryChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -307,20 +429,25 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       const customEvent = e as CustomEvent<string>;
       const requestedTab = typeof customEvent.detail === 'string' ? customEvent.detail.trim() : '';
       if (!requestedTab) return;
-      if (!canAccessTab(requestedTab)) {
+      const safeTab = VALID_APP_TABS.has(requestedTab) ? requestedTab : 'dashboard';
+      if (!canAccessTab(safeTab)) {
         setPaymentToast({
           type: 'warn',
-          text: `Access Denied: You do not have permission to open "${requestedTab}".`,
+          text: `Access Denied: You do not have permission to open "${safeTab}".`,
         });
         setShowMobileGlassMenu(false);
         return;
       }
-      setCurrentTab(requestedTab);
+      setCurrentTab(safeTab);
+      if (safeTab !== 'issue-sub-sites') {
+        setSubSiteIssueSourceSiteId('');
+      }
+      syncRouteToUrl(safeTab, safeTab === 'issue-sub-sites' ? subSiteIssueSourceSiteId : '', 'push');
       setShowMobileGlassMenu(false);
     };
     window.addEventListener('app-navigate', handleNav);
     return () => window.removeEventListener('app-navigate', handleNav);
-  }, [canAccessTab]);
+  }, [canAccessTab, subSiteIssueSourceSiteId]);
 
   const allMobileGroups = [
     {
@@ -400,27 +527,34 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
 
   const handleSelectTab = useCallback(
     (tab: string) => {
-      if (!canAccessTab(tab)) {
+      const safeTab = VALID_APP_TABS.has(tab) ? tab : 'dashboard';
+      if (!canAccessTab(safeTab)) {
         setPaymentToast({
           type: 'warn',
-          text: `Access Denied: Your role does not have permission to access "${tab}".`,
+          text: `Access Denied: Your role does not have permission to access "${safeTab}".`,
         });
         return;
       }
-      setCurrentTab(tab);
+      setCurrentTab(safeTab);
+      if (safeTab !== 'issue-sub-sites') {
+        setSubSiteIssueSourceSiteId('');
+      }
+      syncRouteToUrl(safeTab, safeTab === 'issue-sub-sites' ? subSiteIssueSourceSiteId : '', 'push');
     },
-    [canAccessTab]
+    [canAccessTab, subSiteIssueSourceSiteId]
   );
 
   const handleNavigateToIssueSubSites = useCallback((sourceSiteId: string) => {
-    setSubSiteIssueSourceSiteId(sourceSiteId);
+    const cleanSiteId = sanitizeRouteSiteId(sourceSiteId);
+    setSubSiteIssueSourceSiteId(cleanSiteId);
     setCurrentTab('issue-sub-sites');
+    syncRouteToUrl('issue-sub-sites', cleanSiteId, 'push');
     setShowMobileGlassMenu(false);
   }, []);
 
   const handleOpenPendingRequests = useCallback(() => {
-    setCurrentTab('requests');
-  }, []);
+    handleSelectTab('requests');
+  }, [handleSelectTab]);
 
   const handleOpenRecycleBin = useCallback(() => {
     if (!canAccessTab('recycle-bin')) {
@@ -430,15 +564,15 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       });
       return;
     }
-    setCurrentTab('recycle-bin');
-  }, [canAccessTab]);
+    handleSelectTab('recycle-bin');
+  }, [canAccessTab, handleSelectTab]);
 
   const renderActiveView = () => {
     if (!canAccessTab(currentTab)) {
       return (
         <AccessDeniedFallback
           tab={currentTab}
-          onReturnToDashboard={() => setCurrentTab('dashboard')}
+          onReturnToDashboard={() => handleSelectTab('dashboard')}
         />
       );
     }
@@ -465,7 +599,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         ) : (
           <AccessDeniedFallback
             tab="Procurement"
-            onReturnToDashboard={() => setCurrentTab('dashboard')}
+            onReturnToDashboard={() => handleSelectTab('dashboard')}
           />
         );
       case 'projects':
@@ -485,7 +619,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         ) : (
           <AccessDeniedFallback
             tab="User Management"
-            onReturnToDashboard={() => setCurrentTab('dashboard')}
+            onReturnToDashboard={() => handleSelectTab('dashboard')}
           />
         );
       case 'sites':
@@ -518,7 +652,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         ) : (
           <AccessDeniedFallback
             tab="Audit Trail"
-            onReturnToDashboard={() => setCurrentTab('dashboard')}
+            onReturnToDashboard={() => handleSelectTab('dashboard')}
           />
         );
       case 'templates':
@@ -530,7 +664,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         ) : (
           <AccessDeniedFallback
             tab="Recycle Bin"
-            onReturnToDashboard={() => setCurrentTab('dashboard')}
+            onReturnToDashboard={() => handleSelectTab('dashboard')}
           />
         );
       case 'saas-owner':
@@ -540,7 +674,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         ) : (
           <AccessDeniedFallback
             tab="SaaS Owner Console"
-            onReturnToDashboard={() => setCurrentTab('dashboard')}
+            onReturnToDashboard={() => handleSelectTab('dashboard')}
           />
         );
       default:
@@ -601,7 +735,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
               tone={currentTab === tab.id ? 'theme' : mobileTones[idx % mobileTones.length]}
               icon={tab.icon}
               active={currentTab === tab.id}
-              onClick={() => setCurrentTab(tab.id)}
+              onClick={() => handleSelectTab(tab.id)}
               className="shrink-0 whitespace-nowrap"
             >
               {tab.label}
@@ -613,7 +747,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       {/* Main Body with Sleek Glass Desktop Sidebar - Aligned to exact 1680px grid as Header */}
       <div className="flex-1 flex max-w-[1680px] w-full mx-auto px-4 sm:px-5 lg:px-5 py-5 gap-5 items-start">
         <div className="hidden lg:block no-print shrink-0">
-          <Sidebar currentTab={currentTab === 'projects-sections' ? 'projects' : currentTab} onSelectTab={setCurrentTab} />
+          <Sidebar currentTab={currentTab === 'projects-sections' ? 'projects' : currentTab} onSelectTab={handleSelectTab} />
         </div>
 
         {/* Viewport Content */}
@@ -637,7 +771,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
               key={item.id}
               type="button"
               onClick={() => {
-                setCurrentTab(item.id);
+                handleSelectTab(item.id);
                 setShowMobileGlassMenu(false);
               }}
               className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
@@ -711,7 +845,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
                           key={mod.id}
                           type="button"
                           onClick={() => {
-                            setCurrentTab(mod.id);
+                            handleSelectTab(mod.id);
                             setShowMobileGlassMenu(false);
                           }}
                           className={`px-2.5 py-2 rounded-xl text-left flex items-center gap-2 border transition-colors duration-100 cursor-pointer ${

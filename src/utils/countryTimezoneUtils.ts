@@ -250,6 +250,57 @@ function isValidIanaTimezone(tz: string): boolean {
 
 let activeWorkspaceCountry = '';
 let activeWorkspaceTimezone = '';
+let activeWorkspaceLocale = '';
+
+/**
+ * Resolves the default currency symbol/code for a country name or ISO-2 code.
+ * Uses a neutral global fallback ('$') when no country matches.
+ */
+export function getDefaultCurrencyForCountry(countryNameOrCode?: string): string {
+  const raw = (countryNameOrCode || '').trim();
+  if (!raw) return '$';
+
+  const upper = raw.toUpperCase();
+  if (upper.length === 2) {
+    const byCode = ALL_WORLD_COUNTRIES.find((c) => c.code === upper);
+    if (byCode?.defaultCurrency) return byCode.defaultCurrency;
+  }
+
+  const lower = raw.toLowerCase();
+  const aliasCode = COUNTRY_NAME_ALIASES[lower];
+  if (aliasCode) {
+    const byAlias = ALL_WORLD_COUNTRIES.find((c) => c.code === aliasCode);
+    if (byAlias?.defaultCurrency) return byAlias.defaultCurrency;
+  }
+
+  const exact = ALL_WORLD_COUNTRIES.find(
+    (c) => c.name.toLowerCase() === lower || c.code.toLowerCase() === lower
+  );
+  if (exact?.defaultCurrency) return exact.defaultCurrency;
+
+  const partial = ALL_WORLD_COUNTRIES.find(
+    (c) => lower.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(lower)
+  );
+  if (partial?.defaultCurrency) return partial.defaultCurrency;
+
+  return '$';
+}
+
+export function setActiveWorkspaceLocale(locale?: string): void {
+  activeWorkspaceLocale = (locale || '').trim();
+}
+
+export function getActiveWorkspaceLocale(): string {
+  if (activeWorkspaceLocale) return activeWorkspaceLocale;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.language) {
+      return navigator.language;
+    }
+  } catch {
+    // ignore
+  }
+  return 'en-US';
+}
 
 /**
  * Resolves a tenant's Operating Country name, ISO-2 code, or IANA zone into a valid IANA timezone.

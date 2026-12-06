@@ -106,6 +106,7 @@ export interface SystemConfig {
   systemName: string;
   defaultLowStockThreshold: number;
   currencySymbol: string;
+  locale?: string;
   address?: string;
   phone?: string;
   email?: string;

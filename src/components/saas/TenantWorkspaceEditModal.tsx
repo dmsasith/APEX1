@@ -8,6 +8,7 @@ import {
 } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { SearchableCountrySelect } from '../common/SearchableCountrySelect';
+import { getDefaultCurrencyForCountry } from '../../utils/countryTimezoneUtils';
 
 interface TenantWorkspaceEditModalProps {
   tenant: Tenant | null;
@@ -28,8 +29,8 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
   const [companyName, setCompanyName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [currencySymbol, setCurrencySymbol] = useState('Rs.');
-  const [country, setCountry] = useState('Sri Lanka');
+  const [currencySymbol, setCurrencySymbol] = useState('$');
+  const [country, setCountry] = useState('');
   const [slug, setSlug] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -38,8 +39,9 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
       setCompanyName(tenant.companyName || '');
       setContactEmail(tenant.contactEmail || '');
       setContactPhone(tenant.contactPhone || '');
-      setCurrencySymbol(tenant.currencySymbol || 'Rs.');
-      setCountry(tenant.country || 'Sri Lanka');
+      const nextCountry = tenant.country || '';
+      setCountry(nextCountry);
+      setCurrencySymbol(tenant.currencySymbol || getDefaultCurrencyForCountry(nextCountry) || '$');
       setSlug(tenant.slug || '');
       setErrorMsg('');
     }
@@ -83,8 +85,8 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
       companyName: cleanCompany,
       contactEmail: cleanEmail,
       contactPhone: contactPhone.trim(),
-      currencySymbol: currencySymbol.trim() || 'Rs.',
-      country: country.trim() || 'Sri Lanka',
+      currencySymbol: currencySymbol.trim() || getDefaultCurrencyForCountry(country) || '$',
+      country: country.trim(),
       slug: cleanSlug,
     });
 
@@ -200,7 +202,7 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
                   type="text"
                   value={currencySymbol}
                   onChange={(e) => setCurrencySymbol(e.target.value)}
-                  placeholder="Rs. or USD"
+                  placeholder="e.g. $, €, £, Rs."
                   className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
                 />
               </div>

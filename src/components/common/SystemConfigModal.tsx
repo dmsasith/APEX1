@@ -23,6 +23,7 @@ import { APP_THEMES } from '../../utils/themeUtils';
 import { isSuperAdmin } from '../../types';
 import { playScanBeep } from '../../utils/barcodeUtils';
 import { ALL_WORLD_COUNTRIES, WorldCountryEntry } from '../../utils/worldCountriesData';
+import { getDefaultCurrencyForCountry } from '../../utils/countryTimezoneUtils';
 import {
   detectActivePhoneCountry,
   enforceCountryPhoneInput,
@@ -42,7 +43,8 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
   const [companyName, setCompanyName] = useState(config.companyName || '');
   const [systemName, setSystemName] = useState(config.systemName || '');
   const [defaultLowStockThreshold, setDefaultLowStockThreshold] = useState<number | ''>(config.defaultLowStockThreshold || 10);
-  const [currencySymbol, setCurrencySymbol] = useState(config.currencySymbol || 'Rs.');
+  const defaultTenantCurrency = getDefaultCurrencyForCountry(currentTenant?.country);
+  const [currencySymbol, setCurrencySymbol] = useState(config.currencySymbol || defaultTenantCurrency);
   const [address, setAddress] = useState(config.address || '');
   const [phone, setPhone] = useState(config.phone || '');
   const [email, setEmail] = useState(config.email || '');
@@ -83,7 +85,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       setCompanyName(config.companyName || '');
       setSystemName(config.systemName || '');
       setDefaultLowStockThreshold(config.defaultLowStockThreshold || 10);
-      setCurrencySymbol(config.currencySymbol || 'Rs.');
+      setCurrencySymbol(config.currencySymbol || defaultTenantCurrency);
       setAddress(config.address || '');
       setPhone(config.phone || '');
       setEmail(config.email || '');
@@ -134,7 +136,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       companyName: companyName.trim(),
       systemName: systemName.trim(),
       defaultLowStockThreshold: Math.max(1, Number(defaultLowStockThreshold) || 10),
-      currencySymbol: currencySymbol.trim() || 'Rs.',
+      currencySymbol: currencySymbol.trim() || defaultTenantCurrency,
       address: address.trim(),
       phone: phone.trim(),
       email: email.trim(),
@@ -253,7 +255,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-900"
-                    placeholder="Colombo 03, Sri Lanka"
+                    placeholder="e.g. Head Office City, Country"
                   />
                 </div>
 
@@ -553,7 +555,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                           }}
                           className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold hover:bg-slate-100 cursor-pointer text-slate-900"
                         >
-                          <span>🇱🇰 Rs. (Sri Lankan Rupee - Default)</span>
+                          <span>🇱🇰 Rs. (Sri Lankan Rupee - LKR)</span>
                           {currencySymbol === 'Rs.' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
                         </div>
                         <div

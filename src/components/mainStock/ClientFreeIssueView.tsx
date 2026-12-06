@@ -1558,7 +1558,7 @@ export const ClientFreeIssueView: React.FC = () => {
                 <div className="flex items-center justify-between gap-2 text-emerald-50 text-xs font-bold mb-2">
                   <span>2. Total Received</span>
                   <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/20 text-[10px] font-extrabold text-emerald-100">
-                    FOC · Rs.0
+                    FOC · {config.currencySymbol || '$'}0
                   </span>
                 </div>
                 <div className="flex items-baseline gap-1.5">

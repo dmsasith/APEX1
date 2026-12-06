@@ -16,7 +16,7 @@ import {
   ScanLine,
   Package,
 } from 'lucide-react';
-import { useStock } from '../../context/StockContext';
+import { useStock, getNextSequenceNumber } from '../../context/StockContext';
 import {
   TeamIssue,
   Item,
@@ -96,15 +96,18 @@ export const IssueToTeamsView: React.FC = () => {
 
   const availableTeams = activeTeams.filter((t) => t.assignedSiteId === selectedSiteId);
 
+  const computeNextWorkOrderRef = (issuesList: TeamIssue[]) => {
+    const nextSeq = getNextSequenceNumber(issuesList.map((t) => t.workOrderRef));
+    return `WO-${new Date().getFullYear()}-${String(nextSeq).padStart(4, '0')}`;
+  };
+
   const [selectedTeamId, setSelectedTeamId] = useState<string>(availableTeams[0]?.id || '');
-  const [workOrderRef, setWorkOrderRef] = useState(
-    () => `WO-${new Date().getFullYear()}-${String(teamIssues.length + 1).padStart(4, '0')}`
-  );
+  const [workOrderRef, setWorkOrderRef] = useState(() => computeNextWorkOrderRef(teamIssues));
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
-    setWorkOrderRef(`WO-${new Date().getFullYear()}-${String(teamIssues.length + 1).padStart(4, '0')}`);
-  }, [teamIssues.length]);
+    setWorkOrderRef(computeNextWorkOrderRef(teamIssues));
+  }, [teamIssues]);
 
   // Search & Add items with the "+" Plus Button requirement
   const [searchItemQuery, setSearchItemQuery] = useState('');
@@ -309,7 +312,7 @@ export const IssueToTeamsView: React.FC = () => {
       // Reset form
       setDispatchItemsList([]);
       setNotes('');
-      setWorkOrderRef(`WO-${new Date().getFullYear()}-${String(teamIssues.length + 2).padStart(4, '0')}`);
+      setWorkOrderRef(computeNextWorkOrderRef([newIssue, ...teamIssues]));
     } catch (err: any) {
       setErrorMessage(err?.message || 'Insufficient accepted stock at this site to complete dispatch.');
     } finally {

@@ -367,11 +367,19 @@ async function patchTenantSubscriptionInRtdb(
 }
 
 function normalizeSriLankanPhone(rawPhone?: string | null): string | undefined {
-  if (!rawPhone) return undefined;
-  const digits = rawPhone.replace(/[^\d+]/g, '');
-  if (/^\+947\d{8}$/.test(digits)) return digits;
-  if (/^947\d{8}$/.test(digits)) return `+${digits}`;
-  if (/^07\d{8}$/.test(digits)) return digits;
+  if (!rawPhone || typeof rawPhone !== 'string') return undefined;
+  const cleaned = rawPhone.trim().replace(/[^\d+]/g, '');
+  if (!cleaned) return undefined;
+  const normalized = cleaned.startsWith('00') ? `+${cleaned.slice(2)}` : cleaned;
+
+  // Preserve Sri Lankan local/international mobile normalization
+  if (/^\+947\d{8}$/.test(normalized)) return normalized;
+  if (/^947\d{8}$/.test(normalized)) return `+${normalized}`;
+  if (/^07\d{8}$/.test(normalized)) return normalized;
+
+  // Accept valid E.164 international phone numbers (e.g. +44..., +1..., +971..., +65...)
+  if (/^\+[1-9]\d{6,14}$/.test(normalized)) return normalized;
+
   return undefined;
 }
 
