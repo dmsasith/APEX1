@@ -24,6 +24,12 @@ export function isCentralOrAllSiteAdmin(role?: string): boolean {
   return isSuperAdmin(role) || isAllSiteBranchAdmin(role);
 }
 
+export function isReadOnlyViewer(role?: string): boolean {
+  if (!role) return false;
+  const norm = role.trim().toLowerCase();
+  return norm === 'viewer' || norm === 'read-only viewer' || norm === 'readonly' || norm.includes('viewer');
+}
+
 export function normalizeRole(role?: string): 'Super Admin Central' | 'All Site Branch Admin' | 'Branch Admin' | 'Branch System User' {
   if (!role) return 'Branch System User';
   if (role === 'Super Admin Central') return 'Super Admin Central';
@@ -781,6 +787,16 @@ export type AuditAction =
   | 'SERVICE_REPAIR_REGIONAL_APPROVED'
   | 'SERVICE_REPAIR_RELEASED'
   | 'SERVICE_REPAIR_RETURNED'
+  | 'PURCHASE_ORDER_CREATED'
+  | 'PURCHASE_ORDER_UPDATED'
+  | 'SUPPLIER_RETURN_UPDATED'
+  | 'SUPPLIER_CREATED'
+  | 'SUPPLIER_UPDATED'
+  | 'SUPPLIER_DELETED'
+  | 'TENANT_SUBSCRIPTION_UPDATED'
+  | 'TENANT_DETAILS_UPDATED'
+  | 'PLATFORM_PRICING_UPDATED'
+  | 'TENANT_DELETED'
   | 'SERIALIZED_ASSET_REGISTERED'
   | 'SERIALIZED_GRN_RECEIPT'
   | 'SERIALIZED_UNIT_TRANSFER'
@@ -943,6 +959,7 @@ export interface ProjectUsageItemRow {
   quantity: number;
   wastageQuantity?: number;
   remark?: string;
+  serialNumbers?: string[];
 }
 
 export interface UsageEditLogEntry {
@@ -1075,6 +1092,7 @@ export interface DamagedStockRestoration {
   restorationNumber: string; // DSR-2026-XXXX
   itemId: string;
   quantity: number;
+  serialNumbers?: string[];
   restoredDate: string;
   restoredBy: string;
   notes: string;
@@ -1102,6 +1120,7 @@ export interface ServiceRepairRecord {
   itemCode?: string;
   category: string;
   assetId: string; // Required unique Asset ID / Serial Number (e.g. GEN-004, VEH-WP-1234)
+  serialNumbers?: string[]; // Exact validated serial numbers when serialized item is sent to service
   quantity: number; // Default 1
   originLocationType: ServiceRepairLocationType;
   originLocationId: string; // 'MAIN' for HQ or site.id for Region / Sub-Site
@@ -1140,7 +1159,9 @@ export type SerializedUnitStatus =
   | 'Pending Regional Approval'
   | 'Approved - Ready to Release'
   | 'Sent to Service / Repair'
-  | 'Scrapped';
+  | 'Scrapped'
+  | 'Returned to Supplier'
+  | 'Consumed';
 
 export interface SerializedUnit {
   id: string;
@@ -1520,6 +1541,7 @@ export interface SupplierReturnItem {
   reasonCategory: ReturnReasonCategory;
   defectRemarks?: string;
   batchNo?: string;
+  serialNumbers?: string[];
 }
 
 export interface SupplierReturn {

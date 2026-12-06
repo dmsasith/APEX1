@@ -29,6 +29,7 @@ import {
   Trash2,
   GitBranch,
   Wrench,
+  ShieldAlert,
 } from 'lucide-react';
 import { StockProvider } from './context/StockContext';
 import { Header } from './components/Header';
@@ -43,7 +44,7 @@ import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { RibbonButton, RibbonTone } from './components/common/RibbonButton';
 import { useStock } from './context/StockContext';
 import { getThemeConfig } from './utils/themeUtils';
-import { isSuperAdmin, isCentralOrAllSiteAdmin } from './types';
+import { isSuperAdmin, isCentralOrAllSiteAdmin, isReadOnlyViewer } from './types';
 import { verifyPaymentsLkSubscription } from './utils/paymentsLkClient';
 
 const MainStockView = lazy(() =>
@@ -145,16 +146,79 @@ function WorkspaceLoadingFallback({ fullScreen = false }: { fullScreen?: boolean
   );
 }
 
+function AccessDeniedFallback({
+  tab,
+  onReturnToDashboard,
+}: {
+  tab: string;
+  onReturnToDashboard: () => void;
+}) {
+  return (
+    <div className="min-h-[380px] flex items-center justify-center p-6">
+      <div className="max-w-md w-full rounded-2xl bg-white/95 border border-rose-200 shadow-lg p-7 text-center space-y-4">
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+          <ShieldAlert className="w-7 h-7" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-extrabold text-slate-900">Access Denied</h2>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Your current role does not have permission to access the{' '}
+            <span className="font-semibold text-slate-900">{tab}</span> module. Contact your Central
+            Administrator if you believe you require access.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onReturnToDashboard}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors cursor-pointer"
+        >
+          <LayoutDashboard className="w-4 h-4" />
+          Return to Dashboard
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void } = {}) {
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [subSiteIssueSourceSiteId, setSubSiteIssueSourceSiteId] = useState<string>('');
   const [showMobileGlassMenu, setShowMobileGlassMenu] = useState(false);
   const [paymentToast, setPaymentToast] = useState<{ type: 'success' | 'info' | 'warn'; text: string } | null>(null);
-  const { config, currentUser, currentTenant, updateTenantSubscription, pendingRequestsCount } = useStock();
+  const {
+    config,
+    currentUser,
+    currentTenant,
+    isMasterOwner,
+    updateTenantSubscription,
+    pendingRequestsCount,
+  } = useStock();
   const theme = getThemeConfig(config?.glassTone);
-  const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
-  const canAccessProcurement = isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
-  const isMasterOwner = (currentTenant?.id === 'tenant-apex-main' || currentUser?.username === 'admin') && isCentralAdmin;
+  const isViewer = isReadOnlyViewer(currentUser?.role);
+  const isCentralAdmin = !isViewer && (isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin');
+  const canAccessProcurement =
+    !isViewer && (isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin');
+
+  const canAccessTab = useCallback(
+    (tab: string): boolean => {
+      switch (tab) {
+        case 'saas-owner':
+        case 'saas-master':
+          return Boolean(isMasterOwner);
+        case 'procurement':
+        case 'purchase-orders':
+        case 'audit':
+          return canAccessProcurement;
+        case 'recycle-bin':
+        case 'manage-users':
+        case 'users':
+          return isCentralAdmin;
+        default:
+          return true;
+      }
+    },
+    [isMasterOwner, canAccessProcurement, isCentralAdmin]
+  );
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -241,14 +305,22 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
   useEffect(() => {
     const handleNav = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
-      if (customEvent.detail) {
-        setCurrentTab(customEvent.detail);
+      const requestedTab = typeof customEvent.detail === 'string' ? customEvent.detail.trim() : '';
+      if (!requestedTab) return;
+      if (!canAccessTab(requestedTab)) {
+        setPaymentToast({
+          type: 'warn',
+          text: `Access Denied: You do not have permission to open "${requestedTab}".`,
+        });
         setShowMobileGlassMenu(false);
+        return;
       }
+      setCurrentTab(requestedTab);
+      setShowMobileGlassMenu(false);
     };
     window.addEventListener('app-navigate', handleNav);
     return () => window.removeEventListener('app-navigate', handleNav);
-  }, []);
+  }, [canAccessTab]);
 
   const allMobileGroups = [
     {
@@ -303,9 +375,9 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       items: [
         { id: 'machinery', label: 'Machinery', icon: Truck },
         ...(isCentralAdmin ? [{ id: 'manage-users', label: 'Manage Users', icon: UserPlus }] : []),
-        { id: 'audit', label: 'Audit Trail', icon: FileText },
+        ...(canAccessProcurement ? [{ id: 'audit', label: 'Audit Trail', icon: FileText }] : []),
         { id: 'templates', label: 'Templates', icon: Award },
-        { id: 'recycle-bin', label: 'Recycle Bin', icon: Trash2 },
+        ...(isCentralAdmin ? [{ id: 'recycle-bin', label: 'Recycle Bin', icon: Trash2 }] : []),
       ],
     },
   ];
@@ -326,9 +398,19 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     { id: 'project-usage', label: 'Usage', icon: Layers, activeClass: 'bg-gradient-to-br from-[#533c73] to-[#35244d] text-white shadow-sm' },
   ];
 
-  const handleSelectTab = useCallback((tab: string) => {
-    setCurrentTab(tab);
-  }, []);
+  const handleSelectTab = useCallback(
+    (tab: string) => {
+      if (!canAccessTab(tab)) {
+        setPaymentToast({
+          type: 'warn',
+          text: `Access Denied: Your role does not have permission to access "${tab}".`,
+        });
+        return;
+      }
+      setCurrentTab(tab);
+    },
+    [canAccessTab]
+  );
 
   const handleNavigateToIssueSubSites = useCallback((sourceSiteId: string) => {
     setSubSiteIssueSourceSiteId(sourceSiteId);
@@ -341,10 +423,26 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
   }, []);
 
   const handleOpenRecycleBin = useCallback(() => {
+    if (!canAccessTab('recycle-bin')) {
+      setPaymentToast({
+        type: 'warn',
+        text: 'Access Denied: Only Central Administrators can open the Recycle Bin.',
+      });
+      return;
+    }
     setCurrentTab('recycle-bin');
-  }, []);
+  }, [canAccessTab]);
 
   const renderActiveView = () => {
+    if (!canAccessTab(currentTab)) {
+      return (
+        <AccessDeniedFallback
+          tab={currentTab}
+          onReturnToDashboard={() => setCurrentTab('dashboard')}
+        />
+      );
+    }
+
     switch (currentTab) {
       case 'dashboard':
         return <DashboardView onNavigate={handleSelectTab} />;
@@ -362,7 +460,14 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         return <ClientFreeIssueView />;
       case 'procurement':
       case 'purchase-orders':
-        return <ProcurementView />;
+        return canAccessProcurement ? (
+          <ProcurementView />
+        ) : (
+          <AccessDeniedFallback
+            tab="Procurement"
+            onReturnToDashboard={() => setCurrentTab('dashboard')}
+          />
+        );
       case 'projects':
       case 'project-management':
         return <ProjectsManagementView />;
@@ -375,7 +480,14 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         return <MasterRegistrationsView initialTab="items" />;
       case 'manage-users':
       case 'users':
-        return <MasterRegistrationsView initialTab="users" />;
+        return isCentralAdmin ? (
+          <MasterRegistrationsView initialTab="users" />
+        ) : (
+          <AccessDeniedFallback
+            tab="User Management"
+            onReturnToDashboard={() => setCurrentTab('dashboard')}
+          />
+        );
       case 'sites':
         return <MasterRegistrationsView initialTab="sites" />;
       case 'teams':
@@ -401,15 +513,36 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       case 'branch-staff-teams':
         return <BranchDirectoryView onNavigate={handleSelectTab} />;
       case 'audit':
-        return <AuditTrailReportsView />;
+        return canAccessProcurement ? (
+          <AuditTrailReportsView />
+        ) : (
+          <AccessDeniedFallback
+            tab="Audit Trail"
+            onReturnToDashboard={() => setCurrentTab('dashboard')}
+          />
+        );
       case 'templates':
       case 'letterhead':
         return <LetterheadTemplatesView />;
       case 'recycle-bin':
-        return <RecycleBinView />;
+        return isCentralAdmin ? (
+          <RecycleBinView />
+        ) : (
+          <AccessDeniedFallback
+            tab="Recycle Bin"
+            onReturnToDashboard={() => setCurrentTab('dashboard')}
+          />
+        );
       case 'saas-owner':
       case 'saas-master':
-        return <SaasMasterAdminView />;
+        return isMasterOwner ? (
+          <SaasMasterAdminView />
+        ) : (
+          <AccessDeniedFallback
+            tab="SaaS Owner Console"
+            onReturnToDashboard={() => setCurrentTab('dashboard')}
+          />
+        );
       default:
         return <DashboardView onNavigate={handleSelectTab} />;
     }

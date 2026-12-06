@@ -42,6 +42,7 @@ import { summarizeActiveRepairsLocations } from '../../utils/serviceRepairUtils'
 import { StockBalanceCell } from '../common/LowStockIndicator';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
 import { SerialBatchEntryPanel } from '../common/SerialBatchEntryPanel';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
 import { SerializedUnitsSubTable } from '../common/SerializedUnitsSubTable';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { ItemTraceabilitySummaryPanel } from '../common/ItemTraceabilitySummaryPanel';
@@ -68,6 +69,7 @@ export const MainStockView: React.FC = () => {
     getMainWarehouseStock,
     getPendingReservedStock,
     activeServiceRepairs,
+    activeSerializedUnits,
     isSerialNumberDuplicate,
     getSerializedUnitsAtLocation,
     currentUser,
@@ -105,6 +107,7 @@ export const MainStockView: React.FC = () => {
     damagedBalance: number;
   } | null>(null);
   const [restoreQty, setRestoreQty] = useState<number | ''>('');
+  const [restoreSerials, setRestoreSerials] = useState<string[]>([]);
   const [restoreNotes, setRestoreNotes] = useState('');
   const [restoreErrorMsg, setRestoreErrorMsg] = useState('');
   const [restoreSuccessToast, setRestoreSuccessToast] = useState<string | null>(null);
@@ -445,6 +448,7 @@ export const MainStockView: React.FC = () => {
       damagedBalance,
     });
     setRestoreQty(damagedBalance > 0 ? 1 : '');
+    setRestoreSerials([]);
     setRestoreNotes('');
     setRestoreErrorMsg('');
   };
@@ -464,15 +468,32 @@ export const MainStockView: React.FC = () => {
       return;
     }
 
+    const restoreCatalogItem = items.find((i) => i.id === restoreModalItem.itemId);
+    const isRestoreSerialized = isSerializedAssetItem(restoreCatalogItem);
+    if (isRestoreSerialized) {
+      if (Math.round(qty) !== qty) {
+        setRestoreErrorMsg('Serialized items require a whole-number restoration quantity.');
+        return;
+      }
+      if (restoreSerials.length !== qty) {
+        setRestoreErrorMsg(
+          `Exact Serial Selection Required: Select exactly ${qty} scrapped/damaged Serial Number(s) to restore (selected ${restoreSerials.length}).`
+        );
+        return;
+      }
+    }
+
     const res = restoreDamagedStockToMain(
       restoreModalItem.itemId,
       qty,
-      restoreNotes.trim() || 'Repaired to working order and returned to main usable stock'
+      restoreNotes.trim() || 'Repaired to working order and returned to main usable stock',
+      isRestoreSerialized ? restoreSerials : undefined
     );
 
     if (res.success) {
       setRestoreSuccessToast(res.message);
       setRestoreModalItem(null);
+      setRestoreSerials([]);
       setTimeout(() => setRestoreSuccessToast(null), 4000);
     } else {
       setRestoreErrorMsg(res.message);
@@ -2286,9 +2307,16 @@ export const MainStockView: React.FC = () => {
                     type="number"
                     min="1"
                     max={restoreModalItem.damagedBalance}
+                    step={isSerializedAssetItem(items.find((i) => i.id === restoreModalItem.itemId)) ? 1 : 'any'}
                     required
                     value={restoreQty}
-                    onChange={(e) => setRestoreQty(e.target.value === '' ? '' : Number(e.target.value))}
+                    onChange={(e) => {
+                      const nextVal = e.target.value === '' ? '' : Number(e.target.value);
+                      setRestoreQty(nextVal);
+                      if (typeof nextVal === 'number' && restoreSerials.length > nextVal) {
+                        setRestoreSerials((prev) => prev.slice(0, Math.max(0, Math.floor(nextVal))));
+                      }
+                    }}
                     placeholder={`1 to ${restoreModalItem.damagedBalance}`}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   />
@@ -2300,6 +2328,37 @@ export const MainStockView: React.FC = () => {
                   This quantity will be deducted from Damaged Stock and credited directly to Central Main Stock balance.
                 </p>
               </div>
+
+              {(() => {
+                const restoreCatalogItem = items.find((i) => i.id === restoreModalItem.itemId);
+                if (!isSerializedAssetItem(restoreCatalogItem) || !restoreQty || Number(restoreQty) <= 0) {
+                  return null;
+                }
+                const scrappedAtHq = activeSerializedUnits.filter(
+                  (u) =>
+                    u.itemId === restoreModalItem.itemId &&
+                    u.status === 'Scrapped' &&
+                    !u.inTransitRequestId &&
+                    (u.currentLocationType === 'HQ' ||
+                      u.currentLocationId === 'MAIN' ||
+                      sites.some((s) => s.isMainWarehouse && s.id === u.currentLocationId))
+                );
+                return (
+                  <SerialUnitSelector
+                    itemId={restoreModalItem.itemId}
+                    itemName={restoreModalItem.itemName}
+                    locationType="HQ"
+                    locationId="MAIN"
+                    locationLabel="HQ Damaged Quarantine"
+                    requiredQty={Math.floor(Number(restoreQty))}
+                    selectedSerials={restoreSerials}
+                    availableUnitsOverride={scrappedAtHq}
+                    allowScrapped={true}
+                    onChange={setRestoreSerials}
+                    compact
+                  />
+                );
+              })()}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">

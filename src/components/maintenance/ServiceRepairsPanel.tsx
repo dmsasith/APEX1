@@ -605,10 +605,10 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                               </span>
                             </div>
                           )}
-                          {dt.days !== null && (
+                          {dt.label !== null && (
                             <div className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
                               <Clock className="w-2.5 h-2.5" />
-                              {dt.days}d {dt.isOngoing ? 'out' : 'downtime'}
+                              {dt.label} {dt.isOngoing ? '(Ongoing)' : 'downtime'}
                             </div>
                           )}
                         </td>

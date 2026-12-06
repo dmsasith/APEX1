@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
 import { getThemeConfig } from '../utils/themeUtils';
-import { isSuperAdmin, isCentralOrAllSiteAdmin } from '../types';
+import { isSuperAdmin, isCentralOrAllSiteAdmin, isReadOnlyViewer } from '../types';
 
 interface SidebarProps {
   currentTab: string;
@@ -74,8 +74,9 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
   );
   const totalRepairsCount = activeServiceRepairs.length;
   const theme = getThemeConfig(config.glassTone);
-  const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
-  const canAccessProcurement = isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
+  const isViewer = isReadOnlyViewer(currentUser?.role);
+  const isCentralAdmin = !isViewer && (isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin');
+  const canAccessProcurement = !isViewer && (isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin');
 
   // 5 Color-Graded Frosted Glass Bands synced to active Glass Tone theme
   const navBands: NavBandConfig[] = useMemo(
@@ -246,23 +247,31 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                 },
               ]
             : []),
-          {
-            id: 'audit',
-            label: 'Audit Trail',
-            icon: FileText,
-          },
+          ...(canAccessProcurement
+            ? [
+                {
+                  id: 'audit',
+                  label: 'Audit Trail',
+                  icon: FileText,
+                },
+              ]
+            : []),
           {
             id: 'templates',
             label: 'Document Templates',
             icon: Award,
           },
-          {
-            id: 'recycle-bin',
-            label: 'Recycle Bin',
-            icon: Trash2,
-            badge: recycleBinCount > 0 ? `${recycleBinCount}` : undefined,
-            badgeColor: 'bg-white/20 text-white',
-          },
+          ...(isCentralAdmin
+            ? [
+                {
+                  id: 'recycle-bin',
+                  label: 'Recycle Bin',
+                  icon: Trash2,
+                  badge: recycleBinCount > 0 ? `${recycleBinCount}` : undefined,
+                  badgeColor: 'bg-white/20 text-white',
+                },
+              ]
+            : []),
         ],
       },
     ],

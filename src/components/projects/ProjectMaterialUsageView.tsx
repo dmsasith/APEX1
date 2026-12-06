@@ -88,12 +88,15 @@ import {
   getEffectiveSectionCustomFields,
   getEffectiveCard1WorkAreaMeta,
 } from '../../utils/sectionTemplates';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 interface ItemEntryRow {
   itemId: string;
   quantity: number | '';
   wastageQuantity?: number | '';
   remark?: string;
+  serialNumbers?: string[];
 }
 
 interface ProjectMaterialUsageViewProps {
@@ -1117,7 +1120,18 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   const handleRowChange = (idx: number, field: keyof ItemEntryRow, value: string | number) => {
     setItemRows((prev) => {
       const next = [...prev];
-      next[idx] = { ...next[idx], [field]: value };
+      const updatedRow: ItemEntryRow = { ...next[idx], [field]: value };
+      if (field === 'itemId') {
+        updatedRow.serialNumbers = [];
+      } else if (field === 'quantity' || field === 'wastageQuantity') {
+        const nextTotal =
+          (Number(field === 'quantity' ? value : updatedRow.quantity) || 0) +
+          (Number(field === 'wastageQuantity' ? value : updatedRow.wastageQuantity) || 0);
+        if (Array.isArray(updatedRow.serialNumbers) && updatedRow.serialNumbers.length > nextTotal) {
+          updatedRow.serialNumbers = updatedRow.serialNumbers.slice(0, Math.max(0, Math.floor(nextTotal)));
+        }
+      }
+      next[idx] = updatedRow;
       return next;
     });
 
@@ -1129,6 +1143,14 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         setSuccessToast(`🎯 Auto-selected project "${selectedItem.reservedProjectName || 'Reserved Project'}" because item "${selectedItem.itemName}" is reserved for it.`);
       }
     }
+  };
+
+  const handleRowSerialsChange = (idx: number, nextSerials: string[]) => {
+    setItemRows((prev) => {
+      const next = [...prev];
+      next[idx] = { ...next[idx], serialNumbers: nextSerials };
+      return next;
+    });
   };
 
   // Submission
@@ -1301,12 +1323,31 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         return;
       }
 
+      const itemInfo = items.find((itm) => itm.id === row.itemId);
+      const isRowSerialized = isSerializedAssetItem(itemInfo);
+      const cleanSerials = (row.serialNumbers || []).map((s) => s.trim().toUpperCase()).filter(Boolean);
+      if (isRowSerialized) {
+        if (Math.round(qty) !== qty || Math.round(wastageQty) !== wastageQty) {
+          setErrorMsg(
+            `Serialized item "${itemInfo?.itemName || row.itemId}" requires whole-number installed and wastage quantities.`
+          );
+          return;
+        }
+        if (cleanSerials.length !== totalRowDeducted) {
+          setErrorMsg(
+            `Exact Serial Selection Required: Select exactly ${totalRowDeducted} Active Serial Number(s) held by ${currentTeam?.teamName || 'the team'} for "${itemInfo?.itemName || row.itemId}" (selected ${cleanSerials.length}).`
+          );
+          return;
+        }
+      }
+
       const cleanRemark = (row.remark || '').trim();
       validRows.push({
         itemId: row.itemId,
         quantity: qty,
         ...(wastageQty > 0 ? { wastageQuantity: wastageQty } : {}),
         ...(cleanRemark ? { remark: cleanRemark } : {}),
+        ...(isRowSerialized && cleanSerials.length > 0 ? { serialNumbers: cleanSerials } : {}),
       });
     }
 
@@ -3973,6 +4014,26 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                 </div>
                               </div>
                             </div>
+
+                            {/* Serialized Asset Exact Selection (when serialized item has qty/wastage > 0) */}
+                            {isSerializedAssetItem(itemObj) && totalRowDeducted > 0 && selectedTeamId && (
+                              <div className="pt-2 border-t border-slate-100">
+                                <SerialUnitSelector
+                                  itemId={row.itemId}
+                                  itemName={itemObj?.itemName}
+                                  locationType="Team"
+                                  locationId={selectedTeamId}
+                                  locationLabel={currentTeam?.teamName || 'Selected Field Team'}
+                                  requiredQty={Math.floor(totalRowDeducted)}
+                                  selectedSerials={row.serialNumbers || []}
+                                  excludedSerials={itemRows
+                                    .filter((_, i) => i !== idx)
+                                    .flatMap((r) => r.serialNumbers || [])}
+                                  onChange={(nextSerials) => handleRowSerialsChange(idx, nextSerials)}
+                                  compact
+                                />
+                              </div>
+                            )}
 
                             {/* Row 3: Per-Item Remark / Pole Number / Span / Serial */}
                             <div className="pt-2 border-t border-slate-100">

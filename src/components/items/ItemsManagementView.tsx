@@ -1964,29 +1964,59 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   />
                 </div>
 
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/80">
-                  <label className="flex items-start justify-between gap-3 cursor-pointer">
-                    <div className="space-y-0.5">
-                      <div className="text-xs font-bold text-slate-900">
-                        Serialized Asset Tracking
-                      </div>
-                      <div className="text-[11px] text-slate-600 leading-snug">
-                        When enabled, individual Serial Numbers are required during GRN / Inbound Receiving, transfers, and service/repair.
-                      </div>
+                {(() => {
+                  const serFlowLock = getItemFlowLockStatus(editingItem.id);
+                  const serMainBal = getMainWarehouseStock(editingItem.id).availableBalance;
+                  const isSerLocked = serFlowLock.isLocked || serMainBal > 0;
+                  const lockTitle = isSerLocked
+                    ? `Locked: Serialized tracking cannot be changed once stock or transaction history exists (${serFlowLock.summaryText || 'Active Stock Balance'}).`
+                    : undefined;
+                  return (
+                    <div
+                      title={lockTitle}
+                      className={`p-3 rounded-xl border ${
+                        isSerLocked
+                          ? 'border-amber-200 bg-amber-50/60'
+                          : 'border-slate-200 bg-slate-50/80'
+                      }`}
+                    >
+                      <label
+                        className={`flex items-start justify-between gap-3 ${
+                          isSerLocked ? 'cursor-not-allowed opacity-85' : 'cursor-pointer'
+                        }`}
+                      >
+                        <div className="space-y-0.5">
+                          <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                            <span>Serialized Asset Tracking</span>
+                            {isSerLocked && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                Locked
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-600 leading-snug">
+                            {isSerLocked
+                              ? `Locked because stock, serialized units, or transaction history already exists (${serFlowLock.summaryText || 'Active Stock Balance'}). Cannot switch between bulk and serialized tracking.`
+                              : 'When enabled, individual Serial Numbers are required during GRN / Inbound Receiving, transfers, and service/repair.'}
+                          </div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          disabled={isSerLocked}
+                          checked={isSerializedAssetItem(editingItem)}
+                          onChange={(e) => {
+                            if (isSerLocked) return;
+                            setEditingItem({
+                              ...editingItem,
+                              isSerialized: e.target.checked,
+                            });
+                          }}
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shrink-0"
+                        />
+                      </label>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={isSerializedAssetItem(editingItem)}
-                      onChange={(e) =>
-                        setEditingItem({
-                          ...editingItem,
-                          isSerialized: e.target.checked,
-                        })
-                      }
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-600 cursor-pointer shrink-0"
-                    />
-                  </label>
-                </div>
+                  );
+                })()}
 
                 <ItemImageUploader
                   imageUrl={editingItem.imageUrl}

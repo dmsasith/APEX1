@@ -24,7 +24,7 @@ import {
   getParentSite,
 } from '../../types';
 import { useStock } from '../../context/StockContext';
-import { isMachineryItem } from '../../utils/itemTypeUtils';
+import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 import { ItemImageUploader } from '../common/ItemImageUploader';
 
@@ -197,13 +197,42 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     return getSiteItemStock(selectedOrigin.id, selectedItem.id).availableBalance;
   }, [selectedItem, selectedOrigin, getMainWarehouseStock, getSiteItemStock]);
 
+  const activeSerialUnitsAtOrigin = useMemo(() => {
+    if (!selectedItem || !selectedOrigin) return [];
+    return getSerializedUnitsAtLocation(
+      selectedItem.id,
+      selectedOrigin.type,
+      selectedOrigin.id,
+      {
+        includeInRepair: false,
+        includeScrapped: false,
+        excludeInTransit: true,
+      }
+    );
+  }, [selectedItem, selectedOrigin, getSerializedUnitsAtLocation]);
+
+  const isSelectedItemSerialized = useMemo(
+    () => isSerializedAssetItem(selectedItem),
+    [selectedItem]
+  );
+
+  const isEnteredSerialValidAtOrigin = useMemo(() => {
+    if (!isSelectedItemSerialized) return true;
+    const clean = assetId.trim().toUpperCase();
+    if (!clean) return false;
+    return activeSerialUnitsAtOrigin.some(
+      (u) => u.serialNumber.trim().toUpperCase() === clean
+    );
+  }, [isSelectedItemSerialized, assetId, activeSerialUnitsAtOrigin]);
+
   const activeDuplicateAsset = useMemo(() => {
     const clean = assetId.trim().toLowerCase();
     if (!clean) return undefined;
     return activeServiceRepairs.find(
       (r) =>
         r.status !== 'Completed / Returned' &&
-        r.assetId.trim().toLowerCase() === clean
+        (r.assetId.trim().toLowerCase() === clean ||
+          (r.serialNumbers || []).some((s) => s.trim().toLowerCase() === clean))
     );
   }, [assetId, activeServiceRepairs]);
 
@@ -240,6 +269,14 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       setErrorMsg('Unique Asset ID / Serial Number is required.');
       return;
     }
+    if (isSelectedItemSerialized && !isEnteredSerialValidAtOrigin) {
+      setErrorMsg(
+        activeSerialUnitsAtOrigin.length === 0
+          ? `No Active serialized units of "${selectedItem.itemName}" are available at ${selectedOrigin.name}. Only Active units physically located at ${selectedOrigin.name} can be sent to service.`
+          : `Serial Number "${assetId.trim().toUpperCase()}" is not an Active unit of "${selectedItem.itemName}" at ${selectedOrigin.name}. Please select one of the verified Active serials listed below.`
+      );
+      return;
+    }
     if (activeDuplicateAsset) {
       setErrorMsg(
         `Asset ID "${assetId.trim()}" already has an open record (${activeDuplicateAsset.repairNumber}: ${activeDuplicateAsset.status}).`
@@ -257,9 +294,11 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       return;
     }
 
+    const cleanSerialUpper = assetId.trim().toUpperCase();
     const res = createServiceRepairRequest({
       itemId: selectedItem.id,
-      assetId: assetId.trim(),
+      assetId: cleanSerialUpper,
+      ...(isSelectedItemSerialized ? { serialNumbers: [cleanSerialUpper] } : {}),
       faultDescription: faultDescription.trim(),
       quantity: 1,
       originLocationType: selectedOrigin.type,
@@ -464,10 +503,14 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
                 type="text"
                 required
                 value={assetId}
-                onChange={(e) => setAssetId(e.target.value)}
-                placeholder="e.g., GEN-004, VEH-WP-1234, DRL-012"
+                onChange={(e) => setAssetId(e.target.value.toUpperCase())}
+                placeholder={
+                  isSelectedItemSerialized
+                    ? 'Select an Active Serial below or scan...'
+                    : 'e.g., GEN-004, VEH-WP-1234, DRL-012'
+                }
                 className={`w-full px-3 py-2 text-xs font-mono font-bold border rounded-xl focus:outline-none focus:ring-2 ${
-                  activeDuplicateAsset
+                  activeDuplicateAsset || (isSelectedItemSerialized && assetId.trim() && !isEnteredSerialValidAtOrigin)
                     ? 'border-rose-400 bg-rose-50 text-rose-800 focus:ring-rose-500'
                     : 'border-slate-300 bg-white text-slate-900 focus:ring-indigo-500'
                 }`}
@@ -476,35 +519,29 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
                 <p className="text-[11px] font-semibold text-rose-600 mt-1">
                   Already active under {activeDuplicateAsset.repairNumber} ({activeDuplicateAsset.status})
                 </p>
+              ) : isSelectedItemSerialized && assetId.trim() && !isEnteredSerialValidAtOrigin ? (
+                <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                  Not an Active serial for this model at {selectedOrigin?.name}. Pick a verified serial below.
+                </p>
               ) : priorAssetHistoryCount > 0 ? (
                 <p className="text-[11px] font-semibold text-indigo-600 mt-1">
                   {priorAssetHistoryCount} completed prior repair record(s) found for this Asset ID
                 </p>
               ) : (
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Tracked individually across repairs &amp; downtime history
+                  {isSelectedItemSerialized
+                    ? `Serialized asset: must match an Active unit at ${selectedOrigin?.name || 'origin'}`
+                    : 'Tracked individually across repairs & downtime history'}
                 </p>
               )}
-              {(() => {
-                if (!selectedItemId || !selectedOrigin) return null;
-                const registeredForModel = getSerializedUnitsAtLocation(
-                  selectedItemId,
-                  selectedOrigin.type,
-                  selectedOrigin.id,
-                  {
-                    includeInRepair: false,
-                    includeScrapped: false,
-                    excludeInTransit: true,
-                  }
-                );
-                if (registeredForModel.length === 0) return null;
-                return (
+              {selectedItem && selectedOrigin && (
+                activeSerialUnitsAtOrigin.length > 0 ? (
                   <div className="mt-2 space-y-1">
                     <p className="text-[10.5px] font-bold text-indigo-700 uppercase tracking-wide">
-                      Active Serials at {selectedOrigin.name} ({registeredForModel.length}):
+                      Active Serials at {selectedOrigin.name} ({activeSerialUnitsAtOrigin.length}):
                     </p>
                     <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                      {registeredForModel.map((u) => (
+                      {activeSerialUnitsAtOrigin.map((u) => (
                         <button
                           key={u.id}
                           type="button"
@@ -520,8 +557,12 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
                       ))}
                     </div>
                   </div>
-                );
-              })()}
+                ) : isSelectedItemSerialized ? (
+                  <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
+                    No Active serialized units available at {selectedOrigin.name} (units may be In Repair, In Transit, Scrapped, or at another site).
+                  </div>
+                ) : null
+              )}
             </div>
 
             <div>
@@ -664,7 +705,11 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={originAvailableStock < 1 || Boolean(activeDuplicateAsset)}
+              disabled={
+                originAvailableStock < 1 ||
+                Boolean(activeDuplicateAsset) ||
+                (isSelectedItemSerialized && !isEnteredSerialValidAtOrigin)
+              }
               className={`inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isOriginSubSite
                   ? 'bg-amber-600 hover:bg-amber-700'

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   CheckCircle2,
@@ -11,6 +11,8 @@ import {
 import { SupplierReturn, SettlementType } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDate } from '../../utils/exportUtils';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { SerialBatchEntryPanel } from '../common/SerialBatchEntryPanel';
 
 interface SettleReturnModalProps {
   supplierReturn: SupplierReturn | null;
@@ -25,7 +27,7 @@ export const SettleReturnModal: React.FC<SettleReturnModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { config, settleSupplierReturn, actorDisplayName, supplierReturns } = useStock();
+  const { config, items, settleSupplierReturn, actorDisplayName, supplierReturns } = useStock();
 
   const [settlementType, setSettlementType] = useState<SettlementType>(
     supplierReturn?.settlementType || 'Debit Note / Refund Credit'
@@ -35,15 +37,47 @@ export const SettleReturnModal: React.FC<SettleReturnModalProps> = ({
     `CN-${new Date().getFullYear()}-${String(settledCount + 1).padStart(4, '0')}`
   );
   const [settlementNotes, setSettlementNotes] = useState('');
+  const [replacementSerialsByItem, setReplacementSerialsByItem] = useState<Record<string, string[]>>({});
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!supplierReturn) return;
+    setSettlementType(supplierReturn.settlementType || 'Debit Note / Refund Credit');
+    setReplacementSerialsByItem({});
+    setErrorMessage('');
+  }, [supplierReturn?.id]);
+
+  const serializedReturnRows = useMemo(() => {
+    if (!supplierReturn) return [];
+    return (supplierReturn.items || [])
+      .map((row) => ({
+        row,
+        item: items.find((i) => i.id === row.itemId && !i.isDeleted),
+      }))
+      .filter(({ item }) => isSerializedAssetItem(item));
+  }, [supplierReturn, items]);
 
   if (!isOpen || !supplierReturn) return null;
 
   const handleSettle = (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage('');
     if (!settlementRef.trim()) {
       setErrorMessage('Please enter the Supplier Credit Note Reference or Replacement Receipt Number.');
       return;
+    }
+
+    if (settlementType === 'Replacement Material' && serializedReturnRows.length > 0) {
+      for (const { row, item } of serializedReturnRows) {
+        const expectedQty = Math.round(Number(row.quantity || 0));
+        const entered = (replacementSerialsByItem[row.itemId] || []).filter(Boolean);
+        if (entered.length !== expectedQty) {
+          setErrorMessage(
+            `Enter exact ${expectedQty} unique replacement Serial Number(s) for "${item?.itemName || row.itemName}" before settling.`
+          );
+          return;
+        }
+      }
     }
 
     const res = settleSupplierReturn(supplierReturn.id, {
@@ -51,6 +85,9 @@ export const SettleReturnModal: React.FC<SettleReturnModalProps> = ({
       settlementRef: settlementRef.trim(),
       settlementType,
       settlementNotes: settlementNotes.trim() || undefined,
+      ...(settlementType === 'Replacement Material' && serializedReturnRows.length > 0
+        ? { replacementSerialNumbers: replacementSerialsByItem }
+        : {}),
     });
 
     if (res.success) {
@@ -63,7 +100,7 @@ export const SettleReturnModal: React.FC<SettleReturnModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
         <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-400" />
@@ -168,6 +205,37 @@ export const SettleReturnModal: React.FC<SettleReturnModalProps> = ({
               className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
+
+          {settlementType === 'Replacement Material' && serializedReturnRows.length > 0 && (
+            <div className="space-y-3">
+              {serializedReturnRows.map(({ row, item }) => {
+                const otherReserved = Object.entries(replacementSerialsByItem)
+                  .filter(([k]) => k !== row.itemId)
+                  .flatMap(([, list]) => list);
+                return (
+                  <SerialBatchEntryPanel
+                    key={row.itemId}
+                    item={{
+                      id: row.itemId,
+                      itemCode: item?.itemCode || row.itemCode,
+                      itemName: item?.itemName || row.itemName,
+                      category: item?.category || row.category || 'Machinery',
+                    }}
+                    requiredQty={Math.round(Number(row.quantity || 0))}
+                    serials={replacementSerialsByItem[row.itemId] || []}
+                    extraReservedSerials={otherReserved}
+                    onChange={(nextSerials) =>
+                      setReplacementSerialsByItem((prev) => ({
+                        ...prev,
+                        [row.itemId]: nextSerials,
+                      }))
+                    }
+                    compact
+                  />
+                );
+              })}
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">

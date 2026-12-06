@@ -22,28 +22,67 @@ interface ItemRepairHistoryModalProps {
   onSendToService?: (item: Item, assetId?: string) => void;
 }
 
-export function calculateDowntimeDays(record: ServiceRepairRecord): {
+function parseYyyyMmDdToUtcDayMs(dayStr: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dayStr || '').trim());
+  if (!m) return null;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+export function calculateDowntimeDays(
+  record: ServiceRepairRecord,
+  country?: string
+): {
   days: number | null;
+  hours: number | null;
+  label: string | null;
   isOngoing: boolean;
 } {
   const startRaw = record.sentDate;
-  if (!startRaw) return { days: null, isOngoing: false };
+  if (!startRaw) return { days: null, hours: null, label: null, isOngoing: false };
   const startMs = new Date(startRaw).getTime();
-  if (Number.isNaN(startMs)) return { days: null, isOngoing: false };
+  if (Number.isNaN(startMs)) return { days: null, hours: null, label: null, isOngoing: false };
+
+  const startDay = formatIsoToCountryYyyyMmDd(startRaw, country);
+  const startDayUtc = parseYyyyMmDdToUtcDayMs(startDay);
+
+  const computeResult = (endRaw: string, isOngoing: boolean) => {
+    const endMs = new Date(endRaw).getTime();
+    if (Number.isNaN(endMs)) return { days: null, hours: null, label: null, isOngoing: false };
+
+    const endDay = formatIsoToCountryYyyyMmDd(endRaw, country);
+    const endDayUtc = parseYyyyMmDdToUtcDayMs(endDay);
+    const diffMs = Math.max(0, endMs - startMs);
+    const calendarDays =
+      startDayUtc !== null && endDayUtc !== null
+        ? Math.max(0, Math.round((endDayUtc - startDayUtc) / (1000 * 60 * 60 * 24)))
+        : Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+
+    if (calendarDays === 0 && diffMs < 24 * 60 * 60 * 1000) {
+      const hours = Math.max(0, Math.round(diffMs / (1000 * 60 * 60)));
+      const label =
+        hours > 0
+          ? `< 1 Day (${hours} ${hours === 1 ? 'hr' : 'hrs'})`
+          : '< 1 Day (< 1 hr)';
+      return { days: 0, hours, label, isOngoing };
+    }
+
+    return {
+      days: calendarDays,
+      hours: Math.round(diffMs / (1000 * 60 * 60)),
+      label: `${calendarDays} ${calendarDays === 1 ? 'Day' : 'Days'}`,
+      isOngoing,
+    };
+  };
 
   if (record.returnedDate) {
-    const endMs = new Date(record.returnedDate).getTime();
-    if (Number.isNaN(endMs)) return { days: null, isOngoing: false };
-    const diff = Math.max(0, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)));
-    return { days: Math.max(diff, 0), isOngoing: false };
+    return computeResult(record.returnedDate, false);
   }
 
   if (record.status === 'Sent to Service / Repair') {
-    const diff = Math.max(0, Math.round((Date.now() - startMs) / (1000 * 60 * 60 * 24)));
-    return { days: diff, isOngoing: true };
+    return computeResult(new Date().toISOString(), true);
   }
 
-  return { days: null, isOngoing: false };
+  return { days: null, hours: null, label: null, isOngoing: false };
 }
 
 export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
@@ -52,7 +91,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
   onClose,
   onSendToService,
 }) => {
-  const { activeServiceRepairs, activeSerializedUnits, config } = useStock();
+  const { activeServiceRepairs, activeSerializedUnits, config, currentTenant } = useStock();
   const [selectedAssetId, setSelectedAssetId] = useState<string>(initialAssetId?.trim() || 'ALL');
 
   useEffect(() => {
@@ -93,7 +132,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
     let activeCount = 0;
     filteredRepairs.forEach((r) => {
       if (r.status !== 'Completed / Returned') activeCount++;
-      const dt = calculateDowntimeDays(r);
+      const dt = calculateDowntimeDays(r, currentTenant?.country);
       if (dt.days !== null) totalDowntime += dt.days;
       if (typeof r.repairCost === 'number') totalCost += r.repairCost;
     });
@@ -103,7 +142,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
       totalDowntime,
       totalCost,
     };
-  }, [filteredRepairs]);
+  }, [filteredRepairs, currentTenant?.country]);
 
   if (!item) return null;
 
@@ -240,7 +279,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
             </div>
           ) : (
             filteredRepairs.map((rec) => {
-              const dt = calculateDowntimeDays(rec);
+              const dt = calculateDowntimeDays(rec, currentTenant?.country);
               return (
                 <div
                   key={rec.id}
@@ -262,10 +301,10 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
                       </span>
                     </div>
 
-                    {dt.days !== null && (
+                    {dt.label !== null && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-800 text-[11px] font-bold tabular-nums">
                         <Clock className="w-3 h-3 text-slate-600" />
-                        Downtime: {dt.days} {dt.days === 1 ? 'Day' : 'Days'}
+                        Downtime: {dt.label}
                         {dt.isOngoing ? ' (Ongoing)' : ''}
                       </span>
                     )}
@@ -311,7 +350,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
                           <Calendar className="w-3 h-3" /> Sent Date
                         </span>
                         <span className="text-xs font-bold text-slate-800 tabular-nums mt-0.5 block">
-                          {rec.sentDate ? formatIsoToCountryYyyyMmDd(rec.sentDate) : 'Awaiting Release'}
+                          {rec.sentDate ? formatIsoToCountryYyyyMmDd(rec.sentDate, currentTenant?.country) : 'Awaiting Release'}
                         </span>
                       </div>
 
@@ -320,7 +359,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
                           <Wrench className="w-3 h-3" /> Repaired Date
                         </span>
                         <span className="text-xs font-bold text-slate-800 tabular-nums mt-0.5 block">
-                          {rec.repairedDate ? formatIsoToCountryYyyyMmDd(rec.repairedDate) : '—'}
+                          {rec.repairedDate ? formatIsoToCountryYyyyMmDd(rec.repairedDate, currentTenant?.country) : '—'}
                         </span>
                       </div>
 
@@ -329,7 +368,7 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
                           <Calendar className="w-3 h-3" /> Returned Date
                         </span>
                         <span className="text-xs font-bold text-emerald-700 tabular-nums mt-0.5 block">
-                          {rec.returnedDate ? formatIsoToCountryYyyyMmDd(rec.returnedDate) : '—'}
+                          {rec.returnedDate ? formatIsoToCountryYyyyMmDd(rec.returnedDate, currentTenant?.country) : '—'}
                         </span>
                       </div>
                     </div>

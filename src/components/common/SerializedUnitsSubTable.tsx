@@ -30,6 +30,10 @@ const getStatusBadgeClasses = (status: SerializedUnit['status'], inTransit?: boo
       return 'bg-violet-50 text-violet-800 border border-violet-300';
     case 'Scrapped':
       return 'bg-rose-50 text-rose-800 border border-rose-200';
+    case 'Returned to Supplier':
+      return 'bg-orange-50 text-orange-800 border border-orange-200';
+    case 'Consumed':
+      return 'bg-slate-100 text-slate-700 border border-slate-300';
     default:
       return 'bg-slate-100 text-slate-700 border border-slate-200';
   }

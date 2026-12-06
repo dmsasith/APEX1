@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { ServiceRepairLocationType, ServiceRepairRecord, isSubSite } from '../../types';
 import { useStock } from '../../context/StockContext';
-import { getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
+import { formatIsoToCountryYyyyMmDd, getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 
 interface CompleteServiceRepairModalProps {
   repair: ServiceRepairRecord | null;
@@ -23,7 +23,7 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
   onClose,
   onCompleted,
 }) => {
-  const { completeServiceRepairReturn, activeSites, config } = useStock();
+  const { completeServiceRepairReturn, activeSites, config, currentTenant } = useStock();
 
   const [serviceCenterName, setServiceCenterName] = useState('');
   const [repairedDate, setRepairedDate] = useState('');
@@ -34,18 +34,27 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
   const [receiveTargetKey, setReceiveTargetKey] = useState('ORIGIN');
   const [errorMsg, setErrorMsg] = useState('');
 
+  const sentDateDay = useMemo(() => {
+    if (!repair) return '';
+    return formatIsoToCountryYyyyMmDd(
+      repair.sentDate || repair.requestedAt,
+      currentTenant?.country
+    );
+  }, [repair, currentTenant?.country]);
+
   useEffect(() => {
     if (!repair) return;
-    const today = getCountryTodayIsoDate();
+    const today = getCountryTodayIsoDate(currentTenant?.country);
+    const defaultDay = sentDateDay && today < sentDateDay ? sentDateDay : today;
     setServiceCenterName(repair.serviceCenterName || '');
-    setRepairedDate(today);
-    setReturnedDate(today);
+    setRepairedDate(defaultDay);
+    setReturnedDate(defaultDay);
     setRepairNotes('');
     setRepairCost('');
     setJobCardRef('');
     setReceiveTargetKey('ORIGIN');
     setErrorMsg('');
-  }, [repair]);
+  }, [repair, sentDateDay, currentTenant?.country]);
 
   const receiveOptions = useMemo(() => {
     if (!repair) return [];
@@ -101,6 +110,18 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
     }
     if (!returnedDate) {
       setErrorMsg('Returned to Stock Date is required.');
+      return;
+    }
+    if (sentDateDay && repairedDate < sentDateDay) {
+      setErrorMsg(`Repair Completed Date (${repairedDate}) cannot be earlier than Sent Date (${sentDateDay}).`);
+      return;
+    }
+    if (returnedDate < repairedDate) {
+      setErrorMsg(`Returned to Stock Date (${returnedDate}) cannot be earlier than Repair Completed Date (${repairedDate}).`);
+      return;
+    }
+    if (sentDateDay && returnedDate < sentDateDay) {
+      setErrorMsg(`Returned to Stock Date (${returnedDate}) cannot be earlier than Sent Date (${sentDateDay}).`);
       return;
     }
 
@@ -176,7 +197,7 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
               <div className="text-[11px] text-slate-500 mt-0.5">
                 Sent from <span className="font-semibold text-slate-700">{repair.originLocationName}</span> on{' '}
                 <span className="font-semibold text-slate-700">
-                  {repair.sentDate ? repair.sentDate.slice(0, 10) : repair.requestedAt.slice(0, 10)}
+                  {sentDateDay || (repair.sentDate ? repair.sentDate.slice(0, 10) : repair.requestedAt.slice(0, 10))}
                 </span>
               </div>
             </div>
@@ -212,8 +233,15 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
                 <input
                   type="date"
                   required
+                  min={sentDateDay || undefined}
                   value={repairedDate}
-                  onChange={(e) => setRepairedDate(e.target.value)}
+                  onChange={(e) => {
+                    const nextRepaired = e.target.value;
+                    setRepairedDate(nextRepaired);
+                    if (returnedDate && nextRepaired && returnedDate < nextRepaired) {
+                      setReturnedDate(nextRepaired);
+                    }
+                  }}
                   className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
@@ -228,6 +256,7 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
                 <input
                   type="date"
                   required
+                  min={repairedDate || sentDateDay || undefined}
                   value={returnedDate}
                   onChange={(e) => setReturnedDate(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"

@@ -20,11 +20,14 @@ import {
   SettlementType,
   Supplier,
   Item,
+  isSubSite,
 } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatNumber } from '../../utils/exportUtils';
 import { getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 import { SearchableItemSelect } from '../common/SearchableItemSelect';
+import { SerialUnitSelector } from '../common/SerialUnitSelector';
+import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 
@@ -106,6 +109,7 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
       reasonCategory: ReturnReasonCategory;
       defectRemarks: string;
       batchNo: string;
+      serialNumbers: string[];
     }>
   >(() => {
     if (editingReturn && editingReturn.items?.length > 0) {
@@ -119,6 +123,7 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
         reasonCategory: i.reasonCategory,
         defectRemarks: i.defectRemarks || '',
         batchNo: i.batchNo || '',
+        serialNumbers: Array.isArray(i.serialNumbers) ? [...i.serialNumbers] : [],
       }));
     }
     return [];
@@ -198,6 +203,7 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
         reasonCategory: 'Sub-standard / Quality Failure',
         defectRemarks: '',
         batchNo: '',
+        serialNumbers: [],
       },
     ]);
   };
@@ -249,7 +255,7 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
       return;
     }
 
-    // Validate quantities and stock availability
+    // Validate quantities, stock availability, and exact active serial selection for serialized items
     for (const it of returnItems) {
       const qtyNum = Number(it.quantity || 0);
       if (qtyNum <= 0) {
@@ -265,20 +271,41 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
         );
         return;
       }
+      const catItem = items.find((c) => c.id === it.itemId);
+      if (isSerializedAssetItem(catItem)) {
+        if (Math.round(qtyNum) !== qtyNum) {
+          setErrorMessage(`Serialized item "${it.itemName}" requires a whole-number return quantity.`);
+          return;
+        }
+        const selectedCount = (it.serialNumbers || []).filter(Boolean).length;
+        if (selectedCount !== qtyNum) {
+          setErrorMessage(
+            `Exact Serial Selection Required: Select exactly ${qtyNum} Active Serial Number(s) for "${it.itemName}" (selected ${selectedCount}).`
+          );
+          return;
+        }
+      }
     }
 
-    const formattedItems: SupplierReturnItem[] = returnItems.map((r) => ({
-      itemId: r.itemId,
-      itemCode: r.itemCode,
-      itemName: r.itemName,
-      unit: r.unit,
-      quantity: Number(r.quantity),
-      unitCost: Number(r.unitCost),
-      totalCost: Number(r.quantity) * Number(r.unitCost),
-      reasonCategory: r.reasonCategory,
-      defectRemarks: r.defectRemarks?.trim() || undefined,
-      batchNo: r.batchNo?.trim() || undefined,
-    }));
+    const formattedItems: SupplierReturnItem[] = returnItems.map((r) => {
+      const catItem = items.find((c) => c.id === r.itemId);
+      const cleanSerials = (r.serialNumbers || []).map((s) => s.trim().toUpperCase()).filter(Boolean);
+      return {
+        itemId: r.itemId,
+        itemCode: r.itemCode,
+        itemName: r.itemName,
+        unit: r.unit,
+        quantity: Number(r.quantity),
+        unitCost: Number(r.unitCost),
+        totalCost: Number(r.quantity) * Number(r.unitCost),
+        reasonCategory: r.reasonCategory,
+        defectRemarks: r.defectRemarks?.trim() || undefined,
+        batchNo: r.batchNo?.trim() || undefined,
+        ...(isSerializedAssetItem(catItem) && cleanSerials.length > 0
+          ? { serialNumbers: cleanSerials }
+          : {}),
+      };
+    });
 
     const siteObj = locationType === 'Site Stock' ? branchSites.find((s) => s.id === selectedSiteId) : undefined;
 
@@ -439,7 +466,10 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                 </label>
                 <select
                   value={locationType}
-                  onChange={(e) => setLocationType(e.target.value as 'Main Stock' | 'Site Stock')}
+                  onChange={(e) => {
+                    setLocationType(e.target.value as 'Main Stock' | 'Site Stock');
+                    setReturnItems((prev) => prev.map((r) => ({ ...r, serialNumbers: [] })));
+                  }}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                   <option value="Main Stock">Main Central Warehouse (Depot)</option>
@@ -455,7 +485,10 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                   </label>
                   <select
                     value={selectedSiteId}
-                    onChange={(e) => setSelectedSiteId(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedSiteId(e.target.value);
+                      setReturnItems((prev) => prev.map((r) => ({ ...r, serialNumbers: [] })));
+                    }}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     required
                   >
@@ -595,9 +628,29 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                         const lineTotal = Number(row.quantity || 0) * Number(row.unitCost || 0);
 
                         const catItem = items.find((c) => c.id === row.itemId);
+                        const isRowSerialized = isSerializedAssetItem(catItem);
+                        const originSiteObj =
+                          locationType === 'Site Stock'
+                            ? branchSites.find((s) => s.id === selectedSiteId)
+                            : undefined;
+                        const originLocType =
+                          locationType === 'Main Stock'
+                            ? 'HQ'
+                            : originSiteObj && (isSubSite(originSiteObj) || Boolean(originSiteObj.parentSiteId))
+                            ? 'Sub-Site'
+                            : 'Region';
+                        const originLocId = locationType === 'Main Stock' ? 'MAIN' : selectedSiteId;
+                        const originLocLabel =
+                          locationType === 'Main Stock'
+                            ? 'Main Central Warehouse'
+                            : originSiteObj?.name || 'Branch Site';
+                        const otherSelectedSerials = returnItems
+                          .filter((_, i) => i !== idx)
+                          .flatMap((r) => r.serialNumbers || []);
 
                         return (
-                          <tr key={row.itemId} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
+                          <React.Fragment key={row.itemId}>
+                          <tr className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2.5 min-w-0">
                                 {catItem?.imageUrl ? (
@@ -629,15 +682,21 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                             <td className="py-2.5 px-3">
                               <input
                                 type="number"
-                                min={0.01}
+                                min={isRowSerialized ? 1 : 0.01}
                                 max={available}
-                                step="any"
+                                step={isRowSerialized ? 1 : 'any'}
                                 value={row.quantity}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  const nextQty = e.target.value === '' ? '' : Math.max(0, Number(e.target.value));
+                                  const trimmedSerials =
+                                    typeof nextQty === 'number' && row.serialNumbers.length > nextQty
+                                      ? row.serialNumbers.slice(0, Math.floor(nextQty))
+                                      : row.serialNumbers;
                                   handleUpdateItem(idx, {
-                                    quantity: e.target.value === '' ? '' : Math.max(0, Number(e.target.value)),
-                                  })
-                                }
+                                    quantity: nextQty,
+                                    serialNumbers: trimmedSerials,
+                                  });
+                                }}
                                 placeholder="0"
                                 className={`w-full px-2 py-1.5 border rounded text-xs font-bold ${
                                   isOverStock
@@ -711,6 +770,27 @@ export const SupplierReturnModal: React.FC<SupplierReturnModalProps> = ({
                               </button>
                             </td>
                           </tr>
+                          {isRowSerialized && Number(row.quantity || 0) > 0 && (
+                            <tr className="bg-amber-50/30">
+                              <td colSpan={8} className="px-3 pb-3 pt-1">
+                                <SerialUnitSelector
+                                  itemId={row.itemId}
+                                  itemName={row.itemName}
+                                  locationType={originLocType}
+                                  locationId={originLocId}
+                                  locationLabel={originLocLabel}
+                                  requiredQty={Math.floor(Number(row.quantity || 0))}
+                                  selectedSerials={row.serialNumbers || []}
+                                  excludedSerials={otherSelectedSerials}
+                                  onChange={(nextSerials) =>
+                                    handleUpdateItem(idx, { serialNumbers: nextSerials })
+                                  }
+                                  compact
+                                />
+                              </td>
+                            </tr>
+                          )}
+                          </React.Fragment>
                         );
                       })}
                     </tbody>

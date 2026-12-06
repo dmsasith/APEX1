@@ -85,6 +85,24 @@ export const AuditTrailReportsView: React.FC = () => {
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">Serialized Unit Transfer</span>;
       case 'SERIALIZED_UNIT_RETURN':
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Serialized Unit Return</span>;
+      case 'PURCHASE_ORDER_CREATED':
+      case 'PURCHASE_ORDER_UPDATED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200">Purchase Order</span>;
+      case 'SUPPLIER_CREATED':
+      case 'SUPPLIER_UPDATED':
+      case 'SUPPLIER_DELETED':
+      case 'SUPPLIER_RETURN_CREATED':
+      case 'SUPPLIER_RETURN_UPDATED':
+      case 'SUPPLIER_RETURN_DISPATCHED':
+      case 'SUPPLIER_RETURN_SETTLED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-orange-50 text-orange-800 border border-orange-200">Supplier / RTV</span>;
+      case 'CONFIG_CHANGED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-violet-50 text-violet-800 border border-violet-200">System Config</span>;
+      case 'TENANT_SUBSCRIPTION_UPDATED':
+      case 'TENANT_DETAILS_UPDATED':
+      case 'PLATFORM_PRICING_UPDATED':
+      case 'TENANT_DELETED':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">SaaS Governance</span>;
       case 'SERIALIZED_ASSET_REGISTERED':
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">Serialized Asset Registered</span>;
       default:
