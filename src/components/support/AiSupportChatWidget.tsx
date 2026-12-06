@@ -37,6 +37,22 @@ interface QuickPrompt {
 
 const ESSENTIAL_QUICK_PROMPTS: QuickPrompt[] = [
   {
+    id: 'serialized-machinery-grn',
+    labelEn: '🚜 Machinery/Tools & Serial GRN',
+    labelSi: '🚜 Machinery/Tools & Serial GRN',
+    promptEn: 'How do I register Machinery, Tools & Vehicles in the Item Catalog (isSerialized, NO serials in catalog), order bulk POs, and enter 1-by-1 Serial Numbers at GRN receiving (Scan, Manual, Auto-Generate)?',
+    promptSi: 'Machinery, Tools සහ Vehicles Item Register කරන පිළිවෙළ සහ GRN වලදී 1-by-1 Serial Numbers ඇතුළත් කරන විදිය පියවරෙන් පියවර කියන්න.',
+    targetTab: 'main-stock',
+  },
+  {
+    id: 'service-repair-lifecycle',
+    labelEn: '🔧 Send to Service / Repair',
+    labelSi: '🔧 Service / Repair & History',
+    promptEn: 'How do Send to Service / Repair, the Sub-Site -> Regional Approval Gate, keeping items visible at their owning site ("Sent to Service / Repair" + "Currently In"), returning repaired assets to Active stock, and Per-Item Repair History work?',
+    promptSi: 'Machinery/Tools/Vehicles Service & Repair යවන විදිය, Sub-Site Regional අනුමැතිය, අයිති Site එකේ "Currently In" පෙන්වීම, ආපසු Active තොගයට ගැනීම සහ Repair History බලන ආකාරය කියන්න.',
+    targetTab: 'service-repairs',
+  },
+  {
     id: 'grn',
     labelEn: '📦 Add Main Stock (GRN)',
     labelSi: '📦 Main Stock (GRN) දැමීම',
@@ -61,14 +77,6 @@ const ESSENTIAL_QUICK_PROMPTS: QuickPrompt[] = [
     targetTab: 'dispatch',
   },
   {
-    id: 'usage-item-remark-pole-no',
-    labelEn: '📍 Daily Usage & Pole No.',
-    labelSi: '📍 Usage & Pole No. දැමීම',
-    promptEn: 'How do I enter per-item Pole Numbers, Span IDs, or Remarks ("Item Remark / Pole No. / Serial") and Wastage Qty in Material Usage / Daily Progress Entry and view or export them in Vouchers, Full Site Reports & Excel?',
-    promptSi: 'Material Usage දාද්දී සෑම භාණ්ඩයකටම Pole Numbers / Item Remarks සහ Wastage දාන්නේ කොහොමද? ඒවා Print Vouchers, Full Site Reports සහ Excel වල පෙන්වනවාද?',
-    targetTab: 'project-usage',
-  },
-  {
     id: 'returns',
     labelEn: '🔄 Returns & Damaged Stock',
     labelSi: '🔄 බඩු / Damaged Return',
@@ -76,17 +84,25 @@ const ESSENTIAL_QUICK_PROMPTS: QuickPrompt[] = [
     promptSi: 'Team Returns සහ Branch Returns දෙකේම Items ගණනාවක් එකතු කරලා එක සැරේ Return කරන්නේ කොහොමද?',
     targetTab: 'returns',
   },
+];
+
+const MORE_HELP_TOPICS: QuickPrompt[] = [
+  {
+    id: 'usage-item-remark-pole-no',
+    labelEn: '📍 Daily Material Usage, Wastage & Pole No. / Remarks',
+    labelSi: '📍 දෛනික Usage, Wastage සහ Pole No. / Remarks දැමීම',
+    promptEn: 'How do I enter per-item Pole Numbers, Span IDs, or Remarks ("Item Remark / Pole No. / Serial") and Wastage Qty in Material Usage / Daily Progress Entry and view or export them in Vouchers, Full Site Reports & Excel?',
+    promptSi: 'Material Usage දාද්දී සෑම භාණ්ඩයකටම Pole Numbers / Item Remarks සහ Wastage දාන්නේ කොහොමද? ඒවා Print Vouchers, Full Site Reports සහ Excel වල පෙන්වනවාද?',
+    targetTab: 'project-usage',
+  },
   {
     id: 'item-lifecycle-summary',
-    labelEn: '📊 Item Summary & Reports',
-    labelSi: '📊 Item Summary & Reports',
+    labelEn: '📊 3-Tier Item Lifecycle Summary & Material/Machinery Filter',
+    labelSi: '📊 3-Tier Item Summary & Materials/Machinery Filter',
     promptEn: 'How does the adaptive 3-tier Item Lifecycle Summary flow (Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance) work in Central Stock & Site Branch Stock?',
     promptSi: 'Central Stock හා Site Branch Stock හි 3-tier Item Summary flow පිළිවෙළ (Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Total Balance) බලලා Print කරන්නේ කොහොමද?',
     targetTab: 'main-stock',
   },
-];
-
-const MORE_HELP_TOPICS: QuickPrompt[] = [
   {
     id: 'issue-to-sub-sites-tab',
     labelEn: '🌿 Dedicated "Issue to Sub-Sites" Tab & Direct Redirect',
@@ -209,6 +225,8 @@ const MODULE_LABELS: Record<string, { en: string; si: string }> = {
   'branch-returns': { en: 'Open Branch Returns', si: 'Branch Returns වෙත යන්න' },
   registrations: { en: 'Open Master Registrations', si: 'Master Registrations වෙත යන්න' },
   items: { en: 'Open Item Catalog', si: 'Item Catalog වෙත යන්න' },
+  machinery: { en: 'Open Machinery & Equipment', si: 'Machinery & Equipment වෙත යන්න' },
+  'service-repairs': { en: 'Open Service & Repairs Tracker', si: 'Service & Repairs වෙත යන්න' },
   'manage-users': { en: 'Open User Management', si: 'User Management වෙත යන්න' },
   teams: { en: 'Open Teams Registration', si: 'Teams Registration වෙත යන්න' },
   'branch-directory': { en: 'Open Branch Staff & Teams', si: 'Branch Staff & Teams වෙත යන්න' },
@@ -221,8 +239,8 @@ const getWelcomeMessage = (lang: 'en' | 'si'): ChatMessage => ({
   role: 'model',
   text:
     lang === 'en'
-      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **10 Eye-Calm Glass Tone Waterfall Themes & Mobile Uniform Buttons:** Sticky Header **Glass Tone** switcher (with dark matte **Midnight Obsidian**, **Forest Moss**, **Velvet Plum**, **Espresso**), 60fps Waterfall Menu, and evenly aligned mobile action toolbars\n• **Theme-Synced Item Summary & Gray Zero-Wastage:** Frosted 6-step Item Summaries matching your active theme with **`0` Wastage** shown in calm gray (**`> 0`** in red), plus color-matched **SELECT SITE** multi-chevron flow arrows\n• **Dedicated "Issue to Sub-Sites" Tab & Per-Item Pole No./Remarks:** Direct Regional -> Sub-Site dispatch with barcode scanning, plus per-line Pole No./Remarks in Usage, Full Site Reports & Excel/CSV\n• **11 Contracting Categories, 5-Stage Client FOC & "Off Digital Signature":** Safe **`-- Select Request Branch --`** guard, uniform 11-trade templates, and wet-ink printing mode.\n\nSelect a quick topic above or type your question below!'
-      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ නවතම විශේෂාංග සහ පහසුකම් ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **ඇසට පහසු "Glass Tone" Theme 10, Waterfall Menu සහ Mobile Uniform UI:** Header Dropdown එකෙන් Dark Matte themes (**Midnight Obsidian**, **Deep Forest Moss**, **Velvet Plum**, **Dark Espresso**) ඇතුළු Theme 10ක්, 60fps Waterfall Menu, සහ Mobile දුරකථන වල එකම size එකට align වන Action Buttons\n• **Theme-Synced Item Summary, අළු 0-Wastage සහ Multi-Chevron SELECT SITE Arrows:** Active theme එකට ගැළපෙන Item Summary, **`0` Wastage** අළු (gray) පැහැයෙන් පෙන්වීම, සහ **SELECT SITE** හි පාටට ගැළපෙන multi-chevron arrows\n• **වෙනම "Issue to Sub-Sites" ටැබ් සහ Usage Pole No. / Remark:** Regional සිට Sub-Sites වෙත කෙලින්ම බඩු යැවීම හා සෑම Item එකටම කණු අංක/සටහන් දැමීම\n• **කර්මාන්ත කාණ්ඩ 11, පියවර 5 FOC, Split-Pill බටන් සහ "Off Digital Signature".**\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
+      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **Machinery / Tools / Vehicles & 1-by-1 Serial GRN:** Register generic models in Catalog (**\`isSerialized\`** auto-ON, NO serials in Catalog or PO) -> enter 1-by-1 unique Serial Numbers at **GRN Receiving** (**Scan**, **Manual**, **Auto-Generate**, Duplicate Block) + separate **Materials / Machinery** filter in Site Stock\n• **Asset Service / Repair & Sub-Site Approval Gate:** Send units with unique Asset ID/Serial, enforce **Sub-Site -> Regional Approval**, keep assets visible in their owning site (**Sent to Service / Repair** + **Currently In**), return repaired units to **Active** stock, and inspect **Per-Item Repair History**\n• **Dedicated "Issue to Sub-Sites" Tab & Per-Item Pole No./Remarks:** Direct Regional -> Sub-Site dispatch with barcode scanning, plus per-line Pole No./Remarks in Usage, Full Site Reports & Excel/CSV\n• **5-Stage Client FOC, 11 Contracting Categories, 10 Glass Tone Themes & "Off Digital Signature".**\n\nSelect a quick topic above or type your question below!'
+      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ සියලුම විශේෂාංග ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **Machinery / Tools / Vehicles ලියාපදිංචිය සහ GRN 1-by-1 Serials:** Catalog හි පොදු Model එක පමණක් (\`isSerialized\` ON, මෙහි Serials නැත) -> Bulk PO -> **GRN භාරගැනීමේදී** Scan / Manual / Auto-Generate Serials (Duplicate Block) + Site Stock හි **Materials / Machinery** වෙනම Filter\n• **Service / Repair, Sub-Site අනුමැතිය සහ Repair History:** අනන්‍ය Asset ID/Serial සමඟ Repair යැවීම, **Sub-Site -> Parent Regional Approval Gate**, අයිති Site එකේ **Sent to Service / Repair** + **Currently In** පෙන්වීම, ආපසු ආ පසු **Active** වීම සහ සම්පූර්ණ **Repair History**\n• **වෙනම "Issue to Sub-Sites" ටැබ්, Returns (RV / BRM / RTV) සහ Usage Pole No. / Remark**\n• **කර්මාන්ත කාණ්ඩ 11, පියවර 5 FOC, Glass Tone Theme 10 සහ "Off Digital Signature".**\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 });
 

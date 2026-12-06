@@ -23,6 +23,7 @@ import {
   Lock,
   Award,
   Globe,
+  Wrench,
 } from 'lucide-react';
 import { printHtmlElement } from '../../utils/printUtils';
 import { useStock } from '../../context/StockContext';
@@ -68,23 +69,23 @@ interface RolePermissionGuide {
   cannotDo: string[];
 }
 
-// ==================== ENGLISH OPERATIONAL USER GUIDE (10 CLEAR CHAPTERS) ====================
+// ==================== ENGLISH OPERATIONAL USER GUIDE (11 CLEAR CHAPTERS) ====================
 const GUIDE_CHAPTERS_EN: GuideChapter[] = [
   {
     id: 'ch-01',
     number: 'Chapter 01',
     category: 'setup',
     roleBadge: 'Main Admin Only',
-    screenPath: 'Master Registrations · Item Catalog',
-    title: 'Register Master Items, Suppliers & Clients',
+    screenPath: 'Master Registrations · Item Catalog · Plant & Equipment',
+    title: 'Register Master Items (Materials vs. Machinery, Tools & Vehicles), Suppliers & Clients',
     summary:
-      'Start here before moving any stock. Head Office registers all materials, tools, machinery, suppliers, and clients so every branch uses uniform codes.',
+      'Start here before moving any stock. Register generic Item/Model master data only — never enter Serial Numbers in the Item Catalog. Serialized tracking is controlled by a simple toggle and captured later during Inbound / GRN receiving.',
     icon: Boxes,
     steps: [
       {
-        stepTitle: '1. Add Materials, Tools & Machinery',
+        stepTitle: '1. Register Consumable Materials vs. Machinery, Tools & Vehicles (NO Serials Here)',
         detail:
-          'Open "Master Registrations -> Add Items" (or bulk upload via Excel/CSV in "Item Catalog"). Pick the item type (Consumable Material or Returnable Machinery/Tool), select a contracting category or add a custom category, set the unit (pcs, m, kg, sets), and optionally attach an item photo and barcode.',
+          'Open "Master Registrations -> Add Items" (or bulk upload via Excel/CSV in "Item Catalog"). Select either Consumable Material OR "Machinery / Tools / Vehicles", enter ONLY the generic Model/Item details (Item Name, Auto Code, Category or "+ Add New Category...", Unit, Unit Price, Low Stock Threshold, optional Photo <200KB & Barcode). Do NOT enter Serial Numbers here — the "Serialized Asset Tracking (isSerialized)" toggle automatically defaults to ON for Machinery, Tools, and Vehicles (and OFF for bulk consumables).',
       },
       {
         stepTitle: '2. Add Suppliers & Clients',
@@ -93,8 +94,9 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
       },
     ],
     keyRules: [
+      'NO Serial Numbers in Item Catalog: Always register Machinery, Tools, and Vehicles as generic models with Serialized Tracking ON — individual unit Serial Numbers / Asset IDs are entered 1-by-1 strictly during Inbound / GRN Receiving.',
       'Only Head Office (Main Admin) can add, edit, or delete Master Items, Suppliers, and Clients.',
-      'Item codes generate automatically in sequence (e.g., ITM-0001) to prevent duplicate SKUs.',
+      'Item codes generate automatically in sequence (e.g., ITM-0001 / MCH-0001) to prevent duplicate SKUs.',
     ],
   },
   {
@@ -183,26 +185,37 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     number: 'Chapter 05',
     category: 'inbound',
     roleBadge: 'Main Admin Only',
-    screenPath: 'Supplier Orders (PO) · Client Free Stock (FOC)',
-    title: 'Purchase Orders (PO), GRN Receipts & Client Free Stock (FOC)',
+    screenPath: 'Supplier Orders (PO) · Main Central Stock (GRN) · Client Free Stock (FOC)',
+    title: 'Purchase Orders (Bulk PO), 1-by-1 Serialized GRN Receiving & Client Free Stock (FOC)',
     summary:
-      'Bring stock into your Central Main Warehouse either by purchasing from suppliers or receiving client-supplied free materials.',
+      'Order machinery, tools, vehicles, and materials in normal bulk quantities on Purchase Orders, then capture exact 1-by-1 Serial Numbers / Asset IDs at Inbound / GRN Receiving before stock enters Main Warehouse.',
     icon: Gift,
     steps: [
       {
-        stepTitle: '1. Issue Purchase Orders (PO) & Receive Goods (GRN)',
+        stepTitle: '1. Issue Normal Bulk Purchase Orders (PO) — No Serials Needed Yet',
         detail:
-          'Open "Supplier Orders (PO)" to create and print an official PO with supplier payment terms and tax/discounts. When goods arrive at HQ, click Receive (GRN) to confirm full or partial quantities—stock immediately enters "Main Central Stock" and generates a printable GRN voucher.',
+          'Open "Supplier Orders (PO)" to create and print an official PO with normal bulk quantities (for example, "Bosch Impact Drill — Qty: 10") along with supplier payment terms and tax/discounts. No serial numbers are entered at the PO stage.',
       },
       {
-        stepTitle: '2. Log Client-Supplied Free Stock (FOC)',
+        stepTitle: '2. Inbound / GRN Receiving — Mandatory 1-by-1 Serial Entry for Machinery, Tools & Vehicles',
         detail:
-          'Open "Client Free Stock (FOC) -> + Log Client Free Stock" and select the Client and Target Project. The system automatically detects and locks the Project\'s assigned Site Branch (unless the project is set to "ALL AREAS"). FOC stock stays clearly separated from purchased stock across all 5 reconciliation stages.',
+          'When goods arrive at HQ — via PO "Receive (GRN)", "Main Central Stock -> + Add Stock (GRN)" Manual Stock-In, or "Client Free Stock (FOC)" — any item with Serialized Tracking ON opens the Serial Entry Panel. If Qty N arrives (e.g., 10 drills), you must enter exactly N unique Serial Numbers / Asset IDs before saving: use "Scan" (Camera QR/Barcode or USB scanner Enter-key), rapid Manual Typing, or "Auto-Generate Serials" (e.g., DRL-2026-001, DRL-2026-002...) for small tools without factory serials. Duplicate serials across the system or within the same GRN batch are automatically blocked.',
+      },
+      {
+        stepTitle: '3. Grouped Stock Views, Expandable Individual Serials & Material/Machinery Filter',
+        detail:
+          'Inside "Main Central Stock" and "Site Branch Stock", serialized items appear as one clean grouped summary row showing total quantity — click to expand the individual Serial Numbers sub-table (showing each unit\'s Serial, Location, Status, "Send to Service", and "Repair History"). In "Site Branch Stock", use the dedicated "Materials" vs. "Machinery" filter buttons to inspect live in-hand consumables and machinery/tools separately.',
+      },
+      {
+        stepTitle: '4. Log Client-Supplied Free Stock (FOC)',
+        detail:
+          'Open "Client Free Stock (FOC) -> + Log Client Free Stock" and select the Client and Target Project. The system automatically detects and locks the Project\'s assigned Site Branch (unless set to "ALL AREAS"). FOC stock stays clearly separated from purchased stock across all 5 reconciliation stages.',
       },
     ],
     keyRules: [
-      'Purchased stock and Client Free Stock (FOC) are tracked separately so client audits never mix.',
-      'Selecting a Project on FOC intake automatically locks the matching Site Branch.',
+      'Bulk ordering happens on Purchase Orders; 1-by-1 unique Serial Number / Asset ID capture happens strictly at Inbound / GRN Receiving (and Manual Stock-In / FOC).',
+      'Duplicate Validation: The system blocks any Serial Number / Asset ID that already exists anywhere in your workspace or is duplicated inside the same GRN batch.',
+      'Purchased stock and Client Free Stock (FOC) are tracked separately, and Site Branch Stock lets you filter Materials and Machinery/Tools/Vehicles independently.',
     ],
   },
   {
@@ -328,6 +341,44 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
   {
     id: 'ch-10',
     number: 'Chapter 10',
+    category: 'operations',
+    roleBadge: 'All Branches, Regional & HQ',
+    screenPath: 'Service & Repairs · Site Branch Stock -> Sent to Service / Repair · Main Stock',
+    title: 'Asset Service / Repair Workflow, Sub-Site Approval Gate & Per-Item Repair History',
+    summary:
+      'Dispatch Machinery, Tools, and Vehicles for service or repair with unique Asset ID / Serial tracking, enforce Sub-Site -> Regional approval, keep items visible at their owning site while out for repair, and return them to Active stock with complete repair history.',
+    icon: Wrench,
+    steps: [
+      {
+        stepTitle: '1. Send an Asset to Service / Repair (Unique Asset ID / Serial Required)',
+        detail:
+          'Click "Send to Service / Repair" from the Machinery / Tools / Vehicles catalog, Main Central Stock, Site Branch Stock (or directly from a unit\'s expandable Serial row), or the sidebar "Service & Repairs" tracker. Select the Item, pick/enter its unique Asset ID / Serial Number (e.g., GEN-004, DRL-012, VEH-WP-1234), and enter the Fault / Service Reason. Your current Origin Location (HQ, Regional Site, or Sub-Site) is auto-detected.',
+      },
+      {
+        stepTitle: '2. Sub-Site -> Regional Approval Gate vs. Direct HQ / Regional Release',
+        detail:
+          'From Central HQ or a Regional Branch: choose the Destination ("Head Office" or "External Service Center"), optional Service Center / Workshop Name and Sent Date, and release immediately ("Sent to Service / Repair"). From a Sub-Site: the request saves strictly as "Pending Regional Approval" — the Parent Regional Branch Manager (or Main Admin) reviews and approves the destination ("Head Office", "Region", or "External Service Center") -> moves to "Approved - Ready to Release" -> then dispatches as "Sent to Service / Repair".',
+      },
+      {
+        stepTitle: '3. Owning Site Visibility ("Sent to Service / Repair" + "Currently In") & Tracking Path',
+        detail:
+          'Because a machine or tool sent for repair still belongs to its originating Site Branch until returned, it is NEVER deleted or hidden from that site\'s catalog! Inside Site Branch Stock (and its dedicated "Sent to Service / Repair" tab), the unit stays clearly visible with status "Sent to Service / Repair" and a live "Currently In: [Head Office / Region / Service Center]" indicator. You can also track every active and historical repair end-to-end from the sidebar "Service & Repairs" page or the item\'s Traceability Summary.',
+      },
+      {
+        stepTitle: '4. Complete Repair, Return to Active Stock & Inspect Per-Item Repair History',
+        detail:
+          'When repair work finishes, click "Mark Repaired / Return to Stock" and record the Repaired Date, Returned Date, Repair Notes (work performed / parts replaced), optional Repair Cost, and Job Card / Invoice Ref. The asset immediately flips back to "Active" usable stock at its owning site, and its full maintenance timeline stays permanently accessible via "Repair History" on that Serial Number and inside the Audit Trail.',
+      },
+    ],
+    keyRules: [
+      'Strict Sub-Site Gate: Sub-Site repair requests always start as "Pending Regional Approval" and require Parent Regional Branch (or Main Admin) approval before physical release.',
+      'Owning Site Retention: Assets out for repair remain visible in their originating Site Branch showing "Sent to Service / Repair" and "Currently In: [Location]" — once returned, they automatically restore as "Active" stock.',
+      'Every dispatch, regional approval, workshop location, repair note, cost, and return date is permanently logged per Serial Number / Asset ID and recorded in the Audit Trail.',
+    ],
+  },
+  {
+    id: 'ch-11',
+    number: 'Chapter 11',
     category: 'reports',
     roleBadge: 'All Staff / Main Admin',
     screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
@@ -339,7 +390,7 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
       {
         stepTitle: '1. Check End-to-End Item Traceability & Print Reports',
         detail:
-          'Click any item row in "Main Central Stock" or "Site Branch Stock" to view its full flow (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Balance) and print/download A4 PDF reports. Use "Client Free Stock (FOC)" for individual item or full consolidated project reconciliation PDFs.',
+          'Click any item row in "Main Central Stock" or "Site Branch Stock" to view its full flow (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Service/Repairs -> Balance) and print/download A4 PDF reports. Use "Client Free Stock (FOC)" for individual item or full consolidated project reconciliation PDFs.',
       },
       {
         stepTitle: '2. Configure Document Formats, Signatures & System Safety',
@@ -354,23 +405,23 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
   },
 ];
 
-// ==================== SINHALA OPERATIONAL USER GUIDE (පරිච්ඡේද 10 - පැහැදිලි සිංහල අත්පොත) ====================
+// ==================== SINHALA OPERATIONAL USER GUIDE (පරිච්ඡේද 11 - පැහැදිලි සිංහල අත්පොත) ====================
 const GUIDE_CHAPTERS_SI: GuideChapter[] = [
   {
     id: 'ch-01',
     number: '01 වන පරිච්ඡේදය',
     category: 'setup',
     roleBadge: 'Main Admin පමණයි',
-    screenPath: 'Master Registrations · Item Catalog',
-    title: 'භාණ්ඩ (Items), සැපයුම්කරුවන් (Suppliers) සහ Clients ලියාපදිංචි කිරීම',
+    screenPath: 'Master Registrations · Item Catalog · Plant & Equipment',
+    title: 'භාණ්ඩ (Materials හා Machinery/Tools/Vehicles), Suppliers සහ Clients ලියාපදිංචි කිරීම',
     summary:
-      'බඩු ගනුදෙනු ආරම්භ කිරීමට පෙර ප්‍රධාන කාර්යාලය (Head Office) විසින් සියලුම භාණ්ඩ, යන්ත්‍රෝපකරණ, සැපයුම්කරුවන් සහ සේවාදායකයින් පද්ධතියට ඇතුළත් කළ යුතුය.',
+      'බඩු ගනුදෙනු ආරම්භ කිරීමට පෙර ප්‍රධාන කාර්යාලය (Head Office) විසින් සියලුම Materials, Machinery, Tools සහ Vehicles පොදු ආකෘති (Master Model) ලෙස ලියාපදිංචි කළ යුතුය. මෙහිදී Serial Numbers ඇතුළත් නොකරන අතර Serials ඇතුළත් කරන්නේ GRN භාරගැනීමේදී පමණි.',
     icon: Boxes,
     steps: [
       {
-        stepTitle: '1. භාණ්ඩ, මෙවලම් සහ යන්ත්‍රෝපකරණ ඇතුළත් කිරීම',
+        stepTitle: '1. Materials සහ Machinery / Tools / Vehicles ලියාපදිංචි කිරීම (මෙහි Serials නැත)',
         detail:
-          '"Master Registrations -> Add Items" වෙත යන්න (නැතිනම් "Item Catalog" වෙතින් Excel/CSV මගින් භාණ්ඩ විශාල ප්‍රමාණයක් එකවර Import කරන්න). භාණ්ඩ වර්ගය (Consumable Material හෝ Returnable Machinery/Tool), කාණ්ඩය (Category) සහ මිනුම් ඒකකය (pcs, m, kg) තෝරා අවශ්‍ය නම් Photo සහ Barcode එක් කරන්න.',
+          '"Master Registrations -> Add Items" වෙත යන්න (හෝ "Item Catalog" හරහා Excel/CSV Import කරන්න). Consumable Material හෝ "Machinery / Tools / Vehicles" වර්ගය තෝරා, පොදු Item / Model විස්තර පමණක් (Item Name, Category, මිනුම් ඒකකය, මිල, අවශ්‍ය නම් Photo <200KB හා Barcode) ඇතුළත් කරන්න. Machinery, Tools සහ Vehicles සඳහා "Serialized Asset Tracking (isSerialized)" ස්වයංක්‍රීයව ON වේ (Materials සඳහා OFF වේ) — Catalog ලියාපදිංචියේදී Serial Numbers ඇතුළත් නොකරන්න.',
       },
       {
         stepTitle: '2. සැපයුම්කරුවන් (Suppliers) සහ Clients ලියාපදිංචි කිරීම',
@@ -379,8 +430,9 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
       },
     ],
     keyRules: [
+      'Item Catalog හි Serial Numbers ඇතුළත් නොකරන්න: Machinery, Tools සහ Vehicles සඳහා පොදු Model එක පමණක් Register කරන්න (Serialized Tracking ON). එකින් එක Serial Number ඇතුළත් කිරීම GRN භාරගැනීමේදී සිදුවේ.',
       'Master Items, Suppliers සහ Clients ඇතුළත් කිරීම, වෙනස් කිරීම හෝ මැකීම කළ හැක්කේ Head Office (Main Admin) හට පමණි.',
-      'භාණ්ඩ අංක (උදා: ITM-0001) පිළිවෙළට ස්වයංක්‍රීයව සෑදෙන නිසා එකම භාණ්ඩය දෙවරක් ඇතුළත් වීම වැළකේ.',
+      'භාණ්ඩ අංක (උදා: ITM-0001 / MCH-0001) පිළිවෙළට ස්වයංක්‍රීයව සෑදෙන නිසා එකම භාණ්ඩය දෙවරක් ඇතුළත් වීම වැළකේ.',
     ],
   },
   {
@@ -469,26 +521,37 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     number: '05 වන පරිච්ඡේදය',
     category: 'inbound',
     roleBadge: 'Main Admin පමණයි',
-    screenPath: 'Supplier Orders (PO) · Client Free Stock (FOC)',
-    title: 'සැපයුම්කරු ඇණවුම් (PO), භාණ්ඩ භාරගැනීම (GRN) සහ Client Free Stock (FOC)',
+    screenPath: 'Supplier Orders (PO) · Main Central Stock (GRN) · Client Free Stock (FOC)',
+    title: 'සැපයුම්කරු ඇණවුම් (Bulk PO), 1-by-1 Serial GRN භාරගැනීම සහ Client FOC',
     summary:
-      'සැපයුම්කරුවන්ගෙන් මිලදී ගන්නා භාණ්ඩ හෝ සේවාදායකයින් නොමිලේ සපයන භාණ්ඩ (FOC) ප්‍රධාන ගබඩාවට නිවැරදිව ඇතුළත් කරන ආකාරය.',
+      'Purchase Order (PO) වලදී සාමාන්‍ය Bulk ප්‍රමාණයෙන් ඇණවුම් කර, භාණ්ඩ ගබඩාවට ලැබෙන GRN අවස්ථාවේදී Machinery, Tools සහ Vehicles සඳහා එකින් එක අනන්‍ය Serial Numbers / Asset IDs ඇතුළත් කර ගබඩාවට ගන්නා ආකාරය.',
     icon: Gift,
     steps: [
       {
-        stepTitle: '1. Purchase Order (PO) නිකුත් කිරීම සහ GRN මගින් ගබඩාවට ගැනීම',
+        stepTitle: '1. සාමාන්‍ය Bulk ප්‍රමාණයෙන් Purchase Order (PO) නිකුත් කිරීම',
         detail:
-          '"Supplier Orders (PO)" වෙතින් ගෙවීම් කොන්දේසි සහ බදු/වට්ටම් සහිත නිල PO එකක් සාදා මුද්‍රණය කරන්න. භාණ්ඩ ප්‍රධාන ගබඩාවට ආ පසු Receive (GRN) ක්ලික් කර සම්පූර්ණ හෝ කොටස් ප්‍රමාණ තහවුරු කරන්න — එවිට භාණ්ඩ "Main Central Stock" වෙත එකතු වී GRN වවුචරය සෑදේ.',
+          '"Supplier Orders (PO)" වෙතින් සාමාන්‍ය පරිදි Bulk ප්‍රමාණ (උදා: "Bosch Impact Drill — Qty: 10") සහ ගෙවීමේ කොන්දේසි යොදා නිල PO එකක් සාදා මුද්‍රණය කරන්න. PO අවස්ථාවේදී Serial Numbers ඇතුළත් කිරීම අවශ්‍ය නැත.',
       },
       {
-        stepTitle: '2. Client නොමිලේ සපයන භාණ්ඩ (Client FOC) සටහන් කිරීම',
+        stepTitle: '2. GRN / Manual Stock-In භාරගැනීමේදී 1-by-1 Serial Numbers ඇතුළත් කිරීම',
         detail:
-          '"Client Free Stock (FOC) -> + Log Client Free Stock" විවෘත කර Client සහ Project එක තෝරන්න. එම Project එකට අදාළ Site Branch එක පද්ධතියෙන් ස්වයංක්‍රීයව හඳුනාගෙන Lock කරයි ("ALL AREAS" හැර). මෙම FOC තොගය මිලදී ගත් තොගයෙන් වෙන්ව අදියර 5ක් යටතේ නිරීක්ෂණය වේ.',
+          'PO "Receive (GRN)", "Main Central Stock -> + Add Stock (GRN)" හෝ "Client Free Stock (FOC)" මගින් Serialized (Machinery/Tools/Vehicles) භාණ්ඩයක් භාරගන්නා විට Serial Entry Panel එක විවෘත වේ. ප්‍රමාණය N නම් (උදා: Drills 10ක්) GRN Save කිරීමට පෙර අනන්‍ය Serial Numbers N ප්‍රමාණයක් ඇතුළත් කළ යුතුය: "Scan" (Camera QR/Barcode හෝ USB Scanner Enter-key), Manual Typing හෝ කුඩා මෙවලම් සඳහා "Auto-Generate Serials" (උදා: DRL-2026-001, DRL-2026-002...) භාවිත කළ හැක. පද්ධතියේ දැනටමත් ඇති හෝ එකම GRN එකේ දෙවරක් ඇතුළත් වන Duplicate Serials ස්වයංක්‍රීයව අවහිර වේ.',
+      },
+      {
+        stepTitle: '3. Grouped Stock වගු, Expandable Serials සහ Materials / Machinery වෙනම බැලීම',
+        detail:
+          '"Main Central Stock" සහ "Site Branch Stock" වගුවල සෑම Item එකක්ම එක Grouped පේළියක් ලෙස පෙන්වන අතර එය Expand කළ විට එක් එක් Serial Number එක, පවතින ස්ථානය, තත්ත්වය, "Send to Service" සහ "Repair History" බලාගත හැක. "Site Branch Stock" හි ඇති "Materials" සහ "Machinery" Filter බටන් මගින් දැනට අත ඇති (In-Hand) භාණ්ඩ හා යන්ත්‍රෝපකරණ වෙන වෙනම බැලිය හැක.',
+      },
+      {
+        stepTitle: '4. Client නොමිලේ සපයන භාණ්ඩ (Client FOC) සටහන් කිරීම',
+        detail:
+          '"Client Free Stock (FOC) -> + Log Client Free Stock" විවෘත කර Client සහ Project එක තෝරන්න. එම Project එකට අදාළ Site Branch එක පද්ධතියෙන් ස්වයංක්‍රීයව හඳුනාගෙන Lock කරයි ("ALL AREAS" හැර). FOC තොගය මිලදී ගත් තොගයෙන් වෙන්ව අදියර 5ක් යටතේ නිරීක්ෂණය වේ.',
       },
     ],
     keyRules: [
-      'මිලදී ගත් භාණ්ඩ සහ Client FOC භාණ්ඩ වෙන් වෙන්ව ගණනය වන නිසා Client ගණන් පියවීම් නිවැරදිව කළ හැක.',
-      'Client FOC ඇතුළත් කිරීමේදී Project එකේ ශාඛාව ඉබේම Auto-Detect වී Lock වේ.',
+      'PO දමන්නේ සාමාන්‍ය Bulk ප්‍රමාණයෙන් වන අතර, Machinery / Tools / Vehicles සඳහා 1-by-1 Serial Number ඇතුළත් කිරීම GRN / Stock-In භාරගැනීමේදී පමණක් සිදුවේ.',
+      'Duplicate Validation: පද්ධතියේ දැනටමත් ලියාපදිංචි වී ඇති Serial Number එකක් නැවත ඇතුළත් කිරීම සම්පූර්ණයෙන් අවහිර වේ.',
+      'Site Branch Stock හි "Materials" සහ "Machinery" බටන් මගින් දැනට In-Hand තොග වෙන වෙනම පරීක්ෂා කළ හැක.',
     ],
   },
   {
@@ -614,6 +677,44 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
   {
     id: 'ch-10',
     number: '10 වන පරිච්ඡේදය',
+    category: 'operations',
+    roleBadge: 'සියලුම ශාඛා, Regional සහ HQ',
+    screenPath: 'Service & Repairs · Site Branch Stock -> Sent to Service / Repair · Main Stock',
+    title: 'යන්ත්‍රෝපකරණ/මෙවලම් Service & Repair යැවීම, Sub-Site අනුමැතිය සහ Repair History',
+    summary:
+      'Machinery, Tools සහ Vehicles අලුත්වැඩියා (Service / Repair) සඳහා යැවීම, Sub-Site -> Regional අනුමැති ක්‍රියාවලිය, Repair එකට යැව්වත් අයිති ශාඛාවේ නොමැකී පෙන්වීම සහ ආපසු ආ පසු Active තොගයට ගන්නා ආකාරය.',
+    icon: Wrench,
+    steps: [
+      {
+        stepTitle: '1. Service / Repair සඳහා යැවීම (අනන්‍ය Asset ID / Serial Number අනිවාර්යයි)',
+        detail:
+          'Machinery Catalog, Main Central Stock, Site Branch Stock (නැතිනම් Serials වගුවේ "Send to Service") හෝ වම් පස මෙනුවේ "Service & Repairs" පිටුවෙන් "Send to Service / Repair" ක්ලික් කරන්න. භාණ්ඩය, එහි අනන්‍ය Asset ID / Serial Number (උදා: GEN-004, DRL-012, VEH-WP-1234) සහ දෝෂය / හේතුව (Fault / Service Reason) ඇතුළත් කරන්න. ඔබේ වත්මන් ශාඛාව (Origin Location) ඉබේම හඳුනාගනී.',
+      },
+      {
+        stepTitle: '2. Sub-Site -> Regional අනුමැති නීතිය සහ HQ/Regional සෘජු යැවීම',
+        detail:
+          'Central HQ හෝ Regional ශාඛාවකින් යවන විට ගමනාන්තය ("Head Office" හෝ "External Service Center"), වැඩපළේ නම සහ යවන දිනය තෝරා එවෙලේම "Sent to Service / Repair" ලෙස නිකුත් කළ හැක. Sub-Site එකකින් දමන Repair ඉල්ලීමක් සැමවිටම "Pending Regional Approval" ලෙස සුරැකෙන අතර, එහි Parent Regional ශාඛා කළමනාකරු (හෝ Main Admin) විසින් ගමනාන්තය ("Head Office", "Region" හෝ "External Service Center") අනුමත කළ පසු ("Approved - Ready to Release") පමණක් පිටතට යැවේ.',
+      },
+      {
+        stepTitle: '3. අයිති Site Branch එකේ දිගටම පෙන්වීම ("Sent to Service / Repair" + "Currently In") සහ Track කිරීම',
+        detail:
+          'යන්ත්‍රයක් හෝ මෙවලමක් Repair එකට යැව්වත් එය ආපසු එනතුරු එම Site Branch එකටම අයිති බැවින්, එය Site Branch Catalog එකෙන් කිසිවිටෙක ඉවත් නොවේ! Site Branch Stock තුළ සහ "Sent to Service / Repair" ටැබ් එකේ එය "Sent to Service / Repair" ලෙසත් දැනට තිබෙන ස්ථානය ("Currently In: Head Office / Region / Service Center") පැහැදිලිවත් පෙන්වයි. සම්පූර්ණ ගමන් මග වම් පස මෙනුවේ "Service & Repairs" පිටුවෙන් හෝ Item Traceability Summary හරහා ඕනෑම වේලාවක Track කළ හැක.',
+      },
+      {
+        stepTitle: '4. අලුත්වැඩියාව අවසන් කර Active තොගයට ගැනීම සහ Per-Item Repair History',
+        detail:
+          'අලුත්වැඩියාව අවසන් වී භාණ්ඩය ආපසු ලැබුණු පසු "Mark Repaired / Return to Stock" ක්ලික් කර අලුත්වැඩියා කළ දිනය (Repaired Date), ආපසු ලැබුණු දිනය (Returned Date), කළ වැඩ/මාරු කළ කොටස් (Repair Notes), වියදම (Cost) සහ Job Card අංකය සටහන් කරන්න. එවිට භාණ්ඩය ඉබේම අයිති ශාඛාවේ "Active" තොගයට එකතු වන අතර එම Serial Number එකේ සම්පූර්ණ "Repair History" සහ Audit Trail හි සදාකාලිකව සුරැකේ.',
+      },
+    ],
+    keyRules: [
+      'Sub-Site අනුමැති නීතිය: Sub-Site වෙතින් යවන සෑම Repair ඉල්ලීමක්ම මුලින් "Pending Regional Approval" වන අතර Parent Regional ශාඛාවේ (හෝ Main Admin) අනුමැතිය අනිවාර්ය වේ.',
+      'අයිති ශාඛාවෙන් ඉවත් නොවේ: Repair යැවූ යන්ත්‍ර/මෙවලම් අයිති Site Catalog එකේ "Sent to Service / Repair" සහ "Currently In" ලෙස පෙන්වා, ආපසු ආ පසු ඉබේම "Active" ලෙස තොගයට එකතු වේ.',
+      'සෑම Serial Number එකකටම වෙනම Repair History පවතින අතර සියලුම පියවර Audit Trail හි සටහන් වේ.',
+    ],
+  },
+  {
+    id: 'ch-11',
+    number: '11 වන පරිච්ඡේදය',
     category: 'reports',
     roleBadge: 'සියලුම නිලධාරීන් / Main Admin',
     screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
@@ -625,7 +726,7 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
       {
         stepTitle: '1. සම්පූර්ණ තොග පරීක්ෂණ වාර්තා (A4 / PDF) ලබාගැනීම',
         detail:
-          '"Main Central Stock" හෝ "Site Branch Stock" හි ඕනෑම භාණ්ඩ පේළියක් මත ක්ලික් කළ විට එහි සම්පූර්ණ ප්‍රවාහය (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Balance) පෙන්වන අතර A4/PDF ලෙස Print හෝ Download කළ හැක. Client FOC වාර්තා එක් එක් භාණ්ඩයට හෝ මුළු Project එකටම ගත හැක.',
+          '"Main Central Stock" හෝ "Site Branch Stock" හි ඕනෑම භාණ්ඩ පේළියක් මත ක්ලික් කළ විට එහි සම්පූර්ණ ප්‍රවාහය (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Service/Repairs -> Balance) පෙන්වන අතර A4/PDF ලෙස Print හෝ Download කළ හැක. Client FOC වාර්තා එක් එක් භාණ්ඩයට හෝ මුළු Project එකටම ගත හැක.',
       },
       {
         stepTitle: '2. Document Formats, Digital/Hand අත්සන් සහ System ආරක්ෂාව',
@@ -722,12 +823,12 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
       'Register/edit/delete Master Items, Suppliers, Clients, Branches, Sub-Sites & Field Teams',
       'Create/edit/delete Project Sections, Templates & Main Projects',
       'Create/manage Staff User accounts, Document Templates, Signatures, Backups & Recycle Bin',
-      'Create Supplier POs, receive Main GRNs, log Client FOC, approve Regional & Sub-Site Requisitions (within live stock) & run Vendor RTV',
+      'Create Supplier POs (bulk qty), receive Main GRNs with 1-by-1 Serial Numbers for Machinery/Tools/Vehicles, log Client FOC, approve Regional & Sub-Site Requisitions & Service/Repair requests, and run Vendor RTV',
     ],
     cannotDo: [
       'Cannot approve or dispatch more than real-time available stock (0-stock items are blocked; partial stock uses "Send Available Only" + "Short-Closed")',
-      'Cannot delete/rename a Field Team after stock has been issued (audit protection)',
-      'Cannot delete/reparent a Sub-Site after stock or Client FOC activity exists',
+      'Cannot save a GRN for serialized Machinery/Tools/Vehicles without entering exact unique Serial Numbers (duplicates are blocked)',
+      'Cannot delete/rename a Field Team after stock has been issued, or delete/reparent a Sub-Site after stock or Client FOC activity exists',
     ],
   },
   {
@@ -735,12 +836,12 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
     scope: 'Assigned Regional Site(s) + Linked Child Sub-Sites',
     canDo: [
       'Request Normal & Client FOC stock from Central HQ (RN) and confirm Site Receipts (GRN, capped at <= Dispatched Qty)',
-      'Issue stock directly to linked Sub-Sites ("Issue to Sub-Sites") & approve/reject Sub-Site Requisitions strictly for their own Parent Regional Branch\'s child Sub-Sites',
-      'Use "Send Available Only" to dispatch partial Parent Branch stock and automatically Short-Close remaining shortfall',
+      'Issue stock directly to linked Sub-Sites ("Issue to Sub-Sites") & approve/reject Sub-Site Requisitions and Sub-Site Service / Repair requests strictly for their own Parent Regional Branch\'s child Sub-Sites',
+      'Send own-branch Machinery/Tools/Vehicles directly to Head Office or External Service Center, track "Currently In" location, and return repaired units to Active stock',
       'Register new Projects under existing Project Sections, issue stock to Teams (IN), log Daily Usage (PU), process Returns (RV/BRM) & transfer own-site Teams',
     ],
     cannotDo: [
-      'Cannot approve or reject Sub-Site requests belonging to other Regional Branches, or dispatch above live Parent Branch stock',
+      'Cannot approve or reject Sub-Site stock or service/repair requests belonging to other Regional Branches, or dispatch above live Parent Branch stock',
       'Cannot create/edit/delete Project Sections, Main Projects, Master Items, Branches, or Field Teams (View-Only)',
       'Cannot view or modify stock belonging to other unassigned branches',
     ],
@@ -750,11 +851,11 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
     scope: 'Strictly Locked to Assigned Site or Sub-Site Branch',
     canDo: [
       'Submit Stock Requisitions (Sub-Site requests auto-lock to their Parent Regional Branch showing live Parent stock only)',
-      'Confirm incoming stock receipts (GRN, strictly capped at <= Dispatched Qty) and manage daily Site Branch Stock',
-      'Register Projects under existing Sections, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV/BRM)',
+      'Confirm incoming stock receipts (GRN, strictly capped at <= Dispatched Qty), filter Site Stock by Materials vs. Machinery, and initiate Sub-Site Service / Repair requests ("Pending Regional Approval")',
+      'Track site-owned assets out for repair ("Sent to Service / Repair" + "Currently In"), register Projects under existing Sections, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV/BRM)',
     ],
     cannotDo: [
-      'Cannot route Sub-Site stock requests to Central HQ (Central HQ is hidden) and cannot approve or reject Sub-Site requests (Main Admin or Parent Regional Branch managers only)',
+      'Cannot route Sub-Site stock requests to Central HQ or release Sub-Site Service/Repair units directly without Parent Regional Branch (or Main Admin) approval',
       'Cannot create/edit/delete Project Sections, Master Data, Field Teams, Users, or Company Templates',
       'Cannot access Central Warehouse PO/GRN/RTV, Admin Backups, or other branches',
     ],
@@ -766,15 +867,15 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     role: 'Main Admin (ප්‍රධාන කාර්යාලය / Super Admin)',
     scope: 'සම්පූර්ණ පද්ධති බලතල — ප්‍රධාන ගබඩාව සහ සියලුම ශාඛා/Sub-Sites',
     canDo: [
-      'Master Items, Suppliers, Clients, ශාඛා, Sub-Sites සහ Field Teams ලියාපදිංචි කිරීම හා පාලනය',
+      'Master Items (Materials හා Serialized Machinery/Tools/Vehicles), Suppliers, Clients, ශාඛා, Sub-Sites සහ Field Teams ලියාපදිංචි කිරීම හා පාලනය',
       'Project Sections, Templates සහ Main Projects සෑදීම, වෙනස් කිරීම හා මැකීම',
       'නිලධාරී ගිණුම් (Users), Document Formats, Digital Signatures, Backups සහ Recycle Bin පාලනය',
-      'Supplier PO දැමීම, Main GRN භාරගැනීම, Client FOC දැමීම, Regional හා Sub-Site ඉල්ලුම්පත් (සජීවී තොග සීමාව තුළ) Approve කිරීම සහ RTV යැවීම',
+      'Supplier PO (Bulk) දැමීම, 1-by-1 Serial Numbers සමඟ Main GRN භාරගැනීම, Client FOC දැමීම, Requisitions හා Service/Repair ඉල්ලීම් Approve කිරීම සහ RTV යැවීම',
     ],
     cannotDo: [
       'සැපයුම් ගබඩාවේ සජීවීව ඇති තොගයට වඩා වැඩි ප්‍රමාණයක් Approve හෝ නිකුත් කළ නොහැක (තොග 0 නම් අවහිර වේ; අර්ධ තොග "Send Available Only" + "Short-Closed")',
-      'බඩු නිකුත් කළ Field Team එකක් Delete හෝ Rename කළ නොහැක (Audit ආරක්ෂාව)',
-      'බඩු හෝ FOC ගනුදෙනු ඇති Sub-Site එකක් Delete හෝ වෙනත් Parent ශාඛාවකට මාරු කළ නොහැක',
+      'Machinery/Tools/Vehicles GRN වලදී අනන්‍ය Serial Numbers නොමැතිව හෝ Duplicate Serials සමඟ Save කළ නොහැක',
+      'බඩු නිකුත් කළ Field Team එකක් Delete/Rename කිරීම හෝ ගනුදෙනු ඇති Sub-Site එකක් Delete/Reparent කිරීම කළ නොහැක',
     ],
   },
   {
@@ -782,12 +883,12 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     scope: 'තමන්ට Assign කළ Regional ශාඛාව(න්) සහ ඒ යටතේ ඇති Sub-Sites',
     canDo: [
       'ප්‍රධාන ගබඩාවෙන් Normal හා FOC බඩු ඉල්ලුම් කිරීම (RN) සහ භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ)',
-      'තම Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම ("Issue to Sub-Sites") සහ තමන්ට අයත් Child Sub-Site ඉල්ලුම්පත් පමණක් Approve/Reject කිරීම',
-      'තොගය අඩු අවස්ථාවලදී "Send Available Only" මගින් ඇති ප්‍රමාණය යවා ඉතිරිය ඉබේම "Short-Closed" කිරීම',
+      'තම Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම ("Issue to Sub-Sites") සහ තමන්ට අයත් Child Sub-Site බඩු ඉල්ලුම්පත් මෙන්ම Service/Repair ඉල්ලීම් Approve/Reject කිරීම',
+      'තම Regional ශාඛාවේ Machinery/Tools/Vehicles කෙලින්ම Head Office හෝ External Service Center වෙත යැවීම, "Currently In" නිරීක්ෂණය සහ අලුත්වැඩියාවෙන් පසු Active තොගයට ගැනීම',
       'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU), Returns (RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
     ],
     cannotDo: [
-      'වෙනත් Regional ශාඛාවලට අයත් Sub-Site ඉල්ලුම්පත් Approve/Reject කිරීමට හෝ තම Parent ශාඛාවේ සජීවී තොගයට වඩා නිකුත් කිරීමට නොහැක',
+      'වෙනත් Regional ශාඛාවලට අයත් Sub-Site ඉල්ලුම්පත් හෝ Service/Repair ඉල්ලීම් Approve/Reject කිරීමට හෝ තම Parent ශාඛාවේ සජීවී තොගයට වඩා නිකුත් කිරීමට නොහැක',
       'Project Sections, Main Projects, Master Items, ශාඛා හෝ Field Teams සෑදීම/වෙනස් කිරීම/මැකීම කළ නොහැක',
       'තමන්ට අයත් නොවන වෙනත් ශාඛාවල තොග බැලීමට හෝ වෙනස් කිරීමට නොහැක',
     ],
@@ -797,11 +898,11 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     scope: 'තමන්ට Assign කළ ශාඛාවට හෝ Sub-Site එකට පමණක් සීමා වේ',
     canDo: [
       'බඩු ඉල්ලුම්පත් යැවීම (Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට Lock වී එහි සජීවී තොගය පමණක් පෙන්වයි)',
-      'ලැබෙන භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ) සහ දෛනික ශාඛා තොග පවත්වාගැනීම',
-      'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns (RV/BRM)',
+      'ලැබෙන භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ), Site Stock හි Materials හා Machinery වෙනම බැලීම සහ Service/Repair ඉල්ලීම් ("Pending Regional Approval") යොමු කිරීම',
+      'Repair යැවූ භාණ්ඩ "Sent to Service / Repair" + "Currently In" ලෙස නිරීක්ෂණය කිරීම, Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns (RV/BRM)',
     ],
     cannotDo: [
-      'Sub-Site ඉල්ලුම්පත් Central HQ වෙත යොමු කළ නොහැක (Central HQ සඟවා ඇත) සහ තම Sub-Site ඉල්ලුම්පත් Approve හෝ Reject කළ නොහැක (Main Admin හෝ Parent Regional කළමනාකරුවන්ට පමණි)',
+      'Sub-Site ඉල්ලුම්පත් Central HQ වෙත යොමු කිරීමට හෝ Parent Regional ශාඛාවේ (හෝ Main Admin) අනුමැතිය නොමැතිව Service/Repair භාණ්ඩ පිටතට නිකුත් කිරීමට නොහැක',
       'Project Sections, Master දත්ත, Field Teams, Users හෝ Document Templates සැකසිය නොහැක',
       'ප්‍රධාන ගබඩා PO/GRN/RTV, Backups හෝ වෙනත් ශාඛාවල දත්ත වෙත පිවිසිය නොහැක',
     ],
@@ -1707,8 +1808,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                   <BookOpen className="w-4 h-4 text-amber-600" />
                   <span>
                     {guideLang === 'si'
-                      ? 'ප්‍රායෝගික පරිශීලක මාර්ගෝපදේශය · පරිච්ඡේද 10'
-                      : 'Practical Operations Manual · 10 Step-by-Step Chapters'}
+                      ? 'ප්‍රායෝගික පරිශීලක මාර්ගෝපදේශය · පරිච්ඡේද 11'
+                      : 'Practical Operations Manual · 11 Step-by-Step Chapters'}
                   </span>
                 </div>
                 <h1 className="text-2xl sm:text-4xl font-bold text-[#081024] leading-tight text-balance">
@@ -1718,8 +1819,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed font-medium">
                   {guideLang === 'si'
-                    ? 'ප්‍රධාන ගබඩාව සැකසීමේ සිට ශාඛා හා Sub-Sites වෙත බඩු බෙදාහැරීම, වැඩ කණ්ඩායම් වෙත බඩු නිකුත් කිරීම, දෛනික භාවිතය (Usage), ආපසු භාරදීම් (Returns) සහ වාර්තා මුද්‍රණය දක්වා සරලව හා පැහැදිලිව මෙහි විස්තර කර ඇත.'
-                    : 'A clear, practical handbook covering everything from Head Office setup and supplier POs to branch requisitions, sub-site transfers, field team dispatches, daily project usage, returns, and role permissions.'}
+                    ? 'ප්‍රධාන ගබඩාව සැකසීම, Machinery/Tools/Vehicles ලියාපදිංචිය, GRN හි 1-by-1 Serial Numbers ඇතුළත් කිරීම, ශාඛා හා Sub-Sites බෙදාහැරීම, දෛනික භාවිතය (Usage), ආපසු භාරදීම් (Returns), Service & Repair සහ වාර්තා මුද්‍රණය දක්වා සරලව හා පැහැදිලිව මෙහි විස්තර කර ඇත.'
+                    : 'A clear, practical handbook covering Head Office setup, Machinery/Tools/Vehicles registration, 1-by-1 Serialized GRN receiving, branch & sub-site transfers, field team dispatches, daily usage, returns, asset Service & Repair tracking, and role permissions.'}
                 </p>
               </div>
 

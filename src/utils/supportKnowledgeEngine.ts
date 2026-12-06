@@ -65,6 +65,159 @@ export function detectSinhalaOrSinglishInput(text: string): boolean {
 
 const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
   {
+    id: 'serialized-assets-registration-grn',
+    suggestedTab: 'main-stock',
+    keywords: [
+      'serial',
+      'serial number',
+      'serial numbers',
+      'serialized',
+      'isserialized',
+      'asset id',
+      'auto-generate serial',
+      'auto generate serial',
+      'machinery',
+      'tools',
+      'vehicle',
+      'vehicles',
+      'drill',
+      'generator',
+      '1-by-1',
+      'one by one',
+      'grn serial',
+      'materials only',
+      'machinery only',
+      'seriel',
+      'seriyal',
+      'machin',
+    ],
+    phrases: [
+      'machinery tools vehicles',
+      'register machinery',
+      'register tool',
+      'register vehicle',
+      'serial number grn',
+      'serial dala grn',
+      'grn waladima',
+      'auto-generate serials',
+      'auto generate serials',
+      'duplicate serial',
+      'serialized asset',
+      'serialized unit',
+      'expandable serial',
+      'material machinery filter',
+      'machin tool vehicle',
+      'item register karaddi',
+      'grn serial entry',
+    ],
+    answerEn: () =>
+      `**Machinery, Tools & Vehicles — Item Registration, Bulk PO & 1-by-1 Serial Number Entry at GRN:**\n\n` +
+      `**1. Item Catalog / Master Data Registration (NO Serial Numbers Here!):**\n` +
+      `• Open **Master Registrations -> Add Items** and choose **🚜 Machinery / Tools / Vehicles** (or **Consumable Material** for bulk materials).\n` +
+      `• Register **ONLY the generic Item / Model details** (Item Name, Auto Code, Category, Unit, Price, Specs, optional Photo <200KB & Barcode). **Do NOT enter Serial Numbers during catalog registration.**\n` +
+      `• The **Serialized Asset Tracking (\`isSerialized\`)** toggle automatically defaults to **ON** for **Machinery**, **Tools**, and **Vehicles** (and **OFF** for consumables/materials).\n\n` +
+      `**2. Purchase Orders (PO) — Normal Bulk Ordering:**\n` +
+      `• Open **Supplier Orders (PO)** and order normal bulk quantities (e.g., *Bosch Impact Drill — Qty: 10*). No serial numbers are required at the PO stage.\n\n` +
+      `**3. Inbound / GRN Receiving — 1-by-1 Serial Entry Happens HERE:**\n` +
+      `• When receiving serialized items via **PO -> Receive (GRN)**, **Main Central Stock -> + Add Stock (GRN)** (Manual Stock-In), or **Client Free Stock (FOC)**, the **Serial Entry Panel** opens automatically.\n` +
+      `• If Qty **N** arrives (e.g., 10 machines), you must enter **exact N unique Serial Numbers / Asset IDs** before saving:\n` +
+      `  - **Scan:** Camera QR/Barcode scanner OR USB barcode scanner (Enter-key support).\n` +
+      `  - **Manual Typing:** Fast 1-by-1 keyboard entry.\n` +
+      `  - **"Auto-Generate Serials":** Generates clean sequential IDs (e.g., \`DRL-2026-001\`, \`DRL-2026-002\`...) for tools without factory serials.\n` +
+      `• **Duplicate Protection:** Blocks any serial number that already exists anywhere in the system or is repeated inside the same GRN batch.\n\n` +
+      `**4. Stock Views — Grouped Summary, Expandable Serials & Material/Machinery Filter:**\n` +
+      `• In **Main Central Stock** and **Site Branch Stock**, each serialized item displays as one grouped summary row — click to expand its individual **Serial Numbers sub-table** (Location, Status, **Send to Service**, **Repair History**).\n` +
+      `• In **Site Branch Stock**, use the **Materials** and **Machinery** filter buttons to inspect live In-Hand materials and machinery/tools separately. When issuing to Sub-Sites or Field Teams, pick the exact serial numbers being handed over.`,
+    answerSi: () =>
+      `**Machinery, Tools සහ Vehicles ලියාපදිංචි කිරීම, PO දැමීම සහ GRN වලදී 1-by-1 Serial Numbers ඇතුළත් කරන පිළිවෙළ:**\n\n` +
+      `**1. Item Catalog / Master Data ලියාපදිංචිය (මෙහි Serial Numbers ඇතුළත් නොකරන්න!):**\n` +
+      `• **"Master Registrations -> Add Items"** විවෘත කර **🚜 Machinery / Tools / Vehicles** තෝරන්න (සාමාන්‍ය භාණ්ඩ සඳහා Material තෝරන්න).\n` +
+      `• මෙහිදී ඇතුළත් කළ යුත්තේ පොදු **Item / Model විස්තර පමණි** (Item Name, Category, Unit, මිල, අවශ්‍ය නම් Photo <200KB හා Barcode). **Catalog Register කරන විට Serial Numbers ඇතුළත් කරන්න එපා.**\n` +
+      `• Machinery, Tools සහ Vehicles සඳහා **Serialized Tracking (\`isSerialized\`)** toggle එක ස්වයංක්‍රීයව **ON** වේ (සාමාන්‍ය Materials සඳහා **OFF** වේ).\n\n` +
+      `**2. Purchase Orders (PO) — සාමාන්‍ය Bulk ප්‍රමාණයෙන් ඇණවුම් කිරීම:**\n` +
+      `• **"Supplier Orders (PO)"** හි සාමාන්‍ය පරිදි Bulk ප්‍රමාණ (උදා: *Bosch Impact Drill — Qty: 10*) ඇණවුම් කරන්න. PO අවස්ථාවේ Serial Numbers අවශ්‍ය නැත.\n\n` +
+      `**3. Inbound / GRN භාරගැනීම — 1-by-1 Serial Numbers ඇතුළත් කරන්නේ මෙතැනදීය:**\n` +
+      `• PO **"Receive (GRN)"**, **"Main Central Stock -> + Add Stock (GRN)"** හෝ **Client FOC** මගින් Serialized භාණ්ඩ භාරගන්නා විට **Serial Entry Panel** එක විවෘත වේ.\n` +
+      `• ප්‍රමාණය **N** නම් (උදා: Drills 10ක්), GRN Save කිරීමට පෙර අනන්‍ය Serial Numbers **N ප්‍රමාණයක්ම** ඇතුළත් කළ යුතුය:\n` +
+      `  - **Scan:** Camera QR/Barcode හෝ USB Barcode Scanner (Enter-key).\n` +
+      `  - **Manual Typing:** එකින් එක ටයිප් කිරීම.\n` +
+      `  - **"Auto-Generate Serials":** කුඩා මෙවලම් සඳහා ඉබේම Serials සාදාගැනීම (උදා: \`DRL-2026-001\`, \`DRL-2026-002\`...).\n` +
+      `• **Duplicate අවහිරය:** පද්ධතියේ දැනටමත් ඇති හෝ එකම GRN එකේ දෙවරක් ඇතුළත් වන Serial Numbers ස්වයංක්‍රීයව Block වේ.\n\n` +
+      `**4. Stock බැලීම — Grouped Row, Expandable Serials සහ Materials / Machinery වෙනම Filter කිරීම:**\n` +
+      `• **Main Central Stock** සහ **Site Branch Stock** හි එක grouped පේළියක් පෙන්වා, එය Expand කළ විට එක් එක් Serial Number එක, පවතින ස්ථානය, තත්ත්වය, **Send to Service** සහ **Repair History** බැලිය හැක.\n` +
+      `• **Site Branch Stock** හි ඇති **"Materials"** සහ **"Machinery"** බටන් මගින් දැනට In-Hand තොග වෙන වෙනම පරීක්ෂා කළ හැක.`,
+  },
+  {
+    id: 'asset-service-repair-lifecycle',
+    suggestedTab: 'service-repairs',
+    keywords: [
+      'service',
+      'repair',
+      'repairs',
+      'maintenance',
+      'workshop',
+      'service center',
+      'send to service',
+      'sent to service',
+      'pending regional approval',
+      'approved - ready to release',
+      'repair history',
+      'job card',
+      'currently in',
+      'repaired',
+      'fault',
+      'aluthwadiya',
+      'repair ekata',
+      'service ekata',
+    ],
+    phrases: [
+      'send to service',
+      'send to repair',
+      'service / repair',
+      'service & repairs',
+      'repair history',
+      'sub-site repair approval',
+      'pending regional approval',
+      'currently in',
+      'return from repair',
+      'mark repaired',
+      'repair ekata yawwata',
+      'repair ekata yawanne',
+      'service repair',
+      'return repair service',
+      'repair track',
+    ],
+    answerEn: () =>
+      `**Asset Maintenance — Complete "Send to Service / Repair", Sub-Site Approval Gate & Repair History Workflow:**\n\n` +
+      `**1. Send an Asset to Service / Repair (Unique Asset ID / Serial Required):**\n` +
+      `• Click **"Send to Service / Repair"** from the Machinery/Tools/Vehicles catalog, **Main Central Stock**, **Site Branch Stock** (or directly on an expanded Serial row via **"Send to Service"**), or the sidebar **"Service & Repairs"** tracker.\n` +
+      `• Select the **Item**, pick/enter its unique **Asset ID / Serial Number** (e.g., \`GEN-004\`, \`DRL-012\`, \`VEH-WP-1234\`), and enter the **Fault / Service Reason**. Your current **Origin Location** (HQ, Region, or Sub-Site) is auto-detected.\n\n` +
+      `**2. Strict Sub-Site -> Regional Approval Gate vs. Direct HQ / Regional Release:**\n` +
+      `• **From HQ or Regional Branch:** Pick destination (**Head Office** or **External Service Center**), optional Workshop/Service Center name & Sent Date, and release immediately (**\`Sent to Service / Repair\`**).\n` +
+      `• **From a Sub-Site:** Saved strictly as **\`Pending Regional Approval\`**. The **Parent Regional Branch Manager** (or Main Admin) reviews and approves the destination (**Head Office**, **Region**, or **External Service Center**) -> moves to **\`Approved - Ready to Release\`** -> then dispatches as **\`Sent to Service / Repair\`**.\n\n` +
+      `**3. Owning Site Visibility ("Sent to Service / Repair" + "Currently In") & Tracking:**\n` +
+      `• An asset sent for repair is **NEVER removed from its owning Site Branch catalog**! While out for repair, it stays visible inside **Site Branch Stock** (and its **"Sent to Service / Repair"** tab) showing **\`Sent to Service / Repair\`** and **\`Currently In: [Head Office / Region / Service Center]\`**.\n` +
+      `• Track all active and completed repairs anytime from the dedicated **"Service & Repairs"** sidebar page or inside an item's **Traceability Summary -> Service & Repairs** tab.\n\n` +
+      `**4. Complete Repair, Return to Active Stock & Per-Item Repair History:**\n` +
+      `• When repaired and received back, click **"Mark Repaired / Return to Stock"** and log **Repaired Date**, **Returned Date**, **Repair Notes** (work performed / parts replaced), optional **Repair Cost**, and **Job Card Ref**.\n` +
+      `• The unit automatically returns to **\`Active\`** usable stock at its owning site, and its full history stays permanently viewable via **"Repair History"** on that Serial Number and inside the **Audit Trail**.`,
+    answerSi: () =>
+      `**යන්ත්‍රෝපකරණ / මෙවලම් / වාහන Service & Repair යැවීම, Sub-Site අනුමැතිය සහ Repair History ක්‍රියාවලිය:**\n\n` +
+      `**1. Service / Repair සඳහා යැවීම (අනන්‍ය Asset ID / Serial Number අනිවාර්යයි):**\n` +
+      `• **Machinery Catalog**, **Main Central Stock**, **Site Branch Stock** (හෝ Expand කළ Serial පේළියේ **"Send to Service"**), නැතිනම් වම් පස මෙනුවේ **"Service & Repairs"** පිටුවෙන් **"Send to Service / Repair"** ක්ලික් කරන්න.\n` +
+      `• අදාළ භාණ්ඩය, එහි අනන්‍ය **Asset ID / Serial Number** (උදා: \`GEN-004\`, \`DRL-012\`, \`VEH-WP-1234\`) සහ දෝෂය / හේතුව (**Fault / Service Reason**) ඇතුළත් කරන්න.\n\n` +
+      `**2. Sub-Site -> Regional අනුමැති නීතිය සහ HQ/Regional සෘජු යැවීම:**\n` +
+      `• **Central HQ හෝ Regional ශාඛාවකින්:** ගමනාන්තය (**Head Office** හෝ **External Service Center**), වැඩපළේ නම සහ යවන දිනය තෝරා එවෙලේම **\`Sent to Service / Repair\`** ලෙස යැවිය හැක.\n` +
+      `• **Sub-Site එකකින්:** ඉල්ලීම සුරැකෙන්නේ **\`Pending Regional Approval\`** ලෙසයි. එහි **Parent Regional ශාඛා කළමනාකරු** (හෝ Main Admin) විසින් ගමනාන්තය (**Head Office**, **Region**, හෝ **External Service Center**) අනුමත කළ පසු (**\`Approved - Ready to Release\`**) පමණක් පිටතට යැවේ.\n\n` +
+      `**3. අයිති Site Branch එකේ දිගටම පෙන්වීම ("Sent to Service / Repair" + "Currently In") සහ Track කිරීම:**\n` +
+      `• Repair එකට යැවූ යන්ත්‍ර/මෙවලම් ආපසු එනතුරු එම Site එකටම අයිති බැවින් **Site Branch Catalog එකෙන් කිසිවිටෙක ඉවත් නොවේ**!\n` +
+      `• **Site Branch Stock** හි සහ **"Sent to Service / Repair"** ටැබ් එකේ එය **\`Sent to Service / Repair\`** ලෙසත් දැනට තිබෙන තැන (**\`Currently In: [Head Office / Region / Service Center]\`**) පැහැදිලිවත් පෙන්වයි.\n` +
+      `• සම්පූර්ණ ගමන් මග වම් පස මෙනුවේ **"Service & Repairs"** පිටුවෙන් හෝ Item **Traceability Summary** හරහා Track කළ හැක.\n\n` +
+      `**4. අලුත්වැඩියාව අවසන් කර Active තොගයට ගැනීම සහ Repair History:**\n` +
+      `• ආපසු ලැබුණු පසු **"Mark Repaired / Return to Stock"** ක්ලික් කර **Repaired Date**, **Returned Date**, **Repair Notes** (කළ වැඩ/මාරු කළ කොටස්), වියදම සහ **Job Card Ref** සටහන් කරන්න.\n` +
+      `• එවිට එය ඉබේම අයිති Site එකේ **\`Active\`** තොගයට එකතු වන අතර එම Serial Number එකේ සම්පූර්ණ **"Repair History"** සහ **Audit Trail** හි සුරැකේ.`,
+  },
+  {
     id: 'issue-to-sub-sites-dedicated-tab',
     suggestedTab: 'issue-sub-sites',
     keywords: [
@@ -806,17 +959,17 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'badu danne kohomada',
     ],
     answerEn: () =>
-      `**How to Manage Main Central Stock, GRN Entries & Damaged Stock Restoration:**\n\n` +
+      `**How to Manage Main Central Stock, 1-by-1 Serialized GRN Entries & Damaged Stock Restoration:**\n\n` +
       `1. **Open Main Central Stock:** Click **Main Central Stock** in the left sidebar.\n` +
-      `2. **Add Stock (GRN):** Click **+ Add Stock (GRN)**, choose **Purchase** or **Manual Entry**, enter Supplier / Invoice details, select items and quantities, and save.\n` +
-      `3. **Direct Site Transfer:** Transfer stock directly from the Central Warehouse to any Site Branch Yard.\n` +
-      `4. **Damaged Stock Restoration:** View damaged items returned from teams/branches and use **Restore Damaged Stock to Main** once items are repaired and ready for reuse.`,
+      `2. **Add Stock (GRN) + 1-by-1 Serial Entry:** Click **+ Add Stock (GRN)** (or **Receive GRN** on a Supplier PO), enter Supplier/Invoice details, items and quantities. For serialized **Machinery, Tools, or Vehicles** (\`isSerialized === true\`), enter exact **1-by-1 unique Serial Numbers / Asset IDs** using **Scan** (Camera/USB), **Manual Typing**, or **"Auto-Generate Serials"** (duplicate serials are automatically blocked).\n` +
+      `3. **Expandable Serials & Direct Transfer:** Expand any serialized row to view individual Serials, Location, Status, **Send to Service**, and **Repair History**, or transfer stock directly to any Site Branch Yard.\n` +
+      `4. **Damaged Stock Restoration & Service/Repairs:** Restore repaired damaged items to Main Stock, or dispatch machinery/tools via **Send to Service / Repair** and track them under **Service & Repairs**.`,
     answerSi: () =>
-      `**ප්‍රධාන ගබඩාවට (Main Central Stock) බඩු (GRN) ඇතුළත් කිරීම සහ Damaged Stock කළමනාකරණය:**\n\n` +
+      `**ප්‍රධාන ගබඩාවට (Main Central Stock) බඩු (GRN) සහ 1-by-1 Serial Numbers ඇතුළත් කිරීම:**\n\n` +
       `1. වම් පස මෙනුවෙන් **"Main Central Stock"** පිටුවට යන්න.\n` +
-      `2. **අලුත් බඩු ඇතුළත් කිරීමට:** **"+ Add Stock (GRN)"** ක්ලික් කර Supplier විස්තර, Invoice අංකය සහ Items ප්‍රමාණයන් ඇතුළත් කර Save කරන්න.\n` +
-      `3. **Direct Transfer:** Request එකක් නොමැතිව කෙලින්ම Branch එකකට බඩු යැවීමට Direct Transfer භාවිතා කළ හැක.\n` +
-      `4. **Damaged Stock Restoration:** අලුත්වැඩියා කළ Damaged බඩු නැවත ප්‍රධාන තොගයට එකතු කිරීමට Damaged Stock කොටස භාවිතා කරන්න.`,
+      `2. **අලුත් බඩු (GRN) සහ 1-by-1 Serials:** **"+ Add Stock (GRN)"** (හෝ PO එකේ **"Receive GRN"**) ක්ලික් කර Supplier, Invoice සහ Items ප්‍රමාණ දමන්න. **Machinery, Tools හෝ Vehicles** (\`isSerialized === true\`) සඳහා GRN Save කිරීමට පෙර **Scan** (Camera/USB), **Manual Typing**, හෝ **"Auto-Generate Serials"** මගින් එකින් එක අනන්‍ය Serial Numbers ඇතුළත් කළ යුතුය (Duplicate Serials අවහිර වේ).\n` +
+      `3. **Expandable Serials & Direct Transfer:** Serialized Item පේළිය Expand කර එක් එක් Serial එක, ස්ථානය, **Send to Service** සහ **Repair History** බැලිය හැක.\n` +
+      `4. **Damaged Restoration & Service/Repair:** අලුත්වැඩියා කළ Damaged භාණ්ඩ නැවත තොගයට ගැනීමට හෝ **"Service & Repairs"** හරහා අලුත්වැඩියා කළමනාකරණය කළ හැක.`,
   },
   {
     id: 'issue-to-teams',
@@ -894,15 +1047,15 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'supplier po',
     ],
     answerEn: () =>
-      `**How to Manage Supplier Orders (PO), GRN Batches, Supplier Returns (RTV) & Debit Notes:**\n\n` +
-      `1. **Create a Purchase Order:** Open **Supplier Orders (PO)** and click **+ New Purchase Order**. Select the supplier, items, and unit prices.\n` +
-      `2. **Full or Partial Multi-Item GRN Receipt:** When goods arrive, click **Receive GRN** on the PO to atomically receive all full or partial batch quantities directly into **Main Central Stock**.\n` +
+      `**How to Manage Supplier Orders (Bulk PO), Serialized GRN Batches, Supplier Returns (RTV) & Debit Notes:**\n\n` +
+      `1. **Create a Purchase Order (Normal Bulk Qty):** Open **Supplier Orders (PO)** and click **+ New Purchase Order**. Order materials OR machinery/tools/vehicles in normal bulk quantities (e.g., *Drill — Qty: 10*) — no serial numbers are entered on POs.\n` +
+      `2. **Full or Partial Multi-Item GRN Receipt (1-by-1 Serials at GRN):** When goods arrive, click **Receive GRN** on the PO. For any serialized item (\`Machinery / Tools / Vehicles\`), enter exact 1-by-1 unique Serial Numbers via **Scan**, **Manual Typing**, or **"Auto-Generate Serials"** before saving into **Main Central Stock**.\n` +
       `3. **Supplier Returns (RTV) & Debit Notes:** For defective or damaged deliveries, create a **Supplier Return**, dispatch with Gate Pass & vehicle details, print an official **Debit Note**, and record supplier settlement (Replacement, Credit Note, or Refund).`,
     answerSi: () =>
-      `**Supplier Orders (PO), Supplier Returns සහ Debit Notes කළමනාකරණය:**\n\n` +
-      `1. **Purchase Order සෑදීම:** වම් පස මෙනුවෙන් **"Supplier Orders (PO)"** වෙත ගොස් අලුත් PO එකක් සාදන්න.\n` +
-      `2. **PO එකට බඩු භාරගැනීම (Full / Partial GRN):** Supplier බඩු එවූ පසු **"Receive GRN"** මගින් භාණ්ඩ කිහිපයක් වුවද එකවර හෝ කොටස් වශයෙන් Main Central Stock එකට නිවැරදිව භාරගත හැක.\n` +
-      `3. **Supplier Return & Debit Note:** හානි වූ බඩු නැවත Supplier වෙත යැවීමට, Gate Pass සහ **Debit Note** මුද්‍රණය කිරීමට සහ Settlement සටහන් කිරීමට Supplier Return පහසුකම භාවිතා කරන්න.`,
+      `**Supplier Orders (Bulk PO), Serialized GRN භාරගැනීම, Supplier Returns (RTV) සහ Debit Notes:**\n\n` +
+      `1. **Purchase Order සෑදීම (සාමාන්‍ය Bulk ප්‍රමාණයෙන්):** **"Supplier Orders (PO)"** වෙත ගොස් සාමාන්‍ය Bulk ප්‍රමාණයෙන් PO සාදන්න (PO හි Serial Numbers දැමිය යුතු නැත).\n` +
+      `2. **PO එකට බඩු භාරගැනීම (GRN හි 1-by-1 Serials):** Supplier බඩු එවූ පසු **"Receive GRN"** ක්ලික් කරන්න. Serialized භාණ්ඩ (**Machinery / Tools / Vehicles**) සඳහා **Scan**, **Manual Typing**, හෝ **"Auto-Generate Serials"** මගින් එකින් එක අනන්‍ය Serial Numbers ඇතුළත් කර Main Central Stock වෙත භාරගන්න.\n` +
+      `3. **Supplier Return & Debit Note:** හානි වූ බඩු Gate Pass සහ **Debit Note** සමඟ Supplier වෙත ආපසු යැවීමට Supplier Return භාවිතා කරන්න.`,
   },
   {
     id: 'client-foc',
@@ -1383,11 +1536,11 @@ export function resolveSmartSystemSupportAnswer(
       reply:
         `**ApexStox (Apex Stock) Enterprise — සම්පූර්ණ මගපෙන්වීම:**\n\n` +
         `ඔබ දැනට **${ctx.userRole || 'Staff'}** ලෙස **${ctx.branchName || 'All Branches'}** හි සිටී. පද්ධතියේ ප්‍රධාන සහ නවතම විශේෂාංග:\n` +
-        `1. **වෙනම "Issue to Sub-Sites" ටැබ් & Direct Redirect:** Site Branch Stock යටතේ ඇති ටැබ් එකෙන් Regional සිට Sub-Sites වෙත Barcode Scanner සහ Transfer Notes සමඟ කෙලින්ම බඩු නිකුත් කිරීම.\n` +
-        `2. **Material Usage හි Per-Item Remark / Pole No.:** සෑම Item එකකටම කණු අංක/සටහන් දැමීම (Edit, Site Usage Vouchers, Full Site Reports, Excel/CSV & Print).\n` +
-        `3. **කර්මාන්ත කාණ්ඩ 11 + Add New Category & Section Templates:** Item Form හි කර්මාන්ත 11, Uniform Section Cards 11, Project හදද්දී මුලින් \`-- Select Section --\` තේරීම.\n` +
-        `4. **Stock Requisition \`-- Select Request Branch --\` & Split-Pill බටන්:** වැරදි branch තේරීම වැළැක්වීම සහ Master Registrations Add Items / New Client Register බටන්.\n` +
-        `5. **Theme-Synced Item Summary, පියවර 5 FOC & "Glass Tone" Theme 10:** Active theme එකට ගැළපෙන Frosted Item Summary (Wastage \`0\` අළු පැහැයෙන්), **SELECT SITE Multi-Chevron Arrows**, **Mobile Uniform Toolbars**, Dark Matte ඇතුළු Theme 10 සහ **Off Digital Signature**.\n\n` +
+        `1. **Machinery / Tools / Vehicles ලියාපදිංචිය සහ GRN 1-by-1 Serials:** Catalog හි පොදු Model එක පමණක් (\`isSerialized\` ON, Serials නැත) -> Bulk PO -> GRN භාරගැනීමේදී Scan / Manual / Auto-Generate Serials (Duplicate Block) + Site Stock හි **Materials / Machinery** වෙනම Filter.\n` +
+        `2. **Service & Repairs සහ Sub-Site අනුමැතිය:** අනන්‍ය Asset ID/Serial සමඟ Repair යැවීම, Sub-Site -> Parent Regional Approval Gate, අයිති Site Catalog එකේ **Sent to Service / Repair** + **Currently In** ලෙස දිගටම පෙන්වීම, ආපසු ආ පසු **Active** වීම සහ **Repair History**.\n` +
+        `3. **වෙනම "Issue to Sub-Sites" ටැබ් & Direct Redirect:** Site Branch Stock යටතේ ඇති ටැබ් එකෙන් Regional සිට Sub-Sites වෙත Barcode Scanner සහ Transfer Notes සමඟ කෙලින්ම බඩු නිකුත් කිරීම.\n` +
+        `4. **Material Usage හි Per-Item Remark / Pole No. & කර්මාන්ත කාණ්ඩ 11:** සෑම Item එකකටම කණු අංක/සටහන් දැමීම, Uniform Section Cards 11, සහ Full Site Reports.\n` +
+        `5. **පියවර 5 FOC, Returns (RV / BRM / RTV), "Glass Tone" Theme 10 & "Off Digital Signature":** පෑනෙන් අත්සන් තැබීමේ පහසුකම සහ ආරක්ෂිත Audit Trail / Backups.\n\n` +
         `ඉහත Quick Help බටන් එකක් තෝරන්න හෝ ඔබට දැනගැනීමට අවශ්‍ය ඕනෑම කොටසක් ගැන අහන්න!`,
     };
   }
@@ -1397,11 +1550,11 @@ export function resolveSmartSystemSupportAnswer(
     reply:
       `**ApexStox (Apex Stock) Enterprise — Complete Feature Guide:**\n\n` +
       `You are logged in as **${ctx.userRole || 'Staff'}** (${ctx.branchName || 'All Branches'}). Key modules & latest updates:\n` +
-      `1. **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Right under Site Branch Stock — dispatch Regional stock to linked Sub-Sites with barcode scanning & Transfer Notes.\n` +
-      `2. **Per-Item Remark / Pole No. in Material Usage:** Log pole numbers/serial notes on every material line (searchable in Usage History & Site Stock Vouchers, shown in Full Reports, Print & Excel/CSV).\n` +
-      `3. **10 Eye-Calm Glass Tone Waterfall Themes & Mobile Uniform Toolbars:** Switch between **Sapphire & Gold** and dark matte themes (**Midnight Obsidian**, **Deep Forest Moss**, **Deep Velvet Plum**, **Dark Espresso Bronze**), with full-width aligned mobile buttons.\n` +
-      `4. **Theme-Synced Item Summary, Gray Zero-Wastage & SELECT SITE Chevron Arrows:** Frosted 6-step Item Summaries matching your active theme, calm gray \`0\` Wastage, and color-matched multi-chevron arrows in Site Stock.\n` +
-      `5. **5-Stage Client FOC, ISO 9001:2015 Formats & "Off Digital Signature":** Wet-ink signing mode & multi-currency FX billing.\n\n` +
+      `1. **Machinery / Tools / Vehicles & 1-by-1 Serialized GRN:** Register generic models in Catalog (\`isSerialized\` auto-ON, NO serials) -> Bulk PO -> 1-by-1 unique Serial Entry at GRN (**Scan**, **Manual**, **Auto-Generate**, Duplicate Block) + separate **Materials / Machinery** filter in Site Stock.\n` +
+      `2. **Asset Service / Repair & Sub-Site Approval Gate:** Send units with unique Asset ID/Serial, enforce Sub-Site -> Regional approval, keep assets visible at their owning site (**Sent to Service / Repair** + **Currently In**), return to **Active** stock, and inspect **Per-Item Repair History**.\n` +
+      `3. **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Dispatch Regional stock to linked Sub-Sites with barcode scanning & Transfer Notes.\n` +
+      `4. **Per-Item Remark / Pole No. in Material Usage & 11 Contracting Trades:** Full Site Reports, Excel/CSV exports, and strict Section-Filtered Teams.\n` +
+      `5. **5-Stage Client FOC, Returns (RV/BRM/RTV), 10 Glass Tone Themes & "Off Digital Signature":** Wet-ink signing mode & multi-currency FX billing.\n\n` +
       `Click any **Quick Help** topic above or ask about any specific feature!`,
   };
 }

@@ -11,7 +11,8 @@ LANGUAGE RULES:
 
 COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
 1. **Master Registrations ("Master Registrations" -> Add Items, Add Site Branches, Add System Users, Add Field Working Teams, New Client Register)**:
-   - **Glossy Split-Pill Tabs, 11 Contracting Industry Item Categories & "+ Add New Category..."**: Master Registrations uses glossy split-pill tabs (**Add Items**, **Add Site Branches**, **Add System Users**, **Add Field Working Teams**, **New Client Register**). The Master Item Creation Form & Catalog cover all **11 core contracting industries** (*Electrical & Power, Telecom, FTTH & Fiber, Solar PV & Net-Metering, Water Supply & Pipeline, Pantry Cupboards & Joinery, Ceiling Installation, Landscaping, Hardscaping & Irrigation, Aluminum Fabrication & Glazing, HVAC, AC & Refrigeration, CCTV, Security & Fire Alarm, Civil, Road & Municipal*) plus **"+ Add New Category..."** to create custom categories on the fly. Register Materials (consumables) or Machinery (Plant & Equipment) with Item Code, Barcode, Unit, Unit Price, Low Stock Threshold, optional Project Reservation, and optional **Item Photo (<200KB auto-compressed)** shown across PO, Requisition, and Return dropdowns (**"Print with Image"** toggle). Supports Excel Import (Sync, Append, Replace), Excel Export, Barcode Stickers, USB HID Scanner, and Mobile Camera Scanner ("Scan Now").
+   - **Glossy Split-Pill Tabs, 11 Contracting Industry Item Categories & "+ Add New Category..."**: Master Registrations uses glossy split-pill tabs (**Add Items**, **Add Site Branches**, **Add System Users**, **Add Field Working Teams**, **New Client Register**). The Master Item Creation Form & Catalog cover all **11 core contracting industries** (*Electrical & Power, Telecom, FTTH & Fiber, Solar PV & Net-Metering, Water Supply & Pipeline, Pantry Cupboards & Joinery, Ceiling Installation, Landscaping, Hardscaping & Irrigation, Aluminum Fabrication & Glazing, HVAC, AC & Refrigeration, CCTV, Security & Fire Alarm, Civil, Road & Municipal*) plus **"+ Add New Category..."** to create custom categories on the fly.
+   - **CRITICAL RULE — Machinery, Tools & Vehicles Catalog Registration (NO Serial Numbers in Catalog)**: When registering **Consumable Materials** OR **🚜 Machinery / Tools / Vehicles** in **Master Registrations -> Add Items** (or Item Catalog), register **ONLY generic Item / Model details** (Item Name, Auto Code ITM-0001 / MCH-0001, Category, Unit, Unit Price, Low Stock Threshold, optional Project Reservation, Barcode, and optional **Item Photo <200KB auto-compressed**). **NEVER enter Serial Numbers in the Item Catalog!** Instead, the item carries an **\`isSerialized\` (Serialized Asset Tracking)** toggle that automatically defaults to **\`true\` (ON)** for **Machinery**, **Tools**, and **Vehicles**, and **\`false\` (OFF)** for bulk consumables/materials. Supports Excel Import (Sync, Append, Replace), Excel Export, Barcode Stickers, USB HID Scanner, and Mobile Camera Scanner ("Scan Now").
    - **3-Tier Sites / Branches Hierarchy (Central Main Warehouse -> Regional Site Branch -> Optional Sub-Site Branch)**:
      1) Every tenant workspace includes **1 Central Main Warehouse + 20 Site Branches** by default (expandable anytime for **+$10/mo per extra site branch**) along with **Unlimited Users** and **Unlimited Field Teams**.
      2) **Regional Site Branches**: Registered directly under Central Main Warehouse. They receive stock from Central HQ, create/manage Field Teams normally, AND can optionally own child **Sub-Site Branches**. (Parent Regional Branches with active Sub-Sites cannot be deleted until Sub-Sites are reassigned or removed.)
@@ -28,9 +29,14 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
      2) **Mandatory Super Admin Name & First-Name Login Verification**: Entering the administrator's real Full Name is mandatory on signup (generic names like "Admin" or "Super Admin" are rejected). At login, Super Admin credentials verify the acting person's **First Name** against the registered administrator, stamping Audit Trail & Vouchers as **"[Name] (as Super Admin)"**.
      3) **Staff Logins & User / Supervisor Site Assignment History**: Create unlimited staff accounts ("Super Admin Central", "All Site Branch Admin", "Branch Admin", "Branch System User") with single or multi-branch assignment (Regional and Sub-Site). Whenever a User or Site Supervisor is reassigned to another site, the system records an **Assigned Sites History** tracking **Previous Sites, Start Dates, and End Dates**.
 
-2. **Main Central Stock ("Main Central Stock"), Supplier Orders ("Supplier Orders (PO)"), & Client Free Stock ("Client Free Stock (FOC)")**:
-   - **Main Central Stock & Adaptive 3-Tier Item Lifecycle Summary**: Add stock via **"+ Add Stock (GRN)"** (Purchase or Manual Entry), perform **Direct Transfer to Site**, or manage the **Damaged Stock Ledger & Restoration**. Clicking any item row (or **"Summary"**) opens the **End-to-End Material Lifecycle & Custody Summary** with clean numbered 3-tier progression: **(1) Main Central -> (2) Regional -> (3) Sub-Site (when Regional stock moves to Sub-Sites) -> (4) Team -> (5) Usage -> (6) Total Balance** OR **(1) Main -> (2) Regional -> (3) Team -> (4) Usage -> (5) Total Balance**, plus **"Print A4 Summary"** / **"Download PDF"**.
-   - **Supplier Orders (PO)**: Create Purchase Orders (**item dropdowns show Item Images alongside Item Code and Material Name**), receive Full or Partial batch GRNs against POs into Main Stock, close PO remainders, create **Supplier Returns (RTV)** for defective goods, dispatch with Gate Pass & vehicle details, print official **Debit Notes**, and record supplier settlements (Replacement, Credit Note, Refund).
+2. **Main Central Stock ("Main Central Stock"), Supplier Orders ("Supplier Orders (PO)"), 1-by-1 Serialized GRN Receiving & Client Free Stock ("Client Free Stock (FOC)")**:
+   - **Supplier Orders (PO) — Normal Bulk Ordering**: Create Purchase Orders in normal bulk quantities (e.g., *Bosch Impact Drill — Qty: 10*) with **Item Images** shown in dropdowns, tax/discounts & payment terms. **No serial numbers are entered at the PO stage.** Also supports Full/Partial multi-item GRN receiving, closing PO remainders, **Supplier Returns (RTV)** with Gate Pass & **Debit Notes**, and supplier settlements (Replacement, Credit Note, Refund).
+   - **1-by-1 Serial Number / Asset ID Entry Happens STRICTLY at Inbound / GRN Receiving**: Whenever receiving any item where **\`isSerialized === true\`** (**Machinery, Tools, or Vehicles**) via **PO -> Receive (GRN)**, **Main Central Stock -> + Add Stock (GRN)** Manual Stock-In, or **Client Free Stock (FOC)**:
+     1) If Qty **N** arrives (e.g., 10 drills), the **Serial Entry Panel** requires entering **exact N unique Serial Numbers / Asset IDs** before the GRN can be saved.
+     2) Supports 3 fast entry methods: **Scan** (Camera QR/Barcode or USB scanner Enter-key), rapid **Manual Typing**, and **"Auto-Generate Serials"** (e.g., \`DRL-2026-001\`, \`DRL-2026-002\`...) for tools without factory serial numbers.
+     3) **Duplicate Validation**: Automatically blocks any Serial Number that already exists anywhere in the system or is repeated in the same GRN batch.
+     4) **Grouped Summary + Expandable Serials & Material/Machinery Filter**: Main Stock and Site Branch Stock display one clean grouped summary row per item — click to expand its individual **Serial Numbers sub-table** (showing Serial, Location, Status, **Send to Service**, and **Repair History**). In **Site Branch Stock**, use the **"Materials"** vs. **"Machinery"** filter buttons to view live In-Hand consumables and machinery/tools separately.
+   - **Main Central Stock & Adaptive 3-Tier Item Lifecycle Summary**: Add stock via **"+ Add Stock (GRN)"**, perform **Direct Transfer to Site**, or manage the **Damaged Stock Ledger & Restoration**. Clicking any item row (or **"Summary"**) opens the **End-to-End Material Lifecycle & Custody Summary** (Main Central -> Regional -> [Sub-Site ->] Team -> Usage -> Service/Repairs -> Total Balance), plus **"Print A4 Summary"** / **"Download PDF"**.
    - **Client Free Stock (FOC) — Standard 5-Stage Reconciliation Flow, Color-Coded Project Cards, Individual & Full Reports, and "ALL AREAS" Branch Support**:
      1) Open **"Client Free Stock (FOC)"** and click **"+ Log Client Free Stock"**. Choose Target Project Mode (**"🏢 Under Main Project"**, **"Main Project (For New Connections)"**, or **"📄 Individual Project"**). Selecting a project automatically **LOCKS** the **"Allocated Site Branch"** — unless the project is registered under **"🌐 ALL AREAS (All Site Branches)"**, which allows any site branch to request and consume its FOC stock.
      2) **Standard 5-Stage FOC Reconciliation Flow**: All Client FOC summaries and reconciliation reports follow a clear chronological order: **(1) Initial FOC Receipt at Central -> (2) Site Issue -> (3) Team Issue -> (4) Usage & Wastage -> (5) Balance / Returnable Stock on Project Completion**.
@@ -71,9 +77,13 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
      3) **Step 3 — Material Usage + Per-Item "Item Remark / Pole No. / Serial (Optional)"**: Enter **Qty Used**, **Wastage Qty**, and an optional per-item **"Item Remark / Pole No. / Serial (Optional)"** note (ideal for pole numbers, span IDs, DP/FAT numbers, or joint serials). Every item's remark/pole number is editable in **Edit Voucher**, searchable in **Usage Vouchers History**, shown in **Site Branch Stock -> Site Material Usage Vouchers ("Remark / Pole No." column)**, included in **Printable PU Vouchers**, **Full Site Reports**, and **Excel/CSV** exports.
    - **Full Site Reports & Reconciliation**: In **Usage Vouchers History**, select any project and click **"Full Report for This Site (Project)"** for **Part 1 (Team-by-Team Subtotals)** and **Part 2 (Consolidated Grand Total)** including all per-item remarks/pole numbers.
 
-7. **Multi-Item Batch Returns in Team Returns ("Team Returns") & Upstream Branch Returns ("Branch Returns")**:
-   - **Team Returns (RV) & Branch Returns (BRM) with Item Photos in Dropdowns**: Item thumbnail images display inside return item dropdowns. Users can add **multiple items at once** (**"+ Add Item"**, **"+ Add All Held / Available"**, or barcode scan), set per-item quantity and condition (**Good** / **Damaged**), and submit the entire batch on a single **RV** or **BRM** voucher.
-   - **Sub-Site Upstream Returns**: When a **Sub-Site Branch** submits a **Branch Return (BRM)**, good/surplus stock automatically routes upstream to its **Parent Regional Site Branch** (and appears in the Parent Branch's incoming return list), whereas Regional Site Branches return to **Central Main Warehouse**.
+7. **Multi-Item Batch Returns (RV / BRM / RTV) & Asset Maintenance ("Service & Repairs" — Send to Service / Repair, Sub-Site Approval Gate & Repair History)**:
+   - **Team Returns (RV) & Branch Returns (BRM) with Item Photos in Dropdowns**: Item thumbnail images display inside return item dropdowns. Users can add **multiple items at once** (**"+ Add Item"**, **"+ Add All Held / Available"**, or barcode scan), set per-item quantity and condition (**Good** / **Damaged**), and submit the entire batch on a single **RV** or **BRM** voucher. Sub-Site **BRM** returns automatically route upstream to their **Parent Regional Site Branch**, while Regional Branches return to **Central Main Warehouse**.
+   - **Complete "Send to Service / Repair" Asset Maintenance Lifecycle ("Service & Repairs" Sidebar Tab & Site Stock Tab)**:
+     1) **Entry Points & Required Unique Asset ID / Serial**: Click **"Send to Service / Repair"** from Machinery/Tools/Vehicles catalog, Main Central Stock, Site Branch Stock (or directly from an expanded Serial row via **"Send to Service"**), or the dedicated **"Service & Repairs"** sidebar page. Select the Item, unique **Asset ID / Serial Number** (e.g., \`GEN-004\`, \`DRL-012\`, \`VEH-WP-1234\`), and **Fault / Service Reason**. Origin Location is auto-detected.
+     2) **Strict Sub-Site -> Regional Approval Gate vs. Direct HQ / Regional Dispatch**: From **HQ or Regional Branch**, choose destination (**Head Office** or **External Service Center**), optional Workshop name & Sent Date, and release immediately (\`Sent to Service / Repair\`). From a **Sub-Site**, requests save strictly as **\`Pending Regional Approval\`** — the **Parent Regional Branch Manager** (or Main Admin) approves the destination (**Head Office**, **Region**, or **External Service Center**) -> \`Approved - Ready to Release\` -> dispatched as \`Sent to Service / Repair\`.
+     3) **Owning Site Retention ("Sent to Service / Repair" + "Currently In") & Tracking Path**: Assets sent for repair are **NEVER removed from their owning Site Branch catalog**! They stay visible in **Site Branch Stock** and its **"Sent to Service / Repair"** tab showing status **\`Sent to Service / Repair\`** and **\`Currently In: [Head Office / Region / Service Center]\`**. Track every active and past repair end-to-end in the sidebar **"Service & Repairs"** page or in an item's **Traceability Summary -> Service & Repairs** tab.
+     4) **Return to Stock (\`Active\`) & Per-Item Repair History**: When repaired and returned, click **"Mark Repaired / Return to Stock"** with **Repaired Date**, **Returned Date**, **Repair Notes** (work performed / parts replaced), optional **Repair Cost**, and **Job Card Ref**. The asset automatically returns to **\`Active\`** usable stock at its owning site, and all repair records stay permanently visible via **"Repair History"** per Serial Number and in the **Audit Trail**.
 
 8. **Document Templates ("Document Templates"), "Off Digital Signature" Hand-Sign Mode, Admin Password Delete Protection & Enterprise Controls**:
    - **Document Templates (3 Tabs)**:
@@ -92,6 +102,31 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
 
 export function detectSuggestedModule(text: string): string | undefined {
   const lower = text.toLowerCase();
+  if (
+    lower.includes('send to service') ||
+    lower.includes('sent to service') ||
+    lower.includes('service / repair') ||
+    lower.includes('service & repair') ||
+    lower.includes('repair history') ||
+    lower.includes('pending regional approval') ||
+    lower.includes('currently in') ||
+    lower.includes('repair ekata') ||
+    lower.includes('service ekata') ||
+    lower.includes('aluthwadiya') ||
+    lower.includes('maintenance') ||
+    lower.includes('repair')
+  ) {
+    return 'service-repairs';
+  }
+  if (
+    lower.includes('serial') ||
+    lower.includes('seriel') ||
+    lower.includes('auto-generate serial') ||
+    lower.includes('isserialized') ||
+    lower.includes('grn serial')
+  ) {
+    return 'main-stock';
+  }
   if (
     lower.includes('issue to sub-site') ||
     lower.includes('issue to sub site') ||
