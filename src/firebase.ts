@@ -1833,9 +1833,29 @@ function enforceRtdbSchemaForKey(key: string, data: unknown): unknown {
   if (key === 'auditLogs') {
     return data
       .filter((a: any) => a && typeof a.id === 'string' && a.id.length > 0 && typeof a.action === 'string')
+      .slice(0, 2500)
       .map((a: any) => ({
         ...a,
         details: typeof a.details === 'string' && a.details.length > 3900 ? `${a.details.slice(0, 3897)}...` : a.details || '',
+      }));
+  }
+  if (key === 'serializedUnits' || key === 'serializedAssets') {
+    return data
+      .filter(
+        (u: any) =>
+          u &&
+          typeof u.id === 'string' &&
+          u.id.trim().length > 0 &&
+          typeof u.serialNumber === 'string' &&
+          u.serialNumber.trim().length > 0 &&
+          typeof u.itemId === 'string' &&
+          u.itemId.trim().length > 0
+      )
+      .map((u: any) => ({
+        ...u,
+        id: u.id.trim(),
+        serialNumber: u.serialNumber.trim(),
+        itemId: u.itemId.trim(),
       }));
   }
   if (key === 'items') {
@@ -1873,7 +1893,13 @@ function enforceRtdbSchemaForKey(key: string, data: unknown): unknown {
       }));
   }
   if (key === 'tenants') {
-    return data.filter((t: any) => t && typeof t.id === 'string' && typeof t.companyName === 'string' && typeof t.slug === 'string');
+    return data
+      .filter((t: any) => t && typeof t.id === 'string' && typeof t.companyName === 'string' && typeof t.slug === 'string')
+      .map((t: any) => ({
+        ...t,
+        companyName: t.companyName.trim().slice(0, 195),
+        slug: t.slug.trim().slice(0, 115),
+      }));
   }
   // All other record arrays require a string `id` per database.rules.json
   return data.filter((rec: any) => rec && typeof rec.id === 'string' && rec.id.length > 0);

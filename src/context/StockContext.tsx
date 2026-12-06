@@ -1414,19 +1414,52 @@ const HEAVY_SKIP_LEGACY_DUPLICATE_KEYS = new Set<string>([
   'config',
 ]);
 
-function freeBloatedLocalStorageSpace(): void {
+// Secondary/archive collections that can grow to multi-MB (base64 logos, signatures, snapshots, long logs).
+// When exceeding 350KB, keep them live in Firebase RTDB & React state without exhausting Chrome's 5MB localStorage quota.
+const HEAVY_CLOUD_FIRST_KEYS = new Set<string>([
+  'backups',
+  'letterheadTemplates',
+  'digitalSignatures',
+  'auditLogs',
+]);
+
+const PROTECTED_LOCAL_STORAGE_SUFFIXES = new Set<string>([
+  'tenants',
+  'current_tenant_id',
+  'is_authenticated',
+  'auth_user_id',
+  'super_admin_operator_name',
+  'deleted_tenant_ids',
+]);
+
+function freeBloatedLocalStorageSpace(activeTenantId?: string): void {
   try {
     if (typeof window === 'undefined') return;
-    // Remove legacy un-prefixed duplicate blobs and oversized backup archives (backups remain live in Firebase RTDB & React state)
+    // 1. Remove legacy un-prefixed duplicate blobs
     HEAVY_SKIP_LEGACY_DUPLICATE_KEYS.forEach((heavyKey) => {
       try {
         localStorage.removeItem(STORAGE_KEY_PREFIX + heavyKey);
       } catch {}
     });
+
+    const activePrefix = activeTenantId ? `${STORAGE_KEY_PREFIX}${activeTenantId}_` : '';
+    const tenantCachePrefix = `${STORAGE_KEY_PREFIX}tenant-`;
+
+    // 2. Evict oversized backup archives, legacy comtec keys, and OTHER inactive tenants' cached data
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (!k) continue;
+      const suffix = k.startsWith(STORAGE_KEY_PREFIX) ? k.slice(STORAGE_KEY_PREFIX.length) : '';
+      if (PROTECTED_LOCAL_STORAGE_SUFFIXES.has(suffix)) continue;
+
+      const isOtherTenantCache =
+        activePrefix &&
+        k.startsWith(tenantCachePrefix) &&
+        !k.startsWith(activePrefix) &&
+        !k.endsWith('_tenants');
+
       if (
+        isOtherTenantCache ||
         k.endsWith('_backups') ||
         k === STORAGE_KEY_PREFIX + 'backups' ||
         k.includes('tenant-comtec-main_') ||
@@ -1436,6 +1469,19 @@ function freeBloatedLocalStorageSpace(): void {
           localStorage.removeItem(k);
         } catch {}
       }
+    }
+
+    // 3. Also evict oversized secondary blobs (> 200KB) even for the active tenant (they stay live in Firebase RTDB)
+    if (activePrefix) {
+      HEAVY_CLOUD_FIRST_KEYS.forEach((heavyKey) => {
+        const fullKey = `${activePrefix}${heavyKey}`;
+        try {
+          const val = localStorage.getItem(fullKey);
+          if (val && val.length > 200_000) {
+            localStorage.removeItem(fullKey);
+          }
+        } catch {}
+      });
     }
   } catch {}
 }
@@ -1459,12 +1505,12 @@ function saveTenantDataLocalOnly<T>(tenantId: string, key: string, data: T) {
     const serialized = JSON.stringify(data);
     const tenantKey = getTenantStorageKey(tenantId, key);
 
-    // Prevent massive multi-MB backup archives from exhausting Chrome's 5MB localStorage quota
-    // and silently blocking Purchase Orders, GRNs, Serialized Units, and Service Repairs from saving locally.
-    if (key === 'backups' && serialized.length > 350_000) {
+    // Prevent massive multi-MB blobs (backups, base64 letterheads/signatures, huge audit logs) from exhausting
+    // Chrome's 5MB localStorage quota and blocking POs, GRNs, Serialized Units, and Service Repairs from caching.
+    if (HEAVY_CLOUD_FIRST_KEYS.has(key) && serialized.length > 350_000) {
       try {
         localStorage.removeItem(tenantKey);
-        localStorage.removeItem(STORAGE_KEY_PREFIX + 'backups');
+        localStorage.removeItem(STORAGE_KEY_PREFIX + key);
       } catch {}
       return;
     }
@@ -1478,7 +1524,7 @@ function saveTenantDataLocalOnly<T>(tenantId: string, key: string, data: T) {
           err?.code === 22 ||
           String(err?.message || '').toLowerCase().includes('quota');
         if (isQuota) {
-          freeBloatedLocalStorageSpace();
+          freeBloatedLocalStorageSpace(tenantId);
           localStorage.setItem(storageKey, payload);
         } else {
           throw err;
@@ -4221,8 +4267,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return { success: false, message: 'Password must be at least 6 characters.' };
       }
 
-      const rawSlug = form.slug?.trim() || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
-      const slug = rawSlug.replace(/^-|-$/g, '') || 'company';
+      // Strictly sanitize both custom slugs and company names so tenantId always satisfies Firebase RTDB /^tenant-[a-zA-Z0-9_-]+$/
+      const rawSlugSource = (form.slug?.trim() || cleanName).toLowerCase();
+      const slug =
+        rawSlugSource
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 60) || 'company';
       const deletedSet = getDeletedTenantIds();
       let tenantId = `tenant-${slug}-${Math.floor(1000 + Math.random() * 9000)}`;
       while (deletedSet.has(tenantId)) {
@@ -4316,8 +4368,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       saveTenantData(tenantId, 'backups', []);
       saveTenantData(tenantId, 'auditLogs', [initialAuditLog]);
       saveTenantData(tenantId, 'suppliers', []);
+      saveTenantData(tenantId, 'clients', []);
+      saveTenantData(tenantId, 'clientFreeIssues', []);
+      saveTenantData(tenantId, 'crossProjectRequests', []);
       saveTenantData(tenantId, 'purchaseOrders', []);
       saveTenantData(tenantId, 'supplierReturns', []);
+      saveTenantData(tenantId, 'serviceRepairs', []);
+      saveTenantData(tenantId, 'serializedUnits', []);
       const tenantInitialTemplate: LetterheadTemplate = {
         ...DEFAULT_LETTERHEAD_TEMPLATES[0],
         id: 'tpl-iso-9001-standard',
@@ -4502,7 +4559,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           ...(updates.contactPhone !== undefined ? { phone: updates.contactPhone } : {}),
           ...(updates.currencySymbol ? { currencySymbol: updates.currencySymbol } : {}),
         };
-        saveToStorage('config', merged);
+        saveTenantData(tenantId, 'config', merged);
         return merged;
       });
     }
@@ -5904,7 +5961,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       quantityChanged,
     };
     setAuditLogs((prev) => {
-      const next = [newEntry, ...prev];
+      const next = [newEntry, ...prev].slice(0, 2500);
       saveTenantData(currentTenantIdRef.current, 'auditLogs', next);
       return next;
     });
