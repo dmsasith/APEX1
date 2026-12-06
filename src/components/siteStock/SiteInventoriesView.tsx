@@ -63,7 +63,7 @@ import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
 import { ServiceRepairsPanel } from '../maintenance/ServiceRepairsPanel';
 import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
-import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
+import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { SerializedUnitsSubTable } from '../common/SerializedUnitsSubTable';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
@@ -429,8 +429,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   // Inventory filter states
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'Material' | 'Machinery'>('all');
   const [stockScopeFilter, setStockScopeFilter] = useState<
-    'allocated' | 'central-foc' | 'low-stock' | 'all'
+    'in-hand' | 'allocated' | 'central-foc' | 'low-stock' | 'all'
   >('allocated');
 
   // History voucher filter states
@@ -866,57 +867,102 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     }
   };
 
-  const categories = Array.from(new Set(activeItems.map((i) => i.category)));
+  const matchesItemType = React.useCallback(
+    (item: Item, type: 'all' | 'Material' | 'Machinery') => {
+      if (type === 'Material') return !isMachineryItem(item);
+      if (type === 'Machinery') return isMachineryItem(item);
+      return true;
+    },
+    []
+  );
 
-  // Count items with activity or balance at this site
-  const siteAllocatedCount = useMemo(() => {
-    if (!selectedSiteId) return 0;
-    return activeItems.filter((i) => {
-      const s = getSiteItemStock(selectedSiteId, i.id);
-      const rec = siteItemReconciliationMap.get(i.id);
-      return s.hasActivity || s.availableBalance > 0 || Boolean(rec?.hasCentralFoc);
-    }).length;
-  }, [selectedSiteId, activeItems, getSiteItemStock, siteItemReconciliationMap]);
+  const matchesStockScope = React.useCallback(
+    (item: Item, scope: 'in-hand' | 'allocated' | 'central-foc' | 'low-stock' | 'all') => {
+      if (!selectedSiteId) return false;
+      if (scope === 'all') return true;
+      const stock = getSiteItemStock(selectedSiteId, item.id);
+      if (scope === 'in-hand') return stock.availableBalance > 0;
+      const rec = siteItemReconciliationMap.get(item.id);
+      if (scope === 'allocated') {
+        return stock.hasActivity || stock.availableBalance > 0 || Boolean(rec?.hasCentralFoc);
+      }
+      if (scope === 'central-foc') return Boolean(rec?.hasCentralFoc);
+      if (scope === 'low-stock') return stock.isLowStock;
+      return true;
+    },
+    [selectedSiteId, getSiteItemStock, siteItemReconciliationMap]
+  );
 
+  const categories = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          activeItems
+            .filter((i) => matchesItemType(i, itemTypeFilter))
+            .map((i) => i.category)
+        )
+      ),
+    [activeItems, itemTypeFilter, matchesItemType]
+  );
+
+  // Site-wide FOC items count (used for the site details banner & table column header)
   const siteCentralFocItemsCount = useMemo(() => {
     if (!selectedSiteId) return 0;
     return activeItems.filter((i) => siteItemReconciliationMap.get(i.id)?.hasCentralFoc).length;
   }, [selectedSiteId, activeItems, siteItemReconciliationMap]);
 
-  const siteLowStockCount = useMemo(() => {
-    if (!selectedSiteId) return 0;
-    return activeItems.filter((i) => {
-      const s = getSiteItemStock(selectedSiteId, i.id);
-      return s.isLowStock;
-    }).length;
-  }, [selectedSiteId, activeItems, getSiteItemStock]);
+  // Scope counts synchronized with the active Material / Machinery type filter
+  const typeMatchedCatalog = useMemo(
+    () => activeItems.filter((i) => matchesItemType(i, itemTypeFilter)),
+    [activeItems, itemTypeFilter, matchesItemType]
+  );
+
+  const siteInHandCount = useMemo(
+    () => typeMatchedCatalog.filter((i) => matchesStockScope(i, 'in-hand')).length,
+    [typeMatchedCatalog, matchesStockScope]
+  );
+
+  const siteAllocatedCount = useMemo(
+    () => typeMatchedCatalog.filter((i) => matchesStockScope(i, 'allocated')).length,
+    [typeMatchedCatalog, matchesStockScope]
+  );
+
+  const scopedCentralFocCount = useMemo(
+    () => typeMatchedCatalog.filter((i) => matchesStockScope(i, 'central-foc')).length,
+    [typeMatchedCatalog, matchesStockScope]
+  );
+
+  const siteLowStockCount = useMemo(
+    () => typeMatchedCatalog.filter((i) => matchesStockScope(i, 'low-stock')).length,
+    [typeMatchedCatalog, matchesStockScope]
+  );
+
+  // Material vs Machinery counts synchronized with the active stock scope filter
+  const scopeMatchedCatalog = useMemo(
+    () => activeItems.filter((i) => matchesStockScope(i, stockScopeFilter)),
+    [activeItems, stockScopeFilter, matchesStockScope]
+  );
+
+  const siteMaterialsCount = useMemo(
+    () => scopeMatchedCatalog.filter((i) => !isMachineryItem(i)).length,
+    [scopeMatchedCatalog]
+  );
+
+  const siteMachineryCount = useMemo(
+    () => scopeMatchedCatalog.filter((i) => isMachineryItem(i)).length,
+    [scopeMatchedCatalog]
+  );
 
   const filteredItems = activeItems.filter((item) => {
+    if (!matchesItemType(item, itemTypeFilter)) return false;
+    if (!matchesStockScope(item, stockScopeFilter)) return false;
+
     const matchesSearch =
       item.itemCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.itemName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
 
-    if (!matchesSearch || !matchesCategory) return false;
-
-    const stock = getSiteItemStock(selectedSiteId, item.id);
-    const rec = siteItemReconciliationMap.get(item.id);
-    if (
-      stockScopeFilter === 'allocated' &&
-      !stock.hasActivity &&
-      stock.availableBalance <= 0 &&
-      !rec?.hasCentralFoc
-    ) {
-      return false;
-    }
-    if (stockScopeFilter === 'central-foc' && !rec?.hasCentralFoc) {
-      return false;
-    }
-    if (stockScopeFilter === 'low-stock' && !stock.isLowStock) {
-      return false;
-    }
-
-    return true;
+    return matchesSearch && matchesCategory;
   });
 
   const siteFocItemsList = useMemo(
@@ -927,7 +973,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const siteItemsPagination = usePagination(
     filteredItems,
     DEFAULT_PAGE_SIZE,
-    `${selectedSiteId}|${searchQuery}|${categoryFilter}|${stockScopeFilter}`
+    `${selectedSiteId}|${searchQuery}|${categoryFilter}|${itemTypeFilter}|${stockScopeFilter}`
   );
   const siteFocItemsPagination = usePagination(siteFocItemsList, DEFAULT_PAGE_SIZE, selectedSiteId);
   const siteFocRequestsPagination = usePagination(siteFocRequests, DEFAULT_PAGE_SIZE, selectedSiteId);
@@ -957,6 +1003,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         Supervisor: selectedSite.supervisorName,
         'Item Code': item.itemCode,
         'Item Name': item.itemName,
+        'Item Type': isMachineryItem(item) ? 'Machinery / Equipment' : 'Material',
         'Stock Source': rec?.hasCentralFoc ? 'Central FOC + Site Stock' : isSubSite(selectedSite) ? 'Parent Branch Stock' : 'Normal HQ Stock',
         Category: item.category,
         Unit: item.unit,
@@ -1798,8 +1845,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             </div>
           )}
 
-          {/* Filter and Search Card (Clearly Separated Scope Bar + Search Row) */}
+          {/* Filter and Search Card (Scope Row + Material/Machinery Type Row + Search & Category) */}
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            {/* Row 1: Stock Scope */}
             <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
                 Scope
@@ -1807,6 +1855,16 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
               <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
 
               <div className="flex flex-wrap items-center gap-2">
+                <RibbonButton
+                  size="sm"
+                  tone="emerald"
+                  icon={CheckCircle2}
+                  active={stockScopeFilter === 'in-hand'}
+                  badge={siteInHandCount}
+                  onClick={() => setStockScopeFilter('in-hand')}
+                >
+                  In-Hand Stock
+                </RibbonButton>
                 <RibbonButton
                   size="sm"
                   tone="theme"
@@ -1822,7 +1880,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                   tone="indigo"
                   icon={Gift}
                   active={stockScopeFilter === 'central-foc'}
-                  badge={siteCentralFocItemsCount}
+                  badge={scopedCentralFocCount}
                   onClick={() => setStockScopeFilter('central-foc')}
                 >
                   FOC Only
@@ -1842,7 +1900,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                   tone="slate"
                   icon={Package}
                   active={stockScopeFilter === 'all'}
-                  badge={activeItems.length}
+                  badge={typeMatchedCatalog.length}
                   onClick={() => setStockScopeFilter('all')}
                 >
                   Full Catalog
@@ -1850,42 +1908,91 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
               </div>
             </div>
 
-            <div className="px-4 py-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="relative flex-1 sm:max-w-md min-w-[220px]">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search code or description..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9.5 w-full pl-9 pr-8 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300/90 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded-full hover:bg-slate-200 text-xs font-bold cursor-pointer"
-                    title="Clear Search"
-                  >
-                    ✕
-                  </button>
-                )}
+            {/* Row 2: Material vs Machinery Type Filter + Search & Category */}
+            <div className="px-4 py-2.5 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 w-12 shrink-0">
+                  Type
+                </span>
+                <span className="hidden sm:block h-4 w-px bg-slate-200 mr-1" aria-hidden="true" />
+                <RibbonButton
+                  size="sm"
+                  tone="theme"
+                  icon={Layers}
+                  active={itemTypeFilter === 'all'}
+                  badge={scopeMatchedCatalog.length}
+                  onClick={() => {
+                    setItemTypeFilter('all');
+                    setCategoryFilter('all');
+                  }}
+                >
+                  All
+                </RibbonButton>
+                <RibbonButton
+                  size="sm"
+                  tone="indigo"
+                  icon={Boxes}
+                  active={itemTypeFilter === 'Material'}
+                  badge={siteMaterialsCount}
+                  onClick={() => {
+                    setItemTypeFilter('Material');
+                    setCategoryFilter('all');
+                  }}
+                >
+                  Materials
+                </RibbonButton>
+                <RibbonButton
+                  size="sm"
+                  tone="amber"
+                  icon={Wrench}
+                  active={itemTypeFilter === 'Machinery'}
+                  badge={siteMachineryCount}
+                  onClick={() => {
+                    setItemTypeFilter('Machinery');
+                    setCategoryFilter('all');
+                  }}
+                >
+                  Machinery
+                </RibbonButton>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Category:</span>
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="h-9.5 border border-slate-300/90 rounded-xl px-3 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-white focus:outline-none cursor-pointer"
-                >
-                  <option value="all">All Categories</option>
-                  {categories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 lg:ml-auto shrink-0">
+                <div className="h-9 flex items-center gap-1.5 bg-slate-50 hover:bg-white border border-slate-300/90 hover:border-indigo-400 rounded-xl px-2.5 shadow-2xs transition-colors">
+                  <Filter className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer pr-1"
+                  >
+                    <option value="all">All Categories</option>
+                    {categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="relative w-full sm:w-64 xl:w-72 shrink-0">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search code or description..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="h-9 w-full pl-8 pr-7 bg-slate-50 hover:bg-white focus:bg-white border border-slate-300/90 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded-full hover:bg-slate-200 text-xs font-bold cursor-pointer"
+                      title="Clear Search"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1895,8 +2002,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
             <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
               <div className="flex flex-wrap items-center gap-2">
                 <span>
-                  Showing <strong className="font-mono text-slate-900">{filteredItems.length}</strong> items{' '}
-                  {stockScopeFilter === 'allocated' ? (
+                  Showing <strong className="font-mono text-slate-900">{filteredItems.length}</strong>{' '}
+                  {itemTypeFilter === 'Material'
+                    ? 'material items'
+                    : itemTypeFilter === 'Machinery'
+                    ? 'machinery / equipment items'
+                    : 'items'}{' '}
+                  {stockScopeFilter === 'in-hand' ? (
+                    <span>currently in-hand at <strong>{selectedSite?.name}</strong></span>
+                  ) : stockScopeFilter === 'allocated' ? (
                     <span>allocated to <strong>{selectedSite?.name}</strong></span>
                   ) : stockScopeFilter === 'central-foc' ? (
                     <span>received from <strong>Central FOC Stock</strong></span>
@@ -1971,27 +2085,46 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             <Building2 className="w-5 h-5" />
                           </div>
                           <div className="text-sm font-semibold text-slate-800">
-                            {stockScopeFilter === 'allocated'
-                              ? `No materials currently allocated to ${selectedSite?.name || 'this site branch'}`
+                            {stockScopeFilter === 'in-hand'
+                              ? `No ${itemTypeFilter === 'Machinery' ? 'machinery / equipment' : itemTypeFilter === 'Material' ? 'materials' : 'items'} currently in-hand at ${selectedSite?.name || 'this site branch'}`
+                              : stockScopeFilter === 'allocated'
+                              ? `No ${itemTypeFilter === 'Machinery' ? 'machinery / equipment' : itemTypeFilter === 'Material' ? 'materials' : 'items'} currently allocated to ${selectedSite?.name || 'this site branch'}`
                               : stockScopeFilter === 'central-foc'
-                              ? `No Central FOC items allocated to ${selectedSite?.name || 'this site branch'}`
+                              ? `No Central FOC ${itemTypeFilter === 'Machinery' ? 'machinery / equipment' : 'items'} allocated to ${selectedSite?.name || 'this site branch'}`
                               : stockScopeFilter === 'low-stock'
                               ? `No low stock warnings for this site branch`
                               : 'No items match your search criteria'}
                           </div>
                           <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                            {stockScopeFilter === 'allocated'
-                              ? 'This site has not requisitioned or received any materials from Central Warehouse yet. Items will automatically appear here once stock transfer requests are accepted.'
+                            {stockScopeFilter === 'in-hand'
+                              ? 'There is currently zero physical in-hand balance matching this filter at this yard. Switch to Allocated or Full Catalog to view historical movements.'
+                              : stockScopeFilter === 'allocated'
+                              ? 'This site has not requisitioned or received any matching items from Central Warehouse yet. Items will automatically appear here once stock transfer requests are accepted.'
                               : 'Try adjusting your search query, clearing filters, or switching to view the full catalog.'}
                           </p>
-                          {stockScopeFilter !== 'all' && (
-                            <div className="flex items-center gap-2 mt-4">
-                              <button
-                                onClick={() => setStockScopeFilter('all')}
-                                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                              >
-                                Browse Full Catalog ({activeItems.length})
-                              </button>
+                          {(stockScopeFilter !== 'all' || itemTypeFilter !== 'all') && (
+                            <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                              {itemTypeFilter !== 'all' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setItemTypeFilter('all');
+                                    setCategoryFilter('all');
+                                  }}
+                                  className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  Show All Types ({scopeMatchedCatalog.length})
+                                </button>
+                              )}
+                              {stockScopeFilter !== 'all' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setStockScopeFilter('all')}
+                                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  Browse Full Catalog ({typeMatchedCatalog.length})
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
