@@ -97,7 +97,9 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          // vite-plugin-pwa's dev SW entry calls import.meta.hot.send(), which throws when HMR is disabled (DISABLE_HMR=true).
+          // Production builds (`npm run build`) always generate and register the full Workbox Service Worker.
+          enabled: process.env.DISABLE_HMR !== 'true',
           type: 'module',
         },
       }),

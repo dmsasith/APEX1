@@ -1449,9 +1449,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <span className="text-amber-300/95">11 Industries Supported</span>
                     </div>
 
-                    <h2 className="text-[30px] sm:text-[42px] lg:text-[48px] font-black tracking-tight leading-[1.08] text-balance bg-gradient-to-r from-amber-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">
+                    <h1 className="text-[30px] sm:text-[42px] lg:text-[48px] font-black tracking-tight leading-[1.08] text-balance bg-gradient-to-r from-amber-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">
                       Built for Construction, EPC, Telecom &amp; Multi-Site Contractors
-                    </h2>
+                    </h1>
 
                     <p className="text-base sm:text-lg font-bold text-white leading-snug max-w-xl">
                       One unified command workspace from Central Warehouse to every regional site and field crew.
@@ -1606,13 +1606,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                 <div className="absolute -top-24 left-1/5 w-96 h-96 rounded-full bg-gradient-to-br from-sky-400/14 via-blue-400/6 to-transparent blur-3xl pointer-events-none z-0" />
                 <div className="absolute -bottom-24 right-1/5 w-96 h-96 rounded-full bg-gradient-to-tl from-amber-400/14 via-yellow-300/6 to-transparent blur-3xl pointer-events-none z-0" />
 
-                {/* High-Impact Display Headline */}
-                <h1 className="landing-hero-h1 relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance drop-shadow-[0_4px_24px_rgba(2,6,23,0.9)]">
+                {/* Platform Overview Display Headline */}
+                <h2 className="landing-hero-h1 relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance drop-shadow-[0_4px_24px_rgba(2,6,23,0.9)]">
                   Complete Inventory Control Across All Your{' '}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
                     Warehouses, Project Sites & Field Teams
                   </span>
-                </h1>
+                </h2>
 
                 {/* Clear Subtitle */}
                 <p className="relative z-10 mt-3.5 sm:mt-5 text-xs sm:text-base lg:text-lg text-slate-100 max-w-3xl mx-auto leading-relaxed font-medium drop-shadow-[0_2px_14px_rgba(2,6,23,0.95)]">
@@ -1745,25 +1745,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                   </button>
 
                   <PWAInstallButton variant="landing-chip" />
-                </div>
-
-                {/* Trust Guarantees */}
-                <div className="relative z-10 mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-1.5 text-[11px] sm:text-xs font-semibold text-slate-300">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-                    <span>60-Second Workspace Setup</span>
-                  </span>
-                  <span aria-hidden="true" className="text-slate-500">·</span>
-                  <span className="flex items-center gap-1.5 text-white font-bold">
-                    <CreditCard className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                    <span>No Credit Card Required</span>
-                  </span>
-                  <span aria-hidden="true" className="text-slate-500">·</span>
-                  <span className="tabular-nums">
-                    {displayMonthlyPrice}/mo or {displayAnnualPrice}/yr (Save {pricingMetrics.annualSavingsPercent}%)
-                  </span>
-                  <span aria-hidden="true" className="text-slate-500">·</span>
-                  <span>100% Isolated Tenant Cloud</span>
                 </div>
 
                 {/* Official Landscape Video Showcase with Master-Managed Tabs */}
@@ -2618,6 +2599,103 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
             </div>
           </section>
 
+          {/* ==================== SECTION 3.5: HOW APEXSTOX WORKS IN 3 SIMPLE STEPS (BEFORE PRICING) ==================== */}
+          <section id="how-it-works" className="py-10 sm:py-16 relative z-10 scroll-mt-20">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+              <div className="rounded-2xl sm:rounded-[26px] bg-gradient-to-br from-[#071026] via-[#0c1a3d] to-[#060d20] text-white border border-amber-300/35 shadow-[0_24px_60px_-18px_rgba(3,7,18,0.65)] p-5 sm:p-8 relative overflow-hidden">
+                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400/85 to-transparent" />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6 pb-4 border-b border-white/12">
+                  <div>
+                    <div className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                      How ApexStox Works in 3 Simple Steps
+                    </div>
+                    <h2 className="text-xl sm:text-3xl font-bold text-white mt-1">
+                      From Central Store Setup to ISO 9001:2015 Site Reconciliation
+                    </h2>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-200 whitespace-nowrap self-start sm:self-center">
+                    <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>1 HQ + {pricingMetrics.includedSiteBranches} Sites + Unlimited Users &amp; Teams</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 relative">
+                  {/* Step 1 */}
+                  <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between relative">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="inline-flex items-center gap-2 text-xs font-black text-amber-300">
+                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-black flex items-center justify-center shadow-sm">
+                            01
+                          </span>
+                          <span>Setup &amp; Hierarchy</span>
+                        </span>
+                        <Building2 className="w-4 h-4 text-sky-300 shrink-0" />
+                      </div>
+                      <h3 className="text-sm sm:text-base font-semibold text-white leading-snug">
+                        Central Store + 2-Tier or 3-Tier Sites
+                      </h3>
+                      <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
+                        Run <strong className="text-white">2-Tier</strong> (Store &rarr; Site/Crew) or <strong className="text-white">3-Tier</strong> (Central HQ &rarr; Regional Site &rarr; Sub-Site &rarr; Crew) — includes <strong className="text-amber-300">1 HQ + {pricingMetrics.includedSiteBranches} Sites + Unlimited Users/Teams</strong>.
+                      </p>
+                    </div>
+                    <div className="hidden lg:flex items-center justify-center absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-[#08122b] border border-amber-300/60 text-amber-300 shadow">
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  {/* Step 2 */}
+                  <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between relative">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-amber-300">
+                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-bold flex items-center justify-center shadow-sm">
+                            02
+                          </span>
+                          <span>Issue &amp; Daily Usage</span>
+                        </span>
+                        <ClipboardCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+                      </div>
+                      <h3 className="text-sm sm:text-base font-semibold text-white leading-snug">
+                        Issue Stock &amp; Log Daily Progress
+                      </h3>
+                      <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
+                        Dispatch to sites &amp; crews and record <strong className="text-white">Installed Qty + Wastage Qty</strong> separately alongside <strong className="text-amber-300">Client FOC tracking</strong>.
+                      </p>
+                    </div>
+                    <div className="hidden lg:flex items-center justify-center absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-[#08122b] border border-amber-300/60 text-amber-300 shadow">
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+
+                  {/* Step 3 */}
+                  <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-amber-300">
+                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-bold flex items-center justify-center shadow-sm">
+                            03
+                          </span>
+                          <span>Returns &amp; ISO Reports</span>
+                        </span>
+                        <div className="flex items-center gap-1.5 text-amber-300 shrink-0">
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <Printer className="w-4 h-4" />
+                        </div>
+                      </div>
+                      <h3 className="text-sm sm:text-base font-semibold text-white leading-snug">
+                        Upstream Returns &amp; ISO 9001:2015 PDFs
+                      </h3>
+                      <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
+                        Reconcile <strong className="text-white">upstream returns</strong> (Crew &rarr; Sub-Site &rarr; Regional &rarr; HQ) and print <strong className="text-amber-300">ISO 9001:2015 Vouchers &amp; Reports</strong> with Digital or Wet-Ink Signature blocks.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* ==================== SECTION 4: PRICING PLANS (#pricing — CRISP PEARL PORCELAIN GLASS BAND + SAPPHIRE VIP CARD) ==================== */}
           <section
             id="pricing"
@@ -2885,103 +2963,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                 </div>
               </div>
 
-              {/* ==================== COMPACT 3-STEP VISUAL FLOW STRIP (RIGHT BEFORE COMPARISON) ==================== */}
-              <div className="mt-14 sm:mt-18 rounded-2xl sm:rounded-[26px] bg-gradient-to-br from-[#071026] via-[#0c1a3d] to-[#060d20] text-white border border-amber-300/35 shadow-[0_24px_60px_-18px_rgba(3,7,18,0.65)] p-5 sm:p-7 relative overflow-hidden">
-                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400/85 to-transparent" />
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 pb-3.5 border-b border-white/12">
-                  <div>
-                    <div className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                      How ApexStox Works in 3 Simple Steps
-                    </div>
-                    <h3 className="text-lg sm:text-2xl font-bold text-white mt-0.5">
-                      From Central Store Setup to ISO 9001:2015 Site Reconciliation
-                    </h3>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/15 border border-amber-300/35 text-[11px] font-extrabold text-amber-200 whitespace-nowrap self-start sm:self-center">
-                    <Crown className="w-3.5 h-3.5 text-amber-300" />
-                    <span>1 HQ + {pricingMetrics.includedSiteBranches} Sites + Unlimited Users &amp; Teams</span>
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 relative">
-                  {/* Step 1 */}
-                  <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between relative">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="inline-flex items-center gap-2 text-xs font-black text-amber-300">
-                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-black flex items-center justify-center shadow-sm">
-                            01
-                          </span>
-                          <span>Setup &amp; Hierarchy</span>
-                        </span>
-                        <Building2 className="w-4 h-4 text-sky-300 shrink-0" />
-                      </div>
-                      <h4 className="text-sm sm:text-base font-semibold text-white leading-snug">
-                        Central Store + 2-Tier or 3-Tier Sites
-                      </h4>
-                      <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
-                        Run <strong className="text-white">2-Tier</strong> (Store &rarr; Site/Crew) or <strong className="text-white">3-Tier</strong> (Central HQ &rarr; Regional Site &rarr; Sub-Site &rarr; Crew) — includes <strong className="text-amber-300">1 HQ + {pricingMetrics.includedSiteBranches} Sites + Unlimited Users/Teams</strong>.
-                      </p>
-                    </div>
-                    <div className="hidden lg:flex items-center justify-center absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-[#08122b] border border-amber-300/60 text-amber-300 shadow">
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </div>
-                  </div>
-
-                  {/* Step 2 */}
-                  <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between relative">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="inline-flex items-center gap-2 text-xs font-bold text-amber-300">
-                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-bold flex items-center justify-center shadow-sm">
-                            02
-                          </span>
-                          <span>Issue &amp; Daily Usage</span>
-                        </span>
-                        <ClipboardCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-                      </div>
-                      <h4 className="text-sm sm:text-base font-semibold text-white leading-snug">
-                        Issue Stock &amp; Log Daily Progress
-                      </h4>
-                      <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
-                        Dispatch to sites &amp; crews and record <strong className="text-white">Installed Qty + Wastage Qty</strong> separately alongside <strong className="text-amber-300">Client FOC tracking</strong>.
-                      </p>
-                    </div>
-                    <div className="hidden lg:flex items-center justify-center absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-[#08122b] border border-amber-300/60 text-amber-300 shadow">
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </div>
-                  </div>
-
-                  {/* Step 3 */}
-                  <div className="rounded-2xl bg-white/[0.06] border border-white/14 p-4 sm:p-5 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="inline-flex items-center gap-2 text-xs font-bold text-amber-300">
-                          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] font-mono text-xs font-bold flex items-center justify-center shadow-sm">
-                            03
-                          </span>
-                          <span>Returns &amp; ISO Reports</span>
-                        </span>
-                        <div className="flex items-center gap-1.5 text-amber-300 shrink-0">
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <Printer className="w-4 h-4" />
-                        </div>
-                      </div>
-                      <h4 className="text-sm sm:text-base font-semibold text-white leading-snug">
-                        Upstream Returns &amp; ISO 9001:2015 PDFs
-                      </h4>
-                      <p className="text-xs text-slate-200 mt-1.5 leading-relaxed">
-                        Reconcile <strong className="text-white">upstream returns</strong> (Crew &rarr; Sub-Site &rarr; Regional &rarr; HQ) and print <strong className="text-amber-300">ISO 9001:2015 Vouchers &amp; Reports</strong> with Digital or Wet-Ink Signature blocks.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
               {/* ==================== GLOBAL COMPETITOR & ALL-FEATURES COMPARISON MATRIX ==================== */}
               <div
                 id="global-comparison"
-                className="mt-10 sm:mt-14 rounded-2xl sm:rounded-[30px] bg-gradient-to-br from-[#060c1d] via-[#0b1736] to-[#071026] text-white border border-white/18 shadow-[0_32px_80px_-20px_rgba(3,7,18,0.8)] p-5 sm:p-8 lg:p-10 relative overflow-hidden scroll-mt-20"
+                className="mt-14 sm:mt-18 rounded-2xl sm:rounded-[30px] bg-gradient-to-br from-[#060c1d] via-[#0b1736] to-[#071026] text-white border border-white/18 shadow-[0_32px_80px_-20px_rgba(3,7,18,0.8)] p-5 sm:p-8 lg:p-10 relative overflow-hidden scroll-mt-20"
               >
                 <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400/80 to-transparent" />
 
@@ -3513,6 +3498,57 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                     <span>Contact Support: support@apexstox.com</span>
                     <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
                   </a>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ==================== FINAL CLOSING CONVERSION CTA BAND (BEFORE FOOTER) ==================== */}
+          <section className="py-12 sm:py-16 relative z-10">
+            <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8">
+              <div className="relative rounded-2xl sm:rounded-[28px] overflow-hidden bg-gradient-to-br from-[#07132f] via-[#0c2150] to-[#050c1f] border border-amber-300/35 shadow-[0_28px_70px_-18px_rgba(2,6,23,0.85)] px-6 py-9 sm:px-12 sm:py-12 text-center">
+                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/90 to-transparent" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-amber-400/15 blur-[95px]" />
+                <div className="pointer-events-none absolute -bottom-24 -left-20 w-72 h-72 rounded-full bg-sky-400/18 blur-[95px]" />
+
+                <div className="relative z-10 max-w-2xl mx-auto space-y-4">
+                  <div className="text-xs font-extrabold tracking-wide text-amber-300">
+                    Launch Your Isolated Cloud Workspace in 60 Seconds
+                  </div>
+                  <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight text-balance">
+                    Ready to Control Every Warehouse, Project Site &amp; Field Crew?
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
+                    Test every ApexStox module — regional &amp; sub-site transfers, Client FOC reconciliation, serialized machinery repairs, daily wastage logs, and ISO 9001:2015 PDF vouchers — free for {pricingMetrics.trialDays} days.
+                  </p>
+
+                  <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openSignupWithPlan('trial')}
+                      className="no-glass-btn group inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300 hover:from-amber-200 hover:to-yellow-200 text-[#071026] font-black text-xs sm:text-sm shadow-[0_14px_32px_-8px_rgba(251,191,36,0.55)] transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Start {pricingMetrics.trialDays}-Day Free Trial ({displayZeroPrice} Today)</span>
+                      <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={onOpenLogin}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/22 text-white font-bold text-xs sm:text-sm transition cursor-pointer whitespace-nowrap"
+                    >
+                      <LogIn className="w-4 h-4 text-amber-300" />
+                      <span>Client Sign In</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11.5px] font-medium text-slate-300">
+                    <span className="text-white font-semibold">No Credit Card Required</span>
+                    <span aria-hidden="true" className="text-sky-400/60">◆</span>
+                    <span>Unlimited Users &amp; Field Teams</span>
+                    <span aria-hidden="true" className="text-sky-400/60">◆</span>
+                    <span>{pricingMetrics.includedSiteBranches} Site Branches + HQ</span>
+                  </div>
                 </div>
               </div>
             </div>
