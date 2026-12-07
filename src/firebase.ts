@@ -498,32 +498,11 @@ export function subscribeToFirebaseItems(
   onData: (items: Item[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const itemsRef = ref(rtdb, 'items');
-  const unsubscribe = onValue(
-    itemsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<Item>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase items subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<Item[]>('tenant-apex-main', 'items', onData, onError);
 }
 
 export async function writeItemsToFirebase(items: Item[]): Promise<void> {
-  try {
-    const itemsRef = ref(rtdb, 'items');
-    await set(itemsRef, sanitizeData(items));
-  } catch (err) {
-    console.error('Failed to write items to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'items', items);
 }
 
 /**
@@ -533,34 +512,13 @@ export function subscribeToFirebaseStockRequests(
   onData: (requests: StockTransferRequest[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const requestsRef = ref(rtdb, 'stockRequests');
-  const unsubscribe = onValue(
-    requestsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<StockTransferRequest>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase stockRequests subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<StockTransferRequest[]>('tenant-apex-main', 'stockRequests', onData, onError);
 }
 
 export async function writeStockRequestsToFirebase(
   requests: StockTransferRequest[]
 ): Promise<void> {
-  try {
-    const requestsRef = ref(rtdb, 'stockRequests');
-    await set(requestsRef, sanitizeData(requests));
-  } catch (err) {
-    console.error('Failed to write stockRequests to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'stockRequests', requests);
 }
 
 /**
@@ -570,34 +528,13 @@ export function subscribeToFirebaseMainStockEntries(
   onData: (entries: MainStockEntry[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const entriesRef = ref(rtdb, 'mainStockEntries');
-  const unsubscribe = onValue(
-    entriesRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<MainStockEntry>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase mainStockEntries subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<MainStockEntry[]>('tenant-apex-main', 'mainStockEntries', onData, onError);
 }
 
 export async function writeMainStockEntriesToFirebase(
   entries: MainStockEntry[]
 ): Promise<void> {
-  try {
-    const entriesRef = ref(rtdb, 'mainStockEntries');
-    await set(entriesRef, sanitizeData(entries));
-  } catch (err) {
-    console.error('Failed to write mainStockEntries to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'mainStockEntries', entries);
 }
 
 /**
@@ -607,32 +544,11 @@ export function subscribeToFirebaseSites(
   onData: (sites: Site[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const sitesRef = ref(rtdb, 'sites');
-  const unsubscribe = onValue(
-    sitesRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<Site>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase sites subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<Site[]>('tenant-apex-main', 'sites', onData, onError);
 }
 
 export async function writeSitesToFirebase(sites: Site[]): Promise<void> {
-  try {
-    const sitesRef = ref(rtdb, 'sites');
-    await set(sitesRef, sanitizeData(sites));
-  } catch (err) {
-    console.error('Failed to write sites to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'sites', sites);
 }
 
 /**
@@ -642,32 +558,11 @@ export function subscribeToFirebaseTeams(
   onData: (teams: Team[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const teamsRef = ref(rtdb, 'teams');
-  const unsubscribe = onValue(
-    teamsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<Team>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase teams subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<Team[]>('tenant-apex-main', 'teams', onData, onError);
 }
 
 export async function writeTeamsToFirebase(teams: Team[]): Promise<void> {
-  try {
-    const teamsRef = ref(rtdb, 'teams');
-    await set(teamsRef, sanitizeData(teams));
-  } catch (err) {
-    console.error('Failed to write teams to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'teams', teams);
 }
 
 /**
@@ -677,32 +572,11 @@ export function subscribeToFirebaseUsers(
   onData: (users: User[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const usersRef = ref(rtdb, 'users');
-  const unsubscribe = onValue(
-    usersRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<User>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase users subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<User[]>('tenant-apex-main', 'users', onData, onError);
 }
 
 export async function writeUsersToFirebase(users: User[]): Promise<void> {
-  try {
-    const usersRef = ref(rtdb, 'users');
-    await set(usersRef, sanitizeData(users));
-  } catch (err) {
-    console.error('Failed to write users to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'users', users);
 }
 
 /**
@@ -712,32 +586,11 @@ export function subscribeToFirebaseTeamIssues(
   onData: (issues: TeamIssue[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const issuesRef = ref(rtdb, 'teamIssues');
-  const unsubscribe = onValue(
-    issuesRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<TeamIssue>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase teamIssues subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<TeamIssue[]>('tenant-apex-main', 'teamIssues', onData, onError);
 }
 
 export async function writeTeamIssuesToFirebase(issues: TeamIssue[]): Promise<void> {
-  try {
-    const issuesRef = ref(rtdb, 'teamIssues');
-    await set(issuesRef, sanitizeData(issues));
-  } catch (err) {
-    console.error('Failed to write teamIssues to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'teamIssues', issues);
 }
 
 /**
@@ -747,32 +600,11 @@ export function subscribeToFirebaseTeamReturns(
   onData: (returns: TeamReturn[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const returnsRef = ref(rtdb, 'teamReturns');
-  const unsubscribe = onValue(
-    returnsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<TeamReturn>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase teamReturns subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<TeamReturn[]>('tenant-apex-main', 'teamReturns', onData, onError);
 }
 
 export async function writeTeamReturnsToFirebase(returns: TeamReturn[]): Promise<void> {
-  try {
-    const returnsRef = ref(rtdb, 'teamReturns');
-    await set(returnsRef, sanitizeData(returns));
-  } catch (err) {
-    console.error('Failed to write teamReturns to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'teamReturns', returns);
 }
 
 /**
@@ -782,32 +614,11 @@ export function subscribeToFirebaseProjects(
   onData: (projects: Project[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const projectsRef = ref(rtdb, 'projects');
-  const unsubscribe = onValue(
-    projectsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<Project>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase projects subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<Project[]>('tenant-apex-main', 'projects', onData, onError);
 }
 
 export async function writeProjectsToFirebase(projects: Project[]): Promise<void> {
-  try {
-    const projectsRef = ref(rtdb, 'projects');
-    await set(projectsRef, sanitizeData(projects));
-  } catch (err) {
-    console.error('Failed to write projects to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'projects', projects);
 }
 
 /**
@@ -817,34 +628,13 @@ export function subscribeToFirebaseProjectUsages(
   onData: (usages: ProjectMaterialUsage[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const usagesRef = ref(rtdb, 'projectUsages');
-  const unsubscribe = onValue(
-    usagesRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<ProjectMaterialUsage>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase projectUsages subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<ProjectMaterialUsage[]>('tenant-apex-main', 'projectUsages', onData, onError);
 }
 
 export async function writeProjectUsagesToFirebase(
   usages: ProjectMaterialUsage[]
 ): Promise<void> {
-  try {
-    const usagesRef = ref(rtdb, 'projectUsages');
-    await set(usagesRef, sanitizeData(usages));
-  } catch (err) {
-    console.error('Failed to write projectUsages to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'projectUsages', usages);
 }
 
 /**
@@ -854,34 +644,13 @@ export function subscribeToFirebaseBranchReturns(
   onData: (returns: BranchReturn[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const branchReturnsRef = ref(rtdb, 'branchReturns');
-  const unsubscribe = onValue(
-    branchReturnsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<BranchReturn>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase branchReturns subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<BranchReturn[]>('tenant-apex-main', 'branchReturns', onData, onError);
 }
 
 export async function writeBranchReturnsToFirebase(
   returns: BranchReturn[]
 ): Promise<void> {
-  try {
-    const branchReturnsRef = ref(rtdb, 'branchReturns');
-    await set(branchReturnsRef, sanitizeData(returns));
-  } catch (err) {
-    console.error('Failed to write branchReturns to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'branchReturns', returns);
 }
 
 /**
@@ -891,32 +660,11 @@ export function subscribeToFirebaseBackups(
   onData: (backups: StockBackup[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const backupsRef = ref(rtdb, 'backups');
-  const unsubscribe = onValue(
-    backupsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<StockBackup>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase backups subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<StockBackup[]>('tenant-apex-main', 'backups', onData, onError);
 }
 
 export async function writeBackupsToFirebase(backups: StockBackup[]): Promise<void> {
-  try {
-    const backupsRef = ref(rtdb, 'backups');
-    await set(backupsRef, sanitizeData(backups));
-  } catch (err) {
-    console.error('Failed to write backups to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'backups', backups);
 }
 
 /**
@@ -926,32 +674,11 @@ export function subscribeToFirebaseAuditLogs(
   onData: (logs: AuditLogEntry[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const logsRef = ref(rtdb, 'auditLogs');
-  const unsubscribe = onValue(
-    logsRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<AuditLogEntry>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase auditLogs subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<AuditLogEntry[]>('tenant-apex-main', 'auditLogs', onData, onError);
 }
 
 export async function writeAuditLogsToFirebase(logs: AuditLogEntry[]): Promise<void> {
-  try {
-    const logsRef = ref(rtdb, 'auditLogs');
-    await set(logsRef, sanitizeData(logs));
-  } catch (err) {
-    console.error('Failed to write auditLogs to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'auditLogs', logs);
 }
 
 /**
@@ -961,31 +688,11 @@ export function subscribeToFirebaseConfig(
   onData: (config: SystemConfig) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const configRef = ref(rtdb, 'config');
-  const unsubscribe = onValue(
-    configRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val && typeof val === 'object') {
-        onData(val as SystemConfig);
-      }
-    },
-    (error) => {
-      console.warn('Firebase config subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<SystemConfig>('tenant-apex-main', 'config', onData, onError);
 }
 
 export async function writeConfigToFirebase(config: SystemConfig): Promise<void> {
-  try {
-    const configRef = ref(rtdb, 'config');
-    await set(configRef, sanitizeData(config));
-  } catch (err) {
-    console.error('Failed to write config to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'config', config);
 }
 
 /**
@@ -995,34 +702,13 @@ export function subscribeToFirebaseLetterheadTemplates(
   onData: (templates: LetterheadTemplate[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const tplRef = ref(rtdb, 'letterheadTemplates');
-  const unsubscribe = onValue(
-    tplRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<LetterheadTemplate>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase letterheadTemplates subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<LetterheadTemplate[]>('tenant-apex-main', 'letterheadTemplates', onData, onError);
 }
 
 export async function writeLetterheadTemplatesToFirebase(
   templates: LetterheadTemplate[]
 ): Promise<void> {
-  try {
-    const tplRef = ref(rtdb, 'letterheadTemplates');
-    await set(tplRef, sanitizeData(templates));
-  } catch (err) {
-    console.error('Failed to write letterheadTemplates to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'letterheadTemplates', templates);
 }
 
 /**
@@ -1032,34 +718,13 @@ export function subscribeToFirebaseDigitalSignatures(
   onData: (signatures: DigitalSignature[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const sigRef = ref(rtdb, 'digitalSignatures');
-  const unsubscribe = onValue(
-    sigRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<DigitalSignature>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase digitalSignatures subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<DigitalSignature[]>('tenant-apex-main', 'digitalSignatures', onData, onError);
 }
 
 export async function writeDigitalSignaturesToFirebase(
   signatures: DigitalSignature[]
 ): Promise<void> {
-  try {
-    const sigRef = ref(rtdb, 'digitalSignatures');
-    await set(sigRef, sanitizeData(signatures));
-  } catch (err) {
-    console.error('Failed to write digitalSignatures to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'digitalSignatures', signatures);
 }
 
 /**
@@ -1069,32 +734,11 @@ export function subscribeToFirebaseSuppliers(
   onData: (suppliers: Supplier[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const suppliersRef = ref(rtdb, 'suppliers');
-  const unsubscribe = onValue(
-    suppliersRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<Supplier>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase suppliers subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<Supplier[]>('tenant-apex-main', 'suppliers', onData, onError);
 }
 
 export async function writeSuppliersToFirebase(suppliers: Supplier[]): Promise<void> {
-  try {
-    const suppliersRef = ref(rtdb, 'suppliers');
-    await set(suppliersRef, sanitizeData(suppliers));
-  } catch (err) {
-    console.error('Failed to write suppliers to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'suppliers', suppliers);
 }
 
 /**
@@ -1104,32 +748,11 @@ export function subscribeToFirebasePurchaseOrders(
   onData: (orders: PurchaseOrder[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const poRef = ref(rtdb, 'purchaseOrders');
-  const unsubscribe = onValue(
-    poRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<PurchaseOrder>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase purchase orders subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<PurchaseOrder[]>('tenant-apex-main', 'purchaseOrders', onData, onError);
 }
 
 export async function writePurchaseOrdersToFirebase(orders: PurchaseOrder[]): Promise<void> {
-  try {
-    const poRef = ref(rtdb, 'purchaseOrders');
-    await set(poRef, sanitizeData(orders));
-  } catch (err) {
-    console.error('Failed to write purchaseOrders to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'purchaseOrders', orders);
 }
 
 /**
@@ -1139,32 +762,11 @@ export function subscribeToFirebaseSupplierReturns(
   onData: (returns: SupplierReturn[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const rtvRef = ref(rtdb, 'supplierReturns');
-  const unsubscribe = onValue(
-    rtvRef,
-    (snapshot: DataSnapshot) => {
-      const val = snapshot.val();
-      if (val !== null && val !== undefined) {
-        const normalized = normalizeFirebaseList<SupplierReturn>(val);
-        onData(normalized);
-      }
-    },
-    (error) => {
-      console.warn('Firebase supplier returns subscription error:', error);
-      if (onError) onError(error);
-    }
-  );
-  return unsubscribe;
+  return subscribeToFirebaseTenantData<SupplierReturn[]>('tenant-apex-main', 'supplierReturns', onData, onError);
 }
 
 export async function writeSupplierReturnsToFirebase(returns: SupplierReturn[]): Promise<void> {
-  try {
-    const rtvRef = ref(rtdb, 'supplierReturns');
-    await set(rtvRef, sanitizeData(returns));
-  } catch (err) {
-    console.error('Failed to write supplierReturns to Firebase:', err);
-    throw err;
-  }
+  await writeTenantDataToFirebase('tenant-apex-main', 'supplierReturns', returns);
 }
 
 /**
@@ -1172,7 +774,8 @@ export async function writeSupplierReturnsToFirebase(returns: SupplierReturn[]):
  */
 export async function checkFirebaseHasData(path: string): Promise<boolean> {
   try {
-    const snapshot = await get(ref(rtdb, path));
+    const normalizedPath = path.startsWith('tenantsData/') ? path : `tenantsData/tenant-apex-main/${path}`;
+    const snapshot = await get(ref(rtdb, normalizedPath));
     return snapshot.exists();
   } catch (err) {
     console.warn(`Failed checking Firebase path ${path}:`, err);
@@ -1212,10 +815,9 @@ export async function clearAllFirebaseData(
       config: sanitizeData(cleanConfig),
       auditLogs: [sanitizeData(initialAuditLog)],
     };
-    await update(ref(rtdb), updates);
+    await update(ref(rtdb, 'tenantsData/tenant-apex-main'), updates);
   } catch (err) {
-    console.error('Failed to clear Firebase data:', err);
-    throw err;
+    console.warn('Failed to clear Firebase data:', err);
   }
 }
 
@@ -1599,15 +1201,14 @@ export function subscribeToFirebaseTenants(
 
 export async function writeTenantsToFirebase(tenants: Tenant[]): Promise<void> {
   try {
-    const cleanTenants = sanitizeData(tenants);
+    const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', tenants));
     const updates: Record<string, unknown> = {
       saasTenants: cleanTenants,
       'tenantsData/tenant-apex-main/tenants': cleanTenants,
     };
     await update(ref(rtdb), updates);
   } catch (err) {
-    console.error('Failed to write saasTenants to Firebase:', err);
-    throw err;
+    console.warn('Failed to write saasTenants to Firebase:', err);
   }
 }
 
@@ -1675,7 +1276,7 @@ export async function deleteTenantInFirebase(
 ): Promise<void> {
   try {
     if (!tenantId || tenantId === 'tenant-apex-main') return;
-    const cleanTenants = sanitizeData(updatedTenants);
+    const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', updatedTenants));
     const updates: Record<string, unknown> = {
       saasTenants: cleanTenants,
       'tenantsData/tenant-apex-main/tenants': cleanTenants,
@@ -1684,8 +1285,7 @@ export async function deleteTenantInFirebase(
     };
     await update(ref(rtdb), updates);
   } catch (err) {
-    console.error(`Failed to atomically delete tenant ${tenantId} from Firebase:`, err);
-    throw err;
+    console.warn(`Failed to atomically delete tenant ${tenantId} from Firebase:`, err);
   }
 }
 
@@ -1958,7 +1558,7 @@ export async function writeTenantDataToFirebase<T>(
         return;
       } catch (err) {
         tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
-        console.error(`Failed to write config for tenant ${tenantId} to Firebase:`, err);
+        console.warn(`Failed to write config for tenant ${tenantId} to Firebase:`, err);
         return;
       }
     }
@@ -1992,7 +1592,7 @@ export async function writeTenantDataToFirebase<T>(
         return;
       }
       tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
-      console.error(`Failed to write ${key} (both native and cloud mirror) for tenant ${tenantId}:`, mirrorErr);
+      console.warn(`Failed to write ${key} (both native and cloud mirror) for tenant ${tenantId}:`, mirrorErr);
       return;
     }
   }
@@ -2009,7 +1609,7 @@ export async function writeTenantDataToFirebase<T>(
       const isPermDenied = msg.toUpperCase().includes('PERMISSION_DENIED');
       if (isPermDenied || attempt === maxAttempts) {
         tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
-        console.error(`Failed to write ${key} for tenant ${tenantId} to Firebase (attempt ${attempt}/${maxAttempts}):`, err);
+        console.warn(`Failed to write ${key} for tenant ${tenantId} to Firebase (attempt ${attempt}/${maxAttempts}):`, err);
         return;
       }
       await new Promise((r) => setTimeout(r, attempt * 1500));

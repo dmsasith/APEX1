@@ -6997,6 +6997,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (isFlushingRef.current || isHydratingTenantRef.current || isApplyingRemoteRef.current) return;
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
+    const persistHelper = authUser ? saveTenantData : saveTenantDataLocalOnly;
 
     if (sites.some((s) => (s.supervisorName || '').trim().toLowerCase() === 'arthur vance')) {
       setSites((prev) => {
@@ -7008,10 +7009,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             updatedAt: new Date().toISOString(),
           };
         });
-        saveTenantData(targetTenantId, 'sites', next);
-        if (isMaster) {
-          writeSitesToFirebase(next).catch(() => {});
-        }
+        persistHelper(targetTenantId, 'sites', next);
         return next;
       });
     }
@@ -7073,7 +7071,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             approvedBy: tpl.approvedBy?.trim() && !isLegacySampleString(tpl.approvedBy) ? tpl.approvedBy : currentUser?.fullName || '',
           };
         });
-        saveTenantData(targetTenantId, 'letterheadTemplates', next);
+        persistHelper(targetTenantId, 'letterheadTemplates', next);
         return next;
       });
     }
@@ -7095,11 +7093,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             sig.id !== 'sig-sunil' &&
             (sig.name || '').trim().toLowerCase() !== 'arthur vance'
         );
-        saveTenantData(targetTenantId, 'digitalSignatures', next);
+        persistHelper(targetTenantId, 'digitalSignatures', next);
         return next;
       });
     }
-  }, [sites, letterheadTemplates, digitalSignatures, currentTenantId, currentTenant, config, currentUser]);
+  }, [sites, letterheadTemplates, digitalSignatures, currentTenantId, currentTenant, config, currentUser, authUser]);
 
   // Auto-sync any active Site Branches that still have an unlinked custom supervisor name (e.g. "SUSIL PERERA")
   // by linking to an existing active user or auto-creating a Branch Admin system user account.
@@ -7116,7 +7114,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return;
     }
 
-    const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
+    const persistHelper = authUser ? saveTenantData : saveTenantDataLocalOnly;
     const userIdSet = new Set(users.filter((u) => !u.isDeleted).map((u) => u.id));
 
     const hasUnlinkedCustomSupervisor = sites.some((s) => {
@@ -7245,16 +7243,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
 
     setSites(sanitizedSites);
-    saveTenantData(targetTenantId, 'sites', sanitizedSites);
-    if (isMaster) {
-      writeSitesToFirebase(sanitizedSites).catch(() => {});
-    }
+    persistHelper(targetTenantId, 'sites', sanitizedSites);
 
     setUsers(finalizedUsers);
-    saveTenantData(targetTenantId, 'users', finalizedUsers);
-    if (isMaster) {
-      writeUsersToFirebase(finalizedUsers).catch(() => {});
-    }
+    persistHelper(targetTenantId, 'users', finalizedUsers);
 
     if (newlyCreatedUsers.length > 0) {
       const createdIds = new Set(newlyCreatedUsers.map((nu) => nu.id));
@@ -7270,17 +7262,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             return u;
           });
           if (anyHashed) {
-            saveTenantData(targetTenantId, 'users', nextHashed);
-            if (isMaster) {
-              writeUsersToFirebase(nextHashed).catch(() => {});
-            }
+            persistHelper(targetTenantId, 'users', nextHashed);
             return nextHashed;
           }
           return prev;
         });
       });
     }
-  }, [sites, users, currentTenantId]);
+  }, [sites, users, currentTenantId, authUser]);
 
   // Demo Data Reset and Clear (Locked strictly to Master Owner inside explicit Demo Sandbox workspaces)
   const resetAllData = () => {
