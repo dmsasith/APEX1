@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Users2,
   Printer,
@@ -14,11 +14,22 @@ import {
   CheckCircle2,
   MapPin,
   Download,
+  Building2,
+  Check,
+  Sparkles,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDate, exportToCsv } from '../../utils/exportUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
-import { TeamInHandSummary } from '../../types';
+import {
+  TeamInHandSummary,
+  Site,
+  isUserAllSites,
+  getUserAssignedSiteIds,
+  getUserSupervisedSites,
+  isCentralOrAllSiteAdmin,
+  isSubSite,
+} from '../../types';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
@@ -29,20 +40,165 @@ export const TeamInHandDashboard: React.FC = () => {
     activeSites,
     teams,
     allTeamsInHandStock,
+    currentUser,
   } = useStock();
 
-  const [siteFilter, setSiteFilter] = useState('all');
+  // Identify sites directly assigned to or supervised by the logged-in user
+  const userLinkedSiteIds = useMemo(() => {
+    if (!currentUser) return [] as string[];
+    const ids = new Set<string>();
+
+    if (Array.isArray(currentUser.siteIds)) {
+      currentUser.siteIds.forEach((id) => {
+        if (id && id !== 'all' && id !== 'unassigned') ids.add(id);
+      });
+    }
+    if (currentUser.siteId && currentUser.siteId !== 'all' && currentUser.siteId !== 'unassigned') {
+      ids.add(currentUser.siteId);
+    }
+
+    const supervised = getUserSupervisedSites(currentUser, activeSites);
+    // Prefer operational branches/sub-sites first before main warehouse when user is also HQ supervisor
+    supervised
+      .filter((s) => !s.isMainWarehouse)
+      .forEach((s) => ids.add(s.id));
+    supervised
+      .filter((s) => s.isMainWarehouse)
+      .forEach((s) => ids.add(s.id));
+
+    const assignedHelperIds = getUserAssignedSiteIds(currentUser, activeSites).filter(
+      (id) => id && id !== 'all' && id !== 'unassigned'
+    );
+    assignedHelperIds.forEach((id) => ids.add(id));
+
+    // Include sub-sites whose parent regional branch belongs to the user
+    activeSites.forEach((s) => {
+      if (!s.isMainWarehouse && s.parentSiteId && ids.has(s.parentSiteId)) {
+        ids.add(s.id);
+      }
+    });
+
+    return Array.from(ids).filter((id) => activeSites.some((s) => s.id === id));
+  }, [currentUser, activeSites]);
+
+  const hasAllSitesAccess = useMemo(() => {
+    if (!currentUser) return true;
+    return isCentralOrAllSiteAdmin(currentUser.role) || isUserAllSites(currentUser);
+  }, [currentUser]);
+
+  // Order sites so the logged-in user's assigned operational site(s) always appear first ("mulatama")
+  const orderedSelectableSites = useMemo(() => {
+    const linkedSet = new Set(userLinkedSiteIds);
+    const baseSites = hasAllSitesAccess
+      ? activeSites
+      : activeSites.filter((s) => linkedSet.has(s.id));
+    const effectiveList = baseSites.length > 0 ? baseSites : activeSites;
+
+    return [...effectiveList].sort((a, b) => {
+      const aLinked = linkedSet.has(a.id) && !a.isMainWarehouse ? 2 : linkedSet.has(a.id) ? 1 : 0;
+      const bLinked = linkedSet.has(b.id) && !b.isMainWarehouse ? 2 : linkedSet.has(b.id) ? 1 : 0;
+      if (aLinked !== bLinked) return bLinked - aLinked;
+      if (Boolean(a.isMainWarehouse) !== Boolean(b.isMainWarehouse)) {
+        return a.isMainWarehouse ? 1 : -1;
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }, [activeSites, userLinkedSiteIds, hasAllSitesAccess]);
+
+  // Resolve the default site ID to pre-select for the logged-in user
+  const defaultUserSiteId = useMemo(() => {
+    // 1. Operational site (Regional Branch or Sub-Site) linked to currentUser
+    const primaryOperationalId = userLinkedSiteIds.find((id) => {
+      const siteObj = activeSites.find((s) => s.id === id);
+      return Boolean(siteObj && !siteObj.isMainWarehouse);
+    });
+    if (primaryOperationalId) return primaryOperationalId;
+
+    // 2. Any linked site (e.g. Main Warehouse if explicitly assigned)
+    if (userLinkedSiteIds.length > 0) return userLinkedSiteIds[0];
+
+    // 3. If user is restricted to specific sites, pick their first accessible site
+    if (!hasAllSitesAccess && orderedSelectableSites.length > 0) {
+      return orderedSelectableSites[0].id;
+    }
+
+    return 'all';
+  }, [userLinkedSiteIds, activeSites, hasAllSitesAccess, orderedSelectableSites]);
+
+  const [siteFilter, setSiteFilter] = useState<string>(() => defaultUserSiteId);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
   const [printDoc, setPrintDoc] = useState<TeamInHandSummary | null>(null);
+  const [isSiteDropdownOpen, setIsSiteDropdownOpen] = useState(false);
+  const siteDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Sync default site selection whenever the logged-in user changes
+  useEffect(() => {
+    setSiteFilter(defaultUserSiteId);
+  }, [currentUser?.id, defaultUserSiteId]);
+
+  // Close custom site dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isSiteDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (siteDropdownRef.current && !siteDropdownRef.current.contains(e.target as Node)) {
+        setIsSiteDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsSiteDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSiteDropdownOpen]);
+
+  // Count crews per site (either currently assigned or holding stock to return for that site)
+  const crewCountBySiteId = useMemo(() => {
+    const map = new Map<string, number>();
+    allTeamsInHandStock.forEach((summary) => {
+      const prevReturnGroups = summary.previousSitesStockToReturn || [];
+      const siteIdsForTeam = new Set<string>([
+        summary.site.id,
+        ...prevReturnGroups.map((g) => g.siteId),
+      ]);
+      siteIdsForTeam.forEach((sId) => {
+        map.set(sId, (map.get(sId) || 0) + 1);
+      });
+    });
+    return map;
+  }, [allTeamsInHandStock]);
+
+  const selectedSiteObj = useMemo(
+    () => (siteFilter === 'all' ? null : activeSites.find((s) => s.id === siteFilter) || null),
+    [siteFilter, activeSites]
+  );
+
+  const isSelectedSiteUserAssigned = useMemo(
+    () => Boolean(selectedSiteObj && userLinkedSiteIds.includes(selectedSiteObj.id)),
+    [selectedSiteObj, userLinkedSiteIds]
+  );
+
+  const getSiteTierLabel = (site: Site): string => {
+    if (site.isMainWarehouse) return 'Central Warehouse';
+    if (isSubSite(site)) return 'Sub-Site';
+    return 'Regional Branch';
+  };
 
   // Filtered summaries (includes teams currently assigned to siteFilter OR transferred teams holding "Stock to Return" for siteFilter)
   const filteredSummaries = allTeamsInHandStock.filter((summary) => {
     const prevReturnGroups = summary.previousSitesStockToReturn || [];
     const matchesSite =
-      siteFilter === 'all' ||
-      summary.site.id === siteFilter ||
-      prevReturnGroups.some((g) => g.siteId === siteFilter);
+      siteFilter === 'all'
+        ? hasAllSitesAccess ||
+          userLinkedSiteIds.length === 0 ||
+          userLinkedSiteIds.includes(summary.site.id) ||
+          prevReturnGroups.some((g) => userLinkedSiteIds.includes(g.siteId))
+        : summary.site.id === siteFilter ||
+          prevReturnGroups.some((g) => g.siteId === siteFilter);
 
     const q = searchQuery.toLowerCase();
     const matchesSearch =
@@ -67,20 +223,20 @@ export const TeamInHandDashboard: React.FC = () => {
     `${siteFilter}|${searchQuery}`
   );
 
-  // KPI calculations (kept strictly separated between Active Assigned Site Stock and Stock to Return to Previous Sites)
-  const totalAssignedCurrentSites = allTeamsInHandStock.reduce(
+  // KPI calculations (reflecting the currently selected site filter)
+  const totalAssignedCurrentSites = filteredSummaries.reduce(
     (sum, t) => sum + t.items.reduce((iSum, item) => iSum + item.totalIssued, 0),
     0
   );
-  const totalReturnedCurrentSites = allTeamsInHandStock.reduce(
+  const totalReturnedCurrentSites = filteredSummaries.reduce(
     (sum, t) => sum + t.items.reduce((iSum, item) => iSum + item.totalReturned, 0),
     0
   );
-  const totalUsableInHandCurrentSites = allTeamsInHandStock.reduce(
+  const totalUsableInHandCurrentSites = filteredSummaries.reduce(
     (sum, t) => sum + t.totalUnitsHeld,
     0
   );
-  const totalStockToReturnPreviousSites = allTeamsInHandStock.reduce(
+  const totalStockToReturnPreviousSites = filteredSummaries.reduce(
     (sum, t) => sum + (t.totalUnitsToReturnFromPreviousSites || 0),
     0
   );
@@ -253,7 +409,7 @@ export const TeamInHandDashboard: React.FC = () => {
             {formatNumber(totalUsableInHandCurrentSites)}
           </div>
           <div className="text-[11px] text-slate-600 mt-1">
-            Usable on current sites across <strong className="text-slate-900 font-mono">{teams.length}</strong> crews
+            Usable on current sites across <strong className="text-slate-900 font-mono">{filteredSummaries.length}</strong> crews
           </div>
         </div>
 
@@ -273,16 +429,16 @@ export const TeamInHandDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="no-print bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80 md:w-96 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Filter & Site Selection Toolbar */}
+      <div className="no-print bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
+        <div className="relative w-full lg:w-96 min-w-[240px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Filter by team, leader, site, or item..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-8 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs focus:outline-none"
+            className="w-full pl-10 pr-8 py-2.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs focus:outline-none"
           />
           {searchQuery && (
             <button
@@ -296,20 +452,211 @@ export const TeamInHandDashboard: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 font-medium">Filter Site:</span>
-          <select
-            value={siteFilter}
-            onChange={(e) => setSiteFilter(e.target.value)}
-            className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 bg-white focus:outline-none"
-          >
-            <option value="all">All Operational Sites</option>
-            {activeSites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+        {/* Select Site Dropdown Control */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3" ref={siteDropdownRef}>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shadow-2xs">
+              <MapPin className="w-3.5 h-3.5" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 leading-tight">
+                Select Site
+              </span>
+              <span className="text-[10px] text-slate-500 font-medium leading-tight">
+                {isSelectedSiteUserAssigned ? 'Your Assigned Site Active' : 'Operational Site Filter'}
+              </span>
+            </div>
+          </div>
+
+          <div className="relative min-w-[260px] sm:min-w-[310px]">
+            <button
+              type="button"
+              onClick={() => setIsSiteDropdownOpen((prev) => !prev)}
+              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer shadow-2xs ${
+                isSiteDropdownOpen
+                  ? 'bg-white border-emerald-600 ring-2 ring-emerald-500/15'
+                  : selectedSiteObj
+                  ? 'bg-gradient-to-r from-emerald-50/70 via-white to-white border-emerald-300 hover:border-emerald-500'
+                  : 'bg-slate-50/80 hover:bg-white border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-bold text-xs ${
+                    selectedSiteObj
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-extrabold text-xs sm:text-sm text-slate-900 truncate">
+                      {selectedSiteObj ? selectedSiteObj.name : 'All Operational Sites'}
+                    </span>
+                    {isSelectedSiteUserAssigned && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-extrabold uppercase tracking-wide shrink-0">
+                        <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
+                        My Site
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-slate-500 font-medium truncate">
+                    {selectedSiteObj
+                      ? `${getSiteTierLabel(selectedSiteObj)}${
+                          selectedSiteObj.location ? ` · ${selectedSiteObj.location}` : ''
+                        } · ${crewCountBySiteId.get(selectedSiteObj.id) || 0} crews`
+                      : `Showing ${filteredSummaries.length} field crews across ${orderedSelectableSites.length} sites`}
+                  </div>
+                </div>
+              </div>
+
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 ${
+                  isSiteDropdownOpen ? 'rotate-180 text-emerald-700' : ''
+                }`}
+              />
+            </button>
+
+            {isSiteDropdownOpen && (
+              <div className="absolute right-0 mt-2 w-full sm:w-[360px] bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/15 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+                <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                    Select Operational Site
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-300">
+                    {orderedSelectableSites.length} Site{orderedSelectableSites.length !== 1 ? 's' : ''}
+                  </span>
+                </div>
+
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 p-1.5">
+                  {/* Option: Assigned Sites first, then All Operational Sites */}
+                  {orderedSelectableSites.map((s) => {
+                    const isSelected = siteFilter === s.id;
+                    const isUserSite = userLinkedSiteIds.includes(s.id);
+                    const siteCrews = crewCountBySiteId.get(s.id) || 0;
+                    const tierLabel = getSiteTierLabel(s);
+
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setSiteFilter(s.id);
+                          setIsSiteDropdownOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-emerald-50/90 text-emerald-950 font-bold'
+                            : 'hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white'
+                                : isUserSite
+                                ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            <MapPin className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                                {s.name}
+                              </span>
+                              {isUserSite && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-extrabold uppercase">
+                                  Your Site
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
+                              <span
+                                className={`font-bold ${
+                                  s.isMainWarehouse
+                                    ? 'text-indigo-700'
+                                    : isSubSite(s)
+                                    ? 'text-sky-700'
+                                    : 'text-blue-700'
+                                }`}
+                              >
+                                {tierLabel}
+                              </span>
+                              {s.location && (
+                                <>
+                                  <span>·</span>
+                                  <span className="truncate">{s.location}</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                              siteCrews > 0
+                                ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                : 'bg-slate-50 text-slate-400 border-slate-200'
+                            }`}
+                          >
+                            {siteCrews} crew{siteCrews !== 1 ? 's' : ''}
+                          </span>
+                          {isSelected && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  {(hasAllSitesAccess || orderedSelectableSites.length > 1) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSiteFilter('all');
+                        setIsSiteDropdownOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer mt-1 ${
+                        siteFilter === 'all'
+                          ? 'bg-emerald-50/90 text-emerald-950 font-bold'
+                          : 'hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                            siteFilter === 'all'
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          <Layers className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-extrabold text-slate-900">
+                            {hasAllSitesAccess ? 'All Operational Sites' : 'All My Assigned Sites'}
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            View combined custody across all {orderedSelectableSites.length} sites
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                          {allTeamsInHandStock.length} crews
+                        </span>
+                        {siteFilter === 'all' && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                      </div>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
