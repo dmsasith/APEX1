@@ -51,14 +51,12 @@ export const BankQrLightboxModal: React.FC<BankQrLightboxModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-150"
-      onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Enlarged Bank Payment QR Code"
     >
       <div
         className="bg-white rounded-3xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden my-auto animate-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="bg-gradient-to-r from-[#091533] via-[#102554] to-[#091533] text-white px-5 py-3.5 flex items-center justify-between gap-3">

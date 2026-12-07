@@ -168,11 +168,9 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
   return (
     <div
       className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4 overflow-y-auto"
-      onClick={onClose}
     >
       <div
         className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white">
           <div className="flex items-center gap-3">

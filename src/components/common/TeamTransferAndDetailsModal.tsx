@@ -230,11 +230,9 @@ export const TeamTransferAndDetailsModal: React.FC<TeamTransferAndDetailsModalPr
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-      onClick={onClose}
     >
       <div
         className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden my-auto flex flex-col max-h-[92vh]"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
         <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white px-6 py-4 flex items-start sm:items-center justify-between gap-4 border-b border-slate-800 shrink-0">

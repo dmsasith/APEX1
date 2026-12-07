@@ -233,7 +233,6 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
       {showPreviewModal && imageUrl && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4"
-          onClick={() => setShowPreviewModal(false)}
         >
           <div
             className="relative bg-white rounded-2xl max-w-md w-full p-4 shadow-2xl border border-slate-200"

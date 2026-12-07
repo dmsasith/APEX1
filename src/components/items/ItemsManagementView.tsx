@@ -2111,11 +2111,9 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
       {previewImageItem && previewImageItem.imageUrl && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setPreviewImageItem(null)}
         >
           <div
             className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
               <div>

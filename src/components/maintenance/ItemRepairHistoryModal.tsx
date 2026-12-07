@@ -164,11 +164,9 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/65 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto"
-      onClick={onClose}
     >
       <div
         className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white">

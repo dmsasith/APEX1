@@ -203,7 +203,6 @@ export const TutorialVideosModal: React.FC<TutorialVideosModalProps> = ({
           ? 'fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-[120] w-[calc(100vw-1.5rem)] sm:w-[410px] pointer-events-auto'
           : 'fixed inset-0 z-[120] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto'
       }
-      onClick={isMinimized ? undefined : onClose}
     >
       <div
         className={
@@ -211,7 +210,6 @@ export const TutorialVideosModal: React.FC<TutorialVideosModalProps> = ({
             ? 'w-full bg-slate-900 border border-emerald-400/45 rounded-2xl shadow-[0_24px_70px_-10px_rgba(2,6,23,0.92)] overflow-hidden flex flex-col'
             : 'w-full max-w-4xl bg-slate-900 border border-white/15 rounded-3xl shadow-[0_28px_80px_-12px_rgba(2,6,23,0.85)] overflow-hidden flex flex-col max-h-[92vh]'
         }
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header (Full Mode vs Minimized Bottom Dock Bar) */}
         {isMinimized ? (
