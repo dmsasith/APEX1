@@ -78,7 +78,10 @@ export function calculateDowntimeDays(
     return computeResult(record.returnedDate, false);
   }
 
-  if (record.status === 'Sent to Service / Repair') {
+  if (
+    record.status === 'Sent to Service / Repair' ||
+    record.status === 'Repair Done & Ready to Release Back'
+  ) {
     return computeResult(new Date().toISOString(), true);
   }
 
@@ -154,6 +157,8 @@ export const ItemRepairHistoryModal: React.FC<ItemRepairHistoryModalProps> = ({
         return 'bg-sky-100 text-sky-800 border-sky-200';
       case 'Sent to Service / Repair':
         return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+      case 'Repair Done & Ready to Release Back':
+        return 'bg-cyan-100 text-cyan-900 border-cyan-300';
       case 'Completed / Returned':
         return 'bg-emerald-100 text-emerald-800 border-emerald-200';
       default:

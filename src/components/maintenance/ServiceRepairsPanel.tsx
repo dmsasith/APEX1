@@ -18,6 +18,7 @@ import {
   ArrowRight,
   Download,
   RotateCcw,
+  PackageCheck,
 } from 'lucide-react';
 import {
   Item,
@@ -64,6 +65,7 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
     canUserSendLocationToService,
     canUserApproveServiceRepair,
     canUserReleaseServiceRepair,
+    canUserMarkRepairDone,
     canUserReceiveServiceRepair,
     releaseServiceRepairItem,
     config,
@@ -192,11 +194,12 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
   }, [scopedRepairs, scopeMode, locationFilter, activeSites]);
 
   const statusCounts = useMemo(() => {
-    const counts = {
+    const counts: Record<'ALL' | ServiceRepairStatus, number> = {
       ALL: locationScopedRepairs.length,
       'Pending Regional Approval': 0,
       'Approved - Ready to Release': 0,
       'Sent to Service / Repair': 0,
+      'Repair Done & Ready to Release Back': 0,
       'Completed / Returned': 0,
     };
     locationScopedRepairs.forEach((r) => {
@@ -306,6 +309,8 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
         return 'bg-sky-100 text-sky-800 border-sky-200';
       case 'Sent to Service / Repair':
         return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+      case 'Repair Done & Ready to Release Back':
+        return 'bg-cyan-100 text-cyan-900 border-cyan-300';
       case 'Completed / Returned':
         return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     }
@@ -425,6 +430,7 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
               'Pending Regional Approval',
               'Approved - Ready to Release',
               'Sent to Service / Repair',
+              'Repair Done & Ready to Release Back',
               'Completed / Returned',
             ] as const
           ).map((st) => (
@@ -540,9 +546,10 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                   const dt = calculateDowntimeDays(rec);
                   const canApprove = canUserApproveServiceRepair(rec);
                   const canRelease = canUserReleaseServiceRepair(rec);
+                  const canMarkDone = canUserMarkRepairDone(rec);
                   const canReceive = canUserReceiveServiceRepair(rec);
 
-                  // Compute 4-step lifecycle stage index
+                  // Compute 5-step lifecycle stage index
                   const stepIdx =
                     rec.status === 'Pending Regional Approval'
                       ? 1
@@ -550,7 +557,9 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                       ? 2
                       : rec.status === 'Sent to Service / Repair'
                       ? 3
-                      : 4;
+                      : rec.status === 'Repair Done & Ready to Release Back'
+                      ? 4
+                      : 5;
                   const returnedToDifferentSite =
                     rec.status === 'Completed / Returned' &&
                     Boolean(rec.receivedLocationId) &&
@@ -608,11 +617,19 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                               </span>
                             </span>
                           </div>
+                          {rec.status === 'Repair Done & Ready to Release Back' && (
+                            <div className="flex items-center gap-1 text-[11px] font-bold text-cyan-800">
+                              <PackageCheck className="w-3 h-3 shrink-0" />
+                              <span>
+                                Ready for Return: {rec.designatedReturnLocationName || rec.originLocationName}
+                              </span>
+                            </div>
+                          )}
                           {rec.status === 'Completed / Returned' && (
                             <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-700">
                               <RotateCcw className="w-3 h-3 shrink-0" />
                               <span>
-                                Returned to: {rec.receivedLocationName || rec.originLocationName}
+                                Received to Stock: {rec.receivedLocationName || rec.originLocationName}
                               </span>
                             </div>
                           )}
@@ -722,22 +739,48 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                                 ))}
 
                               {rec.status === 'Sent to Service / Repair' &&
+                                (canMarkDone ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCompleteModalRecord(rec)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-cyan-600 hover:bg-cyan-700 cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Mark Repair Done &amp; Ready
+                                  </button>
+                                ) : (
+                                  <span
+                                    title={
+                                      rec.approvedDestination === 'Region'
+                                        ? `Only users assigned to ${rec.parentRegionName || rec.originLocationName} (or Super Admin) can mark this regional repair as Done & Ready. Originating Sub-Site users cannot mark repair done.`
+                                        : 'Only authenticated Head Office / Central HQ users can mark a Head Office repair as Done & Ready. Originating Sub-Site users cannot mark repair done.'
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200"
+                                  >
+                                    <Lock className="w-3 h-3" />
+                                    {rec.approvedDestination === 'Region'
+                                      ? `Awaiting ${rec.parentRegionName || rec.originLocationName} Completion`
+                                      : 'Awaiting Head Office Completion'}
+                                  </span>
+                                ))}
+
+                              {rec.status === 'Repair Done & Ready to Release Back' &&
                                 (canReceive ? (
                                   <button
                                     type="button"
                                     onClick={() => setCompleteModalRecord(rec)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-teal-600 hover:bg-teal-700 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer shadow-xs"
                                   >
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    Mark Repaired / Receive Back
+                                    <PackageCheck className="w-3.5 h-3.5" />
+                                    Receive to Stock
                                   </button>
                                 ) : (
                                   <span
-                                    title={`Restricted to Admin or ${rec.originLocationName}${rec.parentRegionName ? ` / ${rec.parentRegionName}` : ''} users`}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200"
+                                    title={`Restricted to authorized users at ${rec.designatedReturnLocationName || rec.originLocationName} (Site Stock receipt only)`}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cyan-800 bg-cyan-50 border border-cyan-200"
                                   >
                                     <Lock className="w-3 h-3" />
-                                    Branch Restricted
+                                    Awaiting {rec.designatedReturnLocationName || rec.originLocationName} Receipt
                                   </span>
                                 ))}
 
@@ -824,7 +867,7 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                             {/* Step 3: Sent to Repair / Currently In */}
                             <div
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
-                                stepIdx === 4
+                                stepIdx >= 4
                                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                                   : stepIdx === 3
                                   ? 'bg-indigo-50 border-indigo-300 text-indigo-950'
@@ -833,7 +876,7 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                             >
                               <span
                                 className={`w-4 h-4 rounded-full text-[9px] font-extrabold flex items-center justify-center shrink-0 ${
-                                  stepIdx === 4
+                                  stepIdx >= 4
                                     ? 'bg-emerald-600 text-white'
                                     : stepIdx === 3
                                     ? 'bg-indigo-600 text-white'
@@ -842,7 +885,7 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                               >
                                 3
                               </span>
-                              {stepIdx === 4 ? (
+                              {stepIdx >= 4 ? (
                                 <>
                                   <span className="font-bold">Repaired</span>
                                   <span className="text-emerald-700">
@@ -865,24 +908,60 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
 
                             <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
-                            {/* Step 4: Returned Active */}
+                            {/* Step 4: Repair Done & Ready to Release Back */}
                             <div
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
-                                stepIdx === 4
+                                stepIdx === 5
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                  : stepIdx === 4
+                                  ? 'bg-cyan-50 border-cyan-300 text-cyan-950'
+                                  : 'bg-white border-slate-200 text-slate-500'
+                              }`}
+                            >
+                              <span
+                                className={`w-4 h-4 rounded-full text-[9px] font-extrabold flex items-center justify-center shrink-0 ${
+                                  stepIdx === 5
+                                    ? 'bg-emerald-600 text-white'
+                                    : stepIdx === 4
+                                    ? 'bg-cyan-600 text-white'
+                                    : 'bg-slate-200 text-slate-600'
+                                }`}
+                              >
+                                4
+                              </span>
+                              {stepIdx >= 4 ? (
+                                <>
+                                  <span className="font-bold">Repair Done &amp; Ready</span>
+                                  <span className={stepIdx === 4 ? 'text-cyan-800' : 'text-emerald-700'}>
+                                    ({rec.repairDoneBy || 'Workshop Officer'} →{' '}
+                                    {rec.designatedReturnLocationName || rec.originLocationName})
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="font-semibold">Pending Workshop Sign-Off</span>
+                              )}
+                            </div>
+
+                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+                            {/* Step 5: Received to Site Stock */}
+                            <div
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                                stepIdx === 5
                                   ? 'bg-emerald-100/90 border-emerald-300 text-emerald-950'
                                   : 'bg-white border-slate-200 text-slate-500'
                               }`}
                             >
                               <span
                                 className={`w-4 h-4 rounded-full text-[9px] font-extrabold flex items-center justify-center shrink-0 ${
-                                  stepIdx === 4 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
+                                  stepIdx === 5 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
                                 }`}
                               >
-                                4
+                                5
                               </span>
-                              {stepIdx === 4 ? (
+                              {stepIdx === 5 ? (
                                 <>
-                                  <span className="font-extrabold">Returned &amp; Active</span>
+                                  <span className="font-extrabold">Received to Stock</span>
                                   <span className="text-emerald-800 font-semibold">
                                     at {rec.receivedLocationName || rec.originLocationName}
                                     {rec.returnedDate ? ` · ${formatIsoToCountryYyyyMmDd(rec.returnedDate)}` : ''}
@@ -895,7 +974,7 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                                 </>
                               ) : (
                                 <span className="font-semibold">
-                                  Return to {rec.originLocationName}
+                                  Receive to {rec.designatedReturnLocationName || rec.originLocationName} Stock
                                 </span>
                               )}
                             </div>

@@ -16,6 +16,18 @@ export function formatServiceRepairCurrentLocation(rec: ServiceRepairRecord): st
   const center = (rec.serviceCenterName || '').trim();
   const dest = rec.approvedDestination;
 
+  if (rec.status === 'Repair Done & Ready to Release Back') {
+    const returnDest = rec.designatedReturnLocationName || rec.originLocationName;
+    const base =
+      center ||
+      (dest === 'Head Office'
+        ? 'Head Office'
+        : dest === 'Region'
+        ? `${rec.parentRegionName || 'Regional'} Office`
+        : 'Workshop');
+    return `Repair Done at ${base} → Ready for ${returnDest}`;
+  }
+
   if (dest === 'Head Office') {
     if (!center) return 'Head Office (H/O)';
     if (/head\s*office|\bh\/?o\b|\bhq\b/i.test(center)) {
@@ -52,15 +64,19 @@ export interface GroupedRepairLocationSummary {
 }
 
 /**
- * Groups active "Sent to Service / Repair" records by their current physical location
- * for compact rendering in item summary rows.
+ * Groups active out-for-repair ("Sent to Service / Repair" or "Repair Done & Ready to Release Back")
+ * records by their current physical location for compact rendering in item summary rows.
  */
 export function summarizeActiveRepairsLocations(
   records: ServiceRepairRecord[]
 ): GroupedRepairLocationSummary[] {
   const map = new Map<string, GroupedRepairLocationSummary>();
   records
-    .filter((r) => r.status === 'Sent to Service / Repair')
+    .filter(
+      (r) =>
+        r.status === 'Sent to Service / Repair' ||
+        r.status === 'Repair Done & Ready to Release Back'
+    )
     .forEach((rec) => {
       const loc = formatServiceRepairCurrentLocation(rec);
       const qty = Math.max(1, Number(rec.quantity || 1));

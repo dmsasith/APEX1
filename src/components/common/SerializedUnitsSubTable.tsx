@@ -22,12 +22,16 @@ const getStatusBadgeClasses = (status: SerializedUnit['status'], inTransit?: boo
   switch (status) {
     case 'Active':
       return 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+    case 'Needs Repair':
+      return 'bg-amber-100 text-amber-900 border border-amber-300';
     case 'Pending Regional Approval':
       return 'bg-amber-50 text-amber-800 border border-amber-200';
     case 'Approved - Ready to Release':
       return 'bg-indigo-50 text-indigo-800 border border-indigo-200';
     case 'Sent to Service / Repair':
       return 'bg-violet-50 text-violet-800 border border-violet-300';
+    case 'Repair Done & Ready to Release Back':
+      return 'bg-cyan-100 text-cyan-900 border border-cyan-300';
     case 'In-Transit Discrepancy':
       return 'bg-amber-100 text-amber-900 border border-amber-400';
     case 'Scrapped':
@@ -53,10 +57,11 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
     getSerializedUnitsAtLocation,
     activeServiceRepairs,
     canUserSendLocationToService,
+    canUserMarkRepairDone,
     canUserReceiveServiceRepair,
   } = useStock();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'in-repair'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'needs-repair' | 'in-repair'>('all');
   const [completingRepair, setCompletingRepair] = useState<ServiceRepairRecord | null>(null);
   const canSendFromThisLocation =
     locationType !== 'Team' && canUserSendLocationToService(locationType, locationId);
@@ -65,6 +70,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
     () =>
       getSerializedUnitsAtLocation(item.id, locationType, locationId, {
         includeInRepair: true,
+        includeNeedsRepair: true,
         includeScrapped: true,
         excludeInTransit: false,
       }),
@@ -101,16 +107,20 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
 
   const counts = useMemo(() => {
     let active = 0;
+    let needsRepair = 0;
     let inRepair = 0;
     let scrapped = 0;
     let inTransit = 0;
     units.forEach((u) => {
       if (u.status === 'Scrapped') {
         scrapped += 1;
+      } else if (u.status === 'Needs Repair') {
+        needsRepair += 1;
       } else if (
         u.status === 'Pending Regional Approval' ||
         u.status === 'Approved - Ready to Release' ||
-        u.status === 'Sent to Service / Repair'
+        u.status === 'Sent to Service / Repair' ||
+        u.status === 'Repair Done & Ready to Release Back'
       ) {
         inRepair += 1;
       } else {
@@ -118,7 +128,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
         if (u.inTransitRequestId) inTransit += 1;
       }
     });
-    return { total: units.length, active, inRepair, scrapped, inTransit };
+    return { total: units.length, active, needsRepair, inRepair, scrapped, inTransit };
   }, [units]);
 
   const filteredUnits = useMemo(() => {
@@ -129,9 +139,12 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
           ? true
           : statusFilter === 'active'
           ? u.status === 'Active'
+          : statusFilter === 'needs-repair'
+          ? u.status === 'Needs Repair'
           : u.status === 'Pending Regional Approval' ||
             u.status === 'Approved - Ready to Release' ||
-            u.status === 'Sent to Service / Repair';
+            u.status === 'Sent to Service / Repair' ||
+            u.status === 'Repair Done & Ready to Release Back';
       if (!matchesStatus) return false;
       if (!q) return true;
       const activeRec = activeRepairBySerial.get(u.serialNumber.trim().toUpperCase());
@@ -160,9 +173,14 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
           <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 tabular-nums">
             Active: {counts.active}
           </span>
+          {counts.needsRepair > 0 && (
+            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 tabular-nums">
+              Needs Repair: {counts.needsRepair}
+            </span>
+          )}
           {counts.inRepair > 0 && (
             <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-violet-100 text-violet-900 border border-violet-200 tabular-nums">
-              Sent to Repair: {counts.inRepair}
+              In Service / Repair: {counts.inRepair}
             </span>
           )}
           {counts.inTransit > 0 && (
@@ -192,6 +210,17 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
             >
               Active ({counts.active})
             </button>
+            {counts.needsRepair > 0 && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('needs-repair')}
+                className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                  statusFilter === 'needs-repair' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                Needs Repair ({counts.needsRepair})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setStatusFilter('in-repair')}
@@ -254,9 +283,16 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                 ).length;
                 const activeRepair = activeRepairBySerial.get(snKey);
                 const lastCompletedRepair = latestCompletedRepairBySerial.get(snKey);
+                const isNeedsRepair = unit.status === 'Needs Repair';
                 const isSentToRepair = unit.status === 'Sent to Service / Repair';
+                const isRepairDone = unit.status === 'Repair Done & Ready to Release Back';
                 const canSendToService =
-                  canSendFromThisLocation && unit.status === 'Active' && !unit.inTransitRequestId;
+                  canSendFromThisLocation &&
+                  (unit.status === 'Active' || unit.status === 'Needs Repair') &&
+                  !unit.inTransitRequestId;
+                const canMarkDone = Boolean(
+                  activeRepair && canUserMarkRepairDone(activeRepair)
+                );
                 const canReceiveBack = Boolean(
                   activeRepair && canUserReceiveServiceRepair(activeRepair)
                 );
@@ -265,7 +301,13 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                   <tr
                     key={unit.id}
                     className={`transition-colors ${
-                      isSentToRepair ? 'bg-violet-50/35 hover:bg-violet-50/70' : 'hover:bg-slate-50/80'
+                      isNeedsRepair
+                        ? 'bg-amber-50/45 hover:bg-amber-50/80'
+                        : isRepairDone
+                        ? 'bg-cyan-50/40 hover:bg-cyan-50/75'
+                        : isSentToRepair
+                        ? 'bg-violet-50/35 hover:bg-violet-50/70'
+                        : 'hover:bg-slate-50/80'
                     }`}
                   >
                     <td className="py-2 px-3 text-center font-mono text-slate-400 tabular-nums">
@@ -281,16 +323,44 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                           Boolean(unit.inTransitRequestId)
                         )}`}
                       >
-                        {isSentToRepair && <Wrench className="w-3 h-3 shrink-0" />}
+                        {(isSentToRepair || isNeedsRepair) && <Wrench className="w-3 h-3 shrink-0" />}
+                        {isRepairDone && <CheckCircle2 className="w-3 h-3 shrink-0" />}
                         {unit.inTransitRequestId
                           ? 'In-Transit (Dispatched)'
                           : isSentToRepair
                           ? 'Sent to Repair'
+                          : isRepairDone
+                          ? 'Repair Done & Ready'
                           : unit.status}
                       </span>
                     </td>
                     <td className="py-2 px-3">
-                      {isSentToRepair && activeRepair ? (
+                      {isNeedsRepair ? (
+                        <div className="flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900">
+                            <Wrench className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Pending Repair at {locationName} (Team custody cleared)</span>
+                          </span>
+                          <span className="text-[10px] text-amber-800/90 pl-4.5">
+                            Ready to dispatch to Head Office or Region for repair
+                          </span>
+                        </div>
+                      ) : isRepairDone && activeRepair ? (
+                        <div className="flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-900">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                            <span>
+                              Repair Done · Ready for{' '}
+                              {activeRepair.designatedReturnLocationName || locationName} Stock
+                            </span>
+                          </span>
+                          {activeRepair.repairDoneBy && (
+                            <span className="text-[10px] text-slate-500 pl-4.5">
+                              Signed off by {activeRepair.repairDoneBy}
+                            </span>
+                          )}
+                        </div>
+                      ) : isSentToRepair && activeRepair ? (
                         <div className="flex flex-col gap-0.5">
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-900">
                             <MapPin className="w-3.5 h-3.5 text-violet-600 shrink-0" />
@@ -358,15 +428,25 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                     </td>
                     <td className="py-2 px-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        {canReceiveBack && activeRepair ? (
+                        {canMarkDone && activeRepair ? (
+                          <button
+                            type="button"
+                            onClick={() => setCompletingRepair(activeRepair)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white border border-cyan-700 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                            title={`Mark ${unit.serialNumber} repair done & ready to release back`}
+                          >
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>Mark Repair Done</span>
+                          </button>
+                        ) : canReceiveBack && activeRepair ? (
                           <button
                             type="button"
                             onClick={() => setCompletingRepair(activeRepair)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                            title={`Mark ${unit.serialNumber} repaired & return to Active stock at ${locationName}`}
+                            title={`Receive ${unit.serialNumber} back into Active Site Stock`}
                           >
                             <RotateCcw className="w-3 h-3 shrink-0" />
-                            <span>Receive Back (Active)</span>
+                            <span>Receive to Stock</span>
                           </button>
                         ) : (
                           onSendUnitToService &&
@@ -375,7 +455,11 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                               type="button"
                               disabled={!canSendToService}
                               onClick={() => onSendUnitToService(item, unit.serialNumber)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 disabled:bg-slate-100 disabled:text-slate-400 text-amber-800 border border-amber-300 disabled:border-slate-200 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 border ${
+                                isNeedsRepair
+                                  ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-700'
+                                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                              }`}
                               title={
                                 canSendToService
                                   ? `Send ${unit.serialNumber} to Service / Repair`
@@ -383,7 +467,7 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                               }
                             >
                               <Wrench className="w-3 h-3 shrink-0" />
-                              <span>Send to Service</span>
+                              <span>{isNeedsRepair ? 'Dispatch for Repair' : 'Send to Service'}</span>
                             </button>
                           )
                         )}

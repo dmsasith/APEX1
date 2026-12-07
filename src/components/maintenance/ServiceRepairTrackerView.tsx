@@ -48,6 +48,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
     let pendingApproval = 0;
     let readyToRelease = 0;
     let outForRepair = 0;
+    let repairDoneReady = 0;
     let completed = 0;
     let totalCost = 0;
     let totalDowntimeDays = 0;
@@ -57,6 +58,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
       if (r.status === 'Pending Regional Approval') pendingApproval += 1;
       else if (r.status === 'Approved - Ready to Release') readyToRelease += 1;
       else if (r.status === 'Sent to Service / Repair') outForRepair += 1;
+      else if (r.status === 'Repair Done & Ready to Release Back') repairDoneReady += 1;
       else if (r.status === 'Completed / Returned') completed += 1;
 
       if (typeof r.repairCost === 'number' && !Number.isNaN(r.repairCost)) {
@@ -74,6 +76,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
       pendingApproval,
       readyToRelease,
       outForRepair,
+      repairDoneReady,
       completed,
       totalCost,
       avgDowntime: downtimeCount > 0 ? Math.round((totalDowntimeDays / downtimeCount) * 10) / 10 : 0,
@@ -106,8 +109,9 @@ export const ServiceRepairTrackerView: React.FC = () => {
                 End-to-end audit trail for every machine, tool, and vehicle sent for maintenance — tracking{' '}
                 <span className="text-white font-semibold">Origin Site</span> →{' '}
                 <span className="text-white font-semibold">Regional Approval</span> →{' '}
-                <span className="text-white font-semibold">Workshop / H/O Location</span> →{' '}
-                <span className="text-emerald-300 font-semibold">Repaired &amp; Returned Active</span>.
+                <span className="text-white font-semibold">In Repair</span> →{' '}
+                <span className="text-cyan-300 font-semibold">Repair Done &amp; Ready</span> →{' '}
+                <span className="text-emerald-300 font-semibold">Received to Site Stock</span>.
               </p>
             </div>
           </div>
@@ -128,8 +132,8 @@ export const ServiceRepairTrackerView: React.FC = () => {
           )}
         </div>
 
-        {/* 4 Clickable Lifecycle KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+        {/* 5 Clickable Lifecycle KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5">
           <button
             type="button"
             onClick={() => handleToggleKpiFilter('Pending Regional Approval')}
@@ -189,7 +193,28 @@ export const ServiceRepairTrackerView: React.FC = () => {
               {summary.outForRepair}
             </div>
             <div className="text-[11px] text-slate-300 mt-0.5">
-              Currently in H/O, Region or Vendor
+              In H/O, Region, or Workshop
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleToggleKpiFilter('Repair Done & Ready to Release Back')}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+              statusFilter === 'Repair Done & Ready to Release Back'
+                ? 'bg-cyan-500/30 border-cyan-300 ring-2 ring-cyan-300/60'
+                : 'bg-white/8 hover:bg-white/12 border-white/15'
+            }`}
+          >
+            <div className="flex items-center justify-between text-cyan-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider">4. Repair Done</span>
+              <Wrench className="w-4 h-4" />
+            </div>
+            <div className="text-2xl font-extrabold text-white mt-1.5 tabular-nums">
+              {summary.repairDoneReady}
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5">
+              Ready for &ldquo;Receive to Stock&rdquo;
             </div>
           </button>
 
@@ -203,7 +228,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
             }`}
           >
             <div className="flex items-center justify-between text-emerald-300">
-              <span className="text-[11px] font-bold uppercase tracking-wider">4. Repaired &amp; Returned</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider">5. Received to Stock</span>
               <CheckCircle2 className="w-4 h-4" />
             </div>
             <div className="flex items-baseline gap-2 mt-1.5">

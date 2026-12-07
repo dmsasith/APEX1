@@ -719,7 +719,7 @@ export interface TeamIssue {
   notes?: string;
 }
 
-export type ReturnCondition = 'Good / Restock' | 'Damaged / Scrap';
+export type ReturnCondition = 'Good / Restock' | 'Need to be Repaired' | 'Damaged / Scrap';
 
 export interface TeamReturn {
   id: string;
@@ -799,6 +799,7 @@ export type AuditAction =
   | 'SERVICE_REPAIR_REQUESTED'
   | 'SERVICE_REPAIR_REGIONAL_APPROVED'
   | 'SERVICE_REPAIR_RELEASED'
+  | 'SERVICE_REPAIR_DONE_READY'
   | 'SERVICE_REPAIR_RETURNED'
   | 'PURCHASE_ORDER_CREATED'
   | 'PURCHASE_ORDER_UPDATED'
@@ -1119,6 +1120,7 @@ export type ServiceRepairStatus =
   | 'Pending Regional Approval'
   | 'Approved - Ready to Release'
   | 'Sent to Service / Repair'
+  | 'Repair Done & Ready to Release Back'
   | 'Completed / Returned';
 
 export type ServiceRepairLocationType = 'HQ' | 'Region' | 'Sub-Site';
@@ -1138,6 +1140,7 @@ export interface ServiceRepairRecord {
   assetId: string; // Required unique Asset ID / Serial Number (e.g. GEN-004, VEH-WP-1234)
   serialNumbers?: string[]; // Exact validated serial numbers when serialized item is sent to service
   quantity: number; // Default 1
+  fromNeedsRepair?: boolean; // True when dispatched from Site's NEEDS_REPAIR (Team Return -> Need to be Repaired) queue
   originLocationType: ServiceRepairLocationType;
   originLocationId: string; // 'MAIN' for HQ or site.id for Region / Sub-Site
   originLocationName: string;
@@ -1156,6 +1159,11 @@ export interface ServiceRepairRecord {
   dispatchNotes?: string;
   serviceCenterName?: string; // Workshop / vendor / service center where repair was performed
   repairedDate?: string; // Exact date repair work was completed
+  repairDoneBy?: string; // Authorized HQ or Regional user who marked "Repair Done & Ready to Release Back"
+  repairDoneAt?: string;
+  designatedReturnLocationType?: ServiceRepairLocationType; // Designated return Site Stock ('HQ' | 'Region' | 'Sub-Site', never 'Team')
+  designatedReturnLocationId?: string;
+  designatedReturnLocationName?: string;
   returnedDate?: string; // Exact date received back into active stock
   returnedBy?: string;
   receivedLocationType?: ServiceRepairLocationType;
@@ -1172,9 +1180,11 @@ export type SerializedUnitLocationType = 'HQ' | 'Region' | 'Sub-Site' | 'Team';
 
 export type SerializedUnitStatus =
   | 'Active'
+  | 'Needs Repair'
   | 'Pending Regional Approval'
   | 'Approved - Ready to Release'
   | 'Sent to Service / Repair'
+  | 'Repair Done & Ready to Release Back'
   | 'In-Transit Discrepancy'
   | 'Scrapped'
   | 'Returned to Supplier'
@@ -1193,6 +1203,7 @@ export interface SerializedUnit {
   currentLocationType: SerializedUnitLocationType;
   currentLocationId: string; // 'MAIN' for HQ, site.id for Region/Sub-Site, team.id for Team
   currentLocationName: string;
+  assignedTeamId?: string | null; // Set when held by a Field Team; explicitly cleared to null on Team Return & Receive to Stock
   status: SerializedUnitStatus;
   inTransitRequestId?: string;
   inTransitToLocationType?: SerializedUnitLocationType;

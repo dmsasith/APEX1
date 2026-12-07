@@ -102,6 +102,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     activeServiceRepairs,
     canUserSendLocationToService,
     canUserApproveServiceRepair,
+    canUserMarkRepairDone,
     canUserReceiveServiceRepair,
     serializedUnits,
     getSerializedUnitsAtLocation,
@@ -889,13 +890,16 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
       if (!selectedSiteId) return false;
       if (scope === 'all') return true;
       const stock = getSiteItemStock(selectedSiteId, item.id);
-      if (scope === 'in-hand') return stock.availableBalance > 0 || stock.inServiceOut > 0;
+      if (scope === 'in-hand') {
+        return stock.availableBalance > 0 || stock.inServiceOut > 0 || (stock.needsRepairBalance || 0) > 0;
+      }
       const rec = siteItemReconciliationMap.get(item.id);
       if (scope === 'allocated') {
         return (
           stock.hasActivity ||
           stock.availableBalance > 0 ||
           stock.inServiceOut > 0 ||
+          (stock.needsRepairBalance || 0) > 0 ||
           Boolean(rec?.hasCentralFoc)
         );
       }
@@ -1013,7 +1017,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         (r) =>
           r.itemId === item.id &&
           r.originLocationId === selectedSite.id &&
-          r.status === 'Sent to Service / Repair'
+          (r.status === 'Sent to Service / Repair' ||
+            r.status === 'Repair Done & Ready to Release Back')
       );
       const repairLocationsCsv = summarizeActiveRepairsLocations(itemSentRepairs)
         .map((g) => `${g.location} (${g.count})`)
@@ -1042,6 +1047,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         '5a. Site FOC Returnable Balance': rec?.stage5SiteFocReturnableBalance || 0,
         '5b. Total Client Returnable (Site + Central)': rec?.stage5TotalClientReturnableBalance || 0,
         'Available Physical Site Yard Stock': stock.availableBalance,
+        'Needs Repair (Pending Dispatch)': stock.needsRepairBalance || 0,
         'Sent to Service / Repair': stock.inServiceOut,
         'Currently In (Repair Location)': repairLocationsCsv || 'In Yard',
         'Min Threshold': stock.threshold,
@@ -2186,16 +2192,19 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                       const siteUnits = isSerialized
                         ? getSerializedUnitsAtLocation(item.id, siteLocType, selectedSiteId, {
                             includeInRepair: true,
+                            includeNeedsRepair: true,
                             includeScrapped: false,
                             excludeInTransit: false,
                           })
                         : [];
                       const activeUnitsCount = siteUnits.filter((u) => u.status === 'Active').length;
+                      const needsRepairUnitsCount = siteUnits.filter((u) => u.status === 'Needs Repair').length;
                       const inRepairUnitsCount = siteUnits.filter(
                         (u) =>
                           u.status === 'Pending Regional Approval' ||
                           u.status === 'Approved - Ready to Release' ||
-                          u.status === 'Sent to Service / Repair'
+                          u.status === 'Sent to Service / Repair' ||
+                          u.status === 'Repair Done & Ready to Release Back'
                       ).length;
                       const itemActiveRepairs = activeServiceRepairs.filter(
                         (r) =>
@@ -2204,7 +2213,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                           r.status !== 'Completed / Returned'
                       );
                       const sentToRepairRecords = itemActiveRepairs.filter(
-                        (r) => r.status === 'Sent to Service / Repair'
+                        (r) =>
+                          r.status === 'Sent to Service / Repair' ||
+                          r.status === 'Repair Done & Ready to Release Back'
                       );
                       const pendingApprovalRepairs = itemActiveRepairs.filter(
                         (r) =>
@@ -2535,7 +2546,19 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                 {isSerialized && siteUnits.length > 0 && (
                                   <div className="mt-0.5 text-[10px] font-mono font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 tabular-nums">
                                     Owned: {siteUnits.length} · Active: {activeUnitsCount}
+                                    {needsRepairUnitsCount > 0 ? ` · Needs Repair: ${needsRepairUnitsCount}` : ''}
                                     {inRepairUnitsCount > 0 ? ` · In Repair: ${inRepairUnitsCount}` : ''}
+                                  </div>
+                                )}
+                                {(stock.needsRepairBalance || 0) > 0 && (
+                                  <div
+                                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-extrabold text-amber-900 bg-amber-50 border border-amber-300 rounded-md px-1.5 py-0.5"
+                                    title="Returned from Field Team as 'Need to be Repaired' — ready to dispatch to Head Office or Region for repair"
+                                  >
+                                    <Wrench className="w-3 h-3 text-amber-600 shrink-0" />
+                                    <span>
+                                      Needs Repair: {formatNumber(stock.needsRepairBalance || 0)} {item.unit}
+                                    </span>
                                   </div>
                                 )}
                                 {stock.inServiceOut > 0 && stock.availableBalance > 0 && (
@@ -2543,36 +2566,67 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                     <Wrench className="w-3 h-3 text-violet-600 shrink-0" />
                                     <span>
                                       Sent to Repair: {formatNumber(stock.inServiceOut)} {item.unit} (Owned:{' '}
-                                      {formatNumber(stock.availableBalance + stock.inServiceOut)})
+                                      {formatNumber(stock.availableBalance + stock.inServiceOut + (stock.needsRepairBalance || 0))})
                                     </span>
                                   </div>
                                 )}
                                 {(() => {
+                                  const actionableMarkDoneRecords = sentToRepairRecords.filter((r) =>
+                                    canUserMarkRepairDone(r)
+                                  );
                                   const actionableReceiveRecords = sentToRepairRecords.filter((r) =>
                                     canUserReceiveServiceRepair(r)
                                   );
-                                  if (actionableReceiveRecords.length === 0) return null;
+                                  if (actionableMarkDoneRecords.length === 0 && actionableReceiveRecords.length === 0) {
+                                    return null;
+                                  }
                                   return (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (actionableReceiveRecords.length === 1) {
-                                          setCompletingServiceRepair(actionableReceiveRecords[0]);
-                                        } else {
-                                          setActiveSection('service-repairs');
-                                        }
-                                      }}
-                                      className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
-                                      title="Mark repaired & restore back to Active stock at this site"
-                                    >
-                                      <RotateCcw className="w-2.5 h-2.5 shrink-0" />
-                                      <span>
-                                        {actionableReceiveRecords.length === 1
-                                          ? 'Receive Back (Active)'
-                                          : `Receive Back (${actionableReceiveRecords.length})`}
-                                      </span>
-                                    </button>
+                                    <div className="mt-1 flex flex-wrap justify-end gap-1">
+                                      {actionableMarkDoneRecords.length > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (actionableMarkDoneRecords.length === 1) {
+                                              setCompletingServiceRepair(actionableMarkDoneRecords[0]);
+                                            } else {
+                                              setActiveSection('service-repairs');
+                                            }
+                                          }}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-600 hover:bg-cyan-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                          title="Mark repair done & ready to release back"
+                                        >
+                                          <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                                          <span>
+                                            {actionableMarkDoneRecords.length === 1
+                                              ? 'Mark Repair Done'
+                                              : `Mark Done (${actionableMarkDoneRecords.length})`}
+                                          </span>
+                                        </button>
+                                      )}
+                                      {actionableReceiveRecords.length > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (actionableReceiveRecords.length === 1) {
+                                              setCompletingServiceRepair(actionableReceiveRecords[0]);
+                                            } else {
+                                              setActiveSection('service-repairs');
+                                            }
+                                          }}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                          title="Receive repaired asset back into Active Site Stock"
+                                        >
+                                          <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                                          <span>
+                                            {actionableReceiveRecords.length === 1
+                                              ? 'Receive to Stock'
+                                              : `Receive to Stock (${actionableReceiveRecords.length})`}
+                                          </span>
+                                        </button>
+                                      )}
+                                    </div>
                                   );
                                 })()}
                                 {(() => {

@@ -834,10 +834,23 @@ export const TeamReturnsView: React.FC = () => {
                               className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-medium"
                             >
                               <option value="Good / Restock">Good / Restock (Restore to Site Stock)</option>
+                              <option value="Need to be Repaired">Need to be Repaired (Release Team Custody → Site Pending Repair)</option>
                               <option value="Damaged / Scrap">Damaged / Scrap (Log to Damaged)</option>
                             </select>
                           </div>
                         </div>
+
+                        {row.condition === 'Need to be Repaired' && (
+                          <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-[11px] text-amber-900 flex items-start gap-2">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                            <span>
+                              <strong>Team Custody Release → Site Pending Repair:</strong> Submitting this return immediately
+                              releases the Field Team&apos;s custody and places the item into{' '}
+                              <strong>{selectedSiteName}</strong> under <strong>Needs Repair</strong> status so the Site can
+                              dispatch it to Head Office or Region for repair. Once repaired, it returns to Site Stock only.
+                            </span>
+                          </div>
+                        )}
 
                         {(() => {
                           const catItem = items.find((c) => c.id === row.itemId);
@@ -1160,7 +1173,9 @@ export const TeamReturnsView: React.FC = () => {
                           className={`px-2 py-0.5 rounded text-xs font-bold ${
                             ret.condition.includes('Good')
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : ret.condition === 'Need to be Repaired'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-300'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
                           }`}
                         >
                           {ret.condition}

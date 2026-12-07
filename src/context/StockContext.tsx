@@ -70,6 +70,7 @@ import {
   isUserAllSites,
   getUserAssignedSiteIds,
   userHasSiteAccess,
+  isUserAssignedToSite,
   isSubSite,
   isRegionalSiteBranch,
   getParentSite,
@@ -307,6 +308,7 @@ interface StockContextType {
     locationId: string,
     options?: {
       includeInRepair?: boolean;
+      includeNeedsRepair?: boolean;
       includeScrapped?: boolean;
       excludeInTransit?: boolean;
     }
@@ -660,7 +662,7 @@ interface StockContextType {
     hasActivity: boolean;
   };
 
-  // Asset Service / Repair Lifecycle & Sub-Site -> Regional Approval Gate
+  // Asset Service / Repair Lifecycle & Sub-Site -> Regional Approval Gate -> Repair Done -> Receive to Stock
   canUserViewServiceRepair: (repair: ServiceRepairRecord) => boolean;
   canUserSendLocationToService: (
     locationType: ServiceRepairLocationType,
@@ -668,6 +670,7 @@ interface StockContextType {
   ) => boolean;
   canUserApproveServiceRepair: (repair: ServiceRepairRecord) => boolean;
   canUserReleaseServiceRepair: (repair: ServiceRepairRecord) => boolean;
+  canUserMarkRepairDone: (repair: ServiceRepairRecord) => boolean;
   canUserReceiveServiceRepair: (repair: ServiceRepairRecord) => boolean;
   createServiceRepairRequest: (payload: {
     itemId: string;
@@ -695,13 +698,25 @@ interface StockContextType {
       dispatchNotes?: string;
     }
   ) => { success: boolean; message: string; record?: ServiceRepairRecord };
-  completeServiceRepairReturn: (
+  markServiceRepairDoneReady: (
     repairId: string,
     payload: {
       serviceCenterName: string;
       repairedDate: string;
-      returnedDate: string;
       repairNotes: string;
+      repairCost?: number;
+      jobCardRef?: string;
+      designatedReturnLocationType?: ServiceRepairLocationType;
+      designatedReturnLocationId?: string;
+    }
+  ) => { success: boolean; message: string; record?: ServiceRepairRecord };
+  completeServiceRepairReturn: (
+    repairId: string,
+    payload: {
+      serviceCenterName?: string;
+      repairedDate?: string;
+      returnedDate: string;
+      repairNotes?: string;
       repairCost?: number;
       jobCardRef?: string;
       receivedLocationType?: ServiceRepairLocationType;
@@ -737,6 +752,7 @@ interface StockContextType {
     focDispatched: number;
     returnedToSuppliers?: number;
     inServiceOut: number;
+    needsRepairBalance: number;
     availableBalance: number;
     focAvailableBalance: number;
     companyAvailableBalance: number;
@@ -754,6 +770,7 @@ interface StockContextType {
     issued: number;
     issuedToSubSites: number;
     inServiceOut: number;
+    needsRepairBalance: number;
     availableBalance: number;
     threshold: number;
     isLowStock: boolean;
@@ -928,9 +945,11 @@ function normalizeSerializedUnit(raw: any): SerializedUnit | null {
   let status: SerializedUnitStatus = 'Active';
   if (
     rawStatus === 'Active' ||
+    rawStatus === 'Needs Repair' ||
     rawStatus === 'Pending Regional Approval' ||
     rawStatus === 'Approved - Ready to Release' ||
     rawStatus === 'Sent to Service / Repair' ||
+    rawStatus === 'Repair Done & Ready to Release Back' ||
     rawStatus === 'In-Transit Discrepancy' ||
     rawStatus === 'Scrapped' ||
     rawStatus === 'Returned to Supplier' ||
@@ -939,6 +958,8 @@ function normalizeSerializedUnit(raw: any): SerializedUnit | null {
     status = rawStatus;
   } else if (rawStatus === 'Under Service / Repair') {
     status = 'Sent to Service / Repair';
+  } else if (rawStatus === 'PENDING_REPAIR' || rawStatus === 'NEEDS_REPAIR') {
+    status = 'Needs Repair';
   } else if (rawStatus === 'Retired') {
     status = 'Scrapped';
   }
@@ -974,6 +995,10 @@ function normalizeSerializedUnit(raw: any): SerializedUnit | null {
     currentLocationType,
     currentLocationId,
     currentLocationName,
+    assignedTeamId:
+      currentLocationType === 'Team'
+        ? String(raw.assignedTeamId || currentLocationId).trim() || currentLocationId
+        : null,
     status,
     inTransitRequestId: raw.inTransitRequestId || undefined,
     inTransitToLocationType: raw.inTransitToLocationType || undefined,
@@ -7840,11 +7865,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       locationId: string,
       options?: {
         includeInRepair?: boolean;
+        includeNeedsRepair?: boolean;
         includeScrapped?: boolean;
         excludeInTransit?: boolean;
       }
     ): SerializedUnit[] => {
       const includeInRepair = Boolean(options?.includeInRepair);
+      const includeNeedsRepair = Boolean(options?.includeNeedsRepair);
       const includeScrapped = Boolean(options?.includeScrapped);
       const excludeInTransit = options?.excludeInTransit !== false;
 
@@ -7871,11 +7898,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (excludeInTransit && u.inTransitRequestId) return false;
 
         if (u.status === 'Active') return true;
+        if (includeNeedsRepair && u.status === 'Needs Repair') return true;
         if (
           includeInRepair &&
           (u.status === 'Pending Regional Approval' ||
             u.status === 'Approved - Ready to Release' ||
-            u.status === 'Sent to Service / Repair')
+            u.status === 'Sent to Service / Repair' ||
+            u.status === 'Repair Done & Ready to Release Back')
         ) {
           return true;
         }
@@ -7895,6 +7924,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       locationType: SerializedUnitLocationType;
       locationId: string;
       locationLabel: string;
+      allowNeedsRepair?: boolean;
       allowScrapped?: boolean;
       batchAlreadySelected?: Set<string>;
     }): string[] => {
@@ -7914,6 +7944,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         params.locationId,
         {
           includeInRepair: false,
+          includeNeedsRepair: Boolean(params.allowNeedsRepair),
           includeScrapped: Boolean(params.allowScrapped),
           excludeInTransit: true,
         }
@@ -7943,7 +7974,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       for (const sn of cleanSelected) {
         if (!availableSet.has(sn)) {
           throw new Error(
-            `Serial Number "${sn}" is not an available ${params.allowScrapped ? 'Active/Scrapped' : 'Active'} unit of "${item?.itemName || params.itemId}" at ${params.locationLabel} (it may be in transit, under repair, or at another location).`
+            `Serial Number "${sn}" is not an available ${
+              params.allowNeedsRepair
+                ? 'Active / Needs Repair'
+                : params.allowScrapped
+                ? 'Active / Scrapped'
+                : 'Active'
+            } unit of "${item?.itemName || params.itemId}" at ${params.locationLabel} (it may be in transit, under repair, needs repair, or at another location).`
           );
         }
         if (params.batchAlreadySelected?.has(sn)) {
@@ -13135,6 +13172,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               currentLocationType: 'Team' as const,
               currentLocationId: newIssue.teamId,
               currentLocationName: team?.teamName || 'Field Team',
+              assignedTeamId: newIssue.teamId,
               updatedAt: nowIso,
             };
           }
@@ -13239,7 +13277,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         : 'Region';
       const destLocId = destLocType === 'HQ' ? 'MAIN' : newReturn.siteId;
       const destStatus: SerializedUnitStatus =
-        newReturn.condition === 'Damaged / Scrap' ? 'Scrapped' : 'Active';
+        newReturn.condition === 'Damaged / Scrap'
+          ? 'Scrapped'
+          : newReturn.condition === 'Need to be Repaired'
+          ? 'Needs Repair'
+          : 'Active';
       const snSet = new Set(checkedSerials);
       setSerializedUnits((prev) => {
         const next = prev.map((u) => {
@@ -13249,6 +13291,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               currentLocationType: destLocType,
               currentLocationId: destLocId,
               currentLocationName: site?.name || 'Site',
+              assignedTeamId: null,
               status: destStatus,
               updatedAt: nowIso,
             };
@@ -13262,17 +13305,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'SERIALIZED_UNIT_RETURN',
         returnVoucherNumber,
         site?.name || 'Site',
-        `Team Serialized Return (${team?.teamName || 'Team'} → ${site?.name || 'Site'}): ${checkedSerials.length} unit(s) of "${item?.itemName || newReturn.itemId}" — Serials: [${checkedSerials.join(', ')}] (${newReturn.condition} → Status: ${destStatus})`,
+        `Team Serialized Return (${team?.teamName || 'Team'} → ${site?.name || 'Site'}): ${checkedSerials.length} unit(s) of "${item?.itemName || newReturn.itemId}" — Serials: [${checkedSerials.join(', ')}] (${newReturn.condition} → Team custody released; Site Status: ${destStatus})`,
         item?.itemCode,
         checkedSerials.length
       );
     }
 
+    const needsRepairAuditSuffix =
+      newReturn.condition === 'Need to be Repaired'
+        ? ` Team custody released; received into "${site?.name || 'Site'}" under NEEDS_REPAIR state ready for dispatch to Head Office / Region.`
+        : '';
+
     addAuditLog(
       'TEAM_RETURN_LOGGED',
       returnVoucherNumber,
       site?.name || 'Site',
-      `Logged return of ${newReturn.quantity} ${item?.unit || 'units'} from ${team?.teamName || 'Team'} (${newReturn.condition})${checkedSerials.length > 0 ? ` [Serials: ${checkedSerials.join(', ')}]` : ''}. Verified Main Yard transfer documentation (${siteStock.received} ${item?.unit || 'units'} received). Reason: ${newReturn.reason}`,
+      `Logged return of ${newReturn.quantity} ${item?.unit || 'units'} from ${team?.teamName || 'Team'} (${newReturn.condition})${checkedSerials.length > 0 ? ` [Serials: ${checkedSerials.join(', ')}]` : ''}.${needsRepairAuditSuffix} Verified Main Yard transfer documentation (${siteStock.received} ${item?.unit || 'units'} received). Reason: ${newReturn.reason}`,
       item?.itemCode,
       newReturn.quantity
     );
@@ -13386,7 +13434,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const statusBySerial = new Map<string, SerializedUnitStatus>();
       validRows.forEach((row, idx) => {
         const destStatus: SerializedUnitStatus =
-          row.condition === 'Damaged / Scrap' ? 'Scrapped' : 'Active';
+          row.condition === 'Damaged / Scrap'
+            ? 'Scrapped'
+            : row.condition === 'Need to be Repaired'
+            ? 'Needs Repair'
+            : 'Active';
         rowValidatedSerials[idx].forEach((sn) => statusBySerial.set(sn, destStatus));
       });
 
@@ -13400,6 +13452,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               currentLocationType: destLocType,
               currentLocationId: destLocId,
               currentLocationName: targetSiteName,
+              assignedTeamId: null,
               status: newStatus,
               updatedAt: nowIso,
             };
@@ -13414,11 +13467,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const serials = rowValidatedSerials[idx];
         if (serials.length === 0) return;
         const itmObj = items.find((i) => i.id === row.itemId);
+        const destStatus: SerializedUnitStatus =
+          row.condition === 'Damaged / Scrap'
+            ? 'Scrapped'
+            : row.condition === 'Need to be Repaired'
+            ? 'Needs Repair'
+            : 'Active';
         addAuditLog(
           'SERIALIZED_UNIT_RETURN',
           returnVoucherNumber,
           targetSiteName,
-          `Team Serialized Return (${teamObj?.teamName || 'Team'} → ${targetSiteName}): ${serials.length} unit(s) of "${itmObj?.itemName || row.itemId}" — Serials: [${serials.join(', ')}] (${row.condition})`,
+          `Team Serialized Return (${teamObj?.teamName || 'Team'} → ${targetSiteName}): ${serials.length} unit(s) of "${itmObj?.itemName || row.itemId}" — Serials: [${serials.join(', ')}] (${row.condition} → Team custody released; Site Status: ${destStatus})`,
           itmObj?.itemCode,
           serials.length
         );
@@ -13433,12 +13492,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return `${r.quantity} ${itm?.unit || 'units'} of ${itm?.itemCode || r.itemId} (${r.condition})`;
       })
       .join(', ');
+    const hasNeedsRepair = createdReturns.some((r) => r.condition === 'Need to be Repaired');
+    const needsRepairSuffix = hasNeedsRepair
+      ? ` Team custody released; "Need to be Repaired" item(s) received into "${site?.name || 'Site'}" under NEEDS_REPAIR state ready for dispatch to Head Office / Region.`
+      : '';
 
     addAuditLog(
       'TEAM_RETURN_LOGGED',
       returnVoucherNumber,
       site?.name || 'Site',
-      `Logged batch return (${createdReturns.length} item(s): ${summaryText}) from ${team?.teamName || 'Team'} to ${site?.name || 'Site'}. Reason: ${data.reason}`,
+      `Logged batch return (${createdReturns.length} item(s): ${summaryText}) from ${team?.teamName || 'Team'} to ${site?.name || 'Site'}.${needsRepairSuffix} Reason: ${data.reason}`,
       items.find((i) => i.id === createdReturns[0]?.itemId)?.itemCode,
       createdReturns.reduce((acc, r) => acc + r.quantity, 0)
     );
@@ -15295,12 +15358,30 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const isUserServiceRepairAdmin = useCallback((): boolean => {
     if (!currentUser || isReadOnlyViewer(currentUser.role)) return false;
-    return (
+    if (
       isCentralOrAllSiteAdmin(currentUser.role) ||
       currentUser.username === 'admin' ||
       isUserAllSites(currentUser)
+    ) {
+      return true;
+    }
+    const assignedIds = getUserAssignedSiteIds(currentUser, sites);
+    return assignedIds.some((id) =>
+      sites.some((s) => s.id === id && s.isMainWarehouse && !s.isDeleted)
     );
-  }, [currentUser]);
+  }, [currentUser, sites]);
+
+  const isUserAssignedToSpecificRegion = useCallback(
+    (regionId?: string | null): boolean => {
+      if (!currentUser || isReadOnlyViewer(currentUser.role) || !regionId) return false;
+      const regionSite = sites.find(
+        (s) => s.id === regionId && !s.isDeleted && !s.isMainWarehouse && !isSubSite(s)
+      );
+      if (!regionSite) return false;
+      return isUserAssignedToSite(currentUser, regionSite, sites);
+    },
+    [currentUser, sites]
+  );
 
   const userBelongsToRepairBranchChain = useCallback(
     (repair: ServiceRepairRecord): boolean => {
@@ -15387,15 +15468,94 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [currentUser, isUserServiceRepairAdmin, userBelongsToRepairBranchChain]
   );
 
-  const canUserReceiveServiceRepair = useCallback(
+  /**
+   * Part 1 RBAC — Strict Permission for "Repair Done & Ready to Release Back":
+   * - Sent to Head Office (MAIN / Central HQ): ONLY authenticated Head Office / Central HQ users.
+   * - Sent to Region (regionId / Regional Hub): ONLY users assigned to THAT specific Region.
+   * - External Service Center: HQ users (if HQ origin), specific Region or HQ (if Region/Sub-Site origin).
+   * - Originating Sub-Site users are NEVER allowed to mark a repair done.
+   */
+  const canUserMarkRepairDone = useCallback(
     (repair: ServiceRepairRecord): boolean => {
       if (!currentUser || isReadOnlyViewer(currentUser.role) || repair.status !== 'Sent to Service / Repair') {
         return false;
       }
-      if (isUserServiceRepairAdmin()) return true;
-      return userBelongsToRepairBranchChain(repair);
+
+      const originSite = sites.find((s) => s.id === repair.originLocationId && !s.isDeleted);
+      const resolvedRegionId =
+        repair.parentRegionId ||
+        (repair.originLocationType === 'Region'
+          ? repair.originLocationId
+          : originSite
+          ? getParentSite(originSite, sites)?.id
+          : undefined);
+
+      // Case 1: Sent to Head Office -> ONLY Head Office / Central HQ users
+      if (
+        repair.approvedDestination === 'Head Office' ||
+        (repair.originLocationType === 'HQ' && repair.approvedDestination !== 'Region')
+      ) {
+        return isUserServiceRepairAdmin();
+      }
+
+      // Case 2: Sent to a specific Region -> ONLY users assigned to THAT specific Region (never Sub-Site or other Region)
+      if (repair.approvedDestination === 'Region') {
+        return isUserAssignedToSpecificRegion(resolvedRegionId);
+      }
+
+      // Case 3: External Service Center (originated from Region or Sub-Site) -> Parent Region or HQ (NEVER Sub-Site)
+      if (resolvedRegionId && isUserAssignedToSpecificRegion(resolvedRegionId)) {
+        return true;
+      }
+      return isUserServiceRepairAdmin();
     },
-    [currentUser, isUserServiceRepairAdmin, userBelongsToRepairBranchChain]
+    [currentUser, sites, isUserServiceRepairAdmin, isUserAssignedToSpecificRegion]
+  );
+
+  /**
+   * Part 1 RBAC — "Receive to Stock" Step (ONLY AFTER "Repair Done & Ready to Release Back"):
+   * - Allowed ONLY when status === 'Repair Done & Ready to Release Back'.
+   * - Authorized users at the originating Site, Region, or Head Office matching the designated return location.
+   */
+  const canUserReceiveServiceRepair = useCallback(
+    (repair: ServiceRepairRecord): boolean => {
+      if (
+        !currentUser ||
+        isReadOnlyViewer(currentUser.role) ||
+        repair.status !== 'Repair Done & Ready to Release Back'
+      ) {
+        return false;
+      }
+
+      const targetReturnType: ServiceRepairLocationType =
+        repair.designatedReturnLocationType || repair.originLocationType;
+      const targetReturnId =
+        repair.designatedReturnLocationId || repair.originLocationId;
+
+      if (targetReturnType === 'HQ' || targetReturnId === 'MAIN') {
+        return isUserServiceRepairAdmin();
+      }
+
+      if (isUserServiceRepairAdmin()) {
+        return true;
+      }
+
+      const targetSite = sites.find((s) => s.id === targetReturnId && !s.isDeleted);
+      if (targetSite && isUserAssignedToSite(currentUser, targetSite, sites)) {
+        return true;
+      }
+      if (targetSite && isSubSite(targetSite)) {
+        const parent = getParentSite(targetSite, sites);
+        if (parent && isUserAssignedToSite(currentUser, parent, sites)) {
+          return true;
+        }
+      }
+      if (repair.parentRegionId && isUserAssignedToSpecificRegion(repair.parentRegionId)) {
+        return true;
+      }
+      return false;
+    },
+    [currentUser, sites, isUserServiceRepairAdmin, isUserAssignedToSpecificRegion]
   );
 
   const createServiceRepairRequest: StockContextType['createServiceRepairRequest'] = (payload) => {
@@ -15403,6 +15563,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       assertPermission('write');
     } catch (err: any) {
       return { success: false, message: err?.message || 'Access Denied.' };
+    }
+
+    // PART 2 GUARD: Block any direct Team-to-Repair dispatch attempt
+    if ((payload.originLocationType as string) === 'Team') {
+      return {
+        success: false,
+        message:
+          'BLOCKED: Team-held items cannot be sent directly to Head Office or Region for repair. First record a Team Return back to the parent Site with condition "Need to be Repaired" to release Team custody.',
+      };
     }
 
     const cleanAssetId = (payload.assetId || '').trim().toUpperCase();
@@ -15423,6 +15592,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const item = items.find((i) => i.id === payload.itemId && !i.isDeleted);
     if (!item) {
       return { success: false, message: 'Selected catalog item could not be found.' };
+    }
+
+    // Check if any requested Asset ID / Serial Number is currently held by a Field Team -> BLOCK direct repair!
+    const rawSerialCandidates = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(payload.serialNumbers) ? payload.serialNumbers : []),
+          ...(cleanAssetId ? [cleanAssetId] : []),
+        ]
+          .map((s) => (s || '').trim().toUpperCase())
+          .filter(Boolean)
+      )
+    );
+    for (const candidateSn of rawSerialCandidates) {
+      const teamHeldUnit = activeSerializedUnits.find(
+        (u) =>
+          u.serialNumber.trim().toUpperCase() === candidateSn &&
+          (u.currentLocationType === 'Team' || Boolean(u.assignedTeamId))
+      );
+      if (teamHeldUnit) {
+        return {
+          success: false,
+          message: `BLOCKED: Serialized asset "${candidateSn}" is currently held by Field Team "${teamHeldUnit.currentLocationName}". Team-held items CANNOT be sent directly to repair. First perform a Team Return back to its parent Site with condition "Need to be Repaired" to release Team custody.`,
+        };
+      }
     }
 
     // NEVER trust caller-supplied originLocationType — derive strictly from originLocationId and registered site hierarchy
@@ -15470,8 +15664,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return { success: false, message: 'Valid Origin Location (HQ, Region, or Sub-Site) is required.' };
     }
 
-    // Strict Serial Ownership, Location, Status & Quantity Validation for serialized items (Audit C7)
+    // Strict Serial Ownership, Location, Status & Quantity Validation for serialized items (allows Active OR Site 'Needs Repair' units)
     let validatedSerials: string[] = [];
+    let serialIsFromNeedsRepair = false;
     const effectiveAssetId =
       cleanAssetId ||
       ((payload.serialNumbers || [])[0] || '').trim().toUpperCase();
@@ -15497,13 +15692,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           locationType: resolvedType,
           locationId: resolvedLocationId,
           locationLabel: resolvedLocationName,
+          allowNeedsRepair: true,
         });
       } catch (err: any) {
         return {
           success: false,
-          message: err?.message || 'Selected serial number is not an available Active unit at this origin location.',
+          message:
+            err?.message ||
+            'Selected serial number is not an available Active or Needs Repair unit at this origin location.',
         };
       }
+      const validatedUpperSet = new Set(validatedSerials.map((s) => s.toUpperCase()));
+      serialIsFromNeedsRepair = activeSerializedUnits.some(
+        (u) =>
+          u.itemId === item.id &&
+          validatedUpperSet.has(u.serialNumber.trim().toUpperCase()) &&
+          u.status === 'Needs Repair'
+      );
     }
 
     const serialsToCheck = validatedSerials.length > 0 ? validatedSerials : [effectiveAssetId];
@@ -15525,16 +15730,30 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    // Verify Active Stock Availability at Origin Location
-    const originAvailable =
+    // Verify Active OR Needs Repair Stock Availability at Origin Location
+    const originStockSummary =
       resolvedType === 'HQ'
-        ? getMainWarehouseStock(item.id).availableBalance
-        : getSiteItemStock(resolvedLocationId, item.id).availableBalance;
+        ? getMainWarehouseStock(item.id)
+        : getSiteItemStock(resolvedLocationId, item.id);
+    const originAvailable = originStockSummary.availableBalance;
+    const originNeedsRepair = originStockSummary.needsRepairBalance || 0;
 
-    if (originAvailable < qty) {
+    // Prioritize draining site's NEEDS_REPAIR queue if selected unit is Needs Repair OR bulk stock is pending repair
+    const fromNeedsRepair = isSerializedAssetItem(item)
+      ? serialIsFromNeedsRepair
+      : originNeedsRepair >= qty;
+
+    if (fromNeedsRepair) {
+      if (originNeedsRepair < qty) {
+        return {
+          success: false,
+          message: `Insufficient Needs Repair Stock at ${resolvedLocationName} for "${item.itemName}". Needs Repair Available: ${originNeedsRepair}, Requested: ${qty}.`,
+        };
+      }
+    } else if (originAvailable < qty) {
       return {
         success: false,
-        message: `Insufficient Active Available Stock at ${resolvedLocationName} for "${item.itemName}". Available: ${originAvailable}, Requested: ${qty}.`,
+        message: `Insufficient Active Available Stock at ${resolvedLocationName} for "${item.itemName}". Active: ${originAvailable}, Needs Repair: ${originNeedsRepair}, Requested: ${qty}.`,
       };
     }
 
@@ -15564,6 +15783,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       assetId: validatedSerials[0] || effectiveAssetId,
       ...(validatedSerials.length > 0 ? { serialNumbers: validatedSerials } : {}),
       quantity: qty,
+      fromNeedsRepair,
       originLocationType: resolvedType,
       originLocationId: resolvedLocationId,
       originLocationName: resolvedLocationName,
@@ -15609,6 +15829,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           changed = true;
           return {
             ...u,
+            assignedTeamId: null,
             status: (isOriginSubSite
               ? 'Pending Regional Approval'
               : 'Sent to Service / Repair') as SerializedUnitStatus,
@@ -15623,12 +15844,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return changed ? next : prev;
     });
 
+    const sourcePoolLabel = fromNeedsRepair ? 'Needs Repair Queue' : 'Active Stock';
+
     if (isOriginSubSite) {
       addAuditLog(
         'SERVICE_REPAIR_REQUESTED',
         repairNumber,
         resolvedLocationName,
-        `Sub-Site raised Service/Repair request for "${item.itemName}" [Asset ID: ${newRecord.assetId}] (Qty: ${qty}). Fault: ${cleanFault}. Hard-locked awaiting Parent Region (${parentRegionName || 'Region'}) approval & destination instruction.`,
+        `Sub-Site raised Service/Repair request from ${sourcePoolLabel} for "${item.itemName}" [Asset ID: ${newRecord.assetId}] (Qty: ${qty}). Fault: ${cleanFault}. Hard-locked awaiting Parent Region (${parentRegionName || 'Region'}) approval & destination instruction.`,
         item.itemCode,
         qty
       );
@@ -15643,7 +15866,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       'SERVICE_REPAIR_REQUESTED',
       repairNumber,
       resolvedLocationName,
-      `Created & released Service/Repair order for "${item.itemName}" [Asset ID: ${newRecord.assetId}] (Qty: ${qty}) from ${resolvedLocationName} → ${directDest}${cleanServiceCenter ? ` (${cleanServiceCenter})` : ''}. Fault: ${cleanFault}.`,
+      `Created & released Service/Repair order from ${sourcePoolLabel} for "${item.itemName}" [Asset ID: ${newRecord.assetId}] (Qty: ${qty}) from ${resolvedLocationName} → ${directDest}${cleanServiceCenter ? ` (${cleanServiceCenter})` : ''}. Fault: ${cleanFault}.`,
       item.itemCode,
       qty
     );
@@ -15651,14 +15874,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       'SERVICE_REPAIR_RELEASED',
       repairNumber,
       resolvedLocationName,
-      `Dispatched "${item.itemName}" [Asset ID: ${newRecord.assetId}] (-${qty} from Active Stock at ${resolvedLocationName}) to ${directDest}${cleanServiceCenter ? ` (${cleanServiceCenter})` : ''} on ${resolvedSentDate.slice(0, 10)}.`,
+      `Dispatched "${item.itemName}" [Asset ID: ${newRecord.assetId}] (-${qty} from ${sourcePoolLabel} at ${resolvedLocationName}) to ${directDest}${cleanServiceCenter ? ` (${cleanServiceCenter})` : ''} on ${resolvedSentDate.slice(0, 10)}.`,
       item.itemCode,
       qty
     );
 
     return {
       success: true,
-      message: `Asset ${newRecord.assetId} (${item.itemName}) released to Service / Repair (${directDest}) and deducted from ${resolvedLocationName} Active Stock.`,
+      message: `Asset ${newRecord.assetId} (${item.itemName}) released to Service / Repair (${directDest}) from ${resolvedLocationName} (${sourcePoolLabel}).`,
       record: newRecord,
     };
   };
@@ -15797,19 +16020,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return { success: false, message: err?.message || 'Duplicate release submission blocked.' };
     }
 
-    const originAvailable =
+    const originStockSummary =
       existing.originLocationType === 'HQ'
-        ? getMainWarehouseStock(existing.itemId).availableBalance
-        : getSiteItemStock(existing.originLocationId, existing.itemId).availableBalance;
+        ? getMainWarehouseStock(existing.itemId)
+        : getSiteItemStock(existing.originLocationId, existing.itemId);
+    const requiredPoolBalance = existing.fromNeedsRepair
+      ? originStockSummary.needsRepairBalance || 0
+      : originStockSummary.availableBalance;
 
-    if (originAvailable < existing.quantity) {
+    if (requiredPoolBalance < existing.quantity) {
       return {
         success: false,
-        message: `Insufficient Active Available Stock at ${existing.originLocationName} to release "${existing.itemName}" (Available: ${originAvailable}, Required: ${existing.quantity}).`,
+        message: `Insufficient ${
+          existing.fromNeedsRepair ? 'Needs Repair' : 'Active Available'
+        } Stock at ${existing.originLocationName} to release "${existing.itemName}" (Available: ${requiredPoolBalance}, Required: ${existing.quantity}).`,
       };
     }
 
-    // Re-validate exact serialized unit ownership, physical location, and non-transit/non-repair/non-scrapped status before release (Audit C7)
+    // Re-validate exact serialized unit ownership, physical location, and status before release
     const releaseItem = items.find((i) => i.id === existing.itemId && !i.isDeleted);
     const releaseSerials = Array.from(
       new Set(
@@ -15838,6 +16066,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             message: `Cannot release ${existing.repairNumber}: Serial Number "${sn}" does not exist for "${existing.itemName}".`,
           };
         }
+        if (unit.currentLocationType === 'Team' || Boolean(unit.assignedTeamId)) {
+          return {
+            success: false,
+            message: `BLOCKED: Serial Number "${sn}" is currently held by Field Team "${unit.currentLocationName}". It must be returned to its parent Site with condition "Need to be Repaired" first.`,
+          };
+        }
         const atOrigin =
           existing.originLocationType === 'HQ'
             ? unit.currentLocationType === 'HQ' ||
@@ -15857,10 +16091,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             message: `Cannot release ${existing.repairNumber}: Serial Number "${sn}" is currently In Transit.`,
           };
         }
-        if (unit.status !== 'Approved - Ready to Release' && unit.status !== 'Active') {
+        if (
+          unit.status !== 'Approved - Ready to Release' &&
+          unit.status !== 'Active' &&
+          unit.status !== 'Needs Repair'
+        ) {
           return {
             success: false,
-            message: `Cannot release ${existing.repairNumber}: Serial Number "${sn}" has invalid status "${unit.status}" (must be Approved - Ready to Release or Active).`,
+            message: `Cannot release ${existing.repairNumber}: Serial Number "${sn}" has invalid status "${unit.status}" (must be Approved - Ready to Release, Needs Repair, or Active).`,
           };
         }
       }
@@ -15906,6 +16144,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           changed = true;
           return {
             ...u,
+            assignedTeamId: null,
             status: 'Sent to Service / Repair' as SerializedUnitStatus,
             updatedAt: nowIso,
           };
@@ -15918,23 +16157,30 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return changed ? next : prev;
     });
 
+    const poolText = existing.fromNeedsRepair ? 'Needs Repair Queue' : 'Active Stock';
     addAuditLog(
       'SERVICE_REPAIR_RELEASED',
       existing.repairNumber,
       existing.originLocationName,
-      `Released "${existing.itemName}" [Asset ID: ${existing.assetId}] (-${existing.quantity} from Active Stock at ${existing.originLocationName}) to ${existing.approvedDestination || 'Service Center'}${cleanCenter ? ` (${cleanCenter})` : ''} on ${sentDateIso.slice(0, 10)}.`,
+      `Released "${existing.itemName}" [Asset ID: ${existing.assetId}] (-${existing.quantity} from ${poolText} at ${existing.originLocationName}) to ${existing.approvedDestination || 'Service Center'}${cleanCenter ? ` (${cleanCenter})` : ''} on ${sentDateIso.slice(0, 10)}.`,
       existing.itemCode,
       existing.quantity
     );
 
     return {
       success: true,
-      message: `Released Asset ${existing.assetId} to ${existing.approvedDestination || 'Service'} and deducted -${existing.quantity} from ${existing.originLocationName} Active Stock.`,
+      message: `Released Asset ${existing.assetId} to ${existing.approvedDestination || 'Service'} from ${existing.originLocationName} (${poolText}).`,
       record: updated,
     };
   };
 
-  const completeServiceRepairReturn: StockContextType['completeServiceRepairReturn'] = (repairId, payload) => {
+  /**
+   * Part 1 Step 1: Mark Repair as "Repair Done & Ready to Release Back"
+   * - Strictly gated: HQ repairs -> Head Office / Central HQ users ONLY.
+   * - Region repairs -> Users assigned to THAT specific Region ONLY.
+   * - Originating Sub-Site users are ALWAYS rejected.
+   */
+  const markServiceRepairDoneReady: StockContextType['markServiceRepairDoneReady'] = (repairId, payload) => {
     try {
       assertPermission('write');
     } catch (err: any) {
@@ -15944,23 +16190,27 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!existing) {
       return { success: false, message: 'Service / Repair record not found.' };
     }
-    const isCentralOrAll = isUserServiceRepairAdmin();
     if (existing.status !== 'Sent to Service / Repair') {
       return {
         success: false,
-        message: `Only assets currently in "Sent to Service / Repair" status can be marked repaired & returned.`,
+        message: `Only assets currently in "Sent to Service / Repair" status can be marked "Repair Done & Ready to Release Back" (current status: "${existing.status}").`,
       };
     }
-    if (!canUserReceiveServiceRepair(existing)) {
+    if (!canUserMarkRepairDone(existing)) {
+      const expectedOwner =
+        existing.approvedDestination === 'Head Office' || existing.originLocationType === 'HQ'
+          ? 'Head Office / Central HQ users'
+          : existing.approvedDestination === 'Region'
+          ? `users assigned to "${existing.parentRegionName || existing.originLocationName}" Region`
+          : `authorized Regional / Head Office users`;
       return {
         success: false,
-        message: `ACCESS_DENIED: Only Administrators or users assigned to "${existing.originLocationName}"${
-          existing.parentRegionName ? ` / "${existing.parentRegionName}"` : ''
-        } can mark this asset repaired or receive it back.`,
+        message: `ACCESS_DENIED: Only ${expectedOwner} can mark "${existing.repairNumber}" as "Repair Done & Ready to Release Back". Originating Sub-Site users cannot perform this action.`,
       };
     }
+
     try {
-      assertNotDuplicateSubmission(`srv-complete:${repairId}`, 2500);
+      assertNotDuplicateSubmission(`srv-done:${repairId}`, 2500);
     } catch (err: any) {
       return { success: false, message: err?.message || 'Duplicate repair completion submission blocked.' };
     }
@@ -15972,11 +16222,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!payload.repairedDate) {
       return { success: false, message: 'Repair Completed Date is required.' };
     }
-    if (!payload.returnedDate) {
-      return { success: false, message: 'Returned to Stock Date is required.' };
+    const cleanNotes = (payload.repairNotes || '').trim();
+    if (!cleanNotes) {
+      return { success: false, message: 'Work Done / Repair Notes are required.' };
     }
 
-    // Strict chronological date validation in workspace timezone (Audit H8)
     const sentDay = formatIsoToCountryYyyyMmDd(
       existing.sentDate || existing.requestedAt,
       currentTenant?.country
@@ -15984,6 +16234,185 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const repairedDay = /^\d{4}-\d{2}-\d{2}/.test(payload.repairedDate.trim())
       ? payload.repairedDate.trim().slice(0, 10)
       : formatIsoToCountryYyyyMmDd(payload.repairedDate, currentTenant?.country);
+
+    if (sentDay && repairedDay && repairedDay < sentDay) {
+      return {
+        success: false,
+        message: `Invalid Repair Date: Repair Completed Date (${repairedDay}) cannot be earlier than Sent Date (${sentDay}).`,
+      };
+    }
+
+    // Resolve designated return location — strictly Site Stock ONLY ('HQ' | 'Region' | 'Sub-Site', NEVER 'Team')
+    if ((payload.designatedReturnLocationType as string) === 'Team') {
+      return {
+        success: false,
+        message:
+          'BLOCKED: Repaired items must return to Site Stock only (HQ, Region, or Sub-Site) — never directly to a Field Team.',
+      };
+    }
+
+    let returnType: ServiceRepairLocationType =
+      payload.designatedReturnLocationType || existing.originLocationType;
+    let returnId = payload.designatedReturnLocationId || existing.originLocationId;
+    let returnName = existing.originLocationName;
+
+    if (returnType === 'HQ' || returnId === 'MAIN') {
+      const mainSiteObj = sites.find((s) => s.isMainWarehouse && !s.isDeleted);
+      returnType = 'HQ';
+      returnId = 'MAIN';
+      returnName = mainSiteObj?.name || 'Main Central Warehouse';
+    } else {
+      const destSite = sites.find((s) => s.id === returnId && !s.isDeleted);
+      if (destSite) {
+        returnId = destSite.isMainWarehouse ? 'MAIN' : destSite.id;
+        returnName = destSite.name;
+        returnType = destSite.isMainWarehouse ? 'HQ' : isSubSite(destSite) ? 'Sub-Site' : 'Region';
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const repairedIso = resolveTimestampForDateInput(payload.repairedDate);
+    const parsedCost =
+      payload.repairCost !== undefined && payload.repairCost !== null && !Number.isNaN(Number(payload.repairCost))
+        ? Math.max(0, Number(payload.repairCost))
+        : undefined;
+
+    const updated: ServiceRepairRecord = {
+      ...existing,
+      status: 'Repair Done & Ready to Release Back',
+      serviceCenterName: cleanCenter,
+      repairedDate: repairedIso,
+      repairDoneBy: actorDisplayName,
+      repairDoneAt: nowIso,
+      repairNotes: cleanNotes,
+      repairCost: parsedCost,
+      jobCardRef: payload.jobCardRef?.trim() || undefined,
+      designatedReturnLocationType: returnType,
+      designatedReturnLocationId: returnId,
+      designatedReturnLocationName: returnName,
+      updatedAt: nowIso,
+    };
+
+    setServiceRepairs((prev) => {
+      const next = prev.map((r) => (r.id === repairId ? updated : r));
+      saveToStorage('serviceRepairs', next);
+      saveTenantData(currentTenantIdRef.current, 'serviceRepairs', next);
+      return next;
+    });
+
+    const doneSerialSet = new Set(
+      (existing.serialNumbers && existing.serialNumbers.length > 0
+        ? existing.serialNumbers
+        : [existing.assetId]
+      ).map((s) => s.trim().toUpperCase())
+    );
+    setSerializedUnits((prev) => {
+      let changed = false;
+      const next = prev.map((u) => {
+        if (
+          !u.isDeleted &&
+          u.itemId === existing.itemId &&
+          doneSerialSet.has(u.serialNumber.trim().toUpperCase())
+        ) {
+          changed = true;
+          return {
+            ...u,
+            assignedTeamId: null,
+            status: 'Repair Done & Ready to Release Back' as SerializedUnitStatus,
+            updatedAt: nowIso,
+          };
+        }
+        return u;
+      });
+      if (changed) {
+        persistSerializedUnits(next);
+      }
+      return changed ? next : prev;
+    });
+
+    addAuditLog(
+      'SERVICE_REPAIR_DONE_READY',
+      existing.repairNumber,
+      existing.approvedDestination === 'Head Office'
+        ? 'Main Central Warehouse'
+        : existing.parentRegionName || existing.originLocationName,
+      `Marked "${existing.itemName}" [Asset ID: ${existing.assetId}] as "Repair Done & Ready to Release Back" at "${cleanCenter}" (Repaired: ${repairedDay}). Designated return Site Stock: ${returnName} (${returnType}).${
+        payload.jobCardRef?.trim() ? ` Ref: ${payload.jobCardRef.trim()}.` : ''
+      }${parsedCost !== undefined ? ` Cost: ${parsedCost}.` : ''} Awaiting "Receive to Stock" confirmation.`,
+      existing.itemCode,
+      existing.quantity
+    );
+
+    return {
+      success: true,
+      message: `Asset ${existing.assetId} marked "Repair Done & Ready to Release Back". Ready for "${returnName}" to execute "Receive to Stock".`,
+      record: updated,
+    };
+  };
+
+  /**
+   * Part 1 Step 2: "Receive to Stock" (ONLY AFTER "Repair Done & Ready to Release Back")
+   * Part 2 Rule 3: ALWAYS receives into Site Stock ONLY (HQ / Region / Sub-Site, assignedTeamId = null — NEVER direct to a Team).
+   */
+  const completeServiceRepairReturn: StockContextType['completeServiceRepairReturn'] = (repairId, payload) => {
+    try {
+      assertPermission('write');
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Access Denied.' };
+    }
+    const existing = serviceRepairs.find((r) => r.id === repairId && !r.isDeleted);
+    if (!existing) {
+      return { success: false, message: 'Service / Repair record not found.' };
+    }
+    if (existing.status !== 'Repair Done & Ready to Release Back') {
+      return {
+        success: false,
+        message: `Cannot Receive to Stock yet: "${existing.repairNumber}" must first be marked "Repair Done & Ready to Release Back" by the authorized repair facility (current status: "${existing.status}").`,
+      };
+    }
+    if (!canUserReceiveServiceRepair(existing)) {
+      const targetReturnLabel =
+        existing.designatedReturnLocationName || existing.originLocationName;
+      return {
+        success: false,
+        message: `ACCESS_DENIED: Only authorized users at "${targetReturnLabel}"${
+          existing.parentRegionName ? `, "${existing.parentRegionName}"` : ''
+        }, or Head Office can execute "Receive to Stock" for this repaired asset.`,
+      };
+    }
+    if ((payload.receivedLocationType as string) === 'Team') {
+      return {
+        success: false,
+        message:
+          'BLOCKED: Repaired items must always be received into Site Stock only — never directly to a Field Team. Issue to a team via a new Issue to Team transaction afterwards.',
+      };
+    }
+    try {
+      assertNotDuplicateSubmission(`srv-complete:${repairId}`, 2500);
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Duplicate Receive to Stock submission blocked.' };
+    }
+
+    const cleanCenter = (payload.serviceCenterName || existing.serviceCenterName || '').trim();
+    if (!cleanCenter) {
+      return { success: false, message: 'Repaired At / Service Center Name is required.' };
+    }
+    const resolvedRepairedInput = payload.repairedDate || existing.repairedDate || '';
+    if (!resolvedRepairedInput) {
+      return { success: false, message: 'Repair Completed Date is required.' };
+    }
+    if (!payload.returnedDate) {
+      return { success: false, message: 'Received to Stock Date is required.' };
+    }
+
+    // Strict chronological date validation in workspace timezone
+    const sentDay = formatIsoToCountryYyyyMmDd(
+      existing.sentDate || existing.requestedAt,
+      currentTenant?.country
+    );
+    const repairedDay = /^\d{4}-\d{2}-\d{2}/.test(resolvedRepairedInput.trim())
+      ? resolvedRepairedInput.trim().slice(0, 10)
+      : formatIsoToCountryYyyyMmDd(resolvedRepairedInput, currentTenant?.country);
     const returnedDay = /^\d{4}-\d{2}-\d{2}/.test(payload.returnedDate.trim())
       ? payload.returnedDate.trim().slice(0, 10)
       : formatIsoToCountryYyyyMmDd(payload.returnedDate, currentTenant?.country);
@@ -15997,64 +16426,81 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (repairedDay && returnedDay && returnedDay < repairedDay) {
       return {
         success: false,
-        message: `Invalid Return Date: Returned to Stock Date (${returnedDay}) cannot be earlier than Repair Completed Date (${repairedDay}).`,
+        message: `Invalid Receive Date: Received to Stock Date (${returnedDay}) cannot be earlier than Repair Completed Date (${repairedDay}).`,
       };
     }
     if (sentDay && returnedDay && returnedDay < sentDay) {
       return {
         success: false,
-        message: `Invalid Return Date: Returned to Stock Date (${returnedDay}) cannot be earlier than Sent Date (${sentDay}).`,
+        message: `Invalid Receive Date: Received to Stock Date (${returnedDay}) cannot be earlier than Sent Date (${sentDay}).`,
       };
     }
 
+    const isCentralOrAll = isUserServiceRepairAdmin();
     const nowIso = new Date().toISOString();
-    const repairedIso = resolveTimestampForDateInput(payload.repairedDate);
+    const repairedIso = payload.repairedDate
+      ? resolveTimestampForDateInput(payload.repairedDate)
+      : existing.repairedDate || resolveTimestampForDateInput(resolvedRepairedInput);
     const returnedIso = resolveTimestampForDateInput(payload.returnedDate);
     const parsedCost =
       payload.repairCost !== undefined && payload.repairCost !== null && !Number.isNaN(Number(payload.repairCost))
         ? Math.max(0, Number(payload.repairCost))
-        : undefined;
+        : existing.repairCost;
 
-    let receiveType: ServiceRepairLocationType = payload.receivedLocationType || existing.originLocationType;
-    let receiveId = payload.receivedLocationId || existing.originLocationId;
-    let receiveName = existing.originLocationName;
+    let receiveType: ServiceRepairLocationType =
+      payload.receivedLocationType ||
+      existing.designatedReturnLocationType ||
+      existing.originLocationType;
+    let receiveId =
+      payload.receivedLocationId ||
+      existing.designatedReturnLocationId ||
+      existing.originLocationId;
+    let receiveName =
+      existing.designatedReturnLocationName || existing.originLocationName;
 
     if (receiveType === 'HQ' || receiveId === 'MAIN') {
       if (!isCentralOrAll) {
         return {
           success: false,
           message:
-            'ACCESS_DENIED: Only Central HQ / All-Site Administrators can receive repaired assets into Main Central Warehouse.',
+            'ACCESS_DENIED: Only Central HQ / Head Office users can receive repaired assets into Main Central Warehouse.',
         };
       }
+      const mainSiteObj = sites.find((s) => s.isMainWarehouse && !s.isDeleted);
       receiveType = 'HQ';
       receiveId = 'MAIN';
-      receiveName = 'Main Central Warehouse';
+      receiveName = mainSiteObj?.name || 'Main Central Warehouse';
     } else {
       const destSite = sites.find((s) => s.id === receiveId && !s.isDeleted);
-      if (destSite) {
-        receiveId = destSite.id;
-        receiveName = destSite.name;
-        receiveType = destSite.isMainWarehouse ? 'HQ' : isSubSite(destSite) ? 'Sub-Site' : 'Region';
-        if (receiveType === 'HQ') {
-          if (!isCentralOrAll) {
-            return {
-              success: false,
-              message:
-                'ACCESS_DENIED: Only Central HQ / All-Site Administrators can receive repaired assets into Main Central Warehouse.',
-            };
-          }
-          receiveId = 'MAIN';
-        } else if (!isCentralOrAll) {
-          const isAllowedBranchTarget =
-            receiveId === existing.originLocationId ||
-            (Boolean(existing.parentRegionId) && receiveId === existing.parentRegionId);
-          if (!isAllowedBranchTarget || !canUserSendLocationToService(receiveType, receiveId)) {
-            return {
-              success: false,
-              message: `ACCESS_DENIED: You do not have permission to receive this repaired asset into "${destSite.name}".`,
-            };
-          }
+      if (!destSite) {
+        return {
+          success: false,
+          message: 'Valid designated Site Stock location is required to receive this repaired asset.',
+        };
+      }
+      receiveId = destSite.id;
+      receiveName = destSite.name;
+      receiveType = destSite.isMainWarehouse ? 'HQ' : isSubSite(destSite) ? 'Sub-Site' : 'Region';
+      if (receiveType === 'HQ') {
+        if (!isCentralOrAll) {
+          return {
+            success: false,
+            message:
+              'ACCESS_DENIED: Only Central HQ / Head Office users can receive repaired assets into Main Central Warehouse.',
+          };
+        }
+        receiveId = 'MAIN';
+      } else if (!isCentralOrAll) {
+        const isAllowedBranchTarget =
+          receiveId === existing.originLocationId ||
+          (Boolean(existing.designatedReturnLocationId) &&
+            receiveId === existing.designatedReturnLocationId) ||
+          (Boolean(existing.parentRegionId) && receiveId === existing.parentRegionId);
+        if (!isAllowedBranchTarget || !canUserSendLocationToService(receiveType, receiveId)) {
+          return {
+            success: false,
+            message: `ACCESS_DENIED: You do not have permission to receive this repaired asset into "${destSite.name}".`,
+          };
         }
       }
     }
@@ -16069,9 +16515,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       receivedLocationType: receiveType,
       receivedLocationId: receiveId,
       receivedLocationName: receiveName,
-      repairNotes: payload.repairNotes?.trim() || 'Service / Repair completed and returned to serviceable stock',
+      repairNotes:
+        payload.repairNotes?.trim() ||
+        existing.repairNotes ||
+        'Service / Repair completed and received to active site stock',
       repairCost: parsedCost,
-      jobCardRef: payload.jobCardRef?.trim() || undefined,
+      jobCardRef: payload.jobCardRef?.trim() || existing.jobCardRef || undefined,
       updatedAt: nowIso,
     };
 
@@ -16103,6 +16552,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             currentLocationType: receiveType as SerializedUnitLocationType,
             currentLocationId: receiveId,
             currentLocationName: receiveName,
+            assignedTeamId: null, // Strictly Site Stock ONLY — never direct to Team
             updatedAt: nowIso,
           };
         }
@@ -16118,14 +16568,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       'SERVICE_REPAIR_RETURNED',
       existing.repairNumber,
       receiveName,
-      `Marked "${existing.itemName}" [Asset ID: ${existing.assetId}] Repaired at "${cleanCenter}" (Repaired: ${repairedDay}, Returned: ${returnedDay}) and restored +${existing.quantity} to Active Stock at ${receiveName}.${payload.jobCardRef?.trim() ? ` Ref: ${payload.jobCardRef.trim()}.` : ''}${parsedCost !== undefined ? ` Cost: ${parsedCost}.` : ''}`,
+      `Receive to Stock: Received repaired "${existing.itemName}" [Asset ID: ${existing.assetId}] from "${cleanCenter}" (Repaired: ${repairedDay}, Received: ${returnedDay}) into Active Site Stock at ${receiveName} (${receiveType}; assignedTeamId cleared — issue to team via new Issue to Team transaction if needed). +${existing.quantity} restored to Available Stock.${
+        updated.jobCardRef ? ` Ref: ${updated.jobCardRef}.` : ''
+      }${parsedCost !== undefined ? ` Cost: ${parsedCost}.` : ''}`,
       existing.itemCode,
       existing.quantity
     );
 
     return {
       success: true,
-      message: `Asset ${existing.assetId} marked repaired and +${existing.quantity} restored to Active Stock at ${receiveName}.`,
+      message: `Receive to Stock complete: Asset ${existing.assetId} restored (+${existing.quantity}) to Active Site Stock at ${receiveName}.`,
       record: updated,
     };
   };
@@ -16954,17 +17406,28 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    // Team Good Returns (HQ and Site-level)
+    // Team Returns: Good / Restock vs Need to be Repaired (Site PENDING_REPAIR / NEEDS_REPAIR queue)
     const hqGoodTeamReturnsByItem = new Map<string, number>();
     const siteGoodTeamReturnsByKey = new Map<string, number>();
+    const hqNeedsRepairTeamReturnsByItem = new Map<string, number>();
+    const siteNeedsRepairTeamReturnsByKey = new Map<string, number>();
     for (let i = 0; i < teamReturns.length; i++) {
       const ret = teamReturns[i];
-      if (ret.condition !== 'Good / Restock' || !ret.itemId) continue;
+      if (!ret.itemId) continue;
       const q = Number(ret.quantity || 0);
-      if (ret.siteId) {
-        addNum(siteGoodTeamReturnsByKey, `${ret.siteId}::${ret.itemId}`, q);
-        if (mainWarehouseSiteIdsSet.has(ret.siteId)) {
-          addNum(hqGoodTeamReturnsByItem, ret.itemId, q);
+      if (ret.condition === 'Good / Restock') {
+        if (ret.siteId) {
+          addNum(siteGoodTeamReturnsByKey, `${ret.siteId}::${ret.itemId}`, q);
+          if (mainWarehouseSiteIdsSet.has(ret.siteId)) {
+            addNum(hqGoodTeamReturnsByItem, ret.itemId, q);
+          }
+        }
+      } else if (ret.condition === 'Need to be Repaired') {
+        if (ret.siteId) {
+          addNum(siteNeedsRepairTeamReturnsByKey, `${ret.siteId}::${ret.itemId}`, q);
+          if (mainWarehouseSiteIdsSet.has(ret.siteId)) {
+            addNum(hqNeedsRepairTeamReturnsByItem, ret.itemId, q);
+          }
         }
       }
     }
@@ -17091,11 +17554,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    // Asset Service / Repair Stock Segregation
+    // Asset Service / Repair Stock Segregation (Supports Active-origin AND Needs-Repair-origin dispatches)
     const hqInServiceOutByItem = new Map<string, number>();
+    const hqInServiceOutFromActiveByItem = new Map<string, number>();
+    const hqNeedsRepairDispatchedByItem = new Map<string, number>();
+    const hqNeedsRepairRestoredInByItem = new Map<string, number>();
     const hqServiceTransferredOutByItem = new Map<string, number>();
     const hqServiceTransferredInByItem = new Map<string, number>();
     const siteInServiceOutByKey = new Map<string, number>();
+    const siteInServiceOutFromActiveByKey = new Map<string, number>();
+    const siteNeedsRepairDispatchedByKey = new Map<string, number>();
+    const siteNeedsRepairRestoredInByKey = new Map<string, number>();
     const siteServiceTransferredOutByKey = new Map<string, number>();
     const siteServiceTransferredInByKey = new Map<string, number>();
 
@@ -17103,23 +17572,54 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const sr = serviceRepairs[i];
       if (sr.isDeleted || !sr.itemId) continue;
       const q = Number(sr.quantity || 1);
-      if (sr.status === 'Sent to Service / Repair') {
+      const isCurrentlyOut =
+        sr.status === 'Sent to Service / Repair' ||
+        sr.status === 'Repair Done & Ready to Release Back';
+
+      if (sr.fromNeedsRepair && (isCurrentlyOut || sr.status === 'Completed / Returned')) {
+        if (sr.originLocationType === 'HQ') {
+          addNum(hqNeedsRepairDispatchedByItem, sr.itemId, q);
+        }
+        if (sr.originLocationId) {
+          addNum(siteNeedsRepairDispatchedByKey, `${sr.originLocationId}::${sr.itemId}`, q);
+        }
+      }
+
+      if (isCurrentlyOut) {
         if (sr.originLocationType === 'HQ') {
           addNum(hqInServiceOutByItem, sr.itemId, q);
+          if (!sr.fromNeedsRepair) {
+            addNum(hqInServiceOutFromActiveByItem, sr.itemId, q);
+          }
         }
         if (sr.originLocationId) {
           addNum(siteInServiceOutByKey, `${sr.originLocationId}::${sr.itemId}`, q);
+          if (!sr.fromNeedsRepair) {
+            addNum(siteInServiceOutFromActiveByKey, `${sr.originLocationId}::${sr.itemId}`, q);
+          }
         }
       } else if (sr.status === 'Completed / Returned') {
-        if (sr.originLocationType === 'HQ' && sr.receivedLocationType && sr.receivedLocationType !== 'HQ') {
-          addNum(hqServiceTransferredOutByItem, sr.itemId, q);
-        }
-        if (sr.originLocationType !== 'HQ' && sr.receivedLocationType === 'HQ') {
-          addNum(hqServiceTransferredInByItem, sr.itemId, q);
-        }
-        if (sr.originLocationId && sr.receivedLocationId && sr.receivedLocationId !== sr.originLocationId) {
-          addNum(siteServiceTransferredOutByKey, `${sr.originLocationId}::${sr.itemId}`, q);
-          addNum(siteServiceTransferredInByKey, `${sr.receivedLocationId}::${sr.itemId}`, q);
+        if (sr.fromNeedsRepair) {
+          // Restored from NEEDS_REPAIR (never in availableBalance before repair) -> add +q to received Site Stock ONLY
+          const destType = sr.receivedLocationType || sr.originLocationType;
+          const destId = sr.receivedLocationId || sr.originLocationId;
+          if (destType === 'HQ' || destId === 'MAIN') {
+            addNum(hqNeedsRepairRestoredInByItem, sr.itemId, q);
+          }
+          if (destId && destId !== 'MAIN') {
+            addNum(siteNeedsRepairRestoredInByKey, `${destId}::${sr.itemId}`, q);
+          }
+        } else {
+          if (sr.originLocationType === 'HQ' && sr.receivedLocationType && sr.receivedLocationType !== 'HQ') {
+            addNum(hqServiceTransferredOutByItem, sr.itemId, q);
+          }
+          if (sr.originLocationType !== 'HQ' && sr.receivedLocationType === 'HQ') {
+            addNum(hqServiceTransferredInByItem, sr.itemId, q);
+          }
+          if (sr.originLocationId && sr.receivedLocationId && sr.receivedLocationId !== sr.originLocationId) {
+            addNum(siteServiceTransferredOutByKey, `${sr.originLocationId}::${sr.itemId}`, q);
+            addNum(siteServiceTransferredInByKey, `${sr.receivedLocationId}::${sr.itemId}`, q);
+          }
         }
       }
     }
@@ -17152,6 +17652,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       siteGoodReturnedUpstreamByKey,
       hqGoodTeamReturnsByItem,
       siteGoodTeamReturnsByKey,
+      hqNeedsRepairTeamReturnsByItem,
+      siteNeedsRepairTeamReturnsByKey,
       hqRestoredFromDamagedByItem,
       hqExplicitFocDispatchedByItem,
       hqNonExplicitDispatchedByItem,
@@ -17165,9 +17667,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       hqReturnedToSuppliersByItem,
       siteReturnedToSuppliersByKey,
       hqInServiceOutByItem,
+      hqInServiceOutFromActiveByItem,
+      hqNeedsRepairDispatchedByItem,
+      hqNeedsRepairRestoredInByItem,
       hqServiceTransferredOutByItem,
       hqServiceTransferredInByItem,
       siteInServiceOutByKey,
+      siteInServiceOutFromActiveByKey,
+      siteNeedsRepairDispatchedByKey,
+      siteNeedsRepairRestoredInByKey,
       siteServiceTransferredOutByKey,
       siteServiceTransferredInByKey,
       serializedUnitsByLocationItem,
@@ -17230,6 +17738,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       const returnedToSuppliers = stockLedgerIndex.hqReturnedToSuppliersByItem.get(itemId) || 0;
       const inServiceOut = stockLedgerIndex.hqInServiceOutByItem.get(itemId) || 0;
+      const inServiceOutFromActive = stockLedgerIndex.hqInServiceOutFromActiveByItem.get(itemId) || 0;
+      const needsRepairReturned = stockLedgerIndex.hqNeedsRepairTeamReturnsByItem.get(itemId) || 0;
+      const needsRepairDispatched = stockLedgerIndex.hqNeedsRepairDispatchedByItem.get(itemId) || 0;
+      const needsRepairBalance = Math.max(0, needsRepairReturned - needsRepairDispatched);
+      const needsRepairRestoredIn = stockLedgerIndex.hqNeedsRepairRestoredInByItem.get(itemId) || 0;
       const serviceTransferredOut = stockLedgerIndex.hqServiceTransferredOutByItem.get(itemId) || 0;
       const serviceTransferredIn = stockLedgerIndex.hqServiceTransferredInByItem.get(itemId) || 0;
 
@@ -17239,10 +17752,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           goodBranchReturnsToMain +
           goodTeamReturnsToMain +
           restoredFromDamaged +
-          serviceTransferredIn -
+          serviceTransferredIn +
+          needsRepairRestoredIn -
           dispatched -
           returnedToSuppliers -
-          inServiceOut -
+          inServiceOutFromActive -
           serviceTransferredOut
       );
 
@@ -17260,6 +17774,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         restoredFromDamaged > 0 ||
         dispatched > 0 ||
         inServiceOut > 0 ||
+        needsRepairBalance > 0 ||
         serviceTransferredIn > 0;
       const isLowStock = hasActivity && availableBalance <= threshold;
 
@@ -17274,6 +17789,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         focDispatched,
         returnedToSuppliers,
         inServiceOut,
+        needsRepairBalance,
         availableBalance,
         focAvailableBalance,
         companyAvailableBalance,
@@ -17322,6 +17838,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           issued: mainStk.dispatched,
           issuedToSubSites: 0,
           inServiceOut: mainStk.inServiceOut,
+          needsRepairBalance: mainStk.needsRepairBalance,
           availableBalance: mainStk.availableBalance,
           threshold: mainStk.threshold,
           isLowStock: mainStk.isLowStock,
@@ -17354,6 +17871,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       const returnedToSuppliersFromSite = stockLedgerIndex.siteReturnedToSuppliersByKey.get(key) || 0;
       const inServiceOut = stockLedgerIndex.siteInServiceOutByKey.get(key) || 0;
+      const inServiceOutFromActive = stockLedgerIndex.siteInServiceOutFromActiveByKey.get(key) || 0;
+      const needsRepairReturned = stockLedgerIndex.siteNeedsRepairTeamReturnsByKey.get(key) || 0;
+      const needsRepairDispatched = stockLedgerIndex.siteNeedsRepairDispatchedByKey.get(key) || 0;
+      const needsRepairBalance = Math.max(0, needsRepairReturned - needsRepairDispatched);
+      const needsRepairRestoredIn = stockLedgerIndex.siteNeedsRepairRestoredInByKey.get(key) || 0;
       const serviceTransferredOut = stockLedgerIndex.siteServiceTransferredOutByKey.get(key) || 0;
       const serviceTransferredIn = stockLedgerIndex.siteServiceTransferredInByKey.get(key) || 0;
 
@@ -17362,12 +17884,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         received +
           returned +
           returnedFromSubSitesGood +
-          serviceTransferredIn -
+          serviceTransferredIn +
+          needsRepairRestoredIn -
           issued -
           issuedToSubSites -
           returnedToMain -
           returnedToSuppliersFromSite -
-          inServiceOut -
+          inServiceOutFromActive -
           serviceTransferredOut
       );
       const hasActivity =
@@ -17379,6 +17902,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         issuedToSubSites > 0 ||
         returnedToMain > 0 ||
         inServiceOut > 0 ||
+        needsRepairBalance > 0 ||
         serviceTransferredIn > 0;
       const isLowStock =
         (received > 0 || returned > 0 || returnedFromSubSitesGood > 0 || issued > 0 || inServiceOut > 0) &&
@@ -17394,6 +17918,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         issued,
         issuedToSubSites,
         inServiceOut,
+        needsRepairBalance,
         availableBalance,
         threshold,
         isLowStock,
@@ -18019,10 +18544,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       canUserSendLocationToService,
       canUserApproveServiceRepair,
       canUserReleaseServiceRepair,
+      canUserMarkRepairDone,
       canUserReceiveServiceRepair,
       createServiceRepairRequest,
       approveSubSiteServiceRepair,
       releaseServiceRepairItem,
+      markServiceRepairDoneReady,
       completeServiceRepairReturn,
       refreshBackupsFromCloud,
       saveBackupToCloud,
@@ -18196,6 +18723,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       canUserSendLocationToService,
       canUserApproveServiceRepair,
       canUserReleaseServiceRepair,
+      canUserMarkRepairDone,
       canUserReceiveServiceRepair,
       isSerialNumberDuplicate,
       generateNextAutoSerials,

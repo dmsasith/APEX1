@@ -77,6 +77,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     canUserViewServiceRepair,
     canUserApproveServiceRepair,
     canUserReleaseServiceRepair,
+    canUserMarkRepairDone,
     canUserReceiveServiceRepair,
     releaseServiceRepairItem,
   } = useStock();
@@ -85,7 +86,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const [completeServiceRecord, setCompleteServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
   const [showSendServiceModal, setShowSendServiceModal] = React.useState(false);
   const [repairQueueFilter, setRepairQueueFilter] = React.useState<
-    'all' | 'pending' | 'ready' | 'in-service'
+    'all' | 'pending' | 'ready' | 'in-service' | 'repair-done'
   >('all');
   const [repairActionNotice, setRepairActionNotice] = React.useState<{
     type: 'success' | 'error';
@@ -113,16 +114,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
       scopedServiceRepairs.filter((r) => r.status === 'Sent to Service / Repair'),
     [scopedServiceRepairs]
   );
+  const repairDoneReadyServiceRepairs = React.useMemo(
+    () =>
+      scopedServiceRepairs.filter((r) => r.status === 'Repair Done & Ready to Release Back'),
+    [scopedServiceRepairs]
+  );
 
   const prioritizedActiveRepairs = React.useMemo(() => {
     const rank = (status: ServiceRepairRecord['status']) => {
       if (status === 'Pending Regional Approval') return 1;
-      if (status === 'Approved - Ready to Release') return 2;
-      if (status === 'Sent to Service / Repair') return 3;
+      if (status === 'Repair Done & Ready to Release Back') return 2;
+      if (status === 'Approved - Ready to Release') return 3;
+      if (status === 'Sent to Service / Repair') return 4;
       return 9;
     };
     const allOpen = [
       ...pendingServiceApprovals,
+      ...repairDoneReadyServiceRepairs,
       ...readyToReleaseServiceRepairs,
       ...activeInServiceRepairs,
     ].sort((a, b) => {
@@ -136,21 +144,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     if (repairQueueFilter === 'pending' && pendingServiceApprovals.length > 0) return pendingServiceApprovals;
     if (repairQueueFilter === 'ready' && readyToReleaseServiceRepairs.length > 0) return readyToReleaseServiceRepairs;
     if (repairQueueFilter === 'in-service' && activeInServiceRepairs.length > 0) return activeInServiceRepairs;
+    if (repairQueueFilter === 'repair-done' && repairDoneReadyServiceRepairs.length > 0) return repairDoneReadyServiceRepairs;
     return allOpen;
   }, [
     pendingServiceApprovals,
     readyToReleaseServiceRepairs,
     activeInServiceRepairs,
+    repairDoneReadyServiceRepairs,
     repairQueueFilter,
   ]);
 
   const totalOpenRepairsCount =
     pendingServiceApprovals.length +
     readyToReleaseServiceRepairs.length +
-    activeInServiceRepairs.length;
+    activeInServiceRepairs.length +
+    repairDoneReadyServiceRepairs.length;
 
   const hasUrgentRepairAction =
-    pendingServiceApprovals.length > 0 || readyToReleaseServiceRepairs.length > 0;
+    pendingServiceApprovals.length > 0 ||
+    readyToReleaseServiceRepairs.length > 0 ||
+    repairDoneReadyServiceRepairs.length > 0;
 
   const handleQuickReleaseRepair = (rec: ServiceRepairRecord) => {
     const res = releaseServiceRepairItem(rec.id, {
@@ -326,7 +339,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                     }`}
                   >
                     {hasUrgentRepairAction
-                      ? `${pendingServiceApprovals.length + readyToReleaseServiceRepairs.length} Action Required`
+                      ? `${
+                          pendingServiceApprovals.length +
+                          readyToReleaseServiceRepairs.length +
+                          repairDoneReadyServiceRepairs.length
+                        } Action Required`
                       : `${activeInServiceRepairs.length} Currently Out in Service`}
                   </span>
                 </div>
@@ -341,6 +358,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
                     <strong className="text-indigo-200">{activeInServiceRepairs.length}</strong> Out for Service / Repair
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="text-cyan-300">{repairDoneReadyServiceRepairs.length}</strong> Repair Done &amp; Ready
                   </span>
                 </div>
               </div>
@@ -399,6 +420,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                     In Service ({activeInServiceRepairs.length})
                   </button>
                 )}
+                {repairDoneReadyServiceRepairs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setRepairQueueFilter('repair-done')}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                      repairQueueFilter === 'repair-done'
+                        ? 'bg-cyan-400 text-slate-950 shadow-xs'
+                        : 'text-cyan-200 hover:text-white'
+                    }`}
+                  >
+                    Repair Done ({repairDoneReadyServiceRepairs.length})
+                  </button>
+                )}
               </div>
 
               <button
@@ -449,9 +483,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                   const isPending = rec.status === 'Pending Regional Approval';
                   const isReady = rec.status === 'Approved - Ready to Release';
                   const isOut = rec.status === 'Sent to Service / Repair';
+                  const isRepairDone = rec.status === 'Repair Done & Ready to Release Back';
                   const canApprove = isPending && canUserApproveServiceRepair(rec);
                   const canRelease = isReady && canUserReleaseServiceRepair(rec);
-                  const canReceive = isOut && canUserReceiveServiceRepair(rec);
+                  const canMarkDone = isOut && canUserMarkRepairDone(rec);
+                  const canReceive = isRepairDone && canUserReceiveServiceRepair(rec);
                   const daysOpen = computeDaysOpen(rec.sentDate || rec.requestedAt);
 
                   const serialDisplay =
@@ -474,6 +510,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                       className={`transition-colors ${
                         isPending
                           ? 'bg-amber-50/45 hover:bg-amber-50/80'
+                          : isRepairDone
+                          ? 'bg-cyan-50/45 hover:bg-cyan-50/80'
                           : isReady
                           ? 'bg-sky-50/35 hover:bg-sky-50/70'
                           : 'bg-white hover:bg-slate-50/80'
@@ -483,6 +521,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                         <div className="flex items-center gap-2">
                           {isPending ? (
                             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          ) : isRepairDone ? (
+                            <CheckCircle2 className="w-4 h-4 text-cyan-600 shrink-0" />
                           ) : isReady ? (
                             <Truck className="w-4 h-4 text-sky-600 shrink-0" />
                           ) : (
@@ -493,6 +533,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                               className={`font-extrabold text-xs ${
                                 isPending
                                   ? 'text-amber-800'
+                                  : isRepairDone
+                                  ? 'text-cyan-800'
                                   : isReady
                                   ? 'text-sky-800'
                                   : 'text-indigo-800'
@@ -500,6 +542,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                             >
                               {isPending
                                 ? 'Needs Regional Approval'
+                                : isRepairDone
+                                ? 'Repair Done · Ready to Receive'
                                 : isReady
                                 ? 'Approved · Ready to Release'
                                 : 'Out in Service / Repair'}
@@ -533,7 +577,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                           {rec.originLocationType}: {rec.originLocationName}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          To: <span className="font-medium text-slate-700">{destinationSummary}</span>
+                          {isRepairDone ? (
+                            <>
+                              Return to:{' '}
+                              <span className="font-semibold text-cyan-800">
+                                {rec.designatedReturnLocationName || rec.originLocationName} Stock
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              To: <span className="font-medium text-slate-700">{destinationSummary}</span>
+                            </>
+                          )}
                         </div>
                       </td>
 
@@ -568,6 +623,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                             <Truck className="w-3.5 h-3.5" />
                             <span>Release Now</span>
                           </button>
+                        ) : canMarkDone ? (
+                          <button
+                            type="button"
+                            onClick={() => setCompleteServiceRecord(rec)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Mark Repair Done</span>
+                          </button>
                         ) : canReceive ? (
                           <button
                             type="button"
@@ -575,7 +639,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <PackageCheck className="w-3.5 h-3.5" />
-                            <span>Receive Back</span>
+                            <span>Receive to Stock</span>
                           </button>
                         ) : (
                           <button

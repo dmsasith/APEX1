@@ -50,9 +50,9 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
   const {
     activeItems,
     activeSites,
-    currentUser,
     activeSite,
     activeServiceRepairs,
+    activeSerializedUnits,
     canUserSendLocationToService,
     getSerializedUnitsAtLocation,
     getMainWarehouseStock,
@@ -199,6 +199,16 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     return getSiteItemStock(selectedOrigin.id, selectedItem.id).availableBalance;
   }, [selectedItem, selectedOrigin, getMainWarehouseStock, getSiteItemStock]);
 
+  const originNeedsRepairStock = useMemo(() => {
+    if (!selectedItem || !selectedOrigin) return 0;
+    if (selectedOrigin.type === 'HQ') {
+      return getMainWarehouseStock(selectedItem.id).needsRepairBalance || 0;
+    }
+    return getSiteItemStock(selectedOrigin.id, selectedItem.id).needsRepairBalance || 0;
+  }, [selectedItem, selectedOrigin, getMainWarehouseStock, getSiteItemStock]);
+
+  const totalRepairableStock = originAvailableStock + originNeedsRepairStock;
+
   const activeSerialUnitsAtOrigin = useMemo(() => {
     if (!selectedItem || !selectedOrigin) return [];
     return getSerializedUnitsAtLocation(
@@ -207,6 +217,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       selectedOrigin.id,
       {
         includeInRepair: false,
+        includeNeedsRepair: true,
         includeScrapped: false,
         excludeInTransit: true,
       }
@@ -217,6 +228,17 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     () => isSerializedAssetItem(selectedItem),
     [selectedItem]
   );
+
+  // Part 2: Detect if entered serial/asset ID is currently held by a Field Team (must return to Site first)
+  const teamHeldMatchedUnit = useMemo(() => {
+    const clean = assetId.trim().toUpperCase();
+    if (!clean) return undefined;
+    return activeSerializedUnits.find(
+      (u) =>
+        u.serialNumber.trim().toUpperCase() === clean &&
+        (u.currentLocationType === 'Team' || Boolean(u.assignedTeamId))
+    );
+  }, [assetId, activeSerializedUnits]);
 
   const isEnteredSerialValidAtOrigin = useMemo(() => {
     if (!isSelectedItemSerialized) return true;
@@ -272,11 +294,17 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       setErrorMsg('Unique Asset ID / Serial Number is required.');
       return;
     }
+    if (teamHeldMatchedUnit) {
+      setErrorMsg(
+        `Direct Team-to-Repair dispatch is blocked: Serial "${teamHeldMatchedUnit.serialNumber}" is currently held by Field Team "${teamHeldMatchedUnit.currentLocationName}". First complete a Team Return back to its parent Site with condition "Need to be Repaired".`
+      );
+      return;
+    }
     if (isSelectedItemSerialized && !isEnteredSerialValidAtOrigin) {
       setErrorMsg(
         activeSerialUnitsAtOrigin.length === 0
-          ? `No Active serialized units of "${selectedItem.itemName}" are available at ${selectedOrigin.name}. Only Active units physically located at ${selectedOrigin.name} can be sent to service.`
-          : `Serial Number "${assetId.trim().toUpperCase()}" is not an Active unit of "${selectedItem.itemName}" at ${selectedOrigin.name}. Please select one of the verified Active serials listed below.`
+          ? `No Active or Needs Repair serialized units of "${selectedItem.itemName}" are at ${selectedOrigin.name}. If held by a Field Team, complete a Team Return with condition "Need to be Repaired" first.`
+          : `Serial Number "${assetId.trim().toUpperCase()}" is not an Active or Needs Repair unit of "${selectedItem.itemName}" at ${selectedOrigin.name}. Please select one of the verified serials listed below.`
       );
       return;
     }
@@ -290,9 +318,9 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       setErrorMsg('Please enter the fault description or service reason.');
       return;
     }
-    if (originAvailableStock < 1) {
+    if (totalRepairableStock < 1) {
       setErrorMsg(
-        `Insufficient Active Available Stock at ${selectedOrigin.name} (Available: ${originAvailableStock}).`
+        `Insufficient Active or Needs Repair Stock at ${selectedOrigin.name} (Active: ${originAvailableStock}, Needs Repair: ${originNeedsRepairStock}).`
       );
       return;
     }
@@ -395,28 +423,39 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
               )}
             </div>
 
-            {/* Active Stock Readiness Indicator */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex items-center justify-between">
+            {/* Active & Pending Repair Stock Readiness Indicator */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
-                  Active Stock at Origin
+                  Site Stock Ready for Dispatch
                 </p>
                 <p
                   className={`text-lg font-extrabold tabular-nums mt-0.5 ${
-                    originAvailableStock > 0 ? 'text-emerald-700' : 'text-rose-600'
+                    totalRepairableStock > 0 ? 'text-emerald-700' : 'text-rose-600'
                   }`}
                 >
-                  {originAvailableStock} {selectedItem?.unit || 'Units'}
+                  {originAvailableStock} Active
+                  {originNeedsRepairStock > 0 && (
+                    <span className="text-amber-700 text-sm font-extrabold ml-1.5">
+                      + {originNeedsRepairStock} Needs Repair
+                    </span>
+                  )}
                 </p>
               </div>
               <span
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
-                  originAvailableStock > 0
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border shrink-0 ${
+                  originNeedsRepairStock > 0
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : originAvailableStock > 0
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : 'bg-rose-50 text-rose-700 border-rose-200'
                 }`}
               >
-                {originAvailableStock > 0 ? 'Unit Available (-1 on release)' : 'No Stock Available'}
+                {originNeedsRepairStock > 0
+                  ? 'Pending Repair Queue Ready'
+                  : originAvailableStock > 0
+                  ? 'Unit Available (-1 on release)'
+                  : 'No Stock Available'}
               </span>
             </div>
           </div>
@@ -518,18 +557,26 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
                     : 'e.g., GEN-004, VEH-WP-1234, DRL-012'
                 }
                 className={`w-full px-3 py-2 text-xs font-mono font-bold border rounded-xl focus:outline-none focus:ring-2 ${
-                  activeDuplicateAsset || (isSelectedItemSerialized && assetId.trim() && !isEnteredSerialValidAtOrigin)
+                  teamHeldMatchedUnit || activeDuplicateAsset || (isSelectedItemSerialized && assetId.trim() && !isEnteredSerialValidAtOrigin)
                     ? 'border-rose-400 bg-rose-50 text-rose-800 focus:ring-rose-500'
                     : 'border-slate-300 bg-white text-slate-900 focus:ring-indigo-500'
                 }`}
               />
-              {activeDuplicateAsset ? (
+              {teamHeldMatchedUnit ? (
+                <div className="mt-1.5 p-2 rounded-lg bg-rose-50 border border-rose-300 text-[11px] font-semibold text-rose-800">
+                  Direct Team-to-Repair dispatch is blocked. Serial{' '}
+                  <span className="font-mono font-bold">{teamHeldMatchedUnit.serialNumber}</span> is held by Field Team{' '}
+                  <span className="font-bold">{teamHeldMatchedUnit.currentLocationName}</span>. First complete a{' '}
+                  <span className="font-bold">Team Return</span> back to its parent Site selecting condition{' '}
+                  <span className="font-bold">&ldquo;Need to be Repaired&rdquo;</span>.
+                </div>
+              ) : activeDuplicateAsset ? (
                 <p className="text-[11px] font-semibold text-rose-600 mt-1">
                   Already active under {activeDuplicateAsset.repairNumber} ({activeDuplicateAsset.status})
                 </p>
               ) : isSelectedItemSerialized && assetId.trim() && !isEnteredSerialValidAtOrigin ? (
                 <p className="text-[11px] font-semibold text-rose-600 mt-1">
-                  Not an Active serial for this model at {selectedOrigin?.name}. Pick a verified serial below.
+                  Not an Active or Needs Repair serial for this model at {selectedOrigin?.name}. Pick a verified serial below.
                 </p>
               ) : priorAssetHistoryCount > 0 ? (
                 <p className="text-[11px] font-semibold text-indigo-600 mt-1">
@@ -538,36 +585,45 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
               ) : (
                 <p className="text-[11px] text-slate-500 mt-1">
                   {isSelectedItemSerialized
-                    ? `Serialized asset: must match an Active unit at ${selectedOrigin?.name || 'origin'}`
-                    : 'Tracked individually across repairs & downtime history'}
+                    ? `Serialized asset: must be Active or Needs Repair at ${selectedOrigin?.name || 'origin'} (never direct from Team)`
+                    : 'Tracked individually across repairs & downtime history (Site Stock only — never direct from Team)'}
                 </p>
               )}
               {selectedItem && selectedOrigin && (
                 activeSerialUnitsAtOrigin.length > 0 ? (
                   <div className="mt-2 space-y-1">
                     <p className="text-[10.5px] font-bold text-indigo-700 uppercase tracking-wide">
-                      Active Serials at {selectedOrigin.name} ({activeSerialUnitsAtOrigin.length}):
+                      Eligible Serials at {selectedOrigin.name} ({activeSerialUnitsAtOrigin.length}):
                     </p>
                     <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                      {activeSerialUnitsAtOrigin.map((u) => (
-                        <button
-                          key={u.id}
-                          type="button"
-                          onClick={() => setAssetId(u.serialNumber)}
-                          className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border transition cursor-pointer ${
-                            assetId.trim().toUpperCase() === u.serialNumber.toUpperCase()
-                              ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
-                          }`}
-                        >
-                          {u.serialNumber}
-                        </button>
-                      ))}
+                      {activeSerialUnitsAtOrigin.map((u) => {
+                        const isNeedsRep = u.status === 'Needs Repair';
+                        const isPicked = assetId.trim().toUpperCase() === u.serialNumber.toUpperCase();
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => setAssetId(u.serialNumber)}
+                            className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border transition cursor-pointer ${
+                              isPicked
+                                ? isNeedsRep
+                                  ? 'bg-amber-600 text-white border-amber-600'
+                                  : 'bg-indigo-600 text-white border-indigo-600'
+                                : isNeedsRep
+                                ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                                : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                            }`}
+                          >
+                            {u.serialNumber}
+                            {isNeedsRep ? ' · Needs Repair' : ''}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 ) : isSelectedItemSerialized ? (
                   <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
-                    No Active serialized units available at {selectedOrigin.name} (units may be In Repair, In Transit, Scrapped, or at another site).
+                    No Active or Needs Repair serialized units at {selectedOrigin.name}. If held by a Field Team, log a Team Return with condition &ldquo;Need to be Repaired&rdquo; first.
                   </div>
                 ) : null
               )}
@@ -716,7 +772,8 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
               type="submit"
               disabled={
                 isSubmitting ||
-                originAvailableStock < 1 ||
+                totalRepairableStock < 1 ||
+                Boolean(teamHeldMatchedUnit) ||
                 Boolean(activeDuplicateAsset) ||
                 (isSelectedItemSerialized && !isEnteredSerialValidAtOrigin)
               }

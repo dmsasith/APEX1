@@ -71,6 +71,7 @@ export const MainStockView: React.FC = () => {
     getPendingReservedStock,
     activeServiceRepairs,
     canUserSendLocationToService,
+    canUserMarkRepairDone,
     canUserReceiveServiceRepair,
     activeSerializedUnits,
     isSerialNumberDuplicate,
@@ -1108,6 +1109,7 @@ export const MainStockView: React.FC = () => {
                     const hqSerializedUnits = isSerialized
                       ? getSerializedUnitsAtLocation(item.id, 'HQ', 'MAIN', {
                           includeInRepair: true,
+                          includeNeedsRepair: true,
                           includeScrapped: false,
                           excludeInTransit: false,
                         })
@@ -1117,7 +1119,8 @@ export const MainStockView: React.FC = () => {
                       (u) =>
                         u.status === 'Pending Regional Approval' ||
                         u.status === 'Approved - Ready to Release' ||
-                        u.status === 'Sent to Service / Repair'
+                        u.status === 'Sent to Service / Repair' ||
+                        u.status === 'Repair Done & Ready to Release Back'
                     ).length;
                     const hqTotalUnitsCount = hqSerializedUnits.length;
 
@@ -1240,7 +1243,8 @@ export const MainStockView: React.FC = () => {
                                 (r) =>
                                   r.itemId === item.id &&
                                   (r.originLocationType === 'HQ' || r.originLocationId === 'MAIN') &&
-                                  r.status === 'Sent to Service / Repair'
+                                  (r.status === 'Sent to Service / Repair' ||
+                                    r.status === 'Repair Done & Ready to Release Back')
                               );
                               const locs = summarizeActiveRepairsLocations(hqSentRepairs);
                               return (
@@ -1265,30 +1269,63 @@ export const MainStockView: React.FC = () => {
                                     </div>
                                   ))}
                                   {(() => {
-                                    const actionableHqRepairs = hqSentRepairs.filter((r) =>
+                                    const actionableMarkDoneHqRepairs = hqSentRepairs.filter((r) =>
+                                      canUserMarkRepairDone(r)
+                                    );
+                                    const actionableReceiveHqRepairs = hqSentRepairs.filter((r) =>
                                       canUserReceiveServiceRepair(r)
                                     );
-                                    if (actionableHqRepairs.length === 0) return null;
+                                    if (
+                                      actionableMarkDoneHqRepairs.length === 0 &&
+                                      actionableReceiveHqRepairs.length === 0
+                                    ) {
+                                      return null;
+                                    }
                                     return (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (actionableHqRepairs.length === 1) {
-                                            setCompletingServiceRepair(actionableHqRepairs[0]);
-                                          } else {
-                                            setActiveTab('service-repairs');
-                                          }
-                                        }}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
-                                      >
-                                        <RotateCcw className="w-2.5 h-2.5 shrink-0" />
-                                        <span>
-                                          {actionableHqRepairs.length === 1
-                                            ? 'Receive Back (Active)'
-                                            : `Receive Back (${actionableHqRepairs.length})`}
-                                        </span>
-                                      </button>
+                                      <div className="flex flex-wrap justify-end gap-1">
+                                        {actionableMarkDoneHqRepairs.length > 0 && (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (actionableMarkDoneHqRepairs.length === 1) {
+                                                setCompletingServiceRepair(actionableMarkDoneHqRepairs[0]);
+                                              } else {
+                                                setActiveTab('service-repairs');
+                                              }
+                                            }}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-600 hover:bg-cyan-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                          >
+                                            <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                                            <span>
+                                              {actionableMarkDoneHqRepairs.length === 1
+                                                ? 'Mark Repair Done'
+                                                : `Mark Done (${actionableMarkDoneHqRepairs.length})`}
+                                            </span>
+                                          </button>
+                                        )}
+                                        {actionableReceiveHqRepairs.length > 0 && (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (actionableReceiveHqRepairs.length === 1) {
+                                                setCompletingServiceRepair(actionableReceiveHqRepairs[0]);
+                                              } else {
+                                                setActiveTab('service-repairs');
+                                              }
+                                            }}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                          >
+                                            <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                                            <span>
+                                              {actionableReceiveHqRepairs.length === 1
+                                                ? 'Receive to Stock'
+                                                : `Receive to Stock (${actionableReceiveHqRepairs.length})`}
+                                            </span>
+                                          </button>
+                                        )}
+                                      </div>
                                     );
                                   })()}
                                 </div>

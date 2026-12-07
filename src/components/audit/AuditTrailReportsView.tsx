@@ -77,8 +77,10 @@ export const AuditTrailReportsView: React.FC = () => {
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">Service Regional Approved</span>;
       case 'SERVICE_REPAIR_RELEASED':
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">Sent to Service</span>;
+      case 'SERVICE_REPAIR_DONE_READY':
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-cyan-50 text-cyan-900 border border-cyan-300">Repair Done &amp; Ready</span>;
       case 'SERVICE_REPAIR_RETURNED':
-        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Returned from Service</span>;
+        return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Received to Stock</span>;
       case 'SERIALIZED_GRN_RECEIPT':
         return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Serialized GRN Receipt</span>;
       case 'SERIALIZED_UNIT_TRANSFER':
