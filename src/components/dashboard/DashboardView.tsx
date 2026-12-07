@@ -16,11 +16,11 @@ import {
   ShieldCheck,
   Wrench,
   LockOpen,
+  Truck,
+  PackageCheck,
 } from 'lucide-react';
 import {
   ServiceRepairRecord,
-  isCentralOrAllSiteAdmin,
-  isUserAllSites,
 } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
@@ -31,6 +31,7 @@ import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
 import { SendToServiceModal } from '../maintenance/SendToServiceModal';
+import { CompleteServiceRepairModal } from '../maintenance/CompleteServiceRepairModal';
 
 interface DashboardViewProps {
   onNavigate: (tabId: string) => void;
@@ -73,44 +74,101 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     totalLowStockAlertsCount,
     pendingRequestsCount,
     activeServiceRepairs,
+    canUserViewServiceRepair,
     canUserApproveServiceRepair,
+    canUserReleaseServiceRepair,
+    canUserReceiveServiceRepair,
+    releaseServiceRepairItem,
   } = useStock();
 
   const [approveServiceRecord, setApproveServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
+  const [completeServiceRecord, setCompleteServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
   const [showSendServiceModal, setShowSendServiceModal] = React.useState(false);
+  const [repairQueueFilter, setRepairQueueFilter] = React.useState<
+    'all' | 'pending' | 'ready' | 'in-service'
+  >('all');
+  const [repairActionNotice, setRepairActionNotice] = React.useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
-  const isCentralViewer = React.useMemo(
-    () =>
-      !currentUser ||
-      isCentralOrAllSiteAdmin(currentUser.role) ||
-      isUserAllSites(currentUser) ||
-      currentUser.username === 'admin',
-    [currentUser]
+  // RBAC-scoped active Service & Repair records (strictly Admin, Parent Regional Branch, or Origin Sub-Site)
+  const scopedServiceRepairs = React.useMemo(
+    () => activeServiceRepairs.filter((r) => canUserViewServiceRepair(r)),
+    [activeServiceRepairs, canUserViewServiceRepair]
   );
-
-  // Audit H2: Scope Service/Repair KPI counts strictly to activeSite.id for non-central Branch/Sub-Site users
-  const scopedServiceRepairs = React.useMemo(() => {
-    if (isCentralViewer || !activeSite || activeSite.isMainWarehouse) {
-      return activeServiceRepairs;
-    }
-    return activeServiceRepairs.filter((r) => r.originLocationId === activeSite.id);
-  }, [activeServiceRepairs, isCentralViewer, activeSite]);
 
   const pendingServiceApprovals = React.useMemo(
     () =>
-      activeServiceRepairs.filter(
-        (r) => r.status === 'Pending Regional Approval' && canUserApproveServiceRepair(r)
-      ),
-    [activeServiceRepairs, canUserApproveServiceRepair]
-  );
-  const activeInServiceCount = React.useMemo(
-    () => scopedServiceRepairs.filter((r) => r.status === 'Sent to Service / Repair').length,
+      scopedServiceRepairs.filter((r) => r.status === 'Pending Regional Approval'),
     [scopedServiceRepairs]
   );
-  const readyToReleaseServiceCount = React.useMemo(
-    () => scopedServiceRepairs.filter((r) => r.status === 'Approved - Ready to Release').length,
+  const readyToReleaseServiceRepairs = React.useMemo(
+    () =>
+      scopedServiceRepairs.filter((r) => r.status === 'Approved - Ready to Release'),
     [scopedServiceRepairs]
   );
+  const activeInServiceRepairs = React.useMemo(
+    () =>
+      scopedServiceRepairs.filter((r) => r.status === 'Sent to Service / Repair'),
+    [scopedServiceRepairs]
+  );
+
+  const prioritizedActiveRepairs = React.useMemo(() => {
+    const rank = (status: ServiceRepairRecord['status']) => {
+      if (status === 'Pending Regional Approval') return 1;
+      if (status === 'Approved - Ready to Release') return 2;
+      if (status === 'Sent to Service / Repair') return 3;
+      return 9;
+    };
+    const allOpen = [
+      ...pendingServiceApprovals,
+      ...readyToReleaseServiceRepairs,
+      ...activeInServiceRepairs,
+    ].sort((a, b) => {
+      const diff = rank(a.status) - rank(b.status);
+      if (diff !== 0) return diff;
+      const aTime = new Date(a.updatedAt || a.requestedAt || a.sentDate || 0).getTime();
+      const bTime = new Date(b.updatedAt || b.requestedAt || b.sentDate || 0).getTime();
+      return bTime - aTime;
+    });
+
+    if (repairQueueFilter === 'pending' && pendingServiceApprovals.length > 0) return pendingServiceApprovals;
+    if (repairQueueFilter === 'ready' && readyToReleaseServiceRepairs.length > 0) return readyToReleaseServiceRepairs;
+    if (repairQueueFilter === 'in-service' && activeInServiceRepairs.length > 0) return activeInServiceRepairs;
+    return allOpen;
+  }, [
+    pendingServiceApprovals,
+    readyToReleaseServiceRepairs,
+    activeInServiceRepairs,
+    repairQueueFilter,
+  ]);
+
+  const totalOpenRepairsCount =
+    pendingServiceApprovals.length +
+    readyToReleaseServiceRepairs.length +
+    activeInServiceRepairs.length;
+
+  const hasUrgentRepairAction =
+    pendingServiceApprovals.length > 0 || readyToReleaseServiceRepairs.length > 0;
+
+  const handleQuickReleaseRepair = (rec: ServiceRepairRecord) => {
+    const res = releaseServiceRepairItem(rec.id, {
+      serviceCenterName: rec.serviceCenterName,
+    });
+    setRepairActionNotice({
+      type: res.success ? 'success' : 'error',
+      text: res.message,
+    });
+    setTimeout(() => setRepairActionNotice(null), 5000);
+  };
+
+  const computeDaysOpen = (dateStr?: string): number => {
+    if (!dateStr) return 0;
+    const ms = new Date(dateStr).getTime();
+    if (Number.isNaN(ms)) return 0;
+    return Math.max(0, Math.floor((Date.now() - ms) / (1000 * 60 * 60 * 24)));
+  };
 
   const theme = getThemeConfig(config?.glassTone);
 
@@ -225,6 +283,335 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </div>
       </div>
+
+      {/* Priority Service & Repair Command Queue — Positioned Above KPI Cards for Immediate Visibility */}
+      {totalOpenRepairsCount > 0 && (
+        <section
+          aria-label="Priority Service and Repair Queue"
+          className={`rounded-2xl overflow-hidden bg-white shadow-[0_16px_36px_-14px_rgba(15,23,42,0.22)] border ${
+            hasUrgentRepairAction ? 'border-amber-300' : 'border-indigo-200'
+          }`}
+        >
+          {/* High-Contrast Attention Header */}
+          <div
+            className={`px-5 py-4 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+              hasUrgentRepairAction
+                ? 'bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900'
+                : 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900'
+            }`}
+          >
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                  hasUrgentRepairAction
+                    ? 'bg-amber-500/20 border-amber-400/45 text-amber-300'
+                    : 'bg-indigo-500/20 border-indigo-400/45 text-indigo-200'
+                }`}
+              >
+                {hasUrgentRepairAction ? (
+                  <AlertTriangle className="w-5 h-5" />
+                ) : (
+                  <Wrench className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
+                    Priority Service &amp; Repair Queue
+                  </h2>
+                  <span className="text-white/40" aria-hidden="true">·</span>
+                  <span
+                    className={`text-xs font-bold tabular-nums ${
+                      hasUrgentRepairAction ? 'text-amber-300' : 'text-indigo-200'
+                    }`}
+                  >
+                    {hasUrgentRepairAction
+                      ? `${pendingServiceApprovals.length + readyToReleaseServiceRepairs.length} Action Required`
+                      : `${activeInServiceRepairs.length} Currently Out in Service`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-300 mt-0.5 tabular-nums">
+                  <span>
+                    <strong className="text-amber-300">{pendingServiceApprovals.length}</strong> Pending Approval
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="text-sky-300">{readyToReleaseServiceRepairs.length}</strong> Ready to Release
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="text-indigo-200">{activeInServiceRepairs.length}</strong> Out for Service / Repair
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Interactive Stage Filter Tabs */}
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-white/10 border border-white/15">
+                <button
+                  type="button"
+                  onClick={() => setRepairQueueFilter('all')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                    repairQueueFilter === 'all'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  All ({totalOpenRepairsCount})
+                </button>
+                {pendingServiceApprovals.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setRepairQueueFilter('pending')}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                      repairQueueFilter === 'pending'
+                        ? 'bg-amber-400 text-slate-950 shadow-xs'
+                        : 'text-amber-200 hover:text-white'
+                    }`}
+                  >
+                    Approval ({pendingServiceApprovals.length})
+                  </button>
+                )}
+                {readyToReleaseServiceRepairs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setRepairQueueFilter('ready')}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                      repairQueueFilter === 'ready'
+                        ? 'bg-sky-400 text-slate-950 shadow-xs'
+                        : 'text-sky-200 hover:text-white'
+                    }`}
+                  >
+                    Release ({readyToReleaseServiceRepairs.length})
+                  </button>
+                )}
+                {activeInServiceRepairs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setRepairQueueFilter('in-service')}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                      repairQueueFilter === 'in-service'
+                        ? 'bg-indigo-400 text-slate-950 shadow-xs'
+                        : 'text-indigo-200 hover:text-white'
+                    }`}
+                  >
+                    In Service ({activeInServiceRepairs.length})
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('service-repairs')}
+                className="px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Open Service Tracker</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Inline Action Feedback */}
+          {repairActionNotice && (
+            <div
+              className={`px-5 py-2.5 text-xs font-semibold border-b flex items-center justify-between gap-3 ${
+                repairActionNotice.type === 'success'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-rose-50 text-rose-800 border-rose-200'
+              }`}
+            >
+              <span>{repairActionNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setRepairActionNotice(null)}
+                className="text-xs font-bold underline cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Full-Width Scannable Priority Queue Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600">
+                  <th className="py-2.5 px-5 whitespace-nowrap">Priority Stage</th>
+                  <th className="py-2.5 px-4 whitespace-nowrap">Asset &amp; Serial No.</th>
+                  <th className="py-2.5 px-4 whitespace-nowrap">Origin Branch &amp; Routing</th>
+                  <th className="py-2.5 px-4">Reported Fault / Notes</th>
+                  <th className="py-2.5 px-5 text-right whitespace-nowrap">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80 text-xs">
+                {prioritizedActiveRepairs.slice(0, 5).map((rec) => {
+                  const isPending = rec.status === 'Pending Regional Approval';
+                  const isReady = rec.status === 'Approved - Ready to Release';
+                  const isOut = rec.status === 'Sent to Service / Repair';
+                  const canApprove = isPending && canUserApproveServiceRepair(rec);
+                  const canRelease = isReady && canUserReleaseServiceRepair(rec);
+                  const canReceive = isOut && canUserReceiveServiceRepair(rec);
+                  const daysOpen = computeDaysOpen(rec.sentDate || rec.requestedAt);
+
+                  const serialDisplay =
+                    rec.serialNumbers && rec.serialNumbers.length > 0
+                      ? rec.serialNumbers.join(', ')
+                      : rec.assetId || 'Bulk Unit';
+
+                  const destinationSummary =
+                    rec.approvedDestination === 'External Service Center'
+                      ? rec.serviceCenterName || 'External Service Center'
+                      : rec.approvedDestination === 'Head Office'
+                      ? 'Main Central Warehouse (HQ)'
+                      : rec.approvedDestination === 'Region'
+                      ? rec.parentRegionName || 'Regional Branch Workshop'
+                      : rec.serviceCenterName || 'Awaiting regional routing decision';
+
+                  return (
+                    <tr
+                      key={rec.id}
+                      className={`transition-colors ${
+                        isPending
+                          ? 'bg-amber-50/45 hover:bg-amber-50/80'
+                          : isReady
+                          ? 'bg-sky-50/35 hover:bg-sky-50/70'
+                          : 'bg-white hover:bg-slate-50/80'
+                      }`}
+                    >
+                      <td className="py-3.5 px-5 align-middle whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          {isPending ? (
+                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          ) : isReady ? (
+                            <Truck className="w-4 h-4 text-sky-600 shrink-0" />
+                          ) : (
+                            <Wrench className="w-4 h-4 text-indigo-600 shrink-0" />
+                          )}
+                          <div>
+                            <div
+                              className={`font-extrabold text-xs ${
+                                isPending
+                                  ? 'text-amber-800'
+                                  : isReady
+                                  ? 'text-sky-800'
+                                  : 'text-indigo-800'
+                              }`}
+                            >
+                              {isPending
+                                ? 'Needs Regional Approval'
+                                : isReady
+                                ? 'Approved · Ready to Release'
+                                : 'Out in Service / Repair'}
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                              {rec.repairNumber} · {daysOpen === 0 ? 'Logged today' : `${daysOpen}d open`}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 align-middle">
+                        <div className="font-extrabold text-slate-900 text-[13px] leading-snug">
+                          {rec.itemName}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-600 mt-0.5 tabular-nums">
+                          <span className="font-mono font-bold text-indigo-700">
+                            S/N: {serialDisplay}
+                          </span>
+                          <span className="text-slate-300" aria-hidden="true">·</span>
+                          <span className="font-mono text-slate-500">{rec.itemCode}</span>
+                          <span className="text-slate-300" aria-hidden="true">·</span>
+                          <span className="font-semibold text-slate-700">
+                            Qty {formatNumber(rec.quantity)}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 align-middle">
+                        <div className="font-bold text-slate-800">
+                          {rec.originLocationType}: {rec.originLocationName}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          To: <span className="font-medium text-slate-700">{destinationSummary}</span>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 align-middle max-w-[300px]">
+                        <div
+                          className="font-semibold text-slate-800 line-clamp-2"
+                          title={rec.faultDescription}
+                        >
+                          {rec.faultDescription || 'Fault details not specified'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Reported by {rec.requestedBy || 'Site Officer'}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-5 align-middle text-right whitespace-nowrap">
+                        {canApprove ? (
+                          <button
+                            type="button"
+                            onClick={() => setApproveServiceRecord(rec)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <LockOpen className="w-3.5 h-3.5" />
+                            <span>Review &amp; Approve</span>
+                          </button>
+                        ) : canRelease ? (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickReleaseRepair(rec)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <Truck className="w-3.5 h-3.5" />
+                            <span>Release Now</span>
+                          </button>
+                        ) : canReceive ? (
+                          <button
+                            type="button"
+                            onClick={() => setCompleteServiceRecord(rec)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <PackageCheck className="w-3.5 h-3.5" />
+                            <span>Receive Back</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate('service-repairs')}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <span>View Status</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {prioritizedActiveRepairs.length > 5 && (
+            <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs">
+              <span className="text-slate-600 tabular-nums">
+                Showing top 5 of <strong>{prioritizedActiveRepairs.length}</strong> prioritized repair items
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('service-repairs')}
+                className="font-bold text-indigo-700 hover:text-indigo-900 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <span>View All in Service &amp; Repairs Tracker</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 4 Vibrant Distinct-Color Frosted Glass KPI Cards (60fps Zero-Blur-Orb) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -457,75 +844,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         </button>
       </div>
 
-      {/* Asset Service / Repair & Regional Approval Gate Strip */}
-      {(pendingServiceApprovals.length > 0 || activeInServiceCount > 0 || readyToReleaseServiceCount > 0) && (
-        <div className="bg-white/92 rounded-2xl border border-indigo-200/90 border-t-[3px] border-t-indigo-600 shadow-[0_12px_28px_-14px_rgba(79,70,229,0.20)] p-4 sm:p-5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
-                <Wrench className="w-4 h-4" />
-              </div>
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Asset Maintenance &amp; Regional Service Approval Queue
-                </h2>
-                <p className="text-[11.5px] text-slate-600">
-                  <strong className="text-amber-700 tabular-nums">{pendingServiceApprovals.length}</strong> Pending Regional Approval ·{' '}
-                  <strong className="text-sky-700 tabular-nums">{readyToReleaseServiceCount}</strong> Ready to Release ·{' '}
-                  <strong className="text-indigo-700 tabular-nums">{activeInServiceCount}</strong> Currently Out in Service / Repair
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onNavigate('site-stock')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 cursor-pointer"
-              >
-                Site Service Queues →
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('main-stock')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
-              >
-                HQ Service Tracker →
-              </button>
-            </div>
-          </div>
-
-          {pendingServiceApprovals.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
-              {pendingServiceApprovals.slice(0, 6).map((req) => (
-                <div
-                  key={req.id}
-                  className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-slate-900 truncate">
-                      {req.itemName}{' '}
-                      <span className="font-mono text-indigo-700">[{req.assetId}]</span>
-                    </div>
-                    <div className="text-[11px] text-slate-600 truncate">
-                      Sub-Site: <strong>{req.originLocationName}</strong>
-                    </div>
-                    <div className="text-[11px] text-slate-500 truncate">{req.faultDescription}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setApproveServiceRecord(req)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer"
-                  >
-                    <LockOpen className="w-3 h-3" />
-                    Approve
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Main Grid: Low Stock Threshold Monitor + Recent System Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column: Low Stock Threshold Monitor (Amber/Rose Glass Accent) */}
@@ -720,6 +1038,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
       <RegionalApproveServiceModal
         repair={approveServiceRecord}
         onClose={() => setApproveServiceRecord(null)}
+      />
+
+      <CompleteServiceRepairModal
+        repair={completeServiceRecord}
+        onClose={() => setCompleteServiceRecord(null)}
+        onCompleted={(completed) => {
+          setCompleteServiceRecord(null);
+          setRepairActionNotice({
+            type: 'success',
+            text: `${completed.repairNumber} (${completed.itemName}) marked as Returned & Active.`,
+          });
+          setTimeout(() => setRepairActionNotice(null), 5000);
+        }}
       />
 
       <SendToServiceModal
