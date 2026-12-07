@@ -4160,6 +4160,22 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 />
               </div>
 
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Team Contact Number
+                  </label>
+                  <PhoneCountryBadge value={contactPhone} />
+                </div>
+                <input
+                  type="tel"
+                  placeholder={detectActivePhoneCountry({ phoneValue: contactPhone }).localPlaceholder}
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(enforceCountryPhoneInput(e.target.value))}
+                  className="w-full px-4 py-2.5 border border-slate-200/90 dark:border-slate-700 rounded-2xl text-xs font-mono tabular-nums bg-slate-50/70 dark:bg-slate-800/60 dark:text-white focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 focus:outline-none transition-all"
+                />
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -4349,42 +4365,24 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Crew Size (Auto)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={teamMembers.length + 1}
-                    readOnly
-                    disabled
-                    title="Automatically calculated: 1 Team Leader + added Team Members"
-                    className="w-full px-4 py-2.5 border border-emerald-200/90 dark:border-emerald-800/60 rounded-2xl text-xs font-mono tabular-nums font-bold bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 focus:outline-none transition-all cursor-not-allowed"
-                  />
-                  <span className="block mt-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {teamMembers.length === 0
-                      ? '1 Team Leader Only'
-                      : `1 Leader + ${teamMembers.length} Member${teamMembers.length === 1 ? '' : 's'}`}
-                  </span>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Contact Phone
-                    </label>
-                    <PhoneCountryBadge value={contactPhone} />
-                  </div>
-                  <input
-                    type="tel"
-                    placeholder={detectActivePhoneCountry({ phoneValue: contactPhone }).localPlaceholder}
-                    value={contactPhone}
-                    onChange={(e) => setContactPhone(enforceCountryPhoneInput(e.target.value))}
-                    className="w-full px-4 py-2.5 border border-slate-200/90 dark:border-slate-700 rounded-2xl text-xs font-mono tabular-nums bg-slate-50/70 dark:bg-slate-800/60 dark:text-white focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 focus:outline-none transition-all"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Crew Size (Auto)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={teamMembers.length + 1}
+                  readOnly
+                  disabled
+                  title="Automatically calculated: 1 Team Leader + added Team Members"
+                  className="w-full px-4 py-2.5 border border-emerald-200/90 dark:border-emerald-800/60 rounded-2xl text-xs font-mono tabular-nums font-bold bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 focus:outline-none transition-all cursor-not-allowed"
+                />
+                <span className="block mt-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                  {teamMembers.length === 0
+                    ? '1 Team Leader Only'
+                    : `1 Leader + ${teamMembers.length} Member${teamMembers.length === 1 ? '' : 's'}`}
+                </span>
               </div>
 
               <div className="flex items-center gap-2.5 pt-2">
@@ -6914,6 +6912,27 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 );
               })()}
 
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Team Contact Number
+                  </label>
+                  <PhoneCountryBadge value={editingTeam.contactPhone || ''} />
+                </div>
+                <input
+                  type="tel"
+                  placeholder={detectActivePhoneCountry({ phoneValue: editingTeam.contactPhone }).localPlaceholder}
+                  value={editingTeam.contactPhone}
+                  onChange={(e) =>
+                    setEditingTeam({
+                      ...editingTeam,
+                      contactPhone: enforceCountryPhoneInput(e.target.value),
+                    })
+                  }
+                  className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
+                />
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Team Leader Name</label>
@@ -7095,42 +7114,21 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Crew Size (Auto)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={(editingTeam.members?.length || 0) + 1}
-                    readOnly
-                    disabled
-                    className="w-full px-3.5 py-2.5 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs font-mono font-bold bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 focus:outline-none transition-all cursor-not-allowed"
-                  />
-                  <span className="block mt-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {(editingTeam.members?.length || 0) === 0
-                      ? '1 Team Leader Only'
-                      : `1 Leader + ${editingTeam.members?.length || 0} Member${(editingTeam.members?.length || 0) === 1 ? '' : 's'}`}
-                  </span>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Contact Phone</label>
-                    <PhoneCountryBadge value={editingTeam.contactPhone || ''} />
-                  </div>
-                  <input
-                    type="tel"
-                    placeholder={detectActivePhoneCountry({ phoneValue: editingTeam.contactPhone }).localPlaceholder}
-                    value={editingTeam.contactPhone}
-                    onChange={(e) =>
-                      setEditingTeam({
-                        ...editingTeam,
-                        contactPhone: enforceCountryPhoneInput(e.target.value),
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Crew Size (Auto)</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={(editingTeam.members?.length || 0) + 1}
+                  readOnly
+                  disabled
+                  className="w-full px-3.5 py-2.5 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs font-mono font-bold bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 focus:outline-none transition-all cursor-not-allowed"
+                />
+                <span className="block mt-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                  {(editingTeam.members?.length || 0) === 0
+                    ? '1 Team Leader Only'
+                    : `1 Leader + ${editingTeam.members?.length || 0} Member${(editingTeam.members?.length || 0) === 1 ? '' : 's'}`}
+                </span>
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
