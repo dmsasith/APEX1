@@ -161,6 +161,12 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'sent to service',
       'pending regional approval',
       'approved - ready to release',
+      'repair done',
+      'ready to release back',
+      'receive to stock',
+      'needs repair',
+      'need to be repaired',
+      'priority queue',
       'repair history',
       'job card',
       'currently in',
@@ -178,6 +184,12 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'repair history',
       'sub-site repair approval',
       'pending regional approval',
+      'repair done & ready to release back',
+      'repair done',
+      'receive to stock',
+      'need to be repaired',
+      'team return repair',
+      'priority service',
       'currently in',
       'return from repair',
       'mark repaired',
@@ -188,34 +200,35 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'repair track',
     ],
     answerEn: () =>
-      `**Asset Maintenance — Complete "Send to Service / Repair", Sub-Site Approval Gate & Repair History Workflow:**\n\n` +
-      `**1. Send an Asset to Service / Repair (Unique Asset ID / Serial Required):**\n` +
-      `• Click **"Send to Service / Repair"** from the Machinery/Tools/Vehicles catalog, **Main Central Stock**, **Site Branch Stock** (or directly on an expanded Serial row via **"Send to Service"**), or the sidebar **"Service & Repairs"** tracker.\n` +
-      `• Select the **Item**, pick/enter its unique **Asset ID / Serial Number** (e.g., \`GEN-004\`, \`DRL-012\`, \`VEH-WP-1234\`), and enter the **Fault / Service Reason**. Your current **Origin Location** (HQ, Region, or Sub-Site) is auto-detected.\n\n` +
-      `**2. Strict Sub-Site -> Regional Approval Gate vs. Direct HQ / Regional Release:**\n` +
-      `• **From HQ or Regional Branch:** Pick destination (**Head Office** or **External Service Center**), optional Workshop/Service Center name & Sent Date, and release immediately (**\`Sent to Service / Repair\`**).\n` +
-      `• **From a Sub-Site:** Saved strictly as **\`Pending Regional Approval\`**. The **Parent Regional Branch Manager** (or Main Admin) reviews and approves the destination (**Head Office**, **Region**, or **External Service Center**) -> moves to **\`Approved - Ready to Release\`** -> then dispatches as **\`Sent to Service / Repair\`**.\n\n` +
-      `**3. Owning Site Visibility ("Sent to Service / Repair" + "Currently In") & Tracking:**\n` +
-      `• An asset sent for repair is **NEVER removed from its owning Site Branch catalog**! While out for repair, it stays visible inside **Site Branch Stock** (and its **"Sent to Service / Repair"** tab) showing **\`Sent to Service / Repair\`** and **\`Currently In: [Head Office / Region / Service Center]\`**.\n` +
-      `• Track all active and completed repairs anytime from the dedicated **"Service & Repairs"** sidebar page or inside an item's **Traceability Summary -> Service & Repairs** tab.\n\n` +
-      `**4. Complete Repair, Return to Active Stock & Per-Item Repair History:**\n` +
-      `• When repaired and received back, click **"Mark Repaired / Return to Stock"** and log **Repaired Date**, **Returned Date**, **Repair Notes** (work performed / parts replaced), optional **Repair Cost**, and **Job Card Ref**.\n` +
-      `• The unit automatically returns to **\`Active\`** usable stock at its owning site, and its full history stays permanently viewable via **"Repair History"** on that Serial Number and inside the **Audit Trail**.`,
+      `**Asset Maintenance — 5-Stage "Send to Service / Repair", Team Custody Rule & Strict Sign-Off Workflow:**\n\n` +
+      `**1. Team-Held Items Must Return to Site First ("Need to be Repaired"):**\n` +
+      `• Assets currently held by a **Field Team** CANNOT be dispatched directly to Head Office or Region for repair.\n` +
+      `• First log a **Team Return (RV)** back to the parent Site selecting condition **\`Need to be Repaired\`**. This immediately releases the Field Team's custody and places the unit in the Site's separate **\`Needs Repair\`** queue (isolated from usable stock — cannot be re-issued to a team until repaired).\n\n` +
+      `**2. Send to Service / Repair & Sub-Site -> Regional Approval Gate:**\n` +
+      `• Click **"Send to Service / Repair"** from **Main Central Stock**, **Site Branch Stock** (or an expanded Serial row), or **"Service & Repairs"**, and pick an **Active** or **\`Needs Repair\`** unit by its unique **Asset ID / Serial Number**.\n` +
+      `• **From HQ or Regional Branch:** Choose destination (**Head Office** or **External Service Center**) and dispatch immediately (**\`Sent to Service / Repair\`**).\n` +
+      `• **From a Sub-Site:** Starts as **\`Pending Regional Approval\`** -> Parent Regional Manager (or Main Admin) approves destination (**Head Office**, **Region**, or **External Service Center**) -> **\`Approved - Ready to Release\`** -> physical dispatch.\n\n` +
+      `**3. Dashboard Priority Queue, Branch Isolation & Owning Site Visibility:**\n` +
+      `• Active repairs appear prominently in the Dashboard **Priority Service & Repair Queue** for fast action. Only Main Admin, the relevant Regional Branch, and the originating Sub-Site can view or act on a branch's repairs (other branches are strictly restricted).\n` +
+      `• While out for repair, the asset remains visible in its owning **Site Branch Stock** showing **\`Sent to Service / Repair\`** and **\`Currently In: [Location]\`**.\n\n` +
+      `**4. Two-Step Completion: "Repair Done & Ready to Release Back" -> "Receive to Stock" (Site Stock Only):**\n` +
+      `• **Step 4 — Mark Repair Done & Ready to Release Back:** For repairs sent to **Head Office**, ONLY authenticated **Head Office / Central HQ users** can mark **\`Repair Done & Ready to Release Back\`**. For repairs sent to a **Region**, ONLY users assigned to **that specific Region** can mark it done. Originating **Sub-Site users cannot** mark repairs done.\n` +
+      `• **Step 5 — Receive to Stock:** Unlocks ONLY AFTER status reaches **\`Repair Done & Ready to Release Back\`**. Authorized users at the designated return Site, Region, or HQ click **"Receive to Stock"** to restore the asset into **Site Stock (Active) only** — never directly to a Field Team (create a new **Issue to Team** to hand it back to a crew). Every stage is permanently logged in **Repair History** and the **Audit Trail**.`,
     answerSi: () =>
-      `**යන්ත්‍රෝපකරණ / මෙවලම් / වාහන Service & Repair යැවීම, Sub-Site අනුමැතිය සහ Repair History ක්‍රියාවලිය:**\n\n` +
-      `**1. Service / Repair සඳහා යැවීම (අනන්‍ය Asset ID / Serial Number අනිවාර්යයි):**\n` +
-      `• **Machinery Catalog**, **Main Central Stock**, **Site Branch Stock** (හෝ Expand කළ Serial පේළියේ **"Send to Service"**), නැතිනම් වම් පස මෙනුවේ **"Service & Repairs"** පිටුවෙන් **"Send to Service / Repair"** ක්ලික් කරන්න.\n` +
-      `• අදාළ භාණ්ඩය, එහි අනන්‍ය **Asset ID / Serial Number** (උදා: \`GEN-004\`, \`DRL-012\`, \`VEH-WP-1234\`) සහ දෝෂය / හේතුව (**Fault / Service Reason**) ඇතුළත් කරන්න.\n\n` +
-      `**2. Sub-Site -> Regional අනුමැති නීතිය සහ HQ/Regional සෘජු යැවීම:**\n` +
-      `• **Central HQ හෝ Regional ශාඛාවකින්:** ගමනාන්තය (**Head Office** හෝ **External Service Center**), වැඩපළේ නම සහ යවන දිනය තෝරා එවෙලේම **\`Sent to Service / Repair\`** ලෙස යැවිය හැක.\n` +
-      `• **Sub-Site එකකින්:** ඉල්ලීම සුරැකෙන්නේ **\`Pending Regional Approval\`** ලෙසයි. එහි **Parent Regional ශාඛා කළමනාකරු** (හෝ Main Admin) විසින් ගමනාන්තය (**Head Office**, **Region**, හෝ **External Service Center**) අනුමත කළ පසු (**\`Approved - Ready to Release\`**) පමණක් පිටතට යැවේ.\n\n` +
-      `**3. අයිති Site Branch එකේ දිගටම පෙන්වීම ("Sent to Service / Repair" + "Currently In") සහ Track කිරීම:**\n` +
-      `• Repair එකට යැවූ යන්ත්‍ර/මෙවලම් ආපසු එනතුරු එම Site එකටම අයිති බැවින් **Site Branch Catalog එකෙන් කිසිවිටෙක ඉවත් නොවේ**!\n` +
-      `• **Site Branch Stock** හි සහ **"Sent to Service / Repair"** ටැබ් එකේ එය **\`Sent to Service / Repair\`** ලෙසත් දැනට තිබෙන තැන (**\`Currently In: [Head Office / Region / Service Center]\`**) පැහැදිලිවත් පෙන්වයි.\n` +
-      `• සම්පූර්ණ ගමන් මග වම් පස මෙනුවේ **"Service & Repairs"** පිටුවෙන් හෝ Item **Traceability Summary** හරහා Track කළ හැක.\n\n` +
-      `**4. අලුත්වැඩියාව අවසන් කර Active තොගයට ගැනීම සහ Repair History:**\n` +
-      `• ආපසු ලැබුණු පසු **"Mark Repaired / Return to Stock"** ක්ලික් කර **Repaired Date**, **Returned Date**, **Repair Notes** (කළ වැඩ/මාරු කළ කොටස්), වියදම සහ **Job Card Ref** සටහන් කරන්න.\n` +
-      `• එවිට එය ඉබේම අයිති Site එකේ **\`Active\`** තොගයට එකතු වන අතර එම Serial Number එකේ සම්පූර්ණ **"Repair History"** සහ **Audit Trail** හි සුරැකේ.`,
+      `**යන්ත්‍රෝපකරණ / මෙවලම් පියවර 5 Service & Repair ක්‍රියාවලිය, Team Return නීතිය සහ දැඩි අනුමැති පාලනය:**\n\n` +
+      `**1. Field Team අත ඇති භාණ්ඩ මුලින්ම "Need to be Repaired" ලෙස Site එකට Return කළ යුතුය:**\n` +
+      `• Field Team එකක් භාරයේ ඇති භාණ්ඩ හෝ යන්ත්‍ර කෙලින්ම Head Office හෝ Region වෙත Repair යැවිය නොහැක.\n` +
+      `• මුලින්ම **Team Returns (RV)** හරහා **\`Need to be Repaired\`** තෝරා අදාළ Site එකට Return කරන්න. එවිට Team එකේ වගකීම එවෙලේම ඉවත් වී, එය සාමාන්‍ය තොගයට මිශ්‍ර නොවී Site එකේ වෙනම **\`Needs Repair\`** තත්ත්වය යටතේ Repair යැවීමට සූදානම් වේ (අලුත්වැඩියා කරන තුරු නැවත Team වලට දිය නොහැක).\n\n` +
+      `**2. Service / Repair යැවීම සහ Sub-Site -> Regional අනුමැති නීතිය:**\n` +
+      `• **Site Branch Stock**, **Main Central Stock** හෝ **"Service & Repairs"** පිටුවෙන් **"Send to Service / Repair"** ක්ලික් කර Active හෝ **\`Needs Repair\`** Serial Number එක තෝරන්න.\n` +
+      `• **HQ හෝ Regional ශාඛාවකින්:** ගමනාන්තය තෝරා එවෙලේම **\`Sent to Service / Repair\`** ලෙස යැවිය හැක.\n` +
+      `• **Sub-Site එකකින්:** **\`Pending Regional Approval\`** වී **Parent Regional කළමනාකරු** (හෝ Main Admin) ගමනාන්තය අනුමත කළ පසු (**\`Approved - Ready to Release\`**) පිටතට යැවේ.\n\n` +
+      `**3. Dashboard Priority Queue, ශාඛා සීමාව සහ අයිති Site එකේ "Currently In" පෙන්වීම:**\n` +
+      `• සක්‍රීය Repair කටයුතු Dashboard එකේ ඉහළින්ම ඇති **Priority Service & Repair Queue** හි ප්‍රමුඛතාවයෙන් පෙන්වයි. අදාළ නොවන වෙනත් ශාඛාවල Users ලට Repair බැලීමට, යැවීමට හෝ භාරගැනීමට අවසර නැත.\n` +
+      `• Repair යැවූ භාණ්ඩ අයිති **Site Branch Stock** එකේ **\`Sent to Service / Repair\`** සහ **\`Currently In: [ස්ථානය]\`** ලෙස නොමැකී පෙන්වයි.\n\n` +
+      `**4. පියවර දෙකේ අවසානය: "Repair Done & Ready" -> "Receive to Stock" (Site Stock පමණයි):**\n` +
+      `• **පියවර 4 — Repair Done & Ready to Release Back:** **Head Office** වෙත යැවූ Repair එකක් **\`Repair Done & Ready to Release Back\`** කළ හැක්කේ **Head Office / Central HQ නිලධාරීන්ට පමණි**; **Region** එකකට යැවූ Repair එකක් එම **අදාළ Region නිලධාරීන්ට පමණක්** කළ හැක (**Sub-Site Users ලට මෙය කළ නොහැක**).\n` +
+      `• **පියවර 5 — Receive to Stock:** **\`Repair Done & Ready to Release Back\`** වූ පසුව පමණක්, අදාළ Site / Region / HQ නිලධාරියාට **"Receive to Stock"** ක්ලික් කර භාණ්ඩය **Site Stock (Active)** වෙත පමණක් භාරගත හැක (කිසිවිටෙක කෙලින්ම Team එකකට නොයයි — Team එකකට දීමට නව **Issue to Team** එකක් දැමිය යුතුය). සියලු පියවර **Repair History** සහ **Audit Trail** හි සුරැකේ.`,
   },
   {
     id: 'issue-to-sub-sites-dedicated-tab',
@@ -1016,19 +1029,25 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'eka sare return',
     ],
     answerEn: () =>
-      `**How to Return Items in Team Returns (RV), Site "Damaged Returns" Tab & Upstream Branch Returns (BRM):**\n\n` +
+      `**How to Return Items in Team Returns (RV), "Need to be Repaired" Queue, Site "Damaged Returns" & Branch Returns (BRM):**\n\n` +
       `• **Option A — Multi-Item Team Returns to Branch Yard ("Team Returns"):**\n` +
       `  1. Open **Team Returns**, select **Receiving Site Branch** & **Field Team**, and add items (**+ Add Item** / **+ Add All Held** / barcode).\n` +
-      `  2. Choose **Good** (restores usable Branch Stock) or **Damaged / Scrap** (enters that Branch's dedicated **Damaged Returns** quarantine) and generate a single **RV** voucher.\n\n` +
+      `  2. Choose the exact condition per item:\n` +
+      `     - **Good / Restock:** Restores directly to usable Branch Stock.\n` +
+      `     - **Need to be Repaired:** Immediately releases the Field Team's custody and places the item into the parent Site's separate **Needs Repair** queue (never mixed with normal usable stock or re-issuable until repaired) so the Site can dispatch it to Head Office or Region for repair.\n` +
+      `     - **Damaged / Scrap:** Enters that Branch's dedicated **Damaged Returns** quarantine.\n\n` +
       `• **Option B — Site Branch Stock -> Dedicated "Damaged Returns" Tab (Direct Upstream Return):**\n` +
       `  1. Open **Site Branch Stock -> Damaged Returns** tab to view all quarantined **Damaged / Scrap** items returned from Field Teams (and child Sub-Sites on Regional branches) separately from usable yard stock.\n` +
       `  2. Click **Return Selected** or **Return All Damaged** right inside the tab to dispatch printable **BRM** damaged return vouchers upstream: **Sub-Site Branches** automatically return to their **Parent Regional Branch**, and **Regional Site Branches** return directly to **Central Main Warehouse (Damaged / Scrap Yard)**.\n\n` +
       `• **Option C — Multi-Item Upstream Branch Return ("Branch Returns"):**\n` +
       `  1. Open **Branch Returns**, select your **Returning Site Branch**, and add surplus Good or Damaged items (**+ Add Item** / **+ Add All Available**) to submit one batch **BRM** voucher upstream to Parent Site or Central HQ.`,
     answerSi: () =>
-      `**Team Returns (RV), Site "Damaged Returns" ටැබ් සහ Branch Returns (BRM) ක්‍රියාත්මක වන ආකාරය:**\n\n` +
+      `**Team Returns (RV), "Need to be Repaired" පෝලිම, Site "Damaged Returns" ටැබ් සහ Branch Returns (BRM):**\n\n` +
       `• **1. Team එකක සිට Site Branch වෙත Return කිරීම ("Team Returns"):**\n` +
-      `  - **Team Returns** හි **"+ Add Item"** / **"+ Add All Held"** මගින් භාණ්ඩ කිහිපයක් එකවර Return කර **Good** (සාමාන්‍ය Site තොගයට) හෝ **Damaged / Scrap** (Site එකේ **Damaged Returns** කොටසට) ලෙස **RV** වවුචරයෙන් භාරදෙන්න.\n\n` +
+      `  - **Team Returns** හි **"+ Add Item"** / **"+ Add All Held"** මගින් භාණ්ඩ කිහිපයක් එකවර Return කර එක් එක් භාණ්ඩයේ තත්ත්වය තෝරන්න:\n` +
+      `    - **Good / Restock:** සාමාන්‍ය භාවිත කළ හැකි Site තොගයට එකතු වේ.\n` +
+      `    - **Need to be Repaired:** Team එකේ වගකීම එවෙලේම ඉවත් වී, භාණ්ඩය සාමාන්‍ය තොගයට මිශ්‍ර නොවී Site එකේ වෙනම **Needs Repair** පෝලිමට එකතු වේ (Head Office හෝ Region වෙත Repair යවන තුරු නැවත Team වලට Issue කළ නොහැක).\n` +
+      `    - **Damaged / Scrap:** Site එකේ **Damaged Returns** කොටසේ වෙන්ව තැන්පත් වේ.\n\n` +
       `• **2. Site Branch Stock -> "Damaged Returns" ටැබ් එක (සෘජුවම Parent / Main වෙත යැවීම):**\n` +
       `  - **Site Branch Stock** ඇතුළත **Damaged Returns** ටැබ් එක මගින් Teams හා Sub-Sites වෙතින් ආ **Damaged** බඩු සාමාන්‍ය තොගයෙන් වෙන්ව බලාගත හැක.\n` +
       `  - එම ටැබ් එක තුළින්ම **Return Selected** / **Return All Damaged** ක්ලික් කර **Sub-Site** බඩු එහි **Parent Regional Branch** වෙතත්, **Regional Site** බඩු **Central Main Warehouse** වෙතත් **BRM** වවුචර මගින් සෘජුවම ආපසු යැවිය හැක!\n\n` +
@@ -1449,17 +1468,17 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'system config',
     ],
     answerEn: () =>
-      `**Branch Directory, Isolated Single-Click Printing, Audit Trail & System Backups:**\n\n` +
+      `**Branch Directory, Printed Serial Numbers, Audit Trail & Cloud-Protected System Backups:**\n\n` +
       `• **Branch Staff & Teams:** View, filter, export to Excel (**Export Members**), and print the complete hierarchy of branches, supervisors, field teams, and crew members (including **"Off Digital Signature"** toggle).\n` +
-      `• **Isolated Single-Click A4 Print & PDF Export:** Every Print button across all Vouchers, Full Site Reports, Barcode Labels, Team In-Hand, Branch Directory, and Audit Trail opens a clean, isolated A4 print preview with crisp uniform typography (**13.5px / 12px**) and optional **"Off Digital Signature"** hand-sign spaces.\n` +
-      `• **Audit Trail:** Inspect chronological logs of every transaction and user action with PDF/CSV export.\n` +
-      `• **System Backups & Config (Top Header):** Create/restore versioned JSON backups, open the **Offline Backup Viewer**, switch across **10 Eye-Calm Glass Tone** themes (**Sapphire & Gold** default), customize company settings, or perform an **Admin System Flush**.`,
+      `• **Isolated Single-Click A4 Print & Printed Serial Numbers:** Every Print button across all Vouchers (including exact **Machinery / Tool Serial Numbers** on Requisition, Sub-Site Transfer & Issue Vouchers), Full Site Reports, Barcode Labels, Team In-Hand, Branch Directory, and Audit Trail opens a clean A4 print preview with optional **"Off Digital Signature"** hand-sign spaces.\n` +
+      `• **Audit Trail:** Inspect chronological logs of every transaction (including Team Returns \`Need to be Repaired\`, \`Repair Done & Ready\`, and \`Receive to Stock\`) with PDF/CSV export.\n` +
+      `• **Cloud-Protected System Backups & Config (Top Header):** Create and restore named backups safely persisted in the cloud (they remain intact even after logging out or performing a **Full System Flush**), open the **Offline Backup Viewer**, or switch across **10 Eye-Calm Glass Tone** themes.`,
     answerSi: () =>
-      `**Branch Directory, Isolated Single-Click Print, Audit Trail සහ System Backups:**\n\n` +
+      `**Branch Directory, වවුචර්වල Serial Numbers මුද්‍රණය, Audit Trail සහ Cloud-ආරක්ෂිත Backups:**\n\n` +
       `• **Branch Staff & Teams:** සියලුම Branches, Supervisors, Teams සහ සාමාජිකයින්ගේ විස්තර බලාගැනීමට සහ **"Off Digital Signature"** සහිතව Print / Excel Export කිරීමට.\n` +
-      `• **Isolated Single-Click A4 Print:** පද්ධතියේ ඕනෑම වවුචරයක හෝ වාර්තාවක Print එබූ විට පැහැදිලි **13.5px** අකුරු ප්‍රමාණයෙන් අදාළ වවුචරය/වාර්තාව පමණක් Print Preview වේ (අවශ්‍ය නම් **"Off Digital Signature"** මගින් පෑනෙන් අත්සන් තැබීමට ඉඩ තැබිය හැක).\n` +
-      `• **Audit Trail:** පද්්ධතියේ සිදු කළ සියලුම ගනුදෙනු පිළිබඳ වාර්තා ලබාගැනීමට.\n` +
-      `• **System Backup, Glass Tone & Config (ඉහළ Header තීරුව):** Backup ලබාගැනීමට, Restore කිරීමට, ඇසට පහසු **Glass Tone** Theme 10 අතර මාරු වීමට සහ ආයතනයේ Settings වෙනස් කිරීමට.`,
+      `• **Isolated Single-Click A4 Print & Serial Numbers:** Machinery / Tools නිකුත් කරන සියලුම වවුචර්වල **Serial Numbers** ස්වයංක්‍රීයව මුද්‍රණය වන අතර, අවශ්‍ය නම් **"Off Digital Signature"** මගින් පෑනෙන් අත්සන් තැබීමට ඉඩ තැබිය හැක.\n` +
+      `• **Audit Trail:** Team Return (\`Need to be Repaired\`), \`Repair Done & Ready\`, \`Receive to Stock\` ඇතුළු සියලුම ගනුදෙනු වාර්තා පරීක්ෂා කිරීමට.\n` +
+      `• **Cloud-ආරක්ෂිත System Backups & Config (ඉහළ Header තීරුව):** Save කරන Backups Cloud හි සුරැකෙන බැවින් Logout වුවත් හෝ **Full System Flush** එකකින් පසුවත් Restore කළ හැක.`,
   },
   {
     id: 'email-verification-branding',
@@ -1536,11 +1555,11 @@ export function resolveSmartSystemSupportAnswer(
       reply:
         `**ApexStox (Apex Stock) Enterprise — සම්පූර්ණ මගපෙන්වීම:**\n\n` +
         `ඔබ දැනට **${ctx.userRole || 'Staff'}** ලෙස **${ctx.branchName || 'All Branches'}** හි සිටී. පද්ධතියේ ප්‍රධාන සහ නවතම විශේෂාංග:\n` +
-        `1. **Machinery / Tools / Vehicles ලියාපදිංචිය සහ GRN 1-by-1 Serials:** Catalog හි පොදු Model එක පමණක් (\`isSerialized\` ON, Serials නැත) -> Bulk PO -> GRN භාරගැනීමේදී Scan / Manual / Auto-Generate Serials (Duplicate Block) + Site Stock හි **Materials / Machinery** වෙනම Filter.\n` +
-        `2. **Service & Repairs සහ Sub-Site අනුමැතිය:** අනන්‍ය Asset ID/Serial සමඟ Repair යැවීම, Sub-Site -> Parent Regional Approval Gate, අයිති Site Catalog එකේ **Sent to Service / Repair** + **Currently In** ලෙස දිගටම පෙන්වීම, ආපසු ආ පසු **Active** වීම සහ **Repair History**.\n` +
+        `1. **Machinery / Tools / Vehicles & Printed Serial Numbers:** Catalog හි පොදු Model එක පමණක් -> Bulk PO -> GRN භාරගැනීමේදී 1-by-1 Serials + Site/Team වෙත Issue කරන Print වවුචර්වල Serial Numbers පෙන්වීම.\n` +
+        `2. **පියවර 5 Service & Repairs, Dashboard Priority Queue & Team Return නීතිය:** Team භාණ්ඩ මුලින් **"Need to be Repaired"** ලෙස Site වෙත Return කිරීම, Sub-Site -> Regional අනුමැතිය, Head Office/Region විසින් **"Repair Done & Ready"** කළ පසු පමණක් Site Stock වෙත **"Receive to Stock"** කිරීම.\n` +
         `3. **වෙනම "Issue to Sub-Sites" ටැබ් & Direct Redirect:** Site Branch Stock යටතේ ඇති ටැබ් එකෙන් Regional සිට Sub-Sites වෙත Barcode Scanner සහ Transfer Notes සමඟ කෙලින්ම බඩු නිකුත් කිරීම.\n` +
         `4. **Material Usage හි Per-Item Remark / Pole No. & කර්මාන්ත කාණ්ඩ 11:** සෑම Item එකකටම කණු අංක/සටහන් දැමීම, Uniform Section Cards 11, සහ Full Site Reports.\n` +
-        `5. **පියවර 5 FOC, Returns (RV / BRM / RTV), "Glass Tone" Theme 10 & "Off Digital Signature":** පෑනෙන් අත්සන් තැබීමේ පහසුකම සහ ආරක්ෂිත Audit Trail / Backups.\n\n` +
+        `5. **පියවර 5 FOC, Returns (RV / BRM / RTV), Cloud-ආරක්ෂිත Backups & "Off Digital Signature":** Logout/Flush වලින් පසුවත් සුරැකෙන Backups සහ පෑනෙන් අත්සන් තැබීමේ පහසුකම.\n\n` +
         `ඉහත Quick Help බටන් එකක් තෝරන්න හෝ ඔබට දැනගැනීමට අවශ්‍ය ඕනෑම කොටසක් ගැන අහන්න!`,
     };
   }
@@ -1550,11 +1569,11 @@ export function resolveSmartSystemSupportAnswer(
     reply:
       `**ApexStox (Apex Stock) Enterprise — Complete Feature Guide:**\n\n` +
       `You are logged in as **${ctx.userRole || 'Staff'}** (${ctx.branchName || 'All Branches'}). Key modules & latest updates:\n` +
-      `1. **Machinery / Tools / Vehicles & 1-by-1 Serialized GRN:** Register generic models in Catalog (\`isSerialized\` auto-ON, NO serials) -> Bulk PO -> 1-by-1 unique Serial Entry at GRN (**Scan**, **Manual**, **Auto-Generate**, Duplicate Block) + separate **Materials / Machinery** filter in Site Stock.\n` +
-      `2. **Asset Service / Repair & Sub-Site Approval Gate:** Send units with unique Asset ID/Serial, enforce Sub-Site -> Regional approval, keep assets visible at their owning site (**Sent to Service / Repair** + **Currently In**), return to **Active** stock, and inspect **Per-Item Repair History**.\n` +
+      `1. **Machinery / Tools / Vehicles & Printed Serial Numbers:** Register generic models -> Bulk PO -> 1-by-1 Serial Entry at GRN, with exact Serial Numbers printed automatically on Site & Team Issue Vouchers.\n` +
+      `2. **5-Stage Service / Repair, Priority Queue & Team Return Rule:** Team-held items must first return to Site with **"Need to be Repaired"** (releasing team custody into the Site's \`Needs Repair\` queue), follow Sub-Site -> Regional approval, require Head Office or Region sign-off for **"Repair Done & Ready to Release Back"**, and then **"Receive to Stock"** into Site Stock only.\n` +
       `3. **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Dispatch Regional stock to linked Sub-Sites with barcode scanning & Transfer Notes.\n` +
       `4. **Per-Item Remark / Pole No. in Material Usage & 11 Contracting Trades:** Full Site Reports, Excel/CSV exports, and strict Section-Filtered Teams.\n` +
-      `5. **5-Stage Client FOC, Returns (RV/BRM/RTV), 10 Glass Tone Themes & "Off Digital Signature":** Wet-ink signing mode & multi-currency FX billing.\n\n` +
+      `5. **5-Stage Client FOC, Returns (RV/BRM/RTV), Cloud-Protected Backups & "Off Digital Signature":** Safe backup restore across logout/flush, wet-ink signing mode & multi-currency FX billing.\n\n` +
       `Click any **Quick Help** topic above or ask about any specific feature!`,
   };
 }

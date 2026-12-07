@@ -46,10 +46,10 @@ const ESSENTIAL_QUICK_PROMPTS: QuickPrompt[] = [
   },
   {
     id: 'service-repair-lifecycle',
-    labelEn: '🔧 Send to Service / Repair',
-    labelSi: '🔧 Service / Repair & History',
-    promptEn: 'How do Send to Service / Repair, the Sub-Site -> Regional Approval Gate, keeping items visible at their owning site ("Sent to Service / Repair" + "Currently In"), returning repaired assets to Active stock, and Per-Item Repair History work?',
-    promptSi: 'Machinery/Tools/Vehicles Service & Repair යවන විදිය, Sub-Site Regional අනුමැතිය, අයිති Site එකේ "Currently In" පෙන්වීම, ආපසු Active තොගයට ගැනීම සහ Repair History බලන ආකාරය කියන්න.',
+    labelEn: '🔧 5-Stage Service / Repair & Sign-Off',
+    labelSi: '🔧 පියවර 5 Service / Repair & අනුමැතිය',
+    promptEn: 'How do the 5-Stage Service / Repair lifecycle, Team Return "Need to be Repaired" prerequisite, Dashboard Priority Queue, Head Office/Region "Repair Done & Ready to Release Back", and "Receive to Stock" (Site Stock only) work?',
+    promptSi: 'පියවර 5 Service / Repair ක්‍රියාවලිය, Team Return "Need to be Repaired" නීතිය, Dashboard Priority Queue, Head Office/Region "Repair Done & Ready" සහ Site Stock වෙත "Receive to Stock" කරන ආකාරය කියන්න.',
     targetTab: 'service-repairs',
   },
   {
@@ -78,10 +78,10 @@ const ESSENTIAL_QUICK_PROMPTS: QuickPrompt[] = [
   },
   {
     id: 'returns',
-    labelEn: '🔄 Returns & Damaged Stock',
-    labelSi: '🔄 බඩු / Damaged Return',
-    promptEn: 'How do we add multiple items at once and return them together in Team Returns (RV) and Branch Returns (BRM)?',
-    promptSi: 'Team Returns සහ Branch Returns දෙකේම Items ගණනාවක් එකතු කරලා එක සැරේ Return කරන්නේ කොහොමද?',
+    labelEn: '🔄 Team Returns ("Need to be Repaired" / Good / Damaged)',
+    labelSi: '🔄 Team Returns ("Need to be Repaired" / Good / Damaged)',
+    promptEn: 'How do Team Returns (Good, "Need to be Repaired" to release team custody into Site Needs Repair queue, and Damaged/Scrap) and Branch Returns (BRM) work?',
+    promptSi: 'Team Returns වල Good, "Need to be Repaired" (Team වගකීම ඉවත් කර Site Needs Repair පෝලිමට ගැනීම) සහ Damaged/Scrap Return කරන ආකාරය කියන්න.',
     targetTab: 'returns',
   },
 ];
@@ -239,8 +239,8 @@ const getWelcomeMessage = (lang: 'en' | 'si'): ChatMessage => ({
   role: 'model',
   text:
     lang === 'en'
-      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **Machinery / Tools / Vehicles & 1-by-1 Serial GRN:** Register generic models in Catalog (**\`isSerialized\`** auto-ON, NO serials in Catalog or PO) -> enter 1-by-1 unique Serial Numbers at **GRN Receiving** (**Scan**, **Manual**, **Auto-Generate**, Duplicate Block) + separate **Materials / Machinery** filter in Site Stock\n• **Asset Service / Repair & Sub-Site Approval Gate:** Send units with unique Asset ID/Serial, enforce **Sub-Site -> Regional Approval**, keep assets visible in their owning site (**Sent to Service / Repair** + **Currently In**), return repaired units to **Active** stock, and inspect **Per-Item Repair History**\n• **Dedicated "Issue to Sub-Sites" Tab & Per-Item Pole No./Remarks:** Direct Regional -> Sub-Site dispatch with barcode scanning, plus per-line Pole No./Remarks in Usage, Full Site Reports & Excel/CSV\n• **5-Stage Client FOC, 11 Contracting Categories, 10 Glass Tone Themes & "Off Digital Signature".**\n\nSelect a quick topic above or type your question below!'
-      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ සියලුම විශේෂාංග ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **Machinery / Tools / Vehicles ලියාපදිංචිය සහ GRN 1-by-1 Serials:** Catalog හි පොදු Model එක පමණක් (\`isSerialized\` ON, මෙහි Serials නැත) -> Bulk PO -> **GRN භාරගැනීමේදී** Scan / Manual / Auto-Generate Serials (Duplicate Block) + Site Stock හි **Materials / Machinery** වෙනම Filter\n• **Service / Repair, Sub-Site අනුමැතිය සහ Repair History:** අනන්‍ය Asset ID/Serial සමඟ Repair යැවීම, **Sub-Site -> Parent Regional Approval Gate**, අයිති Site එකේ **Sent to Service / Repair** + **Currently In** පෙන්වීම, ආපසු ආ පසු **Active** වීම සහ සම්පූර්ණ **Repair History**\n• **වෙනම "Issue to Sub-Sites" ටැබ්, Returns (RV / BRM / RTV) සහ Usage Pole No. / Remark**\n• **කර්මාන්ත කාණ්ඩ 11, පියවර 5 FOC, Glass Tone Theme 10 සහ "Off Digital Signature".**\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
+      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **5-Stage Service / Repair & Priority Queue:** Team-held items must first return to Site with **"Need to be Repaired"** (releasing team custody into the Site\'s separate \`Needs Repair\` queue), follow **Sub-Site -> Regional Approval**, require Head Office or Region sign-off for **"Repair Done & Ready to Release Back"**, and then **"Receive to Stock"** into Site Stock only\n• **Machinery / Tools / Vehicles & Printed Serial Numbers:** Register generic models -> Bulk PO -> 1-by-1 Serial Entry at **GRN Receiving**, with exact **Serial Numbers** printed automatically on Site & Team Issue Vouchers\n• **Dedicated "Issue to Sub-Sites" Tab, Per-Item Pole No./Remarks & Cloud-Protected Backups:** Direct Regional -> Sub-Site dispatch, per-line Usage remarks, and backups safely preserved across logout and System Flush\n• **5-Stage Client FOC, 11 Contracting Categories, 10 Glass Tone Themes & "Off Digital Signature".**\n\nSelect a quick topic above or type your question below!'
+      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ සියලුම විශේෂාංග සහ නවතම යාවත්කාලීන ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **පියවර 5 Service / Repair & Priority Queue:** Team අත ඇති භාණ්ඩ මුලින් **"Need to be Repaired"** ලෙස Site එකට Return කර (වෙනම \`Needs Repair\` පෝලිමට), **Sub-Site -> Regional Approval** හරහා යවා, Head Office/Region විසින් **"Repair Done & Ready"** කළ පසු පමණක් Site Stock වෙත **"Receive to Stock"** කිරීම\n• **Machinery / Tools / Vehicles & වවුචර්වල Serial Numbers:** GRN භාරගැනීමේදී 1-by-1 Serials ඇතුළත් කිරීම සහ Site / Team වෙත නිකුත් කරන සෑම Print වවුචරයකම **Serial Numbers** ස්වයංක්‍රීයව පෙන්වීම\n• **වෙනම "Issue to Sub-Sites" ටැබ්, Cloud-ආරක්ෂිත Backups සහ Usage Pole No. / Remark**\n• **කර්මාන්ත කාණ්ඩ 11, පියවර 5 FOC, Glass Tone Theme 10 සහ "Off Digital Signature".**\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 });
 

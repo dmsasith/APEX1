@@ -245,14 +245,15 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
           'Sub-Site requisitions can only be Reviewed, Approved, or Rejected by Main Admin / Super Admin or the assigned Regional Branch Manager / authorized officer of that exact Parent Regional Branch. Sub-Site staff and officers from other Regional Branches see a read-only "Awaiting [Parent Branch]" status and are blocked from approving or rejecting.',
       },
       {
-        stepTitle: '4. Direct Issue to Sub-Sites & Verified Receipt (GRN Gate Cap)',
+        stepTitle: '4. Direct Issue to Sub-Sites, Printed Serial Numbers & Verified Receipt (GRN Gate Cap)',
         detail:
-          'Regional Branches can also push materials directly to child Sub-Sites via "Issue to Sub-Sites" (with barcode scanning and Transfer Notes). Once goods physically arrive, the receiving site clicks "Count & Receive / Confirm Receipt (GRN)" to add them into "Site Branch Stock"—Received Qty is strictly capped at <= Dispatched Qty so phantom stock can never be added at receipt.',
+          'Regional Branches can also push materials or serialized machinery directly to child Sub-Sites via "Issue to Sub-Sites" (with barcode scanning and Transfer Notes). All issued Machinery/Tools/Vehicles automatically display their exact Serial Numbers on printed Requisition / Issue / Transfer Vouchers and PDFs. Once goods physically arrive, the receiving site clicks "Count & Receive / Confirm Receipt (GRN)" to add them into "Site Branch Stock"—Received Qty is strictly capped at <= Dispatched Qty so phantom stock can never be added at receipt.',
       },
     ],
     keyRules: [
       'Sub-Site requests auto-lock to their Parent Regional Branch (Central HQ is hidden) and can only be approved by Main/Super Admin or that Parent Regional Branch\'s authorized managers.',
       'Zero-stock items are blocked ("Out of Stock – Cannot Dispatch"); partial stock uses "Send Available Only" and records the shortfall as "Short-Closed" on records and printouts.',
+      'Exact Serial Numbers of issued Machinery, Tools, and Vehicles appear automatically on all printed Transfer & Issue Vouchers.',
       'Stock enters a branch balance only after the receiving yard confirms GRN (strictly capped at Received Qty <= Dispatched Qty), unless dispatched with Immediate Receive.',
       'Client FOC items display a "Central FOC" badge inside Site Branch Stock.',
     ],
@@ -323,9 +324,9 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     icon: RotateCcw,
     steps: [
       {
-        stepTitle: '1. Team Returns (RV) & Site "Damaged Returns" Tab',
+        stepTitle: '1. Team Returns (RV) — Good, "Need to be Repaired", or Damaged/Scrap',
         detail:
-          'Open "Team Returns", pick the Team, and add one or multiple held items ("+ Add Item" or "+ Add All Held"). Mark each line as Good or Damaged/Scrap. Good items return immediately to usable Site Branch Stock; Damaged items stay isolated in the "Damaged Returns" tab inside Site Branch Stock.',
+          'Open "Team Returns", pick the Team, and add one or multiple held items ("+ Add Item" or "+ Add All Held"). Choose the exact condition for each line: "Good / Restock" (restores usable Site Branch Stock), "Need to be Repaired" (immediately releases the Field Team\'s custody and moves the item into the Site\'s separate "Needs Repair" pending-repair queue so the Site can send it to Head Office or Region for repair — never mixed with normal stock or re-issuable until repaired), or "Damaged / Scrap" (quarantined in the "Damaged Returns" tab).',
       },
       {
         stepTitle: '2. Upstream Branch Returns (BRM) & Return to Vendor (RTV)',
@@ -334,7 +335,8 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
       },
     ],
     keyRules: [
-      'Damaged/Scrap returns never mix into usable branch stock.',
+      'Team-held items that require repair CANNOT be sent straight from a Team to repair — first complete a Team Return with condition "Need to be Repaired" to release team custody into the Site\'s "Needs Repair" queue.',
+      'Both "Needs Repair" and "Damaged / Scrap" returns stay strictly separated from normal usable branch stock and cannot be re-issued to field teams until restored.',
       'Sub-Site Branch Returns always route upstream to their Parent Regional Branch first.',
     ],
   },
@@ -343,37 +345,37 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     number: 'Chapter 10',
     category: 'operations',
     roleBadge: 'All Branches, Regional & HQ',
-    screenPath: 'Service & Repairs · Site Branch Stock -> Sent to Service / Repair · Main Stock',
-    title: 'Asset Service / Repair Workflow, Sub-Site Approval Gate & Per-Item Repair History',
+    screenPath: 'Dashboard Priority Queue · Service & Repairs · Site Branch Stock · Main Stock',
+    title: '5-Stage Asset Service / Repair Lifecycle, Team Custody Rule & Strict Sign-Off Controls',
     summary:
-      'Dispatch Machinery, Tools, and Vehicles for service or repair with unique Asset ID / Serial tracking, enforce Sub-Site -> Regional approval, keep items visible at their owning site while out for repair, and return them to Active stock with complete repair history.',
+      'Manage Machinery, Tools, and Vehicles across a strict 5-stage repair workflow with Dashboard Priority Queue visibility, branch-isolated permissions, Team-to-Site return enforcement, and two-step Repair Done -> Receive to Stock sign-off.',
     icon: Wrench,
     steps: [
       {
-        stepTitle: '1. Send an Asset to Service / Repair (Unique Asset ID / Serial Required)',
+        stepTitle: '1. Team-Held Items Must Return to Site First ("Need to be Repaired")',
         detail:
-          'Click "Send to Service / Repair" from the Machinery / Tools / Vehicles catalog, Main Central Stock, Site Branch Stock (or directly from a unit\'s expandable Serial row), or the sidebar "Service & Repairs" tracker. Select the Item, pick/enter its unique Asset ID / Serial Number (e.g., GEN-004, DRL-012, VEH-WP-1234), and enter the Fault / Service Reason. Your current Origin Location (HQ, Regional Site, or Sub-Site) is auto-detected.',
+          'Assets currently held by a Field Team cannot be dispatched directly to Head Office or Region for repair. First record a "Team Return" back to the parent Site selecting condition "Need to be Repaired". This immediately clears the Team\'s accountability and holds the item under a separate "Needs Repair" status at the Site ready for repair dispatch.',
       },
       {
-        stepTitle: '2. Sub-Site -> Regional Approval Gate vs. Direct HQ / Regional Release',
+        stepTitle: '2. Send to Service / Repair & Sub-Site -> Regional Approval Gate',
         detail:
-          'From Central HQ or a Regional Branch: choose the Destination ("Head Office" or "External Service Center"), optional Service Center / Workshop Name and Sent Date, and release immediately ("Sent to Service / Repair"). From a Sub-Site: the request saves strictly as "Pending Regional Approval" — the Parent Regional Branch Manager (or Main Admin) reviews and approves the destination ("Head Office", "Region", or "External Service Center") -> moves to "Approved - Ready to Release" -> then dispatches as "Sent to Service / Repair".',
+          'From Site Branch Stock, Main Central Stock, or "Service & Repairs", click "Send to Service / Repair" and pick an Active or "Needs Repair" unit by its unique Asset ID / Serial Number. HQ and Regional dispatches release immediately ("Sent to Service / Repair"); Sub-Site requests start as "Pending Regional Approval" until the Parent Regional Branch (or Main Admin) approves the destination ("Head Office", "Region", or "External Service Center") -> "Approved - Ready to Release" -> physical dispatch.',
       },
       {
-        stepTitle: '3. Owning Site Visibility ("Sent to Service / Repair" + "Currently In") & Tracking Path',
+        stepTitle: '3. Dashboard Priority Queue & Owning Site Visibility ("Currently In")',
         detail:
-          'Because a machine or tool sent for repair still belongs to its originating Site Branch until returned, it is NEVER deleted or hidden from that site\'s catalog! Inside Site Branch Stock (and its dedicated "Sent to Service / Repair" tab), the unit stays clearly visible with status "Sent to Service / Repair" and a live "Currently In: [Head Office / Region / Service Center]" indicator. You can also track every active and historical repair end-to-end from the sidebar "Service & Repairs" page or the item\'s Traceability Summary.',
+          'Active repairs appear prominently in the Dashboard "Priority Service & Repair Queue" for quick action, strictly scoped so unrelated branches cannot view or act on another branch\'s repairs. Assets stay visible in their owning Site Branch Stock showing "Sent to Service / Repair" and "Currently In: [Location]".',
       },
       {
-        stepTitle: '4. Complete Repair, Return to Active Stock & Inspect Per-Item Repair History',
+        stepTitle: '4. Two-Step Completion: "Mark Repair Done & Ready" -> "Receive to Stock" (Site Stock Only)',
         detail:
-          'When repair work finishes, click "Mark Repaired / Return to Stock" and record the Repaired Date, Returned Date, Repair Notes (work performed / parts replaced), optional Repair Cost, and Job Card / Invoice Ref. The asset immediately flips back to "Active" usable stock at its owning site, and its full maintenance timeline stays permanently accessible via "Repair History" on that Serial Number and inside the Audit Trail.',
+          'Step 4 (Mark Repair Done & Ready to Release Back): When sent to Head Office, ONLY authenticated Head Office / Central HQ users can mark "Repair Done & Ready to Release Back"; when sent to a Region, ONLY users assigned to that specific Regional Hub can mark it done (originating Sub-Site users cannot mark repairs done). Step 5 (Receive to Stock): Only AFTER status reaches "Repair Done & Ready to Release Back", authorized users at the designated return Site, Region, or HQ click "Receive to Stock" to restore the asset strictly into Site Stock (Active) — never directly to a Field Team. To give it back to a crew, create a new "Issue to Team" voucher.',
       },
     ],
     keyRules: [
-      'Strict Sub-Site Gate: Sub-Site repair requests always start as "Pending Regional Approval" and require Parent Regional Branch (or Main Admin) approval before physical release.',
-      'Owning Site Retention: Assets out for repair remain visible in their originating Site Branch showing "Sent to Service / Repair" and "Currently In: [Location]" — once returned, they automatically restore as "Active" stock.',
-      'Every dispatch, regional approval, workshop location, repair note, cost, and return date is permanently logged per Serial Number / Asset ID and recorded in the Audit Trail.',
+      'Branch Isolation: Users from unrelated branches cannot view, send, approve, mark done, or receive repairs belonging to other branches.',
+      'Strict Completion RBAC: Only Head Office users (for HQ repairs) or the designated Region\'s users (for Regional repairs) can mark "Repair Done & Ready to Release Back" — Sub-Site users are strictly blocked.',
+      'Site Stock Return Only: "Receive to Stock" unlocks only after "Repair Done & Ready to Release Back" and always restores the asset into Site Stock (Active). Every stage is logged permanently in Per-Item Repair History and the Audit Trail.',
     ],
   },
   {
@@ -382,9 +384,9 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     category: 'reports',
     roleBadge: 'All Staff / Main Admin',
     screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
-    title: 'Stock Traceability Reports, Document Formats, Signatures & Backups',
+    title: 'Stock Traceability Reports, Document Formats, Signatures & Cloud-Protected Backups',
     summary:
-      'Audit any item from purchase to project usage, configure official print templates & signatures, and safeguard company records.',
+      'Audit any item from purchase to project usage, configure official print templates & signatures, and safeguard company records with cloud-persisted backups.',
     icon: FileText,
     steps: [
       {
@@ -393,13 +395,14 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
           'Click any item row in "Main Central Stock" or "Site Branch Stock" to view its full flow (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Service/Repairs -> Balance) and print/download A4 PDF reports. Use "Client Free Stock (FOC)" for individual item or full consolidated project reconciliation PDFs.',
       },
       {
-        stepTitle: '2. Configure Document Formats, Signatures & System Safety',
+        stepTitle: '2. Configure Document Formats, Signatures & Cloud-Safe Backups',
         detail:
-          'In "Document Templates", Main Admin sets up ISO 9001:2015 formats (or uploads custom company PDF/Image letterheads under 1MB), sets Prepared/Approved/Reviewed signer names, and saves Digital Signatures—or enables "Off Digital Signature" to leave clean blank boxes for wet-ink pen signatures & stamps. All deletions require Admin Password verification, go to "Recycle Bin", log in "Audit Trail", and can be backed up via 1-Click JSON Backup in the header.',
+          'In "Document Templates", Main Admin sets up ISO 9001:2015 formats (or uploads custom company PDF/Image letterheads under 1MB), sets Prepared/Approved/Reviewed signer names, and saves Digital Signatures—or enables "Off Digital Signature" to leave clean blank boxes for wet-ink pen signatures & stamps. All deletions require Admin Password verification, go to "Recycle Bin", and log in "Audit Trail". Named System Backups created from the header are safely stored in the cloud and remain available for Restore even after logging out or performing a Full System Flush.',
       },
     ],
     keyRules: [
       'Every voucher and report supports both Digital Signatures and Hand-Sign ("Off Digital Signature") print mode.',
+      'Cloud-Protected Backups stay intact across logout and Full System Flush so Admins can restore previous snapshots safely anytime.',
       'Deleted records move safely to the Recycle Bin and are tracked permanently in the Audit Trail.',
     ],
   },
@@ -581,14 +584,15 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
           'Sub-Site බඩු ඉල්ලුම්පත් Review, Approve හෝ Reject කළ හැක්කේ Main Admin / Super Admin හට හෝ එම Sub-Site එක අයත් Parent Regional ශාඛාවේ බලයලත් කළමනාකරු / Branch Admin හට පමණි. Sub-Site නිලධාරීන්ට සහ වෙනත් Regional ශාඛාවල නිලධාරීන්ට Approve බොත්තම අවහිර කර "Awaiting [Parent Branch]" ලෙස පමණක් පෙන්වයි.',
       },
       {
-        stepTitle: '4. Issue to Sub-Sites සහ භාණ්ඩ භාරගැනීම (GRN ප්‍රමාණ සීමාව)',
+        stepTitle: '4. Issue to Sub-Sites, මුද්‍රිත වවුචර්වල Serial Numbers සහ භාණ්ඩ භාරගැනීම (GRN සීමාව)',
         detail:
-          'Regional ශාඛාවකින් තම Sub-Sites වෙත කෙලින්ම බඩු යැවීමට "Issue to Sub-Sites" ටැබ් එක භාවිත කළ හැක. භාණ්ඩ ශාඛාවට ලැබුණු පසු "Count & Receive / Confirm Receipt (GRN)" මගින් භාරගන්නා විට භාරගත හැකි උපරිම ප්‍රමාණය යැවූ ප්‍රමාණයට (Received Qty <= Dispatched Qty) සීමා කර ඇති බැවින් අමතර ව්‍යාජ තොග එකතු විය නොහැක.',
+          'Regional ශාඛාවකින් තම Sub-Sites වෙත කෙලින්ම බඩු හෝ යන්ත්‍රෝපකරණ යැවීමට "Issue to Sub-Sites" ටැබ් එක භාවිත කළ හැක. Machinery/Tools/Vehicles නිකුත් කරන සෑම Requisition / Issue / Transfer වවුචරයකම සහ PDF එකේම අදාළ Serial Numbers පැහැදිලිව මුද්‍රණය වේ. භාණ්ඩ ශාඛාවට ලැබුණු පසු "Count & Receive / Confirm Receipt (GRN)" මගින් භාරගන්නා විට උපරිම ප්‍රමාණය යැවූ ප්‍රමාණයට (Received Qty <= Dispatched Qty) සීමා වේ.',
       },
     ],
     keyRules: [
       'Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට Lock වන අතර (Central HQ පෙන්වන්නේ නැත), ඒවා Approve කළ හැක්කේ Main/Super Admin හෝ අදාළ Parent Regional ශාඛාවේ බලයලත් නිලධාරීන්ට පමණි.',
       'තොගය 0 වන භාණ්ඩ නිකුත් කළ නොහැක ("Out of Stock – Cannot Dispatch"); අර්ධ තොග සඳහා "Send Available Only" භාවිත කළ විට ඉතිරි කොටස "Short-Closed" ලෙස වාර්තා හා මුද්‍රිත පත්‍රිකාවල සටහන් වේ.',
+      'Machinery, Tools සහ Vehicles නිකුත් කරන සියලුම Print වවුචර් සහ PDF වල අදාළ Serial Numbers ස්වයංක්‍රීයව පෙන්වයි.',
       'භාණ්ඩ ශාඛා තොගයට එකතු වන්නේ ලබාගන්නා ශාඛාව GRN තහවුරු කළ පසුවය (Received Qty <= Dispatched Qty සීමාව යටතේ, Immediate Receive තේරූ අවස්ථා හැර).',
       'Client FOC භාණ්ඩ Site Branch Stock තුළ "Central FOC" සලකුණින් පැහැදිලිව වෙන් කර පෙන්වයි.',
     ],
@@ -659,9 +663,9 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     icon: RotateCcw,
     steps: [
       {
-        stepTitle: '1. Team Returns (RV) සහ "Damaged Returns" වෙනම කළමනාකරණය',
+        stepTitle: '1. Team Returns (RV) — Good, "Need to be Repaired" හෝ Damaged/Scrap',
         detail:
-          '"Team Returns" වෙත ගොස් Team එක තෝරා භාණ්ඩ එකක් හෝ කිහිපයක් ("+ Add Item" / "+ Add All Held") තෝරන්න. එක් එක් භාණ්ඩය Good හෝ Damaged/Scrap ලෙස සලකුණු කර සුරකින්න. හොඳ තත්ත්වයේ භාණ්ඩ ශාඛා තොගයට එකතු වන අතර කැඩුණු භාණ්ඩ Site Branch Stock හි "Damaged Returns" ටැබ් එකේ වෙනම තැන්පත් වේ.',
+          '"Team Returns" වෙත ගොස් Team එක තෝරා භාණ්ඩ එකක් හෝ කිහිපයක් ("+ Add Item" / "+ Add All Held") තෝරන්න. එක් එක් භාණ්ඩය සඳහා නිවැරදි තත්ත්වය තෝරන්න: "Good / Restock" (සාමාන්‍ය ශාඛා තොගයට එකතු වේ), "Need to be Repaired" (Team එකේ වගකීම එවෙලේම ඉවත් කර, භාණ්ඩය සාමාන්‍ය තොගයට මිශ්‍ර නොවී Site එකේ වෙනම "Needs Repair" පෝලිමට එකතු වේ — අලුත්වැඩියා කරන තුරු නැවත Team වලට දිය නොහැක), හෝ "Damaged / Scrap" ("Damaged Returns" ටැබ් එකේ වෙන්ව තැන්පත් වේ).',
       },
       {
         stepTitle: '2. ශාඛා ආපසු යැවීම් (BRM) සහ සැපයුම්කරු වෙත ආපසු යැවීම (RTV)',
@@ -670,7 +674,8 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
       },
     ],
     keyRules: [
-      'කැඩුණු/අබලන් (Damaged) භාණ්ඩ කිසිවිටෙක භාවිතයට ගත හැකි ශාඛා තොගය සමඟ මිශ්‍ර නොවේ.',
+      'Field Team එකක් අතේ ඇති භාණ්ඩ කෙලින්ම Repair යැවිය නොහැක — මුලින්ම "Team Returns" හරහා "Need to be Repaired" ලෙස තම Site එකට Return කළ යුතුය.',
+      '"Needs Repair" සහ "Damaged / Scrap" භාණ්ඩ සාමාන්‍ය භාවිත කළ හැකි Site තොගය සමඟ කිසිවිටෙක මිශ්‍ර නොවන අතර නැවත Team වලට Issue කළ නොහැක.',
       'Sub-Site Branch Returns සැමවිටම මුලින්ම එහි Parent Regional ශාඛාවට යොමු වේ.',
     ],
   },
@@ -679,37 +684,37 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     number: '10 වන පරිච්ඡේදය',
     category: 'operations',
     roleBadge: 'සියලුම ශාඛා, Regional සහ HQ',
-    screenPath: 'Service & Repairs · Site Branch Stock -> Sent to Service / Repair · Main Stock',
-    title: 'යන්ත්‍රෝපකරණ/මෙවලම් Service & Repair යැවීම, Sub-Site අනුමැතිය සහ Repair History',
+    screenPath: 'Dashboard Priority Queue · Service & Repairs · Site Branch Stock · Main Stock',
+    title: 'පියවර 5 Service & Repair ක්‍රියාවලිය, Team Return නීතිය සහ දැඩි අනුමැති පාලනය',
     summary:
-      'Machinery, Tools සහ Vehicles අලුත්වැඩියා (Service / Repair) සඳහා යැවීම, Sub-Site -> Regional අනුමැති ක්‍රියාවලිය, Repair එකට යැව්වත් අයිති ශාඛාවේ නොමැකී පෙන්වීම සහ ආපසු ආ පසු Active තොගයට ගන්නා ආකාරය.',
+      'Dashboard Priority Queue හරහා ප්‍රමුඛතාවයෙන් Repair නිරීක්ෂණය, අනෙක් ශාඛාවලට අවහිර කළ ශාඛා-සීමිත අවසර, Team Return පෙර-කොන්දේසිය සහ Repair Done -> Receive to Stock පියවර දෙකේ තහවුරු කිරීම.',
     icon: Wrench,
     steps: [
       {
-        stepTitle: '1. Service / Repair සඳහා යැවීම (අනන්‍ය Asset ID / Serial Number අනිවාර්යයි)',
+        stepTitle: '1. Team අත ඇති භාණ්ඩ මුලින්ම "Need to be Repaired" ලෙස Site එකට Return කළ යුතුය',
         detail:
-          'Machinery Catalog, Main Central Stock, Site Branch Stock (නැතිනම් Serials වගුවේ "Send to Service") හෝ වම් පස මෙනුවේ "Service & Repairs" පිටුවෙන් "Send to Service / Repair" ක්ලික් කරන්න. භාණ්ඩය, එහි අනන්‍ය Asset ID / Serial Number (උදා: GEN-004, DRL-012, VEH-WP-1234) සහ දෝෂය / හේතුව (Fault / Service Reason) ඇතුළත් කරන්න. ඔබේ වත්මන් ශාඛාව (Origin Location) ඉබේම හඳුනාගනී.',
+          'Field Team එකක් සතු භාණ්ඩ හෝ යන්ත්‍රෝපකරණ කෙලින්ම Head Office හෝ Region වෙත Repair යැවිය නොහැක. මුලින්ම "Team Returns" හරහා "Need to be Repaired" තෝරා අදාළ Site එකට Return කරන්න. එවිට Team එකේ වගකීම ඉවත් වී, භාණ්ඩය Site එකේ වෙනම "Needs Repair" තත්ත්වය යටතේ Repair යැවීමට සූදානම් වේ.',
       },
       {
-        stepTitle: '2. Sub-Site -> Regional අනුමැති නීතිය සහ HQ/Regional සෘජු යැවීම',
+        stepTitle: '2. Service / Repair යැවීම සහ Sub-Site -> Regional අනුමැති නීතිය',
         detail:
-          'Central HQ හෝ Regional ශාඛාවකින් යවන විට ගමනාන්තය ("Head Office" හෝ "External Service Center"), වැඩපළේ නම සහ යවන දිනය තෝරා එවෙලේම "Sent to Service / Repair" ලෙස නිකුත් කළ හැක. Sub-Site එකකින් දමන Repair ඉල්ලීමක් සැමවිටම "Pending Regional Approval" ලෙස සුරැකෙන අතර, එහි Parent Regional ශාඛා කළමනාකරු (හෝ Main Admin) විසින් ගමනාන්තය ("Head Office", "Region" හෝ "External Service Center") අනුමත කළ පසු ("Approved - Ready to Release") පමණක් පිටතට යැවේ.',
+          'Site Branch Stock, Main Central Stock හෝ "Service & Repairs" පිටුවෙන් "Send to Service / Repair" ක්ලික් කර Active හෝ "Needs Repair" Serial Number එක තෝරන්න. HQ හෝ Regional වෙතින් කෙලින්ම "Sent to Service / Repair" ලෙස නිකුත් කළ හැකි අතර, Sub-Site ඉල්ලීම් "Pending Regional Approval" වී Parent Regional ශාඛාව (හෝ Main Admin) අනුමත කළ පසු ("Approved - Ready to Release") පිටතට යැවේ.',
       },
       {
-        stepTitle: '3. අයිති Site Branch එකේ දිගටම පෙන්වීම ("Sent to Service / Repair" + "Currently In") සහ Track කිරීම',
+        stepTitle: '3. Dashboard Priority Queue සහ අයිති ශාඛාවේ "Currently In" පෙන්වීම',
         detail:
-          'යන්ත්‍රයක් හෝ මෙවලමක් Repair එකට යැව්වත් එය ආපසු එනතුරු එම Site Branch එකටම අයිති බැවින්, එය Site Branch Catalog එකෙන් කිසිවිටෙක ඉවත් නොවේ! Site Branch Stock තුළ සහ "Sent to Service / Repair" ටැබ් එකේ එය "Sent to Service / Repair" ලෙසත් දැනට තිබෙන ස්ථානය ("Currently In: Head Office / Region / Service Center") පැහැදිලිවත් පෙන්වයි. සම්පූර්ණ ගමන් මග වම් පස මෙනුවේ "Service & Repairs" පිටුවෙන් හෝ Item Traceability Summary හරහා ඕනෑම වේලාවක Track කළ හැක.',
+          'සක්‍රීය Repair කටයුතු Dashboard එකේ ඉහළින්ම ඇති "Priority Service & Repair Queue" හි ප්‍රමුඛතාවයෙන් පෙන්වයි. අදාළ නොවන වෙනත් ශාඛාවල නිලධාරීන්ට එම Repair විස්තර බැලීමට, යැවීමට හෝ භාරගැනීමට අවසර නැත. Repair යැවූ භාණ්ඩ අයිති Site Stock එකේ "Sent to Service / Repair" සහ "Currently In: [ස්ථානය]" ලෙස නොමැකී පෙන්වයි.',
       },
       {
-        stepTitle: '4. අලුත්වැඩියාව අවසන් කර Active තොගයට ගැනීම සහ Per-Item Repair History',
+        stepTitle: '4. පියවර දෙකේ අවසානය: "Repair Done & Ready" -> "Receive to Stock" (Site Stock පමණයි)',
         detail:
-          'අලුත්වැඩියාව අවසන් වී භාණ්ඩය ආපසු ලැබුණු පසු "Mark Repaired / Return to Stock" ක්ලික් කර අලුත්වැඩියා කළ දිනය (Repaired Date), ආපසු ලැබුණු දිනය (Returned Date), කළ වැඩ/මාරු කළ කොටස් (Repair Notes), වියදම (Cost) සහ Job Card අංකය සටහන් කරන්න. එවිට භාණ්ඩය ඉබේම අයිති ශාඛාවේ "Active" තොගයට එකතු වන අතර එම Serial Number එකේ සම්පූර්ණ "Repair History" සහ Audit Trail හි සදාකාලිකව සුරැකේ.',
+          'පියවර 4 (Repair Done & Ready to Release Back): Head Office වෙත යැවූ Repair එකක් "Repair Done & Ready to Release Back" කළ හැක්කේ Head Office / Central HQ නිලධාරීන්ට පමණි; Region එකකට යැවූ Repair එකක් එම අදාළ Region නිලධාරීන්ට පමණක් කළ හැක (Sub-Site නිලධාරීන්ට මෙය කළ නොහැක). පියවර 5 (Receive to Stock): "Repair Done & Ready to Release Back" වූ පසු පමණක්, අදාළ Site/Region/HQ නිලධාරියාට "Receive to Stock" ක්ලික් කර භාණ්ඩය Site Stock (Active) වෙත පමණක් භාරගත හැක — කිසිවිටෙක කෙලින්ම Team එකකට නොයයි (Team එකකට දීමට නව Issue to Team වවුචරයක් දැමිය යුතුය).',
       },
     ],
     keyRules: [
-      'Sub-Site අනුමැති නීතිය: Sub-Site වෙතින් යවන සෑම Repair ඉල්ලීමක්ම මුලින් "Pending Regional Approval" වන අතර Parent Regional ශාඛාවේ (හෝ Main Admin) අනුමැතිය අනිවාර්ය වේ.',
-      'අයිති ශාඛාවෙන් ඉවත් නොවේ: Repair යැවූ යන්ත්‍ර/මෙවලම් අයිති Site Catalog එකේ "Sent to Service / Repair" සහ "Currently In" ලෙස පෙන්වා, ආපසු ආ පසු ඉබේම "Active" ලෙස තොගයට එකතු වේ.',
-      'සෑම Serial Number එකකටම වෙනම Repair History පවතින අතර සියලුම පියවර Audit Trail හි සටහන් වේ.',
+      'ශාඛා ආරක්ෂාව: Main Admin, අදාළ Regional ශාඛාව සහ අයිති Sub-Site හැර වෙනත් ශාඛාවල Users ලට Repair කටයුතු සඳහා අවසර නැත.',
+      'දැඩි අවසාන තහවුරු කිරීම (RBAC): "Repair Done & Ready to Release Back" කළ හැක්කේ අදාළ Head Office හෝ Region නිලධාරීන්ට පමණි — Sub-Site Users ලට අවහිර කර ඇත.',
+      'Site Stock වෙත පමණක් භාරගැනීම: "Receive to Stock" සක්‍රීය වන්නේ Repair Done වූ පසුව පමණක් වන අතර භාණ්ඩය සැමවිටම Site Stock (Active) වෙත ලැබී Repair History සහ Audit Trail හි සුරැකේ.',
     ],
   },
   {
@@ -718,9 +723,9 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     category: 'reports',
     roleBadge: 'සියලුම නිලධාරීන් / Main Admin',
     screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
-    title: 'තොග වාර්තා, Document Formats, අත්සන් (Signatures) සහ ආරක්ෂිත Backups',
+    title: 'තොග වාර්තා, Document Formats, අත්සන් (Signatures) සහ Cloud-ආරක්ෂිත Backups',
     summary:
-      'ඕනෑම භාණ්ඩයක සම්පූර්ණ ගමන් මග පරීක්ෂා කිරීම, ආයතනයේ ලිපි ශීර්ෂ සහ අත්සන් සැකසීම, සහ දත්ත ආරක්ෂා කරගැනීම.',
+      'ඕනෑම භාණ්ඩයක සම්පූර්ණ ගමන් මග පරීක්ෂා කිරීම, ආයතනයේ ලිපි ශීර්ෂ සහ අත්සන් සැකසීම, සහ Logout හෝ System Flush වලින් පසුවත් සුරැකී පවතින Cloud Backups මගින් දත්ත ආරක්ෂා කරගැනීම.',
     icon: FileText,
     steps: [
       {
@@ -729,13 +734,14 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
           '"Main Central Stock" හෝ "Site Branch Stock" හි ඕනෑම භාණ්ඩ පේළියක් මත ක්ලික් කළ විට එහි සම්පූර්ණ ප්‍රවාහය (Main -> Regional -> Sub-Site -> Team -> Usage & Wastage -> Service/Repairs -> Balance) පෙන්වන අතර A4/PDF ලෙස Print හෝ Download කළ හැක. Client FOC වාර්තා එක් එක් භාණ්ඩයට හෝ මුළු Project එකටම ගත හැක.',
       },
       {
-        stepTitle: '2. Document Formats, Digital/Hand අත්සන් සහ System ආරක්ෂාව',
+        stepTitle: '2. Document Formats, Digital/Hand අත්සන් සහ Cloud-ආරක්ෂිත Backups',
         detail:
-          '"Document Templates" තුළ Main Admin හට ISO 9001:2015 ආකෘති හෝ ආයතනයේ PDF/Image Letterhead (උපරිම 1MB) Upload කිරීමටත්, Prepared/Approved/Reviewed නම් සහ Digital Signatures සුරැකීමටත් හැක. පෑනෙන් අත්සන් කිරීමට අවශ්‍ය නම් "Off Digital Signature" ක්‍රියාත්මක කරන්න. සෑම Delete කිරීමක්ම Admin Password පරීක්ෂාවෙන් පසු "Recycle Bin" වෙත යන අතර "Audit Trail" හි සටහන් වේ; Header වෙතින් 1-Click JSON Backup ගත හැක.',
+          '"Document Templates" තුළ Main Admin හට ISO 9001:2015 ආකෘති හෝ ආයතනයේ PDF/Image Letterhead (උපරිම 1MB) Upload කිරීමටත්, Prepared/Approved/Reviewed නම් සහ Digital Signatures සුරැකීමටත් හැක. පෑනෙන් අත්සන් කිරීමට අවශ්‍ය නම් "Off Digital Signature" ක්‍රියාත්මක කරන්න. සෑම Delete කිරීමක්ම Admin Password පරීක්ෂාවෙන් පසු "Recycle Bin" වෙත යන අතර "Audit Trail" හි සටහන් වේ. Header වෙතින් Save කරන System Backups ආරක්ෂිතව Cloud හි සුරැකෙන බැවින් Logout වී නැවත පැමිණියත් හෝ Full System Flush එකකින් පසුවත් Restore කළ හැක.',
       },
     ],
     keyRules: [
       'ඕනෑම වවුචරයක් Digital Signature සමඟ හෝ පෑනෙන් අත්සන් කිරීමට ("Off Digital Signature") මුද්‍රණය කළ හැක.',
+      'Cloud-ආරක්ෂිත Backups, Logout වීමකින් හෝ Full System Flush එකකින් නොමැකී පවතින බැවින් Admin හට ඕනෑම වේලාවක Restore කළ හැක.',
       'මකන ලද දත්ත Recycle Bin වෙත යන අතර සෑම ක්‍රියාවක්ම Audit Trail හි සටහන් වේ.',
     ],
   },
@@ -823,10 +829,11 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
       'Register/edit/delete Master Items, Suppliers, Clients, Branches, Sub-Sites & Field Teams',
       'Create/edit/delete Project Sections, Templates & Main Projects',
       'Create/manage Staff User accounts, Document Templates, Signatures, Backups & Recycle Bin',
-      'Create Supplier POs (bulk qty), receive Main GRNs with 1-by-1 Serial Numbers for Machinery/Tools/Vehicles, log Client FOC, approve Regional & Sub-Site Requisitions & Service/Repair requests, and run Vendor RTV',
+      'Create Supplier POs (bulk qty), receive Main GRNs with 1-by-1 Serial Numbers for Machinery/Tools/Vehicles, log Client FOC, approve Regional & Sub-Site Requisitions & Service/Repair requests, mark Head Office repairs "Repair Done & Ready to Release Back", confirm "Receive to Stock", and run Vendor RTV',
     ],
     cannotDo: [
       'Cannot approve or dispatch more than real-time available stock (0-stock items are blocked; partial stock uses "Send Available Only" + "Short-Closed")',
+      'Cannot dispatch a Team-held item straight to repair without first logging a Team Return ("Need to be Repaired"), or return a repaired asset directly to a Team (Site Stock only)',
       'Cannot save a GRN for serialized Machinery/Tools/Vehicles without entering exact unique Serial Numbers (duplicates are blocked)',
       'Cannot delete/rename a Field Team after stock has been issued, or delete/reparent a Sub-Site after stock or Client FOC activity exists',
     ],
@@ -837,11 +844,12 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
     canDo: [
       'Request Normal & Client FOC stock from Central HQ (RN) and confirm Site Receipts (GRN, capped at <= Dispatched Qty)',
       'Issue stock directly to linked Sub-Sites ("Issue to Sub-Sites") & approve/reject Sub-Site Requisitions and Sub-Site Service / Repair requests strictly for their own Parent Regional Branch\'s child Sub-Sites',
-      'Send own-branch Machinery/Tools/Vehicles directly to Head Office or External Service Center, track "Currently In" location, and return repaired units to Active stock',
-      'Register new Projects under existing Project Sections, issue stock to Teams (IN), log Daily Usage (PU), process Returns (RV/BRM) & transfer own-site Teams',
+      'Send own-branch Active or "Needs Repair" Machinery/Tools/Vehicles to Head Office or External Service Center, mark repairs routed to their Region as "Repair Done & Ready to Release Back", and confirm "Receive to Stock" for designated returns',
+      'Register new Projects under existing Project Sections, issue stock to Teams (IN), log Daily Usage (PU), process Returns (RV including "Need to be Repaired" / BRM) & transfer own-site Teams',
     ],
     cannotDo: [
-      'Cannot approve or reject Sub-Site stock or service/repair requests belonging to other Regional Branches, or dispatch above live Parent Branch stock',
+      'Cannot view, approve, mark done, or receive Service/Repair records belonging to other unrelated Regional Branches, or mark Head Office repairs done',
+      'Cannot approve or reject Sub-Site stock requests belonging to other Regional Branches, or dispatch above live Parent Branch stock',
       'Cannot create/edit/delete Project Sections, Main Projects, Master Items, Branches, or Field Teams (View-Only)',
       'Cannot view or modify stock belonging to other unassigned branches',
     ],
@@ -851,11 +859,13 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
     scope: 'Strictly Locked to Assigned Site or Sub-Site Branch',
     canDo: [
       'Submit Stock Requisitions (Sub-Site requests auto-lock to their Parent Regional Branch showing live Parent stock only)',
-      'Confirm incoming stock receipts (GRN, strictly capped at <= Dispatched Qty), filter Site Stock by Materials vs. Machinery, and initiate Sub-Site Service / Repair requests ("Pending Regional Approval")',
-      'Track site-owned assets out for repair ("Sent to Service / Repair" + "Currently In"), register Projects under existing Sections, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV/BRM)',
+      'Confirm incoming stock receipts (GRN, strictly capped at <= Dispatched Qty), filter Site Stock by Materials vs. Machinery, and initiate Sub-Site Service / Repair requests ("Pending Regional Approval") from Active or "Needs Repair" Site Stock',
+      'Receive repaired assets back into Site Stock ("Receive to Stock") ONLY after Head Office or Region marks them "Repair Done & Ready to Release Back"',
+      'Register Projects under existing Sections, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV including "Need to be Repaired" / BRM)',
     ],
     cannotDo: [
-      'Cannot route Sub-Site stock requests to Central HQ or release Sub-Site Service/Repair units directly without Parent Regional Branch (or Main Admin) approval',
+      'Cannot mark a Service/Repair as "Repair Done & Ready to Release Back" (strictly restricted to Head Office or the designated Regional Hub) or receive an asset back before Repair Done',
+      'Cannot route Sub-Site stock requests to Central HQ, release Sub-Site Service/Repair units without Parent Regional Branch approval, or view repairs from other branches',
       'Cannot create/edit/delete Project Sections, Master Data, Field Teams, Users, or Company Templates',
       'Cannot access Central Warehouse PO/GRN/RTV, Admin Backups, or other branches',
     ],
@@ -869,11 +879,12 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     canDo: [
       'Master Items (Materials හා Serialized Machinery/Tools/Vehicles), Suppliers, Clients, ශාඛා, Sub-Sites සහ Field Teams ලියාපදිංචි කිරීම හා පාලනය',
       'Project Sections, Templates සහ Main Projects සෑදීම, වෙනස් කිරීම හා මැකීම',
-      'නිලධාරී ගිණුම් (Users), Document Formats, Digital Signatures, Backups සහ Recycle Bin පාලනය',
-      'Supplier PO (Bulk) දැමීම, 1-by-1 Serial Numbers සමඟ Main GRN භාරගැනීම, Client FOC දැමීම, Requisitions හා Service/Repair ඉල්ලීම් Approve කිරීම සහ RTV යැවීම',
+      'නිලධාරී ගිණුම් (Users), Document Formats, Digital Signatures, Cloud Backups සහ Recycle Bin පාලනය',
+      'Supplier PO (Bulk) දැමීම, 1-by-1 Serial Numbers සමඟ Main GRN භාරගැනීම, Client FOC දැමීම, Requisitions හා Service/Repair ඉල්ලීම් Approve කිරීම, Head Office Repair "Repair Done & Ready" කිරීම, "Receive to Stock" සහ RTV යැවීම',
     ],
     cannotDo: [
       'සැපයුම් ගබඩාවේ සජීවීව ඇති තොගයට වඩා වැඩි ප්‍රමාණයක් Approve හෝ නිකුත් කළ නොහැක (තොග 0 නම් අවහිර වේ; අර්ධ තොග "Send Available Only" + "Short-Closed")',
+      'Team එකක් අත ඇති භාණ්ඩ මුලින් "Need to be Repaired" ලෙස Site එකට Return නොකර කෙලින්ම Repair යැවීම හෝ අලුත්වැඩියා කළ භාණ්ඩ කෙලින්ම Team එකකට භාරදීම කළ නොහැක',
       'Machinery/Tools/Vehicles GRN වලදී අනන්‍ය Serial Numbers නොමැතිව හෝ Duplicate Serials සමඟ Save කළ නොහැක',
       'බඩු නිකුත් කළ Field Team එකක් Delete/Rename කිරීම හෝ ගනුදෙනු ඇති Sub-Site එකක් Delete/Reparent කිරීම කළ නොහැක',
     ],
@@ -884,11 +895,12 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     canDo: [
       'ප්‍රධාන ගබඩාවෙන් Normal හා FOC බඩු ඉල්ලුම් කිරීම (RN) සහ භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ)',
       'තම Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම ("Issue to Sub-Sites") සහ තමන්ට අයත් Child Sub-Site බඩු ඉල්ලුම්පත් මෙන්ම Service/Repair ඉල්ලීම් Approve/Reject කිරීම',
-      'තම Regional ශාඛාවේ Machinery/Tools/Vehicles කෙලින්ම Head Office හෝ External Service Center වෙත යැවීම, "Currently In" නිරීක්ෂණය සහ අලුත්වැඩියාවෙන් පසු Active තොගයට ගැනීම',
-      'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU), Returns (RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
+      'තම Regional ශාඛාවේ Active හෝ "Needs Repair" Machinery/Tools/Vehicles Service වෙත යැවීම, තම Region වෙත එවූ Repair "Repair Done & Ready to Release Back" කිරීම සහ "Receive to Stock" තහවුරු කිරීම',
+      'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU), Returns ("Need to be Repaired" ඇතුළුව RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
     ],
     cannotDo: [
-      'වෙනත් Regional ශාඛාවලට අයත් Sub-Site ඉල්ලුම්පත් හෝ Service/Repair ඉල්ලීම් Approve/Reject කිරීමට හෝ තම Parent ශාඛාවේ සජීවී තොගයට වඩා නිකුත් කිරීමට නොහැක',
+      'වෙනත් අදාළ නොවන Regional ශාඛාවල Service/Repair බැලීමට, Approve කිරීමට, Repair Done කිරීමට හෝ භාරගැනීමට නොහැක (Head Office Repair ද Done කළ නොහැක)',
+      'වෙනත් Regional ශාඛාවලට අයත් Sub-Site ඉල්ලුම්පත් Approve/Reject කිරීමට හෝ තම Parent ශාඛාවේ සජීවී තොගයට වඩා නිකුත් කිරීමට නොහැක',
       'Project Sections, Main Projects, Master Items, ශාඛා හෝ Field Teams සෑදීම/වෙනස් කිරීම/මැකීම කළ නොහැක',
       'තමන්ට අයත් නොවන වෙනත් ශාඛාවල තොග බැලීමට හෝ වෙනස් කිරීමට නොහැක',
     ],
@@ -898,13 +910,15 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     scope: 'තමන්ට Assign කළ ශාඛාවට හෝ Sub-Site එකට පමණක් සීමා වේ',
     canDo: [
       'බඩු ඉල්ලුම්පත් යැවීම (Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට Lock වී එහි සජීවී තොගය පමණක් පෙන්වයි)',
-      'ලැබෙන භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ), Site Stock හි Materials හා Machinery වෙනම බැලීම සහ Service/Repair ඉල්ලීම් ("Pending Regional Approval") යොමු කිරීම',
-      'Repair යැවූ භාණ්ඩ "Sent to Service / Repair" + "Currently In" ලෙස නිරීක්ෂණය කිරීම, Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns (RV/BRM)',
+      'ලැබෙන භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ), Site Stock හි Materials හා Machinery වෙනම බැලීම සහ Active හෝ "Needs Repair" භාණ්ඩ සඳහා Service/Repair ඉල්ලීම් ("Pending Regional Approval") යොමු කිරීම',
+      'Head Office හෝ Region විසින් "Repair Done & Ready to Release Back" කළ පසුව පමණක් "Receive to Stock" මගින් අයිති Site Stock වෙත භාරගැනීම',
+      'Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns ("Need to be Repaired" ඇතුළුව RV/BRM)',
     ],
     cannotDo: [
-      'Sub-Site ඉල්ලුම්පත් Central HQ වෙත යොමු කිරීමට හෝ Parent Regional ශාඛාවේ (හෝ Main Admin) අනුමැතිය නොමැතිව Service/Repair භාණ්ඩ පිටතට නිකුත් කිරීමට නොහැක',
+      'Repair එකක් "Repair Done & Ready to Release Back" ලෙස සලකුණු කිරීමට හෝ Repair Done වීමට පෙර භාරගැනීමට Sub-Site නිලධාරීන්ට කිසිවිටෙක අවසර නැත',
+      'Sub-Site ඉල්ලුම්පත් Central HQ වෙත යොමු කිරීමට, Parent Regional අනුමැතිය නොමැතිව Service/Repair භාණ්ඩ නිකුත් කිරීමට හෝ වෙනත් ශාඛාවල Repair බැලීමට නොහැක',
       'Project Sections, Master දත්ත, Field Teams, Users හෝ Document Templates සැකසිය නොහැක',
-      'ප්‍රධාන ගබඩා PO/GRN/RTV, Backups හෝ වෙනත් ශාඛාවල දත්ත වෙත පිවිසිය නොහැක',
+      'ප්‍රධාන ගබඩා PO/GRN/RTV, Cloud Backups හෝ වෙනත් ශාඛාවල දත්ත වෙත පිවිසිය නොහැක',
     ],
   },
 ];
