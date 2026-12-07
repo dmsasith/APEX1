@@ -204,12 +204,12 @@ import {
   clearFlushMetaInFirebase,
   subscribeToFirebaseFlushMeta,
   firebaseConfig,
+  firebaseAuth,
+  onFirebaseAuthStateChanged,
   checkRealFirebaseEmailVerified,
   applyEmailVerificationCodeFromUrl,
   sendRealFirebasePasswordResetEmail,
   confirmFirebasePasswordReset,
-  verifyFirebasePasswordSignIn,
-  verifyFirebasePasswordAndGetIdToken,
   getCurrentFirebaseIdToken,
   signOutFirebaseAuth,
   OFFICIAL_SUPPORT_EMAIL,
@@ -1978,7 +1978,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return DEFAULT_PLATFORM_PRICING;
   });
 
+  const [isFirebaseSignedIn, setIsFirebaseSignedIn] = useState<boolean>(() =>
+    Boolean(firebaseAuth.currentUser)
+  );
+  const isMasterOwnerRef = useRef<boolean>(false);
+
   useEffect(() => {
+    return onFirebaseAuthStateChanged((signedIn) => {
+      setIsFirebaseSignedIn(signedIn);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isFirebaseSignedIn || !firebaseAuth.currentUser) return;
+
     const applyRemotePricing = (remotePricing: PlatformPricingConfig) => {
       if (remotePricing && typeof remotePricing.monthlyPrice === 'number') {
         const metrics = computePlatformPricingMetrics(remotePricing);
@@ -2025,14 +2038,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (remotePricing) {
           applyRemotePricing(remotePricing);
 
-          // One-time cloud backfill if legacy bank details exist locally/on master config before cloud bank sync was added
+          // One-time cloud backfill if legacy bank details exist locally/on master config before cloud bank sync was added (Master Owner only)
           const remoteHasBank = Boolean(
             remotePricing.bankUpdatedAt ||
               remotePricing.bankName ||
               remotePricing.bankAccountNumber ||
               remotePricing.bankQrImage
           );
-          if (!remoteHasBank) {
+          if (!remoteHasBank && isMasterOwnerRef.current) {
             try {
               const rawMaster = localStorage.getItem('apex_master_bank_config_v1');
               const parsedMaster = rawMaster ? JSON.parse(rawMaster) : null;
@@ -2068,7 +2081,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [isFirebaseSignedIn]);
 
   const [currentTenantId, setCurrentTenantId] = useState<string>(() => {
     try {
@@ -2129,48 +2142,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     currentTenantIdRef.current = activeTenantId;
   }, [activeTenantId]);
 
-  // Fetch remote tenants & deleted tenants list once on mount (with sessionStorage cooldown) so fresh browsers with ?workspace=slug discover the workspace immediately without holding permanent root listeners
-  useEffect(() => {
-    const TENANTS_CACHE_KEY = 'apex_saas_tenants_fetched_at_v1';
-    try {
-      const lastFetched = Number(sessionStorage.getItem(TENANTS_CACHE_KEY) || '0');
-      if (Date.now() - lastFetched < 5 * 60 * 1000 && tenantsRef.current.length > 0) {
-        return;
-      }
-    } catch {}
-
-    Promise.all([fetchDeletedTenantsFromFirebase(), fetchTenantsFromFirebase()])
-      .then(([remoteDeletedMap, remoteList]) => {
-        const deletedIds = mergeRemoteDeletedTenantIds(remoteDeletedMap || {});
-        if (remoteList && remoteList.length > 0) {
-          const map = new Map<string, Tenant>();
-          (tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants()).forEach((t) => {
-            if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-          });
-          remoteList.forEach((t) => {
-            if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-          });
-          const merged = persistTenantsLocal(Array.from(map.values()));
-          tenantsRef.current = merged;
-          setTenants(merged);
-        } else if (deletedIds.size > 0) {
-          setTenants((prev) => {
-            const filtered = prev.filter(
-              (t) => t.id === DEFAULT_TENANT.id || t.id === 'tenant-apex-main' || !deletedIds.has(t.id)
-            );
-            const persisted = persistTenantsLocal(filtered);
-            tenantsRef.current = persisted;
-            return persisted;
-          });
-        }
-        try {
-          sessionStorage.setItem(TENANTS_CACHE_KEY, String(Date.now()));
-        } catch {}
-      })
-      .catch(() => {});
-  }, []);
-
-  // Auto-switch workspace if ?workspace=slug is present in URL
+  // Auto-switch workspace if ?workspace=slug is present in URL (using local storage; only Master Owner fetches saasTenants from RTDB)
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
@@ -2184,8 +2156,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           matches = findMatchingTenantsBySlug(fresh, wsSlug);
           if (matches.length > 0) {
             setTenants(fresh);
-          } else {
-            // Fetch live tenants from Firebase if not yet in localStorage
+          } else if (isFirebaseSignedIn && isMasterOwnerRef.current) {
             fetchTenantsFromFirebase().then((remoteList) => {
               if (remoteList && remoteList.length > 0) {
                 const deletedIds = getDeletedTenantIds();
@@ -2212,7 +2183,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       }
     }
-  }, [tenants]);
+  }, [tenants, isFirebaseSignedIn]);
 
   // Helper to safely merge local and remote collections by ID, respecting updatedAt timestamps and workflow status progression
   const mergeListsById = <T extends { id: string; updatedAt?: string }>(localList: T[], remoteList: T[]): T[] => {
@@ -2679,9 +2650,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  // Realtime Cloud Data Sync for current active tenant (ONLY attached when authenticated and scoped strictly to activeTenantId)
+  // Realtime Cloud Data Sync for current active tenant (ONLY attached when authenticated, signed in to Firebase Auth, and scoped strictly to activeTenantId)
   useEffect(() => {
-    if (!activeTenantId || !isAuthenticated) return;
+    if (!activeTenantId || !isAuthenticated || !isFirebaseSignedIn || !firebaseAuth.currentUser) return;
 
     // Refresh in-memory Bearer token using the active Firebase Auth session ID token (never blind unauthenticated minting)
     if (
@@ -2982,7 +2953,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (unsubTemplates) unsubTemplates();
       if (unsubSignatures) unsubSignatures();
     };
-  }, [activeTenantId, isAuthenticated]);
+  }, [activeTenantId, isAuthenticated, isFirebaseSignedIn]);
 
   // Auto-check and promote queued subscriptions when current plan period expires
   useEffect(() => {
@@ -3021,11 +2992,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
 
     if (hasChanges) {
-      setTenants(updatedTenants);
-      saveTenantData(DEFAULT_TENANT.id, 'tenants', updatedTenants);
-      writeTenantsToFirebase(updatedTenants).catch(console.warn);
+      const persisted = persistTenantsLocal(updatedTenants);
+      tenantsRef.current = persisted;
+      setTenants(persisted);
+      if (isFirebaseSignedIn && isMasterOwnerRef.current) {
+        saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
+        writeTenantsToFirebase(persisted).catch(console.warn);
+      }
     }
-  }, [tenants, platformPricing]);
+  }, [tenants, platformPricing, isFirebaseSignedIn]);
 
   // Enforce support@apexstox.com on master tenant and sanitize any lingering legacy emails
   useEffect(() => {
@@ -3060,14 +3035,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
 
     if (modified) {
-      setTenants(sanitized);
-      saveTenantData(DEFAULT_TENANT.id, 'tenants', sanitized);
-      try {
-        localStorage.setItem(STORAGE_KEY_PREFIX + 'tenants', JSON.stringify(sanitized));
-      } catch {}
-      writeTenantsToFirebase(sanitized).catch(console.warn);
+      const persisted = persistTenantsLocal(sanitized);
+      tenantsRef.current = persisted;
+      setTenants(persisted);
+      if (isFirebaseSignedIn && isMasterOwnerRef.current) {
+        saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
+        writeTenantsToFirebase(persisted).catch(console.warn);
+      }
     }
-  }, [tenants]);
+  }, [tenants, isFirebaseSignedIn]);
 
   const saveToStorage = <T,>(key: string, data: T) => {
     if (isFlushingRef.current) return;
@@ -3470,9 +3446,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     let matchedUser: User | undefined;
     let masterAuthAlreadyVerified = false;
 
-    // Ensure we have the latest tenants list (including remote Firebase saasTenants if needed)
+    // Ensure we have the latest local tenants list (remote saasTenants is restricted strictly to Master Owner)
     let allTenants = tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants();
     const refreshTenantsFromCloud = async (): Promise<Tenant[]> => {
+      if (!isFirebaseSignedIn || !isMasterOwnerRef.current) {
+        return allTenants;
+      }
       const remoteList = await fetchTenantsFromFirebase();
       if (remoteList && remoteList.length > 0) {
         const deletedIds = getDeletedTenantIds();
@@ -3509,18 +3488,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const cleanLocal = sanitizeTenantUsers(t.id, localUsers, allTenants);
       let found = cleanLocal.find(matchesUserTerm);
 
-      // Verify/fetch from Firebase RTDB for the target tenant authoritatively so stale local users never resurrect
-      const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
-      if (remoteUsers && Array.isArray(remoteUsers) && remoteUsers.length > 0) {
-        const cleanRemoteList = filterPostFlushRecords(t.id, 'users', remoteUsers);
-        if (cleanRemoteList.length > 0) {
-          const cleanRemote = sanitizeTenantUsers(
-            t.id,
-            cleanRemoteList,
-            allTenants
-          );
-          saveTenantDataLocalOnly(t.id, 'users', cleanRemote);
-          found = cleanRemote.find(matchesUserTerm);
+      // Only query RTDB directly if already signed into Firebase Auth for this tenant or as Master Owner
+      if (isFirebaseSignedIn && (isMasterOwnerRef.current || currentTenantIdRef.current === t.id)) {
+        const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
+        if (remoteUsers && Array.isArray(remoteUsers) && remoteUsers.length > 0) {
+          const cleanRemoteList = filterPostFlushRecords(t.id, 'users', remoteUsers);
+          if (cleanRemoteList.length > 0) {
+            const cleanRemote = sanitizeTenantUsers(
+              t.id,
+              cleanRemoteList,
+              allTenants
+            );
+            saveTenantDataLocalOnly(t.id, 'users', cleanRemote);
+            found = cleanRemote.find(matchesUserTerm);
+          }
         }
       }
       return found;
@@ -3534,8 +3515,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       const explicitSlug = workspaceSlugOrId?.trim().toLowerCase();
 
-      // Primary server-verified authentication for workspace users (required under locked-down RTDB rules
-      // where unauthenticated browsers cannot read saasTenants or tenantsData/$tenantId/users directly).
+      // Primary server-verified authentication for workspace/tenant users:
+      // Authenticates solely via POST /api/auth/workspace-session and immediately calls signInWithCustomToken(auth, customToken).
       if (inputPass && term !== 'admin') {
         const serverRes = await issueWorkspaceSessionToken({
           workspaceSlug: explicitSlug || undefined,
@@ -3556,11 +3537,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           matchedTenant = serverRes.tenant;
           matchedUser = serverRes.user;
           serverSessionVerified = true;
+          setIsFirebaseSignedIn(Boolean(firebaseAuth.currentUser));
           if (!allTenants.some((t) => t.id === serverRes.tenant!.id)) {
             allTenants = persistTenantsLocal([...allTenants, serverRes.tenant]);
             tenantsRef.current = allTenants;
             setTenants(allTenants);
           }
+        } else if (serverRes.backendAvailable) {
+          return {
+            success: false,
+            message:
+              serverRes.error ||
+              'Invalid username or password. Please verify your credentials and workspace code.',
+          };
         }
       }
 
@@ -3604,18 +3593,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           }
         }
 
-        if (slugCandidates.length === 0) {
-          // Only refresh cloud tenants if not found locally in the matched workspace
-          await refreshTenantsFromCloud();
-          matchingTenants = findMatchingTenantsBySlug(allTenants, explicitSlug!);
-          for (const t of matchingTenants) {
-            const u = await findUserInTenant(t, term);
-            if (u) {
-              slugCandidates.push({ tenant: t, user: u });
-            }
-          }
-        }
-
         if (slugCandidates.length === 1) {
           matchedTenant = slugCandidates[0].tenant;
           matchedUser = slugCandidates[0].user;
@@ -3650,6 +3627,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               matchedTenant = activeTenObj;
               matchedUser = activeFound;
               masterAuthAlreadyVerified = true;
+              setIsFirebaseSignedIn(Boolean(firebaseAuth.currentUser));
             } else {
               return {
                 success: false,
@@ -3662,7 +3640,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           }
         }
 
-        // Only if the user was NOT found (or password didn't match) in the current active tenant, search remaining tenants
+        // Only if the user was NOT found (or password didn't match) in the current active tenant, search remaining local tenants
         if (!matchedUser || !matchedTenant) {
           await refreshTenantsFromCloud();
           const candidates: { tenant: Tenant; user: User }[] = [];
@@ -3679,45 +3657,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           }
 
           if (candidates.length === 0) {
-            // If user completed a Firebase password reset and backend couldn't match the old hash yet,
-            // verify against Firebase Auth and exchange the verified Firebase ID token for a workspace session.
-            if (term.includes('@') && inputPass) {
-              const fbIdToken = await verifyFirebasePasswordAndGetIdToken(term, inputPass);
-              if (fbIdToken) {
-                const fbSessionRes = await issueWorkspaceSessionToken({
-                  workspaceSlug: explicitSlug || undefined,
-                  username: term,
-                  firebaseIdToken: fbIdToken,
-                });
-                if (fbSessionRes.collisionCompanies && fbSessionRes.collisionCompanies.length > 0) {
-                  return {
-                    success: false,
-                    message: `Password verified! Your email (${term}) is linked to multiple company workspaces. Please choose your workspace below:`,
-                    collisionCompanies: fbSessionRes.collisionCompanies,
-                  };
-                }
-                if (fbSessionRes.token && fbSessionRes.tenant && fbSessionRes.user) {
-                  matchedTenant = fbSessionRes.tenant;
-                  matchedUser = fbSessionRes.user;
-                  serverSessionVerified = true;
-                  const hashedNewPass = await hashPasswordForStorage(inputPass);
-                  const updatedUserRecord: User = {
-                    ...fbSessionRes.user,
-                    password: hashedNewPass,
-                    updatedAt: new Date().toISOString(),
-                  };
-                  matchedUser = updatedUserRecord;
-                  const existingTUsers = loadTenantData<User[]>(fbSessionRes.tenant.id, 'users', []);
-                  const nextTUsers = existingTUsers.some((u) => u.id === updatedUserRecord.id)
-                    ? existingTUsers.map((u) => (u.id === updatedUserRecord.id ? updatedUserRecord : u))
-                    : [...existingTUsers, updatedUserRecord];
-                  saveTenantData(fbSessionRes.tenant.id, 'users', nextTUsers);
-                }
-              }
-            }
-            if (!matchedUser || !matchedTenant) {
-              return { success: false, message: 'User account not found. Please verify your username.' };
-            }
+            return { success: false, message: 'User account not found. Please verify your username.' };
           } else if (candidates.length === 1) {
             matchedTenant = candidates[0].tenant;
             matchedUser = candidates[0].user;
@@ -3746,17 +3686,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 })),
               };
             } else {
-              if (term.includes('@') && inputPass && (await verifyFirebasePasswordSignIn(term, inputPass))) {
-                return {
-                  success: false,
-                  message: `Password verified! Your email (${term}) is linked to multiple company workspaces. Please choose your workspace below:`,
-                  collisionCompanies: candidates.map((c) => ({
-                    id: c.tenant.id,
-                    name: c.tenant.companyName,
-                    slug: c.tenant.slug,
-                  })),
-                };
-              }
               const currentTenantCandidate = candidates.find((c) => c.tenant.id === currentTenantIdRef.current);
               if (currentTenantCandidate) {
                 matchedTenant = currentTenantCandidate.tenant;
@@ -3793,7 +3722,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return { success: false, message: 'User account not found. Please verify your username.' };
     }
 
-    // Password verification (Master Admin verified on server; Tenant users via PBKDF2 hash + Firebase reset fallback)
+    // Password verification (Master Admin verified on server; Tenant users via POST /api/auth/workspace-session + PBKDF2 hash)
     const isMasterAdminTarget =
       matchedTenant.id === 'tenant-apex-main' &&
       (matchedUser.username === 'admin' || matchedUser.id === 'usr-admin-1');
@@ -3810,6 +3739,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               message: serverAuthRes.message || 'Invalid master administrator credentials. Access restricted.',
             };
           }
+          setIsFirebaseSignedIn(Boolean(firebaseAuth.currentUser));
         }
         // Upgrade Master Admin stored credential to strong PBKDF2 hash inside tenant-apex-main if unset/legacy
         if (!matchedUser.password || !isStrongPbkdf2Hash(matchedUser.password)) {
@@ -3826,74 +3756,36 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       } else {
         const storedMatch = await verifyStoredPassword(inputPass, matchedUser.password);
         if (!storedMatch) {
-          const candidateEmail =
-            (matchedUser.email && matchedUser.email.includes('@') ? matchedUser.email : '') ||
-            (matchedUser.username.includes('@') ? matchedUser.username : '') ||
-            (matchedUser.id === matchedTenant.ownerUserId && matchedTenant.contactEmail?.includes('@')
-              ? matchedTenant.contactEmail
-              : '');
+          return { success: false, message: 'Invalid password. Please check your credentials.' };
+        }
 
-          const firebaseIdToken = candidateEmail
-            ? await verifyFirebasePasswordAndGetIdToken(candidateEmail, inputPass)
-            : null;
+        // Mint verified server session + Firebase Custom Auth Token using verified credentials
+        await issueWorkspaceSessionToken({
+          tenantId: matchedTenant.id,
+          userId: matchedUser.id,
+          password: inputPass,
+        });
+        serverSessionVerified = true;
+        setIsFirebaseSignedIn(Boolean(firebaseAuth.currentUser));
 
-          if (!firebaseIdToken) {
-            return { success: false, message: 'Invalid password. Please check your credentials.' };
-          }
-
-          // Mint verified Bearer + Firebase Custom Auth Token using the verified Firebase ID token
-          await issueWorkspaceSessionToken({
-            tenantId: matchedTenant.id,
-            userId: matchedUser.id,
-            firebaseIdToken,
-          });
-          serverSessionVerified = true;
-
-          // User completed a password reset via Firebase email link — store PBKDF2 hash into tenant users
-          const hashedNewPass = await hashPasswordForStorage(inputPass);
-          const updatedUserRecord: User = {
+        if (matchedUser.password && !isStrongPbkdf2Hash(matchedUser.password)) {
+          // Transparently upgrade legacy $sha256$ user password to 600,000-iteration PBKDF2 hash
+          const hashedPass = await hashPasswordForStorage(inputPass);
+          const upgradedUser: User = {
             ...matchedUser,
-            password: hashedNewPass,
+            password: hashedPass,
             updatedAt: new Date().toISOString(),
           };
-          matchedUser = updatedUserRecord;
+          matchedUser = upgradedUser;
           const existingTenantUsers = loadTenantData<User[]>(
             matchedTenant.id,
             'users',
             matchedTenant.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
           );
           const nextTenantUsers = existingTenantUsers.map((u) =>
-            u.id === updatedUserRecord.id ? updatedUserRecord : u
+            u.id === upgradedUser.id ? upgradedUser : u
           );
           saveTenantData(matchedTenant.id, 'users', nextTenantUsers);
-        } else {
-          // Mint verified server session + Firebase Custom Auth Token using verified credentials
-          await issueWorkspaceSessionToken({
-            tenantId: matchedTenant.id,
-            userId: matchedUser.id,
-            password: inputPass,
-          });
-          serverSessionVerified = true;
-
-          if (matchedUser.password && !isStrongPbkdf2Hash(matchedUser.password)) {
-            // Transparently upgrade legacy $sha256$ user password to 600,000-iteration PBKDF2 hash
-            const hashedPass = await hashPasswordForStorage(inputPass);
-            const upgradedUser: User = {
-              ...matchedUser,
-              password: hashedPass,
-              updatedAt: new Date().toISOString(),
-            };
-            matchedUser = upgradedUser;
-            const existingTenantUsers = loadTenantData<User[]>(
-              matchedTenant.id,
-              'users',
-              matchedTenant.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
-            );
-            const nextTenantUsers = existingTenantUsers.map((u) =>
-              u.id === upgradedUser.id ? upgradedUser : u
-            );
-            saveTenantData(matchedTenant.id, 'users', nextTenantUsers);
-          }
         }
       }
     }
@@ -3956,6 +3848,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         userId: matchedUser.id,
         password: password.trim(),
       }).catch(() => undefined);
+      setIsFirebaseSignedIn(Boolean(firebaseAuth.currentUser));
     }
 
     // If matched Super Admin still had a generic placeholder name ('System Super Admin'), bind the registered personal name
@@ -3987,7 +3880,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
       tenantsRef.current = nextTenants;
       setTenants(nextTenants);
-      writeTenantsToFirebase(nextTenants).catch(console.warn);
+      if (isMasterAdminTarget) {
+        writeTenantsToFirebase(nextTenants).catch(console.warn);
+      }
     }
 
     // Clear any preview mode and switch tenant context
@@ -4105,19 +4000,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
 
     let allTenants = tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants();
-    const remoteTenants = await fetchTenantsFromFirebase();
-    if (remoteTenants && remoteTenants.length > 0) {
-      const deletedIds = getDeletedTenantIds();
-      const map = new Map<string, Tenant>();
-      allTenants.forEach((t) => {
-        if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-      });
-      remoteTenants.forEach((t) => {
-        if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-      });
-      allTenants = persistTenantsLocal(Array.from(map.values()));
-      tenantsRef.current = allTenants;
-      setTenants(allTenants);
+    if (isFirebaseSignedIn && isMasterOwnerRef.current) {
+      const remoteTenants = await fetchTenantsFromFirebase();
+      if (remoteTenants && remoteTenants.length > 0) {
+        const deletedIds = getDeletedTenantIds();
+        const map = new Map<string, Tenant>();
+        allTenants.forEach((t) => {
+          if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+        });
+        remoteTenants.forEach((t) => {
+          if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+        });
+        allTenants = persistTenantsLocal(Array.from(map.values()));
+        tenantsRef.current = allTenants;
+        setTenants(allTenants);
+      }
     }
 
     const explicitSlug = workspaceSlugOrId?.trim().toLowerCase();
@@ -4140,7 +4037,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'users',
         t.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
       );
-      const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
+      const remoteUsers =
+        isFirebaseSignedIn && (isMasterOwnerRef.current || currentTenantIdRef.current === t.id)
+          ? await fetchTenantDataFromFirebase<User[]>(t.id, 'users')
+          : null;
       const cleanRemoteUsers = remoteUsers && remoteUsers.length > 0 ? filterPostFlushRecords(t.id, 'users', remoteUsers) : [];
       const mergedUsers = sanitizeTenantUsers(
         t.id,
@@ -4238,19 +4138,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const cleanEmail = confirmRes.email;
     let allTenants = tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants();
-    const remoteTenants = await fetchTenantsFromFirebase();
-    if (remoteTenants && remoteTenants.length > 0) {
-      const deletedIds = getDeletedTenantIds();
-      const map = new Map<string, Tenant>();
-      allTenants.forEach((t) => {
-        if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-      });
-      remoteTenants.forEach((t) => {
-        if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-      });
-      allTenants = persistTenantsLocal(Array.from(map.values()));
-      tenantsRef.current = allTenants;
-      setTenants(allTenants);
+    if (isFirebaseSignedIn && isMasterOwnerRef.current) {
+      const remoteTenants = await fetchTenantsFromFirebase();
+      if (remoteTenants && remoteTenants.length > 0) {
+        const deletedIds = getDeletedTenantIds();
+        const map = new Map<string, Tenant>();
+        allTenants.forEach((t) => {
+          if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+        });
+        remoteTenants.forEach((t) => {
+          if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+        });
+        allTenants = persistTenantsLocal(Array.from(map.values()));
+        tenantsRef.current = allTenants;
+        setTenants(allTenants);
+      }
     }
 
     const explicitSlug = workspaceSlugOrId?.trim().toLowerCase();
@@ -4265,7 +4167,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'users',
         t.id === DEFAULT_TENANT.id ? INITIAL_USERS : []
       );
-      const remoteUsers = await fetchTenantDataFromFirebase<User[]>(t.id, 'users');
+      const remoteUsers =
+        isFirebaseSignedIn && (isMasterOwnerRef.current || currentTenantIdRef.current === t.id)
+          ? await fetchTenantDataFromFirebase<User[]>(t.id, 'users')
+          : null;
       const cleanRemoteUsers = remoteUsers && remoteUsers.length > 0 ? filterPostFlushRecords(t.id, 'users', remoteUsers) : [];
       const mergedUsers = sanitizeTenantUsers(
         t.id,
@@ -4574,7 +4479,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const updatedTenants = persistTenantsLocal([...baseList.filter((t) => t.id !== newTenant.id), newTenant]);
       tenantsRef.current = updatedTenants;
       setTenants(updatedTenants);
-      if (!serverReg.backendAvailable) {
+      if (!serverReg.backendAvailable && isMasterOwnerRef.current) {
         writeTenantsToFirebase(updatedTenants).catch(console.warn);
       }
 
@@ -4613,13 +4518,60 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const isMasterOwner = useMemo(() => {
-    if (!authUser || viewAsUser) return false;
+    if (!isAuthenticated || !authUser || viewAsUser) return false;
     const isOnMasterAccount =
       currentTenantId === DEFAULT_TENANT.id || currentTenantId === 'tenant-apex-main';
     const isMasterAdminUser =
-      isSuperAdmin(authUser.role) || authUser.id === 'usr-admin-1';
+      authUser.id === 'usr-admin-1' || authUser.username === 'admin';
     return Boolean(isOnMasterAccount && isMasterAdminUser && !isReadOnlyViewer(authUser.role));
-  }, [authUser, viewAsUser, currentTenantId]);
+  }, [isAuthenticated, authUser, viewAsUser, currentTenantId]);
+
+  useEffect(() => {
+    isMasterOwnerRef.current = isMasterOwner;
+  }, [isMasterOwner]);
+
+  // Fetch remote saasTenants & saasDeletedTenants ONLY when signed in to Firebase Auth as the Master Owner
+  useEffect(() => {
+    if (!isAuthenticated || !isFirebaseSignedIn || !isMasterOwner) return;
+
+    const TENANTS_CACHE_KEY = 'apex_saas_tenants_fetched_at_v1';
+    try {
+      const lastFetched = Number(sessionStorage.getItem(TENANTS_CACHE_KEY) || '0');
+      if (Date.now() - lastFetched < 5 * 60 * 1000 && tenantsRef.current.length > 0) {
+        return;
+      }
+    } catch {}
+
+    Promise.all([fetchDeletedTenantsFromFirebase(), fetchTenantsFromFirebase()])
+      .then(([remoteDeletedMap, remoteList]) => {
+        const deletedIds = mergeRemoteDeletedTenantIds(remoteDeletedMap || {});
+        if (remoteList && remoteList.length > 0) {
+          const map = new Map<string, Tenant>();
+          (tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants()).forEach((t) => {
+            if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+          });
+          remoteList.forEach((t) => {
+            if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+          });
+          const merged = persistTenantsLocal(Array.from(map.values()));
+          tenantsRef.current = merged;
+          setTenants(merged);
+        } else if (deletedIds.size > 0) {
+          setTenants((prev) => {
+            const filtered = prev.filter(
+              (t) => t.id === DEFAULT_TENANT.id || t.id === 'tenant-apex-main' || !deletedIds.has(t.id)
+            );
+            const persisted = persistTenantsLocal(filtered);
+            tenantsRef.current = persisted;
+            return persisted;
+          });
+        }
+        try {
+          sessionStorage.setItem(TENANTS_CACHE_KEY, String(Date.now()));
+        } catch {}
+      })
+      .catch(() => {});
+  }, [isAuthenticated, isFirebaseSignedIn, isMasterOwner]);
 
   const isDemoSandboxWorkspace = useMemo(() => {
     const activeTid = currentTenantIdRef.current || activeTenantId;
@@ -4740,7 +4692,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         })
       );
       tenantsRef.current = updated;
-      writeTenantsToFirebase(updated).catch(console.warn);
+      if (isMasterOwnerRef.current) {
+        writeTenantsToFirebase(updated).catch(console.warn);
+      }
       return updated;
     });
 
@@ -4848,7 +4802,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         })
       );
       tenantsRef.current = updated;
-      writeTenantsToFirebase(updated).catch(console.warn);
+      if (isMasterOwnerRef.current) {
+        writeTenantsToFirebase(updated).catch(console.warn);
+      }
       return updated;
     });
 
@@ -4916,35 +4872,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         window.history.replaceState({}, document.title, cleanUrl.toString());
       } catch {}
     }
-  }, [currentTenant?.id, currentTenant?.emailVerified, currentTenant?.contactEmail, currentUser?.username, currentUser?.password]);
-
-  // Background window-focus auto-check so even if the modal was closed, clicking the email link auto-verifies the workspace on return
-  useEffect(() => {
-    if (typeof window === 'undefined' || !currentTenant || currentTenant.emailVerified) return;
-    const targetEmail =
-      (currentTenant.contactEmail?.includes('@') ? currentTenant.contactEmail : '') ||
-      (currentUser?.username?.includes('@') ? currentUser.username : '');
-    if (!targetEmail) return;
-
-    const checkOnFocus = () => {
-      if (document.visibilityState === 'visible') {
-        checkRealFirebaseEmailVerified(targetEmail, currentUser?.password)
-          .then((res) => {
-            if (res.verified) {
-              updateTenantDetails(currentTenant.id, { emailVerified: true });
-              updateTenantSubscription(currentTenant.id, { paymentMethodStatus: 'active' });
-            }
-          })
-          .catch(() => {});
-      }
-    };
-
-    window.addEventListener('focus', checkOnFocus);
-    document.addEventListener('visibilitychange', checkOnFocus);
-    return () => {
-      window.removeEventListener('focus', checkOnFocus);
-      document.removeEventListener('visibilitychange', checkOnFocus);
-    };
   }, [currentTenant?.id, currentTenant?.emailVerified, currentTenant?.contactEmail, currentUser?.username, currentUser?.password]);
 
   const deleteTenant = (tenantId: string) => {
@@ -6658,12 +6585,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           }
           return t;
         });
-        saveTenantData(DEFAULT_TENANT.id, 'tenants', updated);
-        try {
-          localStorage.setItem(STORAGE_KEY_PREFIX + 'tenants', JSON.stringify(updated));
-        } catch {}
-        writeTenantsToFirebase(updated).catch(console.warn);
-        return updated;
+        const persisted = persistTenantsLocal(updated);
+        tenantsRef.current = persisted;
+        if (isMasterOwnerRef.current) {
+          saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
+          writeTenantsToFirebase(persisted).catch(console.warn);
+        }
+        return persisted;
       });
     }
 
@@ -9488,7 +9416,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         );
         tenantsRef.current = nextTenants;
         setTenants(nextTenants);
-        writeTenantsToFirebase(nextTenants).catch(console.warn);
+        if (isMasterOwnerRef.current) {
+          writeTenantsToFirebase(nextTenants).catch(console.warn);
+        }
       }
     }
     const attributed = `${clean} (as Super Admin)`;

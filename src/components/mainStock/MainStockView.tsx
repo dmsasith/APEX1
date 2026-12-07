@@ -26,6 +26,7 @@ import {
   ChevronUp,
   Layers,
   MapPin,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -554,6 +555,59 @@ export const MainStockView: React.FC = () => {
     exportToCsv('Main_Warehouse_Inbound_History', rows);
   };
 
+  const exportInventoryCsv = () => {
+    const rows = filteredItems.map((item) => {
+      const stock = getMainWarehouseStock(item.id);
+      const reservedQty = getPendingReservedStock(item.id) || 0;
+      const statusLabel =
+        stock.availableBalance <= 0
+          ? 'Out of Stock'
+          : stock.isLowStock
+          ? 'Low Stock'
+          : 'In Stock';
+
+      return {
+        'Item Code': item.itemCode,
+        'Material Description (Item Name)': item.itemName,
+        'Item Type': isMachineryItem(item) ? 'Machinery / Equipment' : 'Material',
+        Category: item.category,
+        Unit: item.unit,
+        Serialized: isSerializedAssetItem(item) ? 'Yes' : 'No',
+        'Total Received': stock.totalReceived,
+        'Company GRN Received': stock.companyReceived || 0,
+        'Client FOC Received': stock.focReceived || 0,
+        'Dispatched to Sites': stock.dispatched || 0,
+        'Returned to Suppliers': stock.returnedToSuppliers || 0,
+        'Pending Reserved': reservedQty,
+        'In Service / Repair': stock.inServiceOut || 0,
+        'Main In-Stock Balance': stock.availableBalance,
+        'Company Stock Available': stock.companyAvailableBalance || 0,
+        'Client FOC Available': stock.focAvailableBalance || 0,
+        'Reorder Threshold': stock.threshold,
+        'Stock Status': statusLabel,
+        'Unit Price': item.unitPrice || 0,
+        'Stock Value': Number(((stock.availableBalance || 0) * (item.unitPrice || 0)).toFixed(2)),
+      };
+    });
+    exportToCsv('Main_Central_Warehouse_Stock_Report', rows);
+  };
+
+  const handleExportActiveTabCsv = () => {
+    if (activeTab === 'returned-sites') {
+      exportGoodReturnsCsv();
+      return;
+    }
+    if (activeTab === 'damaged-returned') {
+      exportDamagedStockCsv();
+      return;
+    }
+    if (activeTab === 'history') {
+      exportHistoryCsv();
+      return;
+    }
+    exportInventoryCsv();
+  };
+
   const isCentralAdmin = isSuperAdmin(currentUser.role) || currentUser.username === 'admin';
 
   return (
@@ -583,50 +637,61 @@ export const MainStockView: React.FC = () => {
             </p>
           </div>
 
-          {isCentralAdmin ? (
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <SplitActionButton
-                tone="emerald"
-                icon={ShoppingCart}
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent('app-navigate', { detail: 'procurement' }));
-                }}
-                title="Create Material Requisition & Purchase Order to Suppliers"
-              >
-                Supplier PO
-              </SplitActionButton>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <SplitActionButton
+              tone="ice"
+              icon={FileSpreadsheet}
+              onClick={handleExportActiveTabCsv}
+              title="Export Main Central Stock Inventory to Excel / CSV"
+            >
+              Export to Excel / CSV
+            </SplitActionButton>
 
-              <SplitActionButton
-                tone="indigo"
-                icon={PlusCircle}
-                onClick={() => {
-                  const firstItem = items[0];
-                  if (firstItem) {
-                    setSelectedItemId(firstItem.id);
-                    setUnitCost(firstItem.unitPrice);
-                  }
-                  setShowLogModal(true);
-                }}
-                title="Log Manual / Spot Inbound Stock Receipt"
-              >
-                Log Inbound
-              </SplitActionButton>
+            {isCentralAdmin ? (
+              <>
+                <SplitActionButton
+                  tone="emerald"
+                  icon={ShoppingCart}
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('app-navigate', { detail: 'procurement' }));
+                  }}
+                  title="Create Material Requisition & Purchase Order to Suppliers"
+                >
+                  Supplier PO
+                </SplitActionButton>
 
-              <SplitActionButton
-                tone="amber"
-                icon={Wrench}
-                onClick={() => setSendServiceItem(null)}
-                title="Send Machinery, Tools, or Vehicles to Service / Repair"
-              >
-                Send to Service / Repair
-              </SplitActionButton>
-            </div>
-          ) : (
-            <div className="px-3.5 py-2 bg-slate-950/60 border border-slate-700/80 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0">
-              <Lock className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Central Stock (Read-Only for Sites)</span>
-            </div>
-          )}
+                <SplitActionButton
+                  tone="indigo"
+                  icon={PlusCircle}
+                  onClick={() => {
+                    const firstItem = items[0];
+                    if (firstItem) {
+                      setSelectedItemId(firstItem.id);
+                      setUnitCost(firstItem.unitPrice);
+                    }
+                    setShowLogModal(true);
+                  }}
+                  title="Log Manual / Spot Inbound Stock Receipt"
+                >
+                  Log Inbound
+                </SplitActionButton>
+
+                <SplitActionButton
+                  tone="amber"
+                  icon={Wrench}
+                  onClick={() => setSendServiceItem(null)}
+                  title="Send Machinery, Tools, or Vehicles to Service / Repair"
+                >
+                  Send to Service / Repair
+                </SplitActionButton>
+              </>
+            ) : (
+              <div className="px-3.5 py-2 bg-slate-950/60 border border-slate-700/80 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0">
+                <Lock className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Central Stock (Read-Only for Sites)</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -925,6 +990,18 @@ export const MainStockView: React.FC = () => {
               >
                 Out of Stock
               </RibbonButton>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={exportInventoryCsv}
+                className="h-8.5 flex items-center gap-1.5 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+                title="Download Central Warehouse Inventory CSV Report"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Export CSV ({filteredItems.length})</span>
+              </button>
             </div>
           </div>
         )}

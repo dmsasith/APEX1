@@ -2,8 +2,8 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
   createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
   signInWithCustomToken,
+  onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   verifyPasswordResetCode,
@@ -72,11 +72,21 @@ export const firebaseConfig = {
 };
 
 // Initialize Firebase App safely (singleton)
-export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+export const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
 
-// Initialize Firebase Authentication & Realtime Database
+// Secondary isolated Firebase App for email verification / password reset dispatch so primary firebaseAuth custom-token sessions are never disrupted
+const emailHelperApp =
+  getApps().find((a) => a.name === 'ApexEmailHelperApp') ||
+  initializeApp(firebaseConfig, 'ApexEmailHelperApp');
+const emailHelperAuth = getAuth(emailHelperApp);
+
+// Initialize primary Firebase Authentication (strictly for signInWithCustomToken) & Realtime Database
 export const firebaseAuth = getAuth(app);
 export const rtdb = getDatabase(app);
+
+export function isMasterOwnerFirebaseSession(): boolean {
+  return Boolean(firebaseAuth.currentUser && firebaseAuth.currentUser.uid === 'usr-admin-1');
+}
 
 /**
  * Deterministic internal password helper for Email Verification
@@ -124,31 +134,22 @@ export async function sendRealFirebaseVerificationEmail(
   }
 
   const primaryPass = buildVerificationAuthPassword(cleanEmail, customPassword);
-  const fallbackPass = buildVerificationAuthPassword(cleanEmail);
 
   try {
-    let fbUser = firebaseAuth.currentUser;
+    let fbUser = emailHelperAuth.currentUser;
 
     if (!fbUser || fbUser.email?.toLowerCase() !== cleanEmail) {
       try {
-        const cred = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, primaryPass);
+        const cred = await createUserWithEmailAndPassword(emailHelperAuth, cleanEmail, primaryPass);
         fbUser = cred.user;
       } catch (createErr: any) {
         if (createErr?.code === 'auth/email-already-in-use') {
-          try {
-            const signInCred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, primaryPass);
-            fbUser = signInCred.user;
-          } catch (signInErr: any) {
-            if (primaryPass !== fallbackPass) {
-              const fallbackCred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, fallbackPass);
-              fbUser = fallbackCred.user;
-            } else {
-              throw signInErr;
-            }
-          }
-        } else {
-          throw createErr;
+          return {
+            status: 'sent',
+            message: `Verification account for "${cleanEmail}" is already registered. Please check your email inbox (and Spam/Junk folder) for the verification link.`,
+          };
         }
+        throw createErr;
       }
     }
 
@@ -206,10 +207,11 @@ export async function sendRealFirebaseVerificationEmail(
 
 /**
  * Checks in real-time whether the user clicked the verification link in their email
+ * (Never calls signInWithEmailAndPassword / accounts:signInWithPassword)
  */
 export async function checkRealFirebaseEmailVerified(
   email: string,
-  customPassword?: string
+  _customPassword?: string
 ): Promise<{
   verified: boolean;
   message: string;
@@ -218,25 +220,19 @@ export async function checkRealFirebaseEmailVerified(
   if (!cleanEmail || !cleanEmail.includes('@')) {
     return { verified: false, message: 'Invalid email.' };
   }
-  const primaryPass = buildVerificationAuthPassword(cleanEmail, customPassword);
-  const fallbackPass = buildVerificationAuthPassword(cleanEmail);
 
   try {
-    let fbUser = firebaseAuth.currentUser;
-    if (!fbUser || fbUser.email?.toLowerCase() !== cleanEmail) {
-      try {
-        const cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, primaryPass);
-        fbUser = cred.user;
-      } catch {
-        const cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, fallbackPass);
-        fbUser = cred.user;
-      }
-    }
+    const fbUser =
+      emailHelperAuth.currentUser && emailHelperAuth.currentUser.email?.toLowerCase() === cleanEmail
+        ? emailHelperAuth.currentUser
+        : firebaseAuth.currentUser && firebaseAuth.currentUser.email?.toLowerCase() === cleanEmail
+          ? firebaseAuth.currentUser
+          : null;
 
     if (!fbUser) {
       return {
         verified: false,
-        message: 'Waiting for verification session...',
+        message: `Waiting for you to click the verification link sent to "${cleanEmail}"...`,
       };
     }
 
@@ -289,10 +285,10 @@ export async function sendRealFirebasePasswordResetEmail(
 
   try {
     // Ensure a Firebase Auth account exists for this email before dispatching reset email
-    // (protects against newer Firebase projects with Email Enumeration Protection or unverified signups)
+    // using the isolated emailHelperAuth instance so primary firebaseAuth session is never signed out
     try {
-      await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, initialSeed);
-      await signOut(firebaseAuth).catch(() => undefined);
+      await createUserWithEmailAndPassword(emailHelperAuth, cleanEmail, initialSeed);
+      await signOut(emailHelperAuth).catch(() => undefined);
     } catch (createErr: any) {
       if (createErr?.code !== 'auth/email-already-in-use') {
         console.warn('Password reset auth record check note:', createErr?.code || createErr?.message);
@@ -310,7 +306,7 @@ export async function sendRealFirebasePasswordResetEmail(
     const continueUrl = `${baseOrigin}${pathname}?${continueParams.toString()}`;
 
     try {
-      await sendPasswordResetEmail(firebaseAuth, cleanEmail, {
+      await sendPasswordResetEmail(emailHelperAuth, cleanEmail, {
         url: continueUrl,
         handleCodeInApp: false,
       });
@@ -320,7 +316,7 @@ export async function sendRealFirebasePasswordResetEmail(
         urlErr?.code === 'auth/unauthorized-continue-uri' ||
         urlErr?.code === 'auth/invalid-continue-uri'
       ) {
-        await sendPasswordResetEmail(firebaseAuth, cleanEmail);
+        await sendPasswordResetEmail(emailHelperAuth, cleanEmail);
       } else {
         throw urlErr;
       }
@@ -396,40 +392,22 @@ export async function confirmFirebasePasswordReset(
 }
 
 /**
- * Verifies if an email + password pair is valid in Firebase Auth
- * (used when a user completes reset via Firebase's hosted email action page and returns to log in)
+ * Legacy email+password Firebase Auth login helpers are disabled for workspace/tenant authentication.
+ * All workspace and tenant logins authenticate exclusively via POST /api/auth/workspace-session
+ * followed immediately by signInWithCustomToken(firebaseAuth, customToken).
  */
 export async function verifyFirebasePasswordSignIn(
-  email: string,
-  password: string
+  _email: string,
+  _password: string
 ): Promise<boolean> {
-  const cleanEmail = email.trim().toLowerCase();
-  if (!cleanEmail || !cleanEmail.includes('@') || !password) return false;
-  try {
-    await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
-    await signOut(firebaseAuth).catch(() => undefined);
-    return true;
-  } catch {
-    return false;
-  }
+  return false;
 }
 
-/**
- * Verifies an email + password pair in Firebase Auth and returns a fresh Firebase ID Token
- * so the backend can verify identity and mint a tenant-scoped Custom Auth Token.
- */
 export async function verifyFirebasePasswordAndGetIdToken(
-  email: string,
-  password: string
+  _email: string,
+  _password: string
 ): Promise<string | null> {
-  const cleanEmail = email.trim().toLowerCase();
-  if (!cleanEmail || !cleanEmail.includes('@') || !password) return null;
-  try {
-    const cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
-    return await cred.user.getIdToken(true);
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 /**
@@ -446,6 +424,17 @@ export async function signInToFirebaseWithCustomToken(customToken?: string | nul
     console.warn('[Firebase Auth] Custom token sign-in failed:', err);
     return false;
   }
+}
+
+/**
+ * Subscribes to Firebase Auth sign-in state changes (e.g. when signInWithCustomToken completes or user logs out).
+ */
+export function onFirebaseAuthStateChanged(
+  callback: (isSignedIn: boolean) => void
+): () => void {
+  return onAuthStateChanged(firebaseAuth, (fbUser) => {
+    callback(Boolean(fbUser));
+  });
 }
 
 /**
@@ -1181,6 +1170,7 @@ export function subscribeToFirebaseTenants(
   onData: (tenants: Tenant[]) => void,
   onError?: (err: Error) => void
 ): () => void {
+  if (!isMasterOwnerFirebaseSession()) return () => {};
   const tenantsRef = ref(rtdb, 'saasTenants');
   const unsubscribe = onValue(
     tenantsRef,
@@ -1201,6 +1191,7 @@ export function subscribeToFirebaseTenants(
 
 export async function writeTenantsToFirebase(tenants: Tenant[]): Promise<void> {
   try {
+    if (!isMasterOwnerFirebaseSession()) return;
     const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', tenants));
     const updates: Record<string, unknown> = {
       saasTenants: cleanTenants,
@@ -1214,6 +1205,7 @@ export async function writeTenantsToFirebase(tenants: Tenant[]): Promise<void> {
 
 export async function fetchTenantsFromFirebase(): Promise<Tenant[]> {
   try {
+    if (!isMasterOwnerFirebaseSession()) return [];
     const snap = await get(ref(rtdb, 'saasTenants'));
     if (snap.exists()) {
       const val = snap.val();
@@ -1235,6 +1227,7 @@ export function subscribeToFirebaseDeletedTenants(
   onData: (deletedMap: Record<string, number>) => void,
   onError?: (err: Error) => void
 ): () => void {
+  if (!isMasterOwnerFirebaseSession()) return () => {};
   const deletedRef = ref(rtdb, 'saasDeletedTenants');
   const unsubscribe = onValue(
     deletedRef,
@@ -1256,6 +1249,7 @@ export function subscribeToFirebaseDeletedTenants(
 
 export async function fetchDeletedTenantsFromFirebase(): Promise<Record<string, number>> {
   try {
+    if (!isMasterOwnerFirebaseSession()) return {};
     const snap = await get(ref(rtdb, 'saasDeletedTenants'));
     if (snap.exists()) {
       const val = snap.val();
@@ -1275,6 +1269,7 @@ export async function deleteTenantInFirebase(
   updatedTenants: Tenant[]
 ): Promise<void> {
   try {
+    if (!isMasterOwnerFirebaseSession()) return;
     if (!tenantId || tenantId === 'tenant-apex-main') return;
     const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', updatedTenants));
     const updates: Record<string, unknown> = {
@@ -1690,6 +1685,7 @@ export function subscribeToFirebasePlatformPricing(
   onData: (pricing: PlatformPricingConfig) => void,
   onError?: (err: Error) => void
 ): () => void {
+  if (!firebaseAuth.currentUser) return () => {};
   const pricingRef = ref(rtdb, PLATFORM_PRICING_RTDB_PATH);
   const unsubscribe = onValue(
     pricingRef,
@@ -1709,6 +1705,7 @@ export function subscribeToFirebasePlatformPricing(
 
 export async function writePlatformPricingToFirebase(pricing: PlatformPricingConfig): Promise<void> {
   try {
+    if (!isMasterOwnerFirebaseSession()) return;
     const cleanPricing = sanitizeData(pricing);
     await set(ref(rtdb, PLATFORM_PRICING_RTDB_PATH), cleanPricing);
   } catch (err) {
@@ -1718,6 +1715,7 @@ export async function writePlatformPricingToFirebase(pricing: PlatformPricingCon
 
 export async function fetchPlatformPricingFromFirebase(): Promise<PlatformPricingConfig | null> {
   try {
+    if (!firebaseAuth.currentUser) return null;
     const snap = await get(ref(rtdb, PLATFORM_PRICING_RTDB_PATH));
     if (snap.exists()) {
       const val = snap.val();

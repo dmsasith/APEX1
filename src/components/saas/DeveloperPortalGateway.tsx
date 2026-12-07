@@ -49,6 +49,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
     switchToMasterStock,
     platformPricing,
     authUser,
+    isMasterOwner,
     superAdminOperatorName,
     superAdminDisplayLabel,
   } = useStock();
@@ -81,8 +82,9 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
     return initialSeen;
   });
 
-  // Live Firebase subscription so new tenant signups appear immediately on the Gateway
+  // Live Firebase subscription so new tenant signups appear immediately on the Gateway (Master Owner only)
   useEffect(() => {
+    if (!isMasterOwner) return;
     let active = true;
     fetchDeletedTenantsFromFirebase()
       .then((deletedMap) => {
@@ -107,7 +109,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
       active = false;
       unsubscribe();
     };
-  }, []);
+  }, [isMasterOwner]);
 
   // Close notification popover on outside click
   useEffect(() => {

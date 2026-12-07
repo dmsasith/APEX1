@@ -230,22 +230,62 @@ async function fetchTenantUsersFromRtdb(env: RuntimeEnv, tenantId: string): Prom
 }
 
 async function fetchAllTenantsFromRtdb(env: RuntimeEnv): Promise<Tenant[]> {
-  const res = await firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(env, 'saasTenants', {
-    timeoutMs: 4500,
-  }).catch(() => ({ ok: false, status: 0, data: null }));
-  if (res.ok && res.data) {
-    const list = normalizeRtdbList<Tenant>(res.data);
-    if (list.length > 0) return list;
+  const [saasRes, fallbackRes, deletedRes] = await Promise.all([
+    firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(env, 'saasTenants', {
+      timeoutMs: 4500,
+    }).catch(() => ({ ok: false, status: 0, data: null })),
+    firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(
+      env,
+      'tenantsData/tenant-apex-main/tenants',
+      { timeoutMs: 4000 }
+    ).catch(() => ({ ok: false, status: 0, data: null })),
+    firebaseRtdbFetch<Record<string, unknown>>(env, 'saasDeletedTenants', {
+      timeoutMs: 3500,
+    }).catch(() => ({ ok: false, status: 0, data: null })),
+  ]);
+
+  const deletedIds = new Set<string>();
+  if (deletedRes.ok && deletedRes.data && typeof deletedRes.data === 'object') {
+    for (const [id, val] of Object.entries(deletedRes.data)) {
+      if (val && id !== 'tenant-apex-main') deletedIds.add(id);
+    }
   }
-  const fallbackRes = await firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(
-    env,
-    'tenantsData/tenant-apex-main/tenants',
-    { timeoutMs: 4000 }
-  ).catch(() => ({ ok: false, status: 0, data: null }));
-  if (fallbackRes.ok && fallbackRes.data) {
-    return normalizeRtdbList<Tenant>(fallbackRes.data);
+
+  const map = new Map<string, Tenant>();
+  const addList = (raw: Tenant[] | Record<string, Tenant> | null) => {
+    if (!raw) return;
+    for (const t of normalizeRtdbList<Tenant>(raw)) {
+      if (t && t.id && !deletedIds.has(t.id)) {
+        map.set(t.id, t);
+      }
+    }
+  };
+
+  addList(fallbackRes.data);
+  addList(saasRes.data);
+
+  if (!map.has('tenant-apex-main')) {
+    map.set('tenant-apex-main', {
+      id: 'tenant-apex-main',
+      companyName: 'Apex Developer',
+      slug: 'apex-developer',
+      contactEmail: 'support@apexstox.com',
+      currencySymbol: 'Rs.',
+      createdAt: '2025-01-01T00:00:00.000Z',
+      ownerUserId: 'usr-admin-1',
+      isActive: true,
+      subscription: {
+        plan: 'pro_annual',
+        status: 'active',
+        trialStartedAt: '2025-01-01T00:00:00.000Z',
+        trialEndsAt: '2099-12-31T23:59:59.000Z',
+        monthlyPrice: 0,
+        currency: 'USD',
+      },
+    });
   }
-  return [];
+
+  return Array.from(map.values());
 }
 
 async function fetchSyncedMasterAdminRecord(env: RuntimeEnv): Promise<User | null> {
@@ -959,19 +999,41 @@ export async function handleApiRequest(
       return jsonResponse(request, env, { error: 'Valid tenantId or workspaceSlug is required.' }, 400);
     }
 
-    const matchesUserIdentity = (u: User): boolean => {
+    const matchesUserIdentity = (u: User, tenant: Tenant): boolean => {
       if (!u || u.isDeleted) return false;
       if (u.id === 'usr-admin-1') return false;
       if (requestedUserId && u.id === requestedUserId) return true;
       if (requestedUsername) {
         const uName = (u.username || '').trim().toLowerCase();
         const uEmail = (u.email || '').trim().toLowerCase();
-        if (uName === requestedUsername || (uEmail && uEmail === requestedUsername)) return true;
+        const uFullName = (u.fullName || '').trim().toLowerCase();
+        const ownerEmail =
+          u.id === tenant.ownerUserId && tenant.contactEmail
+            ? tenant.contactEmail.trim().toLowerCase()
+            : '';
+        if (
+          uName === requestedUsername ||
+          (uEmail && uEmail === requestedUsername) ||
+          (uFullName && uFullName === requestedUsername) ||
+          (ownerEmail && ownerEmail === requestedUsername)
+        ) {
+          return true;
+        }
       }
       if (verifiedFbToken?.email) {
         const uName = (u.username || '').trim().toLowerCase();
         const uEmail = (u.email || '').trim().toLowerCase();
-        if (uEmail === verifiedFbToken.email || uName === verifiedFbToken.email) return true;
+        const ownerEmail =
+          u.id === tenant.ownerUserId && tenant.contactEmail
+            ? tenant.contactEmail.trim().toLowerCase()
+            : '';
+        if (
+          uEmail === verifiedFbToken.email ||
+          uName === verifiedFbToken.email ||
+          (ownerEmail && ownerEmail === verifiedFbToken.email)
+        ) {
+          return true;
+        }
       }
       if (existingSession && u.id === existingSession.sub) return true;
       return false;
@@ -983,7 +1045,7 @@ export async function handleApiRequest(
       if (tenant.isActive === false) continue;
       const tenantUsers = await fetchTenantUsersFromRtdb(env, tenant.id);
       for (const u of tenantUsers) {
-        if (!matchesUserIdentity(u)) continue;
+        if (!matchesUserIdentity(u, tenant)) continue;
         // Confirm user belongs to this tenant
         if (u.tenantId && u.tenantId !== tenant.id) continue;
 
