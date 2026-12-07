@@ -1237,7 +1237,23 @@ export async function handleApiRequest(
       isDeleted: false,
     };
 
-    // Prevent overwriting an existing tenant ID
+    // Prevent overwriting an existing tenant ID or duplicating an active workspace slug
+    const normalizedSlug = tenant.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 100);
+    if (!normalizedSlug) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, message: 'Valid workspace slug is required.' },
+        400
+      );
+    }
+
     const existingTenants = await fetchAllTenantsFromRtdb(env);
     if (existingTenants.some((t) => t.id === tenant.id)) {
       return jsonResponse(
@@ -1247,10 +1263,50 @@ export async function handleApiRequest(
         409
       );
     }
+    if (
+      existingTenants.some(
+        (t) => t.isActive !== false && (t.slug || '').trim().toLowerCase() === normalizedSlug
+      )
+    ) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message: `Workspace code "${normalizedSlug}" is already registered. Please choose a different company name.`,
+        },
+        409
+      );
+    }
+
+    // Enforce server-authoritative trial subscription (never trust client-supplied paid status or extraSiteSlots)
+    const nowDate = new Date();
+    const trialEndsDate = new Date(nowDate.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const sanitizedTenant: Tenant = {
+      id: tenant.id,
+      companyName: tenant.companyName.trim().slice(0, 190),
+      slug: normalizedSlug,
+      contactEmail: String(tenant.contactEmail || securedAdminUser.email || '').trim().slice(0, 160),
+      ...(tenant.contactPhone ? { contactPhone: String(tenant.contactPhone).trim().slice(0, 40) } : {}),
+      ...(tenant.country ? { country: String(tenant.country).trim().slice(0, 100) } : {}),
+      currencySymbol: String(tenant.currencySymbol || '$').trim().slice(0, 12),
+      createdAt: nowDate.toISOString(),
+      ownerUserId: securedAdminUser.id,
+      isActive: true,
+      subscription: {
+        plan: 'free_trial',
+        status: 'trialing',
+        trialStartedAt: nowDate.toISOString(),
+        trialEndsAt: trialEndsDate.toISOString(),
+        monthlyPrice: 19.9,
+        currency: 'USD',
+        extraSiteSlots: 0,
+      },
+    };
 
     // Provision workspace data in RTDB using authenticated Service Account token
     const writes: Array<Promise<unknown>> = [
-      firebaseRtdbFetch(env, `tenantsData/${tenant.id}/users`, {
+      firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/users`, {
         method: 'PUT',
         body: [securedAdminUser],
         timeoutMs: 5000,
@@ -1258,7 +1314,7 @@ export async function handleApiRequest(
     ];
     if (tenantConfig) {
       writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/config`, {
+        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/config`, {
           method: 'PUT',
           body: tenantConfig,
           timeoutMs: 5000,
@@ -1267,7 +1323,7 @@ export async function handleApiRequest(
     }
     if (initialSite) {
       writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/sites`, {
+        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/sites`, {
           method: 'PUT',
           body: [initialSite],
           timeoutMs: 5000,
@@ -1276,7 +1332,7 @@ export async function handleApiRequest(
     }
     if (initialAuditLog) {
       writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/auditLogs`, {
+        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/auditLogs`, {
           method: 'PUT',
           body: [initialAuditLog],
           timeoutMs: 5000,
@@ -1285,7 +1341,7 @@ export async function handleApiRequest(
     }
     if (initialTemplate) {
       writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${tenant.id}/letterheadTemplates`, {
+        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/letterheadTemplates`, {
           method: 'PUT',
           body: [initialTemplate],
           timeoutMs: 5000,
@@ -1293,7 +1349,7 @@ export async function handleApiRequest(
       );
     }
 
-    const updatedTenants = [...existingTenants, tenant];
+    const updatedTenants = [...existingTenants, sanitizedTenant];
     writes.push(
       firebaseRtdbFetch(env, 'saasTenants', {
         method: 'PUT',

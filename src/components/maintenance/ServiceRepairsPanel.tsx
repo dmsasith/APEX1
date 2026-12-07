@@ -30,7 +30,7 @@ import {
 } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { formatIsoToCountryYyyyMmDd, getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
-import { exportToCsv } from '../../utils/exportUtils';
+import { exportToCsv, formatCurrency } from '../../utils/exportUtils';
 import { formatServiceRepairCurrentLocation } from '../../utils/serviceRepairUtils';
 import { RegionalApproveServiceModal } from './RegionalApproveServiceModal';
 import { CompleteServiceRepairModal } from './CompleteServiceRepairModal';
@@ -219,7 +219,10 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
         'Returned Date': r.returnedDate ? formatIsoToCountryYyyyMmDd(r.returnedDate) : '',
         'Returned To Location': r.receivedLocationName || '',
         'Downtime (Days)': dt.days !== null ? dt.days : '',
-        'Repair Cost': r.repairCost !== undefined ? r.repairCost : '',
+        'Repair Cost':
+          r.repairCost !== undefined
+            ? formatCurrency(Number(r.repairCost || 0), config.currencySymbol || '$')
+            : '',
         'Job Card / Invoice Ref': r.jobCardRef || '',
         'Fault Description': r.faultDescription || '',
         'Work Performed / Repair Notes': r.repairNotes || '',

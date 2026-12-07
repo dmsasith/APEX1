@@ -1,11 +1,12 @@
 import * as XLSX from 'xlsx';
 import { StockBackup } from '../types';
 import { getCountryTodayIsoDate, pickBestTimestamp } from './countryTimezoneUtils';
-import { formatDateTime } from './exportUtils';
+import { formatCurrency, formatDateTime } from './exportUtils';
 
 export function exportBackupToExcel(backup: StockBackup, filename?: string) {
   const wb = XLSX.utils.book_new();
   const snap = backup.snapshot;
+  const currencySymbol = snap.config?.currencySymbol || '$';
 
   // 1. Items & Inventory Sheet
   if (snap.items && snap.items.length > 0) {
@@ -16,7 +17,7 @@ export function exportBackupToExcel(backup: StockBackup, filename?: string) {
       'Category': i.category,
       'Item Type': i.itemType || 'Material',
       'Unit': i.unit,
-      'Unit Price': i.unitPrice || 0,
+      'Unit Price': formatCurrency(Number(i.unitPrice || 0), currencySymbol),
       'Low Stock Alert Threshold': i.lowStockThreshold || 0,
       'Description': i.description || '',
     }));
@@ -68,8 +69,8 @@ export function exportBackupToExcel(backup: StockBackup, filename?: string) {
         'Item Code': item?.itemCode || e.itemId,
         'Item Name': item?.itemName || '',
         'Quantity Received': e.quantity,
-        'Unit Cost': e.unitCost || 0,
-        'Total Cost': (e.quantity || 0) * (e.unitCost || 0),
+        'Unit Cost': formatCurrency(Number(e.unitCost || 0), currencySymbol),
+        'Total Cost': formatCurrency(Number(e.quantity || 0) * Number(e.unitCost || 0), currencySymbol),
         'Received By': e.receivedBy,
         'Notes': e.notes || '',
       };
@@ -166,19 +167,22 @@ export function exportBackupToExcel(backup: StockBackup, filename?: string) {
 
   // 8. Suppliers & Purchase Orders Sheet
   if (snap.purchaseOrders && snap.purchaseOrders.length > 0) {
-    const poData = snap.purchaseOrders.map((po: any, idx: number) => ({
-      '#': idx + 1,
-      'PO Number': po.poNumber || `PO-${idx + 1}`,
-      'Supplier': po.supplierName || '',
-      'Order Date': po.orderDate || '',
-      'Status': po.status || '',
-      'Subtotal': po.subtotal || 0,
-      'Discount Amount': po.discountAmount || 0,
-      'Tax Amount': po.taxAmount || 0,
-      'Grand Total': po.grandTotal || 0,
-      'Prepared By': po.preparedBy || '',
-      'Delivery Location': po.deliveryLocation || '',
-    }));
+    const poData = snap.purchaseOrders.map((po: any, idx: number) => {
+      const poSym = po.currencySymbol || currencySymbol;
+      return {
+        '#': idx + 1,
+        'PO Number': po.poNumber || `PO-${idx + 1}`,
+        'Supplier': po.supplierName || '',
+        'Order Date': po.orderDate || '',
+        'Status': po.status || '',
+        'Subtotal': formatCurrency(Number(po.subtotal || 0), poSym),
+        'Discount Amount': formatCurrency(Number(po.discountAmount || 0), poSym),
+        'Tax Amount': formatCurrency(Number(po.taxAmount || 0), poSym),
+        'Grand Total': formatCurrency(Number(po.grandTotal || 0), poSym),
+        'Prepared By': po.preparedBy || '',
+        'Delivery Location': po.deliveryLocation || '',
+      };
+    });
     const ws = XLSX.utils.json_to_sheet(poData);
     XLSX.utils.book_append_sheet(wb, ws, 'Purchase Orders');
   }

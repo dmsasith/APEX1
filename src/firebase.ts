@@ -763,6 +763,7 @@ export async function writeSupplierReturnsToFirebase(returns: SupplierReturn[]):
  */
 export async function checkFirebaseHasData(path: string): Promise<boolean> {
   try {
+    if (!firebaseAuth.currentUser) return false;
     const normalizedPath = path.startsWith('tenantsData/') ? path : `tenantsData/tenant-apex-main/${path}`;
     const snapshot = await get(ref(rtdb, normalizedPath));
     return snapshot.exists();
@@ -782,6 +783,7 @@ export async function clearAllFirebaseData(
   initialAuditLog: AuditLogEntry
 ): Promise<void> {
   try {
+    if (!firebaseAuth.currentUser) return;
     const updates: Record<string, unknown> = {
       items: null,
       mainStockEntries: null,
@@ -827,6 +829,7 @@ export interface AtomicFlushPayload {
  * are wiped simultaneously and stamped with flushMeta to prevent stale tab/device resurrection.
  */
 export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload): Promise<void> {
+  if (!firebaseAuth.currentUser) return;
   const {
     tenantId,
     isMasterTenant,
@@ -968,6 +971,7 @@ export interface AtomicRestorePayload {
 export async function atomicRestoreWorkspaceInFirebase(
   payload: AtomicRestorePayload
 ): Promise<void> {
+  if (!firebaseAuth.currentUser) return;
   const { tenantId, isMasterTenant, restoreMeta, snapshot } = payload;
 
   const updates: Record<string, unknown> = {
@@ -1125,16 +1129,11 @@ export async function atomicRestoreWorkspaceInFirebase(
  */
 export async function clearFlushMetaInFirebase(
   tenantId: string,
-  isMasterTenant: boolean
+  _isMasterTenant?: boolean
 ): Promise<void> {
   try {
-    const updates: Record<string, unknown> = {
-      [`tenantsData/${tenantId}/flushMeta`]: null,
-    };
-    if (isMasterTenant) {
-      updates['flushMeta'] = null;
-    }
-    await update(ref(rtdb), updates);
+    if (!tenantId || !firebaseAuth.currentUser) return;
+    await set(ref(rtdb, `tenantsData/${tenantId}/flushMeta`), null);
   } catch (err) {
     console.warn('Failed clearing flushMeta in Firebase:', err);
   }
@@ -1142,9 +1141,11 @@ export async function clearFlushMetaInFirebase(
 
 export function subscribeToFirebaseFlushMeta(
   onData: (meta: FlushMeta | null) => void,
-  onError?: (err: Error) => void
+  onError?: (err: Error) => void,
+  tenantId = 'tenant-apex-main'
 ): () => void {
-  const flushRef = ref(rtdb, 'flushMeta');
+  if (!tenantId || !firebaseAuth.currentUser) return () => {};
+  const flushRef = ref(rtdb, `tenantsData/${tenantId}/flushMeta`);
   const unsubscribe = onValue(
     flushRef,
     (snapshot: DataSnapshot) => {
@@ -1342,7 +1343,7 @@ export function subscribeToFirebaseTenantData<T>(
   onData: (data: T) => void,
   onError?: (err: Error) => void
 ): () => void {
-  if (!tenantId) return () => {};
+  if (!tenantId || !firebaseAuth.currentUser) return () => {};
 
   const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[key];
   if (mirrorField) {
@@ -1531,7 +1532,7 @@ export async function writeTenantDataToFirebase<T>(
   key: string,
   data: T
 ): Promise<void> {
-  if (!tenantId) return;
+  if (!tenantId || !firebaseAuth.currentUser) return;
   const trackKey = `${tenantId}::${key}`;
   tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'in_flight' });
 
@@ -1617,7 +1618,7 @@ export async function fetchTenantDataFromFirebase<T>(
   key: string
 ): Promise<T | null> {
   try {
-    if (!tenantId) return null;
+    if (!tenantId || !firebaseAuth.currentUser) return null;
     const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[key];
     if (mirrorField) {
       const [nativeRes, mirrorRes] = await Promise.allSettled([

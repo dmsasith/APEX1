@@ -105,6 +105,8 @@ export const StockRequestsView: React.FC = () => {
     userAssignedIds.some((sid) => activeSites.find((s) => s.id === sid)?.isMainWarehouse === true);
 
   const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>('all');
+  const reqActionLockRef = React.useRef(false);
+  const [isSubmittingReqAction, setIsSubmittingReqAction] = useState(false);
 
   // Requisition Form State (scoped to user's assigned sites if not Central/All-Sites)
   const branchSites = sortSitesHierarchically(activeSites.filter((s) => !s.isMainWarehouse));
@@ -610,6 +612,7 @@ export const StockRequestsView: React.FC = () => {
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (reqActionLockRef.current || isSubmittingReqAction) return;
     setFormError('');
 
     if (!formSiteId) {
@@ -672,6 +675,8 @@ export const StockRequestsView: React.FC = () => {
       }
     }
 
+    reqActionLockRef.current = true;
+    setIsSubmittingReqAction(true);
     try {
       createStockRequest({
         siteId: formSiteId,
@@ -702,6 +707,9 @@ export const StockRequestsView: React.FC = () => {
       setRows([{ itemId: items[0]?.id || '', requestedQty: 50 }]);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to submit stock requisition.');
+    } finally {
+      reqActionLockRef.current = false;
+      setIsSubmittingReqAction(false);
     }
   };
 
@@ -732,7 +740,7 @@ export const StockRequestsView: React.FC = () => {
   };
 
   const handleConfirmApproval = () => {
-    if (!reviewingRequest) return;
+    if (!reviewingRequest || reqActionLockRef.current || isSubmittingReqAction) return;
     setApprovalError('');
 
     if (!canUserApproveStockRequest(currentUser, reviewingRequest, activeSites)) {
@@ -800,6 +808,8 @@ export const StockRequestsView: React.FC = () => {
       return;
     }
 
+    reqActionLockRef.current = true;
+    setIsSubmittingReqAction(true);
     try {
       approveStockRequest(reviewingRequest.id, normalizedApproval, approvalNotes.trim());
       setReviewingRequest(null);
@@ -807,6 +817,9 @@ export const StockRequestsView: React.FC = () => {
       setApprovalError(
         err instanceof Error ? err.message : 'Unable to approve request due to real-time stock validation.'
       );
+    } finally {
+      reqActionLockRef.current = false;
+      setIsSubmittingReqAction(false);
     }
   };
 
@@ -921,6 +934,7 @@ export const StockRequestsView: React.FC = () => {
 
   // Direct Accept Handler (only issues positive approved items; unissued rows stay at 0)
   const handleDirectAccept = (req: StockTransferRequest) => {
+    if (reqActionLockRef.current || isSubmittingReqAction) return;
     const fullApprovedItems = req.items.map((r) => {
       const isNotIssued = Boolean(r.willNotIssue) || (r.approvedQty !== undefined && Number(r.approvedQty) <= 0);
       return {
@@ -931,10 +945,15 @@ export const StockRequestsView: React.FC = () => {
           : {}),
       };
     });
+    reqActionLockRef.current = true;
+    setIsSubmittingReqAction(true);
     try {
       acceptStockRequest(req.id, fullApprovedItems, 'Directly accepted full dispatched quantity.');
     } catch (err) {
       setAcceptanceError(err instanceof Error ? err.message : 'Unable to accept shipment.');
+    } finally {
+      reqActionLockRef.current = false;
+      setIsSubmittingReqAction(false);
     }
   };
 
@@ -956,7 +975,7 @@ export const StockRequestsView: React.FC = () => {
   };
 
   const handleConfirmAcceptance = () => {
-    if (!acceptingRequest) return;
+    if (!acceptingRequest || reqActionLockRef.current || isSubmittingReqAction) return;
     setAcceptanceError('');
 
     const normalizedReceived: Array<{
@@ -1019,6 +1038,8 @@ export const StockRequestsView: React.FC = () => {
       });
     }
 
+    reqActionLockRef.current = true;
+    setIsSubmittingReqAction(true);
     try {
       acceptStockRequest(
         acceptingRequest.id,
@@ -1029,6 +1050,9 @@ export const StockRequestsView: React.FC = () => {
       setAcceptanceError('');
     } catch (err) {
       setAcceptanceError(err instanceof Error ? err.message : 'Unable to accept shipment.');
+    } finally {
+      reqActionLockRef.current = false;
+      setIsSubmittingReqAction(false);
     }
   };
 
@@ -1847,7 +1871,8 @@ export const StockRequestsView: React.FC = () => {
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={() => handleDirectAccept(req)}
-                                className="px-2.5 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs"
+                                disabled={isSubmittingReqAction}
+                                className="px-2.5 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs"
                                 title="Confirm full shipment received into site inventory"
                               >
                                 <CheckCircle className="w-3.5 h-3.5" />
@@ -3177,6 +3202,7 @@ export const StockRequestsView: React.FC = () => {
                   }
                   const hasInvalidLine = rows.some((r) => !r.itemId || !Number.isFinite(Number(r.requestedQty)) || Number(r.requestedQty) <= 0);
                   const isTransmitDisabled =
+                    isSubmittingReqAction ||
                     isFormSubSiteMissingParent ||
                     rows.length === 0 ||
                     violations.length > 0 ||
@@ -3979,7 +4005,7 @@ export const StockRequestsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleConfirmApproval}
-                    disabled={issuingCount === 0 || exceedingCount > 0 || incompleteSerialsCount > 0}
+                    disabled={isSubmittingReqAction || issuingCount === 0 || exceedingCount > 0 || incompleteSerialsCount > 0}
                     className={`px-5 py-2 rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 ${
                       issuingCount === 0 || exceedingCount > 0 || incompleteSerialsCount > 0
                         ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
@@ -4253,7 +4279,7 @@ export const StockRequestsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleConfirmAcceptance}
-                  disabled={hasExceedingReceived || hasIncompleteReceivedSerials}
+                  disabled={isSubmittingReqAction || hasExceedingReceived || hasIncompleteReceivedSerials}
                   className={`px-4 py-2 rounded-lg text-xs font-semibold shadow-xs ${
                     hasExceedingReceived || hasIncompleteReceivedSerials
                       ? 'bg-slate-200 text-slate-500 cursor-not-allowed'

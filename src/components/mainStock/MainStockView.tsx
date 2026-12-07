@@ -37,7 +37,7 @@ import {
   ServiceRepairRecord,
   isSuperAdmin,
 } from '../../types';
-import { formatNumber, formatDateTime, exportToCsv } from '../../utils/exportUtils';
+import { formatNumber, formatCurrency, formatDateTime, exportToCsv } from '../../utils/exportUtils';
 import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { summarizeActiveRepairsLocations } from '../../utils/serviceRepairUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
@@ -128,6 +128,8 @@ export const MainStockView: React.FC = () => {
   const [entryType, setEntryType] = useState<MainStockEntryType>('Purchase');
   const [selectedItemId, setSelectedItemId] = useState<string>(activeItems[0]?.id || '');
   const [referenceNo, setReferenceNo] = useState(() => getNextMainStockReferenceNo('Purchase'));
+  const entrySubmitLockRef = React.useRef(false);
+  const [isSubmittingEntry, setIsSubmittingEntry] = useState(false);
   const [supplier, setSupplier] = useState('');
   const [quantity, setQuantity] = useState<number | ''>('');
   const [unitCost, setUnitCost] = useState<number | ''>('');
@@ -183,6 +185,7 @@ export const MainStockView: React.FC = () => {
 
   const handleSubmitEntry = (e: React.FormEvent) => {
     e.preventDefault();
+    if (entrySubmitLockRef.current || isSubmittingEntry) return;
     setErrorMsg('');
 
     if (!selectedItemId) {
@@ -235,6 +238,8 @@ export const MainStockView: React.FC = () => {
 
     const selectedProj = activeProjects.find((p) => p.id === reservedProjectId) || projects.find((p) => p.id === reservedProjectId);
 
+    entrySubmitLockRef.current = true;
+    setIsSubmittingEntry(true);
     try {
       addMainStockEntry({
         entryType,
@@ -258,6 +263,9 @@ export const MainStockView: React.FC = () => {
       setShowLogModal(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to log Main Warehouse stock entry.');
+    } finally {
+      entrySubmitLockRef.current = false;
+      setIsSubmittingEntry(false);
     }
   };
 
@@ -535,8 +543,11 @@ export const MainStockView: React.FC = () => {
   };
 
   const exportHistoryCsv = () => {
+    const currencySym = config.currencySymbol || '$';
     const rows = mainStockEntries.map((e) => {
       const itm = items.find((i) => i.id === e.itemId);
+      const unitCostNum = Number(e.unitCost || 0);
+      const totalCostNum = Number(e.quantity || 0) * unitCostNum;
       return {
         Timestamp: formatDateTime(e.timestamp),
         'Entry Type': e.entryType,
@@ -546,8 +557,8 @@ export const MainStockView: React.FC = () => {
         'Item Name': itm?.itemName || '',
         Unit: itm?.unit || '',
         Quantity: e.quantity,
-        'Unit Cost': e.unitCost,
-        'Total Cost': e.quantity * e.unitCost,
+        'Unit Cost': formatCurrency(unitCostNum, currencySym),
+        'Total Cost': formatCurrency(totalCostNum, currencySym),
         'Received By': e.receivedBy,
         Notes: e.notes,
       };
@@ -556,6 +567,7 @@ export const MainStockView: React.FC = () => {
   };
 
   const exportInventoryCsv = () => {
+    const currencySym = config.currencySymbol || '$';
     const rows = filteredItems.map((item) => {
       const stock = getMainWarehouseStock(item.id);
       const reservedQty = getPendingReservedStock(item.id) || 0;
@@ -565,6 +577,8 @@ export const MainStockView: React.FC = () => {
           : stock.isLowStock
           ? 'Low Stock'
           : 'In Stock';
+      const unitPriceNum = Number(item.unitPrice || 0);
+      const stockValNum = Number(stock.availableBalance || 0) * unitPriceNum;
 
       return {
         'Item Code': item.itemCode,
@@ -585,8 +599,8 @@ export const MainStockView: React.FC = () => {
         'Client FOC Available': stock.focAvailableBalance || 0,
         'Reorder Threshold': stock.threshold,
         'Stock Status': statusLabel,
-        'Unit Price': item.unitPrice || 0,
-        'Stock Value': Number(((stock.availableBalance || 0) * (item.unitPrice || 0)).toFixed(2)),
+        'Unit Price': formatCurrency(unitPriceNum, currencySym),
+        'Stock Value': formatCurrency(stockValNum, currencySym),
       };
     });
     exportToCsv('Main_Central_Warehouse_Stock_Report', rows);
@@ -2312,9 +2326,10 @@ export const MainStockView: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
+                    disabled={isSubmittingEntry}
+                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
                   >
-                    Record Inbound Receipt
+                    {isSubmittingEntry ? 'Recording...' : 'Record Inbound Receipt'}
                   </button>
                 </div>
               </div>

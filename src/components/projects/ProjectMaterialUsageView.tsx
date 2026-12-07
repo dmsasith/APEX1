@@ -55,7 +55,7 @@ import {
   sortSitesHierarchically,
   formatSiteHierarchyLabel,
 } from '../../types';
-import { formatNumber, formatDateTime, exportToCsv } from '../../utils/exportUtils';
+import { formatNumber, formatCurrency, formatDateTime, exportToCsv } from '../../utils/exportUtils';
 import {
   formatIsoToCountryYyyyMmDd,
   getCountryTodayIsoDate,
@@ -5479,8 +5479,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                           'Wastage Qty': line.wastageQty,
                           'Total Consumed (Installed + Wastage)': line.totalConsumedQty,
                           'Item Remark / Pole No.': line.remark || '',
-                          'Unit Cost': line.unitCost,
-                          'Total Cost': line.lineCost,
+                          'Unit Cost': formatCurrency(Number(line.unitCost || 0), config.currencySymbol || '$'),
+                          'Total Cost': formatCurrency(Number(line.lineCost || 0), config.currencySymbol || '$'),
                         });
                       });
                       csvRows.push({
@@ -5501,7 +5501,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         'Total Consumed (Installed + Wastage)': '',
                         'Item Remark / Pole No.': '',
                         'Unit Cost': '',
-                        'Total Cost': teamGrp.teamTotalCost,
+                        'Total Cost': formatCurrency(Number(teamGrp.teamTotalCost || 0), config.currencySymbol || '$'),
                       });
                     });
 
@@ -5529,8 +5529,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         'Wastage Qty': mat.wastageQty,
                         'Total Consumed (Installed + Wastage)': mat.totalConsumedQty,
                         'Item Remark / Pole No.': '',
-                        'Unit Cost': mat.unitCost,
-                        'Total Cost': mat.totalCost,
+                        'Unit Cost': formatCurrency(Number(mat.unitCost || 0), config.currencySymbol || '$'),
+                        'Total Cost': formatCurrency(Number(mat.totalCost || 0), config.currencySymbol || '$'),
                       });
                     });
 
@@ -5552,7 +5552,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                       'Total Consumed (Installed + Wastage)': '',
                       'Item Remark / Pole No.': '',
                       'Unit Cost': '',
-                      'Total Cost': fullSiteReportData.grandTotalCost,
+                      'Total Cost': formatCurrency(Number(fullSiteReportData.grandTotalCost || 0), config.currencySymbol || '$'),
                     });
 
                     exportToCsv(

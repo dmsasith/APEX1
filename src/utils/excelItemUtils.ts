@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { Item, ExcelItemRow, SystemConfig } from '../types';
+import { formatCurrency } from './exportUtils';
 
 /**
  * Standard pre-filled template items matching the exact telecommunications & infrastructure
@@ -141,7 +142,11 @@ export const downloadSampleExcelTemplate = () => {
 /**
  * Exports current system items list to Excel (.xlsx)
  */
-export const exportItemsToExcel = (items: Item[], filename = 'Master_Items_Catalog.xlsx') => {
+export const exportItemsToExcel = (
+  items: Item[],
+  filename = 'Master_Items_Catalog.xlsx',
+  currencySymbol = '$'
+) => {
   const data = items.map((item, index) => ({
     'Item No': index + 1,
     'Unit Designation (Code)': item.itemCode,
@@ -149,7 +154,7 @@ export const exportItemsToExcel = (items: Item[], filename = 'Master_Items_Catal
     'Item Name / Assembly Unit': item.itemName,
     'Category': item.category,
     'Unit': item.unit,
-    'Unit Price': item.unitPrice,
+    'Unit Price': formatCurrency(Number(item.unitPrice || 0), currencySymbol),
     'Low Stock Threshold': item.lowStockThreshold,
     'Description': item.description || '',
     'Status': item.isDeleted ? 'In Recycle Bin' : 'Active',

@@ -524,7 +524,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
             <SplitActionButton
               tone="slate"
               icon={FileSpreadsheet}
-              onClick={() => exportItemsToExcel(activeItems)}
+              onClick={() => exportItemsToExcel(activeItems, 'Master_Items_Catalog.xlsx', config.currencySymbol || '$')}
               title="Export all current active catalog items to Excel"
             >
               Export Catalog ({activeItems.length})

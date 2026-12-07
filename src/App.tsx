@@ -229,6 +229,9 @@ function sanitizeRouteSiteId(raw: string | null | undefined): string {
   return cleaned;
 }
 
+const SESSION_ACTIVE_TAB_KEY = 'apex_active_tab_v1';
+const SESSION_ACTIVE_SITE_ID_KEY = 'apex_active_site_id_v1';
+
 function readRouteFromUrl(): { tab: string; siteId: string } {
   if (typeof window === 'undefined') {
     return { tab: 'dashboard', siteId: '' };
@@ -256,6 +259,19 @@ function readRouteFromUrl(): { tab: string; siteId: string } {
     return { tab: queryTab, siteId };
   }
 
+  try {
+    const savedTab = (sessionStorage.getItem(SESSION_ACTIVE_TAB_KEY) || '').trim();
+    if (VALID_APP_TABS.has(savedTab)) {
+      const savedSiteId =
+        savedTab === 'issue-sub-sites'
+          ? sanitizeRouteSiteId(sessionStorage.getItem(SESSION_ACTIVE_SITE_ID_KEY))
+          : '';
+      return { tab: savedTab, siteId: savedSiteId };
+    }
+  } catch {
+    // Ignore storage access issues in restricted contexts
+  }
+
   return { tab: 'dashboard', siteId: '' };
 }
 
@@ -263,6 +279,16 @@ function syncRouteToUrl(tab: string, siteId?: string, mode: 'push' | 'replace' =
   if (typeof window === 'undefined') return;
   const safeTab = VALID_APP_TABS.has(tab) ? tab : 'dashboard';
   const cleanSiteId = safeTab === 'issue-sub-sites' ? sanitizeRouteSiteId(siteId) : '';
+  try {
+    sessionStorage.setItem(SESSION_ACTIVE_TAB_KEY, safeTab);
+    if (cleanSiteId) {
+      sessionStorage.setItem(SESSION_ACTIVE_SITE_ID_KEY, cleanSiteId);
+    } else {
+      sessionStorage.removeItem(SESSION_ACTIVE_SITE_ID_KEY);
+    }
+  } catch {
+    // Ignore storage access issues
+  }
   const nextHash = `#/${encodeURIComponent(safeTab)}${
     cleanSiteId ? `?siteId=${encodeURIComponent(cleanSiteId)}` : ''
   }`;
@@ -911,6 +937,8 @@ function AppRoot() {
       setDeveloperPortalChoice('pending');
       try {
         sessionStorage.removeItem('apex_developer_portal_choice');
+        sessionStorage.removeItem(SESSION_ACTIVE_TAB_KEY);
+        sessionStorage.removeItem(SESSION_ACTIVE_SITE_ID_KEY);
       } catch {
         // ignore
       }

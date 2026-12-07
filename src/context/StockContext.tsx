@@ -160,51 +160,32 @@ import {
   writeTenantDataToFirebase,
   fetchTenantDataFromFirebase,
   hasUnconfirmedFirebaseWrite,
-  subscribeToFirebaseItems,
   writeItemsToFirebase,
-  subscribeToFirebaseStockRequests,
   writeStockRequestsToFirebase,
-  subscribeToFirebaseMainStockEntries,
   writeMainStockEntriesToFirebase,
-  subscribeToFirebaseSites,
   writeSitesToFirebase,
-  subscribeToFirebaseTeams,
   writeTeamsToFirebase,
-  subscribeToFirebaseUsers,
   writeUsersToFirebase,
-  subscribeToFirebaseTeamIssues,
   writeTeamIssuesToFirebase,
-  subscribeToFirebaseTeamReturns,
   writeTeamReturnsToFirebase,
-  subscribeToFirebaseProjects,
   writeProjectsToFirebase,
-  subscribeToFirebaseProjectUsages,
   writeProjectUsagesToFirebase,
-  subscribeToFirebaseBranchReturns,
   writeBranchReturnsToFirebase,
-  subscribeToFirebaseBackups,
   writeBackupsToFirebase,
-  subscribeToFirebaseAuditLogs,
   writeAuditLogsToFirebase,
-  subscribeToFirebaseConfig,
   writeConfigToFirebase,
-  subscribeToFirebaseLetterheadTemplates,
   writeLetterheadTemplatesToFirebase,
-  subscribeToFirebaseDigitalSignatures,
   writeDigitalSignaturesToFirebase,
-  subscribeToFirebaseSuppliers,
   writeSuppliersToFirebase,
-  subscribeToFirebasePurchaseOrders,
   writePurchaseOrdersToFirebase,
-  subscribeToFirebaseSupplierReturns,
   writeSupplierReturnsToFirebase,
   clearAllFirebaseData,
   atomicFlushWorkspaceInFirebase,
   atomicRestoreWorkspaceInFirebase,
   clearFlushMetaInFirebase,
-  subscribeToFirebaseFlushMeta,
   firebaseConfig,
   firebaseAuth,
+  isMasterOwnerFirebaseSession,
   onFirebaseAuthStateChanged,
   checkRealFirebaseEmailVerified,
   applyEmailVerificationCodeFromUrl,
@@ -1612,7 +1593,9 @@ function saveTenantData<T>(tenantId: string, key: string, data: T) {
 
     if (key === 'tenants' && Array.isArray(data)) {
       const cleanTenants = persistTenantsLocal(data as unknown as Tenant[]);
-      writeTenantDataToFirebase(DEFAULT_TENANT.id, 'tenants', cleanTenants).catch(() => {});
+      if (isMasterOwnerFirebaseSession()) {
+        writeTenantDataToFirebase(DEFAULT_TENANT.id, 'tenants', cleanTenants).catch(() => {});
+      }
       return;
     }
 
@@ -2065,7 +2048,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                   bankUpdatedAt: new Date().toISOString(),
                 };
                 setPlatformPricing(backfilled);
-                writePlatformPricingToFirebase(backfilled).catch(() => {});
+                if (isMasterOwnerFirebaseSession()) {
+                  writePlatformPricingToFirebase(backfilled).catch(() => {});
+                }
               }
             } catch {}
           }
@@ -2371,7 +2356,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     targetTenantId: string,
     options?: { forceFullRefresh?: boolean; replaceFromCloud?: boolean }
   ): Promise<void> => {
-    if (!targetTenantId || isFlushingRef.current) return;
+    if (!targetTenantId || isFlushingRef.current || !firebaseAuth.currentUser) return;
     if (targetTenantId !== DEFAULT_TENANT.id && getDeletedTenantIds().has(targetTenantId)) return;
 
     let effectiveForceFullRefresh = options?.forceFullRefresh === true;
@@ -11875,6 +11860,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
+    assertNotDuplicateSubmission(
+      `main-entry:${entryData.itemId}:${(entryData.referenceNo || '').trim()}:${qtyNum}:${cleanSerials.join('|')}`,
+      2000
+    );
+
     const nowIso = new Date().toISOString();
     const newEntry: MainStockEntry = {
       ...entryData,
@@ -15574,6 +15564,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         message: 'Regional approval requires selecting either "Head Office" or "Region" destination.',
       };
     }
+    try {
+      assertNotDuplicateSubmission(`srv-approve:${repairId}`, 2500);
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Duplicate approval submission blocked.' };
+    }
 
     const nowIso = new Date().toISOString();
     const updated: ServiceRepairRecord = {
@@ -15905,6 +15900,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     let receiveName = existing.originLocationName;
 
     if (receiveType === 'HQ' || receiveId === 'MAIN') {
+      if (!isCentralOrAll) {
+        return {
+          success: false,
+          message:
+            'ACCESS_DENIED: Only Central HQ / All-Site Administrators can receive repaired assets into Main Central Warehouse.',
+        };
+      }
       receiveType = 'HQ';
       receiveId = 'MAIN';
       receiveName = 'Main Central Warehouse';
@@ -15915,7 +15917,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         receiveName = destSite.name;
         receiveType = destSite.isMainWarehouse ? 'HQ' : isSubSite(destSite) ? 'Sub-Site' : 'Region';
         if (receiveType === 'HQ') {
+          if (!isCentralOrAll) {
+            return {
+              success: false,
+              message:
+                'ACCESS_DENIED: Only Central HQ / All-Site Administrators can receive repaired assets into Main Central Warehouse.',
+            };
+          }
           receiveId = 'MAIN';
+        } else if (
+          !isCentralOrAll &&
+          receiveId !== existing.originLocationId &&
+          receiveId !== existing.parentRegionId &&
+          !userHasSiteAccess(currentUser, receiveId, sites)
+        ) {
+          return {
+            success: false,
+            message: `ACCESS_DENIED: You do not have permission to receive this repaired asset into "${destSite.name}".`,
+          };
         }
       }
     }

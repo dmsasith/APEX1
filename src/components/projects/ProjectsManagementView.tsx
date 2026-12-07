@@ -49,6 +49,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
+import { exportToCsv } from '../../utils/exportUtils';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
 import {
@@ -1532,43 +1533,28 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       return;
     }
 
-    const headers = [
-      'Project ID',
-      'Project Name',
-      'Structure Type',
-      'Parent Main Project',
-      'Section / Type',
-      'Approval Stage',
-      'Reference No',
-      'District',
-      'Sub Area',
-      'Created Date',
-    ];
     const rows = activeProjects.map((p) => {
       const effScope = getEffectiveScope(p);
-      return [
-        `"${p.projectId}"`,
-        `"${p.projectName.replace(/"/g, '""')}"`,
-        `"${effScope === 'main' ? 'Major / Main Project' : effScope === 'sub' ? 'Sub-Project' : 'Individual Project'}"`,
-        `"${(p.parentProjectName || p.parentProjectCode || '').replace(/"/g, '""')}"`,
-        `"${(p.projectTypeName || 'Standard').replace(/"/g, '""')}"`,
-        `"${(p.approvalStage || 'Legacy / Unspecified').replace(/"/g, '""')}"`,
-        `"${(p.referenceNo || '').replace(/"/g, '""')}"`,
-        `"${(p.district || '').replace(/"/g, '""')}"`,
-        `"${(p.subArea || '').replace(/"/g, '""')}"`,
-        `"${p.createdAt ? new Date(p.createdAt).toLocaleDateString() : ''}"`,
-      ];
+      return {
+        'Project ID': p.projectId,
+        'Project Name': p.projectName,
+        'Structure Type':
+          effScope === 'main'
+            ? 'Major / Main Project'
+            : effScope === 'sub'
+            ? 'Sub-Project'
+            : 'Individual Project',
+        'Parent Main Project': p.parentProjectName || p.parentProjectCode || '',
+        'Section / Type': p.projectTypeName || 'Standard',
+        'Approval Stage': p.approvalStage || 'Legacy / Unspecified',
+        'Reference No': p.referenceNo || '',
+        District: p.district || '',
+        'Sub Area': p.subArea || '',
+        'Created Date': p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '',
+      };
     });
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `Projects_List_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCsv('Projects_List', rows);
   };
 
   // Import from CSV (strictly validates Registered Section, Official Reference No, and Approved/Passed/Ready to Implement Stage)

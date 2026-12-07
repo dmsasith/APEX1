@@ -7,6 +7,21 @@ import {
   isDateOnlyOrMidnightUtcIso,
 } from './countryTimezoneUtils';
 
+function sanitizeCsvFormulaCell(raw: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trimStart();
+  if (!trimmed) return raw;
+  const firstChar = trimmed[0];
+  if (firstChar === '=' || firstChar === '+' || firstChar === '@' || firstChar === '\t' || firstChar === '\r') {
+    return `'${raw}`;
+  }
+  // Allow negative numbers / negative formatted currency (e.g. "-150.00", "-$45.00", "-Rs. 1,200.00")
+  if (firstChar === '-' && !/^-\s*(?:[0-9]|[$€£₹]|Rs\.|[A-Z]{1,3}\$|[A-Z]{3}\s)/i.test(trimmed)) {
+    return `'${raw}`;
+  }
+  return raw;
+}
+
 export function exportToCsv(filename: string, rows: Record<string, unknown>[]) {
   if (!rows || !rows.length) {
     console.warn('No data available to export.');
@@ -18,7 +33,8 @@ export function exportToCsv(filename: string, rows: Record<string, unknown>[]) {
   const keys = Object.keys(rows[0]);
 
   const csvContent =
-    keys.map((k) => `"${k.replace(/"/g, '""')}"`).join(separator) +
+    '\uFEFF' +
+    keys.map((k) => `"${sanitizeCsvFormulaCell(k).replace(/"/g, '""')}"`).join(separator) +
     '\n' +
     rows
       .map((row) => {
@@ -32,7 +48,7 @@ export function exportToCsv(filename: string, rows: Record<string, unknown>[]) {
                   ? rawCell.toLocaleString(locale, { timeZone: getActiveWorkspaceTimezone() })
                   : String(rawCell);
             }
-            cellStr = cellStr.replace(/"/g, '""');
+            cellStr = sanitizeCsvFormulaCell(cellStr).replace(/"/g, '""');
             return `"${cellStr}"`;
           })
           .join(separator);
