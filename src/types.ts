@@ -1176,6 +1176,30 @@ export interface ServiceRepairRecord {
   updatedAt?: string;
 }
 
+export interface PendingRepairQueueEntry {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  category: string;
+  unit: string;
+  isSerialized: boolean;
+  quantity: number;
+  serialNumber?: string;
+  originLocationType: ServiceRepairLocationType;
+  originLocationId: string; // 'MAIN' for HQ or site.id for Region / Sub-Site
+  siteId: string;
+  siteName: string;
+  parentRegionId?: string;
+  parentRegionName?: string;
+  returningTeamId?: string;
+  returningTeamName: string;
+  returnDate: string;
+  returnVoucherNumber?: string;
+  returnedBy?: string;
+  repairNotes: string;
+}
+
 export type SerializedUnitLocationType = 'HQ' | 'Region' | 'Sub-Site' | 'Team';
 
 export type SerializedUnitStatus =

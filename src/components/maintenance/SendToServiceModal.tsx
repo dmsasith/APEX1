@@ -33,6 +33,9 @@ interface SendToServiceModalProps {
   onClose: () => void;
   initialItem?: Item | null;
   initialAssetId?: string;
+  initialFaultDescription?: string;
+  initialQuantity?: number;
+  initialNotes?: string;
   defaultOriginType?: ServiceRepairLocationType;
   defaultOriginId?: string;
   onSuccess?: (record: ServiceRepairRecord) => void;
@@ -43,6 +46,9 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
   onClose,
   initialItem,
   initialAssetId,
+  initialFaultDescription,
+  initialQuantity,
+  initialNotes,
   defaultOriginType,
   defaultOriginId,
   onSuccess,
@@ -104,6 +110,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
   const [selectedItemId, setSelectedItemId] = useState<string>('');
   const [originId, setOriginId] = useState<string>('MAIN');
   const [assetId, setAssetId] = useState<string>('');
+  const [quantity, setQuantity] = useState<number>(1);
   const [faultDescription, setFaultDescription] = useState<string>('');
   const [directDestination, setDirectDestination] = useState<'Head Office' | 'External Service Center'>('External Service Center');
   const [serviceCenterName, setServiceCenterName] = useState<string>('');
@@ -120,9 +127,10 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     setIsSubmitting(false);
     setErrorMsg('');
     setAssetId(initialAssetId || '');
-    setFaultDescription('');
+    setQuantity(Math.max(1, Math.round(Number(initialQuantity || 1))));
+    setFaultDescription(initialFaultDescription || '');
     setServiceCenterName('');
-    setDispatchNotes('');
+    setDispatchNotes(initialNotes || '');
     setSentDate(getCountryTodayIsoDate());
     setItemSearch('');
 
@@ -161,7 +169,20 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     } else if (availableOrigins.length > 0) {
       setOriginId(availableOrigins[0].id);
     }
-  }, [isOpen, initialItem, initialAssetId, defaultOriginId, defaultOriginType, activeSite, availableOrigins, activeItems, activeSites]);
+  }, [
+    isOpen,
+    initialItem,
+    initialAssetId,
+    initialFaultDescription,
+    initialQuantity,
+    initialNotes,
+    defaultOriginId,
+    defaultOriginType,
+    activeSite,
+    availableOrigins,
+    activeItems,
+    activeSites,
+  ]);
 
   const filteredItems = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
@@ -318,9 +339,13 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       setErrorMsg('Please enter the fault description or service reason.');
       return;
     }
-    if (totalRepairableStock < 1) {
+    const effectiveQty = isSelectedItemSerialized
+      ? 1
+      : Math.max(1, Math.round(Number(quantity) || 1));
+
+    if (totalRepairableStock < effectiveQty) {
       setErrorMsg(
-        `Insufficient Active or Needs Repair Stock at ${selectedOrigin.name} (Active: ${originAvailableStock}, Needs Repair: ${originNeedsRepairStock}).`
+        `Insufficient Active or Needs Repair Stock at ${selectedOrigin.name} (Active: ${originAvailableStock}, Needs Repair: ${originNeedsRepairStock}, Requested: ${effectiveQty}).`
       );
       return;
     }
@@ -334,7 +359,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
         assetId: cleanSerialUpper,
         ...(isSelectedItemSerialized ? { serialNumbers: [cleanSerialUpper] } : {}),
         faultDescription: faultDescription.trim(),
-        quantity: 1,
+        quantity: effectiveQty,
         originLocationType: selectedOrigin.type,
         originLocationId: selectedOrigin.id,
         directDestination: isOriginSubSite ? undefined : directDestination,
@@ -633,9 +658,31 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Quantity to Send
               </label>
-              <div className="px-3 py-2 text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-xl tabular-nums">
-                1 {selectedItem?.unit || 'Unit'} (Per Serial / Asset Tracking)
-              </div>
+              {isSelectedItemSerialized ? (
+                <div className="px-3 py-2 text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-xl tabular-nums">
+                  1 {selectedItem?.unit || 'Unit'} (Per Serial / Asset Tracking)
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.max(1, originNeedsRepairStock > 0 ? originNeedsRepairStock : totalRepairableStock)}
+                    step={1}
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, Math.round(Number(e.target.value) || 1)))}
+                    className="w-28 px-3 py-2 text-xs font-mono font-bold text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"
+                  />
+                  <span className="text-xs font-semibold text-slate-600">
+                    {selectedItem?.unit || 'Unit(s)'}
+                    {originNeedsRepairStock > 0 && (
+                      <span className="text-amber-700 font-bold ml-1">
+                        (Pending Repair: {originNeedsRepairStock})
+                      </span>
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -793,7 +840,8 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  Release to Service / Repair (-1 Stock)
+                  Release to Service / Repair (-{isSelectedItemSerialized ? 1 : Math.max(1, quantity)}{' '}
+                  {originNeedsRepairStock > 0 ? 'Pending Repair' : 'Stock'})
                 </>
               )}
             </button>

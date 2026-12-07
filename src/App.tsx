@@ -665,7 +665,12 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       case 'team-stock':
         return <TeamInHandDashboard />;
       case 'site-stock':
-        return <SiteInventoriesView onNavigateToIssueSubSites={handleNavigateToIssueSubSites} />;
+        return (
+          <SiteInventoriesView
+            onNavigateToIssueSubSites={handleNavigateToIssueSubSites}
+            onNavigate={handleSelectTab}
+          />
+        );
       case 'service-repairs':
       case 'repair-tracker':
         return <ServiceRepairTrackerView />;

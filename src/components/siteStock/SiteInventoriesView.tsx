@@ -41,6 +41,7 @@ import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
 import {
   Item,
+  PendingRepairQueueEntry,
   ServiceRepairRecord,
   StockTransferRequest,
   ProjectMaterialUsage,
@@ -62,6 +63,7 @@ import { RibbonButton } from '../common/RibbonButton';
 import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
 import { ServiceRepairsPanel } from '../maintenance/ServiceRepairsPanel';
+import { PendingRepairQueueSection } from '../maintenance/PendingRepairQueueSection';
 import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
 import { CompleteServiceRepairModal } from '../maintenance/CompleteServiceRepairModal';
 import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtils';
@@ -74,10 +76,12 @@ import { SerialUnitSelector } from '../common/SerialUnitSelector';
 
 interface SiteInventoriesViewProps {
   onNavigateToIssueSubSites?: (sourceSiteId: string) => void;
+  onNavigate?: (tabId: string) => void;
 }
 
 export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   onNavigateToIssueSubSites,
+  onNavigate,
 }) => {
   const {
     sites,
@@ -100,6 +104,8 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     clientFreeIssues,
     getClientFreeStockBalance,
     activeServiceRepairs,
+    getSitePendingRepairQueue,
+    getSitePendingRepairQty,
     canUserSendLocationToService,
     canUserApproveServiceRepair,
     canUserMarkRepairDone,
@@ -128,6 +134,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const [activeSection, setActiveSection] = useState<'inventory' | 'foc-materials' | 'damaged-returns' | 'service-repairs' | 'history'>('inventory');
   const [sendServiceItem, setSendServiceItem] = useState<Item | null | undefined>(undefined);
   const [sendServiceAssetId, setSendServiceAssetId] = useState<string | undefined>(undefined);
+  const [sendServiceFaultDescription, setSendServiceFaultDescription] = useState<string | undefined>(undefined);
+  const [sendServiceQuantity, setSendServiceQuantity] = useState<number | undefined>(undefined);
+  const [sendServiceNotes, setSendServiceNotes] = useState<string | undefined>(undefined);
   const [historyModalItem, setHistoryModalItem] = useState<Item | null>(null);
   const [historyModalAssetId, setHistoryModalAssetId] = useState<string | undefined>(undefined);
   const [regionalApproveModalRecord, setRegionalApproveModalRecord] = useState<ServiceRepairRecord | null>(null);
@@ -142,6 +151,45 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     selectedSite && isRegionalSiteBranch(selectedSite)
       ? getChildSubSites(selectedSite.id, activeSites)
       : [];
+
+  // Reactive Pending Repair items at the currently selected branch
+  const selectedSitePendingRepairs = useMemo(
+    () => (selectedSiteId ? getSitePendingRepairQueue(selectedSiteId) : []),
+    [selectedSiteId, getSitePendingRepairQueue]
+  );
+
+  const selectedSitePendingRepairUnitsTotal = useMemo(
+    () => selectedSitePendingRepairs.reduce((sum, e) => sum + Number(e.quantity || 0), 0),
+    [selectedSitePendingRepairs]
+  );
+
+  const handleNavigateToServiceRepairsPending = () => {
+    try {
+      sessionStorage.setItem('apexstox_service_repairs_initial_view', 'pending-repair');
+    } catch {
+      // ignore storage errors
+    }
+    if (onNavigate) {
+      onNavigate('service-repairs');
+    } else {
+      setActiveSection('service-repairs');
+    }
+  };
+
+  const handleDispatchPendingEntry = (entry: PendingRepairQueueEntry) => {
+    const matchedItem = activeItems.find((i) => i.id === entry.itemId) || null;
+    setSendServiceAssetId(
+      entry.serialNumber || `${entry.itemCode}-REP-${String(Date.now()).slice(-4)}`
+    );
+    setSendServiceFaultDescription(entry.repairNotes);
+    setSendServiceQuantity(entry.isSerialized ? 1 : entry.quantity);
+    setSendServiceNotes(
+      entry.returnVoucherNumber
+        ? `Team Return ${entry.returnVoucherNumber} (${entry.returningTeamName})`
+        : `Returned by ${entry.returningTeamName}`
+    );
+    setSendServiceItem(matchedItem);
+  };
 
   // Site-Specific Approved / Accepted FOC Stock Requests
   const siteFocRequests = useMemo(() => {
@@ -1495,15 +1543,14 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                       selectedSiteSubSites.some((sub) => sub.id === r.originLocationId)
                   );
                   const activeCnt = siteRelated.filter((r) => r.status !== 'Completed / Returned').length;
+                  const pendingDispatchCnt = selectedSitePendingRepairs.length;
                   const completedCnt = siteRelated.filter((r) => r.status === 'Completed / Returned').length;
-                  if (activeCnt > 0 && completedCnt > 0) {
-                    return `Service & Repairs (${activeCnt} Active · ${completedCnt} Returned)`;
-                  }
-                  if (activeCnt > 0) {
-                    return `Service & Repairs (${activeCnt} Active)`;
-                  }
-                  if (completedCnt > 0) {
-                    return `Service & Repairs (${completedCnt} Returned)`;
+                  const parts: string[] = [];
+                  if (pendingDispatchCnt > 0) parts.push(`${pendingDispatchCnt} Pending Dispatch`);
+                  if (activeCnt > 0) parts.push(`${activeCnt} Active`);
+                  if (completedCnt > 0 && pendingDispatchCnt === 0) parts.push(`${completedCnt} Returned`);
+                  if (parts.length > 0) {
+                    return `Service & Repairs (${parts.join(' · ')})`;
                   }
                   return 'Service & Repairs (0)';
                 })()}
@@ -1646,6 +1693,48 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         </div>
         );
       })()}
+
+      {/* Branch Stock Top Notification Callout — Pending Repair Items Awaiting Dispatch */}
+      {selectedSite && selectedSitePendingRepairs.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl bg-amber-50 border-2 border-amber-300 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-extrabold text-amber-950 tabular-nums">
+                {selectedSitePendingRepairs.length} item(s) ({formatNumber(selectedSitePendingRepairUnitsTotal)} unit
+                {selectedSitePendingRepairUnitsTotal === 1 ? '' : 's'}) Pending Repair dispatch at {selectedSite.name}
+              </div>
+              <p className="text-[11px] text-amber-900 mt-0.5">
+                Returned by Field Teams as &ldquo;Need to be Repaired&rdquo;. Segregated from usable available stock and excluded from Team Issuance until repaired.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+            {activeSection !== 'service-repairs' && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('service-repairs')}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Dispatch Here
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleNavigateToServiceRepairsPending}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>Open Service &amp; Repairs →</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Sub-Site Approval Lock / Unlocked Instruction Banner + Parent Region Approval Alert */}
       {selectedSite && (() => {
@@ -2550,17 +2639,28 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                     {inRepairUnitsCount > 0 ? ` · In Repair: ${inRepairUnitsCount}` : ''}
                                   </div>
                                 )}
-                                {(stock.needsRepairBalance || 0) > 0 && (
-                                  <div
-                                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-extrabold text-amber-900 bg-amber-50 border border-amber-300 rounded-md px-1.5 py-0.5"
-                                    title="Returned from Field Team as 'Need to be Repaired' — ready to dispatch to Head Office or Region for repair"
-                                  >
-                                    <Wrench className="w-3 h-3 text-amber-600 shrink-0" />
-                                    <span>
-                                      Needs Repair: {formatNumber(stock.needsRepairBalance || 0)} {item.unit}
-                                    </span>
-                                  </div>
-                                )}
+                                {(() => {
+                                  const pendingRepQty = selectedSiteId
+                                    ? getSitePendingRepairQty(selectedSiteId, item.id)
+                                    : 0;
+                                  if (pendingRepQty <= 0) return null;
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleNavigateToServiceRepairsPending();
+                                      }}
+                                      className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-extrabold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-400 rounded-md px-1.5 py-0.5 transition-colors cursor-pointer"
+                                      title="Returned from Field Team as 'Need to be Repaired' (segregated from usable stock) — click to open Service & Repairs"
+                                    >
+                                      <Wrench className="w-3 h-3 text-amber-700 shrink-0" />
+                                      <span>
+                                        Pending Repair: {formatNumber(pendingRepQty)} {item.unit}
+                                      </span>
+                                    </button>
+                                  );
+                                })()}
                                 {stock.inServiceOut > 0 && stock.availableBalance > 0 && (
                                   <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-bold text-violet-900 bg-violet-50 border border-violet-200 rounded-md px-1.5 py-0.5">
                                     <Wrench className="w-3 h-3 text-violet-600 shrink-0" />
@@ -4264,15 +4364,32 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
 
       {/* TAB: SENT TO SERVICE / REPAIR (Asset Maintenance & Regional Gate) */}
       {activeSection === 'service-repairs' && (
-        <ServiceRepairsPanel
-          scopeMode="site"
-          scopedSite={selectedSite || null}
-          onOpenSendToService={(itm) => setSendServiceItem(itm || null)}
-          onOpenItemHistory={(itm, assetId) => {
-            setHistoryModalAssetId(assetId);
-            setHistoryModalItem(itm);
-          }}
-        />
+        <div className="space-y-5">
+          {selectedSitePendingRepairs.length > 0 && (
+            <PendingRepairQueueSection
+              entries={selectedSitePendingRepairs}
+              scopeLabel={selectedSite?.name}
+              showOriginColumn={false}
+              showEmptyState={false}
+              onDispatchEntry={handleDispatchPendingEntry}
+            />
+          )}
+          <ServiceRepairsPanel
+            scopeMode="site"
+            scopedSite={selectedSite || null}
+            onOpenSendToService={(itm) => {
+              setSendServiceAssetId(undefined);
+              setSendServiceFaultDescription(undefined);
+              setSendServiceQuantity(undefined);
+              setSendServiceNotes(undefined);
+              setSendServiceItem(itm || null);
+            }}
+            onOpenItemHistory={(itm, assetId) => {
+              setHistoryModalAssetId(assetId);
+              setHistoryModalItem(itm);
+            }}
+          />
+        </div>
       )}
 
       <SendToServiceModal
@@ -4280,9 +4397,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
         onClose={() => {
           setSendServiceItem(undefined);
           setSendServiceAssetId(undefined);
+          setSendServiceFaultDescription(undefined);
+          setSendServiceQuantity(undefined);
+          setSendServiceNotes(undefined);
         }}
         initialItem={sendServiceItem || null}
         initialAssetId={sendServiceAssetId}
+        initialFaultDescription={sendServiceFaultDescription}
+        initialQuantity={sendServiceQuantity}
+        initialNotes={sendServiceNotes}
         defaultOriginType={
           selectedSite
             ? selectedSite.isMainWarehouse

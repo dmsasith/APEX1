@@ -74,6 +74,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     totalLowStockAlertsCount,
     pendingRequestsCount,
     activeServiceRepairs,
+    visiblePendingRepairQueue,
     canUserViewServiceRepair,
     canUserApproveServiceRepair,
     canUserReleaseServiceRepair,
@@ -98,6 +99,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     () => activeServiceRepairs.filter((r) => canUserViewServiceRepair(r)),
     [activeServiceRepairs, canUserViewServiceRepair]
   );
+
+  // Reactive Pending Repair dispatch queue for the active Site (or scoped Sites for HQ / Region users)
+  const dashboardPendingRepairs = React.useMemo(() => {
+    if (activeSite && !activeSite.isMainWarehouse) {
+      return visiblePendingRepairQueue.filter(
+        (e) =>
+          e.originLocationId === activeSite.id ||
+          e.siteId === activeSite.id ||
+          e.parentRegionId === activeSite.id
+      );
+    }
+    return visiblePendingRepairQueue;
+  }, [visiblePendingRepairQueue, activeSite]);
+
+  const dashboardPendingRepairTotalUnits = React.useMemo(
+    () => dashboardPendingRepairs.reduce((sum, e) => sum + Number(e.quantity || 0), 0),
+    [dashboardPendingRepairs]
+  );
+
+  const dashboardPendingRepairSiteSummary = React.useMemo(() => {
+    const bySite = new Map<string, number>();
+    dashboardPendingRepairs.forEach((e) => {
+      bySite.set(e.siteName, (bySite.get(e.siteName) || 0) + Number(e.quantity || 1));
+    });
+    return Array.from(bySite.entries());
+  }, [dashboardPendingRepairs]);
+
+  const handleOpenPendingRepairsTab = () => {
+    try {
+      sessionStorage.setItem('apexstox_service_repairs_initial_view', 'pending-repair');
+    } catch {
+      // ignore storage restrictions
+    }
+    onNavigate('service-repairs');
+  };
 
   const pendingServiceApprovals = React.useMemo(
     () =>
@@ -296,6 +332,64 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </div>
       </div>
+
+      {/* Site Dashboard Alert Banner — Team-Returned Items Pending Repair Dispatch */}
+      {dashboardPendingRepairs.length > 0 && (
+        <section
+          role="alert"
+          aria-label="Pending Repair Dispatch Alert"
+          className="rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/90 to-amber-50 border-2 border-amber-400 shadow-[0_12px_28px_-12px_rgba(217,119,6,0.32)] px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2 py-0.5 rounded bg-amber-600 text-white text-[10.5px] font-extrabold uppercase tracking-wider whitespace-nowrap">
+                  Action Required · Pending Repair
+                </span>
+                {activeSite && !activeSite.isMainWarehouse && (
+                  <span className="text-xs font-bold text-amber-900">
+                    Site: {activeSite.name}
+                  </span>
+                )}
+              </div>
+              <h2 className="text-sm sm:text-base font-extrabold text-amber-950 mt-1 leading-snug tabular-nums">
+                {dashboardPendingRepairs.length} item(s) ({formatNumber(dashboardPendingRepairTotalUnits)} unit
+                {dashboardPendingRepairTotalUnits === 1 ? '' : 's'}) returned by Field Teams are Pending Repair dispatch
+              </h2>
+              <p className="text-xs text-amber-900/90 mt-0.5 leading-relaxed">
+                Segregated from usable yard stock until dispatched to Head Office or Region for repair.
+                {dashboardPendingRepairSiteSummary.length > 0 && (
+                  <span className="font-semibold ml-1">
+                    Sites:{' '}
+                    {dashboardPendingRepairSiteSummary
+                      .slice(0, 4)
+                      .map(([siteName, qty]) => `${siteName} (${formatNumber(qty)})`)
+                      .join(' · ')}
+                    {dashboardPendingRepairSiteSummary.length > 4
+                      ? ` +${dashboardPendingRepairSiteSummary.length - 4} more`
+                      : ''}
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 self-start lg:self-center">
+            <button
+              type="button"
+              onClick={handleOpenPendingRepairsTab}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shadow-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Wrench className="w-4 h-4" />
+              <span>View Pending Repairs</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Priority Service & Repair Command Queue — Positioned Above KPI Cards for Immediate Visibility */}
       {totalOpenRepairsCount > 0 && (

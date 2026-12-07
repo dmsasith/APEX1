@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Wrench,
   Clock,
@@ -7,17 +7,27 @@ import {
   CheckCircle2,
   Send,
   ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
-import { Item, ServiceRepairStatus, isSubSite } from '../../types';
+import {
+  Item,
+  PendingRepairQueueEntry,
+  ServiceRepairLocationType,
+  ServiceRepairStatus,
+  isSubSite,
+} from '../../types';
 import { useStock } from '../../context/StockContext';
 import { ServiceRepairsPanel } from './ServiceRepairsPanel';
 import { SendToServiceModal } from './SendToServiceModal';
 import { ItemRepairHistoryModal, calculateDowntimeDays } from './ItemRepairHistoryModal';
+import { PendingRepairQueueSection } from './PendingRepairQueueSection';
 
 export const ServiceRepairTrackerView: React.FC = () => {
   const {
     activeServiceRepairs,
+    activeItems,
     activeSites,
+    visiblePendingRepairQueue,
     canUserViewServiceRepair,
     canUserSendLocationToService,
     config,
@@ -37,12 +47,72 @@ export const ServiceRepairTrackerView: React.FC = () => {
     );
   }, [activeSites, canUserSendLocationToService]);
 
+  const [activeViewTab, setActiveViewTab] = useState<'overview' | 'pending-repair' | 'tickets'>(() => {
+    try {
+      const requested = sessionStorage.getItem('apexstox_service_repairs_initial_view');
+      if (requested === 'pending-repair') {
+        sessionStorage.removeItem('apexstox_service_repairs_initial_view');
+        return 'pending-repair';
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'overview';
+  });
+
+  useEffect(() => {
+    try {
+      const requested = sessionStorage.getItem('apexstox_service_repairs_initial_view');
+      if (requested === 'pending-repair') {
+        sessionStorage.removeItem('apexstox_service_repairs_initial_view');
+        setActiveViewTab('pending-repair');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
   const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRepairStatus>('ALL');
   const [sendModalOpen, setSendModalOpen] = useState(false);
   const [sendModalItem, setSendModalItem] = useState<Item | null>(null);
   const [sendModalAssetId, setSendModalAssetId] = useState<string | undefined>(undefined);
+  const [sendModalOriginType, setSendModalOriginType] = useState<ServiceRepairLocationType | undefined>(undefined);
+  const [sendModalOriginId, setSendModalOriginId] = useState<string | undefined>(undefined);
+  const [sendModalFaultDescription, setSendModalFaultDescription] = useState<string | undefined>(undefined);
+  const [sendModalQuantity, setSendModalQuantity] = useState<number | undefined>(undefined);
+  const [sendModalNotes, setSendModalNotes] = useState<string | undefined>(undefined);
   const [historyItem, setHistoryItem] = useState<Item | null>(null);
   const [historyAssetId, setHistoryAssetId] = useState<string | undefined>(undefined);
+
+  const handleDispatchPendingEntry = (entry: PendingRepairQueueEntry) => {
+    const matchedItem = activeItems.find((i) => i.id === entry.itemId) || null;
+    setSendModalItem(matchedItem);
+    setSendModalAssetId(
+      entry.serialNumber ||
+        `${entry.itemCode}-REP-${String(Date.now()).slice(-4)}`
+    );
+    setSendModalOriginType(entry.originLocationType);
+    setSendModalOriginId(entry.originLocationId);
+    setSendModalFaultDescription(entry.repairNotes);
+    setSendModalQuantity(entry.isSerialized ? 1 : entry.quantity);
+    setSendModalNotes(
+      entry.returnVoucherNumber
+        ? `Team Return ${entry.returnVoucherNumber} (${entry.returningTeamName})`
+        : `Returned by ${entry.returningTeamName}`
+    );
+    setSendModalOpen(true);
+  };
+
+  const resetSendModalState = () => {
+    setSendModalOpen(false);
+    setSendModalItem(null);
+    setSendModalAssetId(undefined);
+    setSendModalOriginType(undefined);
+    setSendModalOriginId(undefined);
+    setSendModalFaultDescription(undefined);
+    setSendModalQuantity(undefined);
+    setSendModalNotes(undefined);
+  };
 
   const summary = useMemo(() => {
     let pendingApproval = 0;
@@ -84,6 +154,9 @@ export const ServiceRepairTrackerView: React.FC = () => {
   }, [visibleServiceRepairs]);
 
   const handleToggleKpiFilter = (target: ServiceRepairStatus) => {
+    if (activeViewTab === 'pending-repair') {
+      setActiveViewTab('tickets');
+    }
     setStatusFilter((prev) => (prev === target ? 'ALL' : target));
   };
 
@@ -102,12 +175,17 @@ export const ServiceRepairTrackerView: React.FC = () => {
                   Service &amp; Repair Lifecycle Tracker
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold text-indigo-100 tabular-nums">
-                  {summary.total} Total Record{summary.total === 1 ? '' : 's'}
+                  {summary.total} Ticket{summary.total === 1 ? '' : 's'}
                 </span>
+                {visiblePendingRepairQueue.length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold tabular-nums">
+                    {visiblePendingRepairQueue.length} Pending to Repair
+                  </span>
+                )}
               </div>
               <p className="text-xs sm:text-[13px] text-slate-300 mt-1 max-w-2xl leading-relaxed">
                 End-to-end audit trail for every machine, tool, and vehicle sent for maintenance — tracking{' '}
-                <span className="text-white font-semibold">Origin Site</span> →{' '}
+                <span className="text-amber-300 font-semibold">Pending to Repair</span> →{' '}
                 <span className="text-white font-semibold">Regional Approval</span> →{' '}
                 <span className="text-white font-semibold">In Repair</span> →{' '}
                 <span className="text-cyan-300 font-semibold">Repair Done &amp; Ready</span> →{' '}
@@ -120,8 +198,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setSendModalItem(null);
-                setSendModalAssetId(undefined);
+                resetSendModalState();
                 setSendModalOpen(true);
               }}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-md transition-colors shrink-0 cursor-pointer"
@@ -138,7 +215,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
             type="button"
             onClick={() => handleToggleKpiFilter('Pending Regional Approval')}
             className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              statusFilter === 'Pending Regional Approval'
+              statusFilter === 'Pending Regional Approval' && activeViewTab !== 'pending-repair'
                 ? 'bg-amber-500/25 border-amber-300 ring-2 ring-amber-300/60'
                 : 'bg-white/8 hover:bg-white/12 border-white/15'
             }`}
@@ -159,7 +236,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
             type="button"
             onClick={() => handleToggleKpiFilter('Approved - Ready to Release')}
             className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              statusFilter === 'Approved - Ready to Release'
+              statusFilter === 'Approved - Ready to Release' && activeViewTab !== 'pending-repair'
                 ? 'bg-sky-500/25 border-sky-300 ring-2 ring-sky-300/60'
                 : 'bg-white/8 hover:bg-white/12 border-white/15'
             }`}
@@ -180,7 +257,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
             type="button"
             onClick={() => handleToggleKpiFilter('Sent to Service / Repair')}
             className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              statusFilter === 'Sent to Service / Repair'
+              statusFilter === 'Sent to Service / Repair' && activeViewTab !== 'pending-repair'
                 ? 'bg-indigo-500/30 border-indigo-300 ring-2 ring-indigo-300/60'
                 : 'bg-white/8 hover:bg-white/12 border-white/15'
             }`}
@@ -201,7 +278,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
             type="button"
             onClick={() => handleToggleKpiFilter('Repair Done & Ready to Release Back')}
             className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              statusFilter === 'Repair Done & Ready to Release Back'
+              statusFilter === 'Repair Done & Ready to Release Back' && activeViewTab !== 'pending-repair'
                 ? 'bg-cyan-500/30 border-cyan-300 ring-2 ring-cyan-300/60'
                 : 'bg-white/8 hover:bg-white/12 border-white/15'
             }`}
@@ -222,7 +299,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
             type="button"
             onClick={() => handleToggleKpiFilter('Completed / Returned')}
             className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              statusFilter === 'Completed / Returned'
+              statusFilter === 'Completed / Returned' && activeViewTab !== 'pending-repair'
                 ? 'bg-emerald-500/25 border-emerald-300 ring-2 ring-emerald-300/60'
                 : 'bg-white/8 hover:bg-white/12 border-white/15'
             }`}
@@ -247,31 +324,113 @@ export const ServiceRepairTrackerView: React.FC = () => {
         </div>
       </div>
 
+      {/* Top Section Tab Bar: Overview | Pending to Repair | Service & Repair Tickets */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveViewTab('overview')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-2 ${
+              activeViewTab === 'overview'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>All Maintenance View</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveViewTab('pending-repair')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-2 ${
+              activeViewTab === 'pending-repair'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : visiblePendingRepairQueue.length > 0
+                ? 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>Pending to Repair</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-extrabold tabular-nums ${
+                activeViewTab === 'pending-repair'
+                  ? 'bg-white/20 text-white'
+                  : visiblePendingRepairQueue.length > 0
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {visiblePendingRepairQueue.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveViewTab('tickets')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-2 ${
+              activeViewTab === 'tickets'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Truck className="w-3.5 h-3.5" />
+            <span>Service &amp; Repair Tickets ({summary.total})</span>
+          </button>
+        </div>
+
+        {visiblePendingRepairQueue.length > 0 && activeViewTab === 'tickets' && (
+          <button
+            type="button"
+            onClick={() => setActiveViewTab('pending-repair')}
+            className="text-xs font-extrabold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+            <span>{visiblePendingRepairQueue.length} item(s) awaiting repair dispatch</span>
+          </button>
+        )}
+      </div>
+
+      {/* Dedicated "Pending to Repair" Queue Section (Shown at top on Overview when > 0, or always on Pending to Repair tab) */}
+      {(activeViewTab === 'pending-repair' ||
+        (activeViewTab === 'overview' && visiblePendingRepairQueue.length > 0)) && (
+        <PendingRepairQueueSection
+          entries={visiblePendingRepairQueue}
+          showOriginColumn
+          showEmptyState={activeViewTab === 'pending-repair'}
+          onDispatchEntry={handleDispatchPendingEntry}
+        />
+      )}
+
       {/* Main Company-Wide Tracking Panel */}
-      <ServiceRepairsPanel
-        scopeMode="all"
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        onOpenSendToService={(defaultItem) => {
-          setSendModalItem(defaultItem || null);
-          setSendModalAssetId(undefined);
-          setSendModalOpen(true);
-        }}
-        onOpenItemHistory={(item, assetId) => {
-          setHistoryItem(item);
-          setHistoryAssetId(assetId);
-        }}
-      />
+      {activeViewTab !== 'pending-repair' && (
+        <ServiceRepairsPanel
+          scopeMode="all"
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          onOpenSendToService={(defaultItem) => {
+            resetSendModalState();
+            setSendModalItem(defaultItem || null);
+            setSendModalOpen(true);
+          }}
+          onOpenItemHistory={(item, assetId) => {
+            setHistoryItem(item);
+            setHistoryAssetId(assetId);
+          }}
+        />
+      )}
 
       <SendToServiceModal
         isOpen={sendModalOpen}
-        onClose={() => {
-          setSendModalOpen(false);
-          setSendModalItem(null);
-          setSendModalAssetId(undefined);
-        }}
+        onClose={resetSendModalState}
         initialItem={sendModalItem}
         initialAssetId={sendModalAssetId}
+        initialFaultDescription={sendModalFaultDescription}
+        initialQuantity={sendModalQuantity}
+        initialNotes={sendModalNotes}
+        defaultOriginType={sendModalOriginType}
+        defaultOriginId={sendModalOriginId}
       />
 
       <ItemRepairHistoryModal
@@ -285,6 +444,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
           canSendAnyAssetToService
             ? (item, assetId) => {
                 setHistoryItem(null);
+                resetSendModalState();
                 setSendModalItem(item);
                 setSendModalAssetId(assetId);
                 setSendModalOpen(true);
@@ -295,3 +455,4 @@ export const ServiceRepairTrackerView: React.FC = () => {
     </div>
   );
 };
+

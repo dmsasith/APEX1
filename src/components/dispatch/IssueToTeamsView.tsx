@@ -56,6 +56,7 @@ export const IssueToTeamsView: React.FC = () => {
     teamIssues,
     currentUser,
     getSiteItemStock,
+    getSitePendingRepairQueue,
     issueStockToTeam,
     config,
   } = useStock();
@@ -126,7 +127,9 @@ export const IssueToTeamsView: React.FC = () => {
     setDispatchItemsList([]);
   };
 
-  // Filter items available at the selected site based on search query - ONLY show stock available items
+  const selectedSitePendingRepairs = selectedSiteId ? getSitePendingRepairQueue(selectedSiteId) : [];
+
+  // Filter items available at the selected site based on search query - ONLY show usable stock (excludes PENDING_REPAIR)
   const searchableItems = activeItems.filter((i) => {
     const stock = getSiteItemStock(selectedSiteId, i.id);
     if (stock.availableBalance <= 0) return false;
@@ -572,6 +575,16 @@ export const IssueToTeamsView: React.FC = () => {
               )}
             </div>
 
+            {selectedSitePendingRepairs.length > 0 && (
+              <div className="mb-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-900 flex items-center gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>
+                  <strong>{selectedSitePendingRepairs.length}</strong> Pending Repair item(s)/serial(s) at{' '}
+                  <strong>{selectedSite?.name || 'this site'}</strong> are strictly excluded from Team Issue until repaired.
+                </span>
+              </div>
+            )}
+
             {/* Live Search Results List */}
             <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
               {searchableItems.length === 0 ? (
@@ -611,14 +624,22 @@ export const IssueToTeamsView: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0">
-                        {/* Live Site Stock with Low Stock Bold Red Indicator */}
-                        <div className="text-right">
+                        {/* Live Site Stock with Low Stock Bold Red Indicator & Excluded Pending Repair Badge */}
+                        <div className="text-right space-y-0.5">
                           <StockBalanceCell
                             balance={stock.availableBalance}
                             threshold={stock.threshold}
                             unit={item.unit}
                             showThresholdHint={false}
                           />
+                          {(stock.needsRepairBalance || 0) > 0 && (
+                            <div
+                              className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-mono text-[9.5px] font-bold"
+                              title="Segregated in Pending Repair — excluded from selectable stock for Field Teams"
+                            >
+                              Pending Repair: {formatNumber(stock.needsRepairBalance || 0)} (Excl.)
+                            </div>
+                          )}
                         </div>
 
                         {/* The "+" (Plus) Button requirement */}

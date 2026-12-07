@@ -27,6 +27,7 @@ import {
   ServiceRepairRecord,
   ServiceRepairLocationType,
   ServiceRepairApprovedDestination,
+  PendingRepairQueueEntry,
   SerializedUnit,
   SerializedUnitLocationType,
   SerializedUnitStatus,
@@ -672,6 +673,11 @@ interface StockContextType {
   canUserReleaseServiceRepair: (repair: ServiceRepairRecord) => boolean;
   canUserMarkRepairDone: (repair: ServiceRepairRecord) => boolean;
   canUserReceiveServiceRepair: (repair: ServiceRepairRecord) => boolean;
+  pendingRepairQueue: PendingRepairQueueEntry[];
+  visiblePendingRepairQueue: PendingRepairQueueEntry[];
+  canUserViewPendingRepairEntry: (entry: PendingRepairQueueEntry) => boolean;
+  getSitePendingRepairQueue: (siteId: string) => PendingRepairQueueEntry[];
+  getSitePendingRepairQty: (siteId: string, itemId: string) => number;
   createServiceRepairRequest: (payload: {
     itemId: string;
     assetId: string;
@@ -17950,6 +17956,300 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [siteItemStockMap, computeSiteItemStock]
   );
 
+  // Reactive Pending to Repair Queue (Team-returned items marked "Need to be Repaired" awaiting dispatch to H/O or Region)
+  const pendingRepairQueue = useMemo<PendingRepairQueueEntry[]>(() => {
+    const entries: PendingRepairQueueEntry[] = [];
+    const mainWarehouseSiteIdsSet = new Set(
+      sites.filter((s) => s.isMainWarehouse && !s.isDeleted).map((s) => s.id)
+    );
+    const mainSite = activeSites.find((s) => s.isMainWarehouse) || sites.find((s) => s.isMainWarehouse);
+    const itemsById = new Map(activeItems.map((i) => [i.id, i]));
+    const sitesById = new Map(sites.map((s) => [s.id, s]));
+    const teamsById = new Map(teams.map((t) => [t.id, t]));
+
+    const needsRepairReturnsNewest = (teamReturns || [])
+      .filter((r) => r.condition === 'Need to be Repaired' && Boolean(r.itemId))
+      .slice()
+      .sort((a, b) => new Date(b.returnDate || 0).getTime() - new Date(a.returnDate || 0).getTime());
+
+    // 1. Serialized units sitting at a Site / HQ in 'Needs Repair' status (Team custody already released)
+    for (let i = 0; i < activeSerializedUnits.length; i++) {
+      const u = activeSerializedUnits[i];
+      if (u.status !== 'Needs Repair') continue;
+      if (u.currentLocationType === 'Team' || u.assignedTeamId || u.inTransitRequestId) continue;
+
+      const item = itemsById.get(u.itemId);
+      if (!item) continue;
+
+      const isHq =
+        u.currentLocationType === 'HQ' ||
+        u.currentLocationId === 'MAIN' ||
+        mainWarehouseSiteIdsSet.has(u.currentLocationId);
+      const locSite = isHq ? mainSite : sitesById.get(u.currentLocationId);
+      const originLocationType: ServiceRepairLocationType = isHq
+        ? 'HQ'
+        : locSite && isSubSite(locSite)
+        ? 'Sub-Site'
+        : 'Region';
+      const originLocationId = isHq ? 'MAIN' : locSite?.id || u.currentLocationId;
+      const siteId = isHq ? mainSite?.id || 'MAIN' : originLocationId;
+      const siteName = isHq
+        ? mainSite?.name || 'Main Central Warehouse'
+        : locSite?.name || u.currentLocationName || 'Site Branch';
+      const parentRegion =
+        originLocationType === 'Sub-Site' && locSite ? getParentSite(locSite, sites) : undefined;
+      const parentRegionId = parentRegion?.id || locSite?.parentSiteId;
+      const parentRegionName = parentRegion?.name || locSite?.parentSiteName;
+
+      const snUpper = u.serialNumber.trim().toUpperCase();
+      const matchedReturn =
+        needsRepairReturnsNewest.find(
+          (r) =>
+            r.itemId === u.itemId &&
+            Array.isArray(r.serialNumbers) &&
+            r.serialNumbers.some((s) => (s || '').trim().toUpperCase() === snUpper)
+        ) ||
+        needsRepairReturnsNewest.find(
+          (r) =>
+            r.itemId === u.itemId &&
+            (isHq ? mainWarehouseSiteIdsSet.has(r.siteId) : r.siteId === originLocationId)
+        );
+
+      const retTeam = matchedReturn ? teamsById.get(matchedReturn.teamId) : undefined;
+
+      entries.push({
+        id: `pr-sn-${u.id}`,
+        itemId: item.id,
+        itemCode: item.itemCode,
+        itemName: item.itemName,
+        category: item.category,
+        unit: item.unit,
+        isSerialized: true,
+        quantity: 1,
+        serialNumber: u.serialNumber,
+        originLocationType,
+        originLocationId,
+        siteId,
+        siteName,
+        parentRegionId,
+        parentRegionName,
+        returningTeamId: matchedReturn?.teamId,
+        returningTeamName: retTeam?.teamName || 'Field Team',
+        returnDate: matchedReturn?.returnDate || u.updatedAt || u.receivedDate || new Date().toISOString(),
+        returnVoucherNumber: matchedReturn?.returnVoucherNumber,
+        returnedBy: matchedReturn?.returnedBy,
+        repairNotes:
+          matchedReturn?.reason?.trim() || 'Returned by Field Team — Need to be Repaired',
+      });
+    }
+
+    // 2. Non-serialized (bulk) items with remaining unassigned Needs Repair balance at Site / HQ
+    const preReleaseFromNeedsRepairByKey = new Map<string, number>();
+    for (let i = 0; i < activeServiceRepairs.length; i++) {
+      const sr = activeServiceRepairs[i];
+      if (!sr.fromNeedsRepair) continue;
+      if (
+        sr.status !== 'Pending Regional Approval' &&
+        sr.status !== 'Approved - Ready to Release'
+      ) {
+        continue;
+      }
+      const locKey =
+        sr.originLocationType === 'HQ' || sr.originLocationId === 'MAIN'
+          ? 'MAIN'
+          : sr.originLocationId;
+      const k = `${locKey}::${sr.itemId}`;
+      preReleaseFromNeedsRepairByKey.set(
+        k,
+        (preReleaseFromNeedsRepairByKey.get(k) || 0) + Number(sr.quantity || 1)
+      );
+    }
+
+    const locationsToCheck: Array<{
+      isHq: boolean;
+      originLocationType: ServiceRepairLocationType;
+      originLocationId: string;
+      siteId: string;
+      siteName: string;
+      parentRegionId?: string;
+      parentRegionName?: string;
+    }> = [];
+
+    if (mainSite || mainWarehouseSiteIdsSet.size > 0) {
+      locationsToCheck.push({
+        isHq: true,
+        originLocationType: 'HQ',
+        originLocationId: 'MAIN',
+        siteId: mainSite?.id || 'MAIN',
+        siteName: mainSite?.name || 'Main Central Warehouse',
+      });
+    }
+
+    activeSites
+      .filter((s) => !s.isMainWarehouse)
+      .forEach((s) => {
+        const sub = isSubSite(s);
+        const parent = sub ? getParentSite(s, sites) : undefined;
+        locationsToCheck.push({
+          isHq: false,
+          originLocationType: sub ? 'Sub-Site' : 'Region',
+          originLocationId: s.id,
+          siteId: s.id,
+          siteName: s.name,
+          parentRegionId: parent?.id || s.parentSiteId,
+          parentRegionName: parent?.name || s.parentSiteName,
+        });
+      });
+
+    for (let lIdx = 0; lIdx < locationsToCheck.length; lIdx++) {
+      const loc = locationsToCheck[lIdx];
+      for (let iIdx = 0; iIdx < activeItems.length; iIdx++) {
+        const item = activeItems[iIdx];
+        if (isSerializedAssetItem(item)) continue;
+
+        const rawNeedsRepair = loc.isHq
+          ? getMainWarehouseStock(item.id).needsRepairBalance || 0
+          : getSiteItemStock(loc.siteId, item.id).needsRepairBalance || 0;
+        if (rawNeedsRepair <= 0) continue;
+
+        const preReleaseQty =
+          preReleaseFromNeedsRepairByKey.get(`${loc.originLocationId}::${item.id}`) || 0;
+        let remainingQty = Math.max(0, rawNeedsRepair - preReleaseQty);
+        if (remainingQty <= 0) continue;
+
+        const matchingReturns = needsRepairReturnsNewest.filter(
+          (r) =>
+            r.itemId === item.id &&
+            (loc.isHq ? mainWarehouseSiteIdsSet.has(r.siteId) : r.siteId === loc.siteId)
+        );
+
+        for (let rIdx = 0; rIdx < matchingReturns.length && remainingQty > 0; rIdx++) {
+          const ret = matchingReturns[rIdx];
+          const allocQty = Math.min(remainingQty, Number(ret.quantity || 0));
+          if (allocQty <= 0) continue;
+          const retTeam = teamsById.get(ret.teamId);
+          entries.push({
+            id: `pr-bulk-${loc.originLocationId}-${item.id}-${ret.id}`,
+            itemId: item.id,
+            itemCode: item.itemCode,
+            itemName: item.itemName,
+            category: item.category,
+            unit: item.unit,
+            isSerialized: false,
+            quantity: allocQty,
+            originLocationType: loc.originLocationType,
+            originLocationId: loc.originLocationId,
+            siteId: loc.siteId,
+            siteName: loc.siteName,
+            parentRegionId: loc.parentRegionId,
+            parentRegionName: loc.parentRegionName,
+            returningTeamId: ret.teamId,
+            returningTeamName: retTeam?.teamName || 'Field Team',
+            returnDate: ret.returnDate,
+            returnVoucherNumber: ret.returnVoucherNumber,
+            returnedBy: ret.returnedBy,
+            repairNotes: ret.reason?.trim() || 'Returned by Field Team — Need to be Repaired',
+          });
+          remainingQty -= allocQty;
+        }
+
+        if (remainingQty > 0) {
+          entries.push({
+            id: `pr-bulk-${loc.originLocationId}-${item.id}-fallback`,
+            itemId: item.id,
+            itemCode: item.itemCode,
+            itemName: item.itemName,
+            category: item.category,
+            unit: item.unit,
+            isSerialized: false,
+            quantity: remainingQty,
+            originLocationType: loc.originLocationType,
+            originLocationId: loc.originLocationId,
+            siteId: loc.siteId,
+            siteName: loc.siteName,
+            parentRegionId: loc.parentRegionId,
+            parentRegionName: loc.parentRegionName,
+            returningTeamName: 'Field Team',
+            returnDate: new Date().toISOString(),
+            repairNotes: 'Pending Repair dispatch at Site',
+          });
+        }
+      }
+    }
+
+    return entries.sort(
+      (a, b) => new Date(b.returnDate || 0).getTime() - new Date(a.returnDate || 0).getTime()
+    );
+  }, [
+    sites,
+    activeSites,
+    activeItems,
+    teams,
+    teamReturns,
+    activeSerializedUnits,
+    activeServiceRepairs,
+    getMainWarehouseStock,
+    getSiteItemStock,
+  ]);
+
+  const canUserViewPendingRepairEntry = useCallback(
+    (entry: PendingRepairQueueEntry): boolean => {
+      if (!currentUser) return false;
+      if (
+        isCentralOrAllSiteAdmin(currentUser.role) ||
+        currentUser.username === 'admin' ||
+        isUserAllSites(currentUser)
+      ) {
+        return true;
+      }
+      if (entry.originLocationType === 'HQ' || entry.originLocationId === 'MAIN') {
+        const assignedIds = getUserAssignedSiteIds(currentUser, sites);
+        return assignedIds.some((id) =>
+          sites.some((s) => s.id === id && s.isMainWarehouse && !s.isDeleted)
+        );
+      }
+      if (entry.siteId && userHasSiteAccess(currentUser, entry.siteId, sites)) {
+        return true;
+      }
+      if (entry.parentRegionId && userHasSiteAccess(currentUser, entry.parentRegionId, sites)) {
+        return true;
+      }
+      return false;
+    },
+    [currentUser, sites]
+  );
+
+  const visiblePendingRepairQueue = useMemo(
+    () => pendingRepairQueue.filter((entry) => canUserViewPendingRepairEntry(entry)),
+    [pendingRepairQueue, canUserViewPendingRepairEntry]
+  );
+
+  const getSitePendingRepairQueue = useCallback(
+    (siteId: string): PendingRepairQueueEntry[] => {
+      if (!siteId) return [];
+      const targetSite = sites.find((s) => s.id === siteId && !s.isDeleted);
+      const isMain = siteId === 'MAIN' || Boolean(targetSite?.isMainWarehouse);
+      if (isMain) {
+        return pendingRepairQueue.filter(
+          (e) => e.originLocationType === 'HQ' || e.originLocationId === 'MAIN'
+        );
+      }
+      return pendingRepairQueue.filter(
+        (e) => e.originLocationId === siteId || e.siteId === siteId
+      );
+    },
+    [pendingRepairQueue, sites]
+  );
+
+  const getSitePendingRepairQty = useCallback(
+    (siteId: string, itemId: string): number => {
+      return getSitePendingRepairQueue(siteId)
+        .filter((e) => e.itemId === itemId)
+        .reduce((sum, e) => sum + Number(e.quantity || 0), 0);
+    },
+    [getSitePendingRepairQueue]
+  );
+
   const teamInHandStockCache = useMemo(
     () => new Map<string, TeamInHandSummary>(),
     [teams, sites, teamIssues, teamReturns, projectUsages, items]
@@ -18546,6 +18846,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       canUserReleaseServiceRepair,
       canUserMarkRepairDone,
       canUserReceiveServiceRepair,
+      pendingRepairQueue,
+      visiblePendingRepairQueue,
+      canUserViewPendingRepairEntry,
+      getSitePendingRepairQueue,
+      getSitePendingRepairQty,
       createServiceRepairRequest,
       approveSubSiteServiceRepair,
       releaseServiceRepairItem,
@@ -18725,6 +19030,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       canUserReleaseServiceRepair,
       canUserMarkRepairDone,
       canUserReceiveServiceRepair,
+      pendingRepairQueue,
+      visiblePendingRepairQueue,
+      canUserViewPendingRepairEntry,
+      getSitePendingRepairQueue,
+      getSitePendingRepairQty,
       isSerialNumberDuplicate,
       generateNextAutoSerials,
       getSerializedUnitsForItem,
