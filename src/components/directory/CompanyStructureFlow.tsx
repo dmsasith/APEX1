@@ -721,7 +721,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-white/80 truncate">
                                   <Building2 className="w-2.5 h-2.5 shrink-0" />
-                                  <span>Branch</span>
+                                  <span>Regional Branch</span>
                                   {reg.location && (
                                     <>
                                       <span aria-hidden="true">·</span>
