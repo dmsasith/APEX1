@@ -59,7 +59,12 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
     activeServiceRepairs,
     activeItems,
     activeSites,
+    currentUser,
+    canUserViewServiceRepair,
+    canUserSendLocationToService,
     canUserApproveServiceRepair,
+    canUserReleaseServiceRepair,
+    canUserReceiveServiceRepair,
     releaseServiceRepairItem,
     config,
   } = useStock();
@@ -86,18 +91,19 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
   const [releaseDispatchNotes, setReleaseDispatchNotes] = useState<string>('');
   const [releaseError, setReleaseError] = useState<string>('');
 
-  // Scope records to current view (All HQ/Company vs Specific Regional Branch / Sub-Site / Main Warehouse)
+  // Scope records strictly to authorized branches (Admin sees all; branch users see only their own branch/sub-site chain)
   const scopedRepairs = useMemo(() => {
     if (scopeMode === 'all' || !scopedSite) {
-      return activeServiceRepairs;
+      return activeServiceRepairs.filter((r) => canUserViewServiceRepair(r));
     }
     if (scopedSite.isMainWarehouse) {
       return activeServiceRepairs.filter(
         (r) =>
-          r.originLocationType === 'HQ' ||
-          r.originLocationId === 'MAIN' ||
-          r.approvedDestination === 'Head Office' ||
-          r.receivedLocationType === 'HQ'
+          canUserViewServiceRepair(r) &&
+          (r.originLocationType === 'HQ' ||
+            r.originLocationId === 'MAIN' ||
+            r.approvedDestination === 'Head Office' ||
+            r.receivedLocationType === 'HQ')
       );
     }
 
@@ -109,7 +115,34 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
         r.receivedLocationId === scopedSite.id ||
         childSubSiteIds.has(r.originLocationId)
     );
-  }, [activeServiceRepairs, scopeMode, scopedSite, activeSites]);
+  }, [activeServiceRepairs, scopeMode, scopedSite, activeSites, canUserViewServiceRepair]);
+
+  const canSendInCurrentScope = useMemo(() => {
+    if (!currentUser) return false;
+    if (scopeMode === 'site' && scopedSite) {
+      const locType = scopedSite.isMainWarehouse
+        ? 'HQ'
+        : isSubSite(scopedSite)
+        ? 'Sub-Site'
+        : 'Region';
+      const locId = scopedSite.isMainWarehouse ? 'MAIN' : scopedSite.id;
+      return canUserSendLocationToService(locType, locId);
+    }
+    if (canUserSendLocationToService('HQ', 'MAIN')) return true;
+    return activeSites.some(
+      (s) =>
+        !s.isMainWarehouse &&
+        canUserSendLocationToService(isSubSite(s) ? 'Sub-Site' : 'Region', s.id)
+    );
+  }, [currentUser, scopeMode, scopedSite, activeSites, canUserSendLocationToService]);
+
+  const filterableSites = useMemo(() => {
+    return activeSites.filter((s) => {
+      if (s.isMainWarehouse) return false;
+      if (canUserSendLocationToService('HQ', 'MAIN')) return true;
+      return canUserSendLocationToService(isSubSite(s) ? 'Sub-Site' : 'Region', s.id);
+    });
+  }, [activeSites, canUserSendLocationToService]);
 
   // Regional Approval Queue actionable by the current user
   const pendingApprovalQueue = useMemo(() => {
@@ -118,13 +151,16 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
     );
   }, [scopedRepairs, canUserApproveServiceRepair]);
 
-  // Sub-Site Unlocked & Ready-to-Release banner records
+  // Sub-Site Unlocked & Ready-to-Release banner records actionable by current user
   const subSiteReadyToRelease = useMemo(() => {
     if (!scopedSite || !isSubSite(scopedSite)) return [];
     return scopedRepairs.filter(
-      (r) => r.originLocationId === scopedSite.id && r.status === 'Approved - Ready to Release'
+      (r) =>
+        r.originLocationId === scopedSite.id &&
+        r.status === 'Approved - Ready to Release' &&
+        canUserReleaseServiceRepair(r)
     );
-  }, [scopedRepairs, scopedSite]);
+  }, [scopedRepairs, scopedSite, canUserReleaseServiceRepair]);
 
   const subSiteLockedPending = useMemo(() => {
     if (!scopedSite || !isSubSite(scopedSite)) return [];
@@ -415,15 +451,19 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
               aria-label="Filter by Site or Branch"
               className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
             >
-              <option value="ALL">All Locations (HQ &amp; Sites)</option>
-              <option value="MAIN">Head Office (Main Warehouse)</option>
-              {activeSites
-                .filter((s) => !s.isMainWarehouse)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({isSubSite(s) ? 'Sub-Site' : 'Regional'})
-                  </option>
-                ))}
+              <option value="ALL">
+                {canUserSendLocationToService('HQ', 'MAIN')
+                  ? 'All Locations (HQ & Sites)'
+                  : 'All Authorized Sites'}
+              </option>
+              {canUserSendLocationToService('HQ', 'MAIN') && (
+                <option value="MAIN">Head Office (Main Warehouse)</option>
+              )}
+              {filterableSites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({isSubSite(s) ? 'Sub-Site' : 'Regional'})
+                </option>
+              ))}
             </select>
           )}
           <div className="relative">
@@ -448,14 +488,24 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
               Export CSV
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onOpenSendToService()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs cursor-pointer"
-          >
-            <Send className="w-3.5 h-3.5" />
-            Send to Service / Repair
-          </button>
+          {canSendInCurrentScope ? (
+            <button
+              type="button"
+              onClick={() => onOpenSendToService()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              Send to Service / Repair
+            </button>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200"
+              title="Only Administrators or users assigned to this Regional Branch / Sub-Site can manage service & repair actions"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              View Only (Other Branch)
+            </span>
+          )}
         </div>
       </div>
 
@@ -489,6 +539,8 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                   const itemObj = activeItems.find((i) => i.id === rec.itemId);
                   const dt = calculateDowntimeDays(rec);
                   const canApprove = canUserApproveServiceRepair(rec);
+                  const canRelease = canUserReleaseServiceRepair(rec);
+                  const canReceive = canUserReceiveServiceRepair(rec);
 
                   // Compute 4-step lifecycle stage index
                   const stepIdx =
@@ -649,27 +701,45 @@ export const ServiceRepairsPanel: React.FC<ServiceRepairsPanelProps> = ({
                                   </button>
                                 ))}
 
-                              {rec.status === 'Approved - Ready to Release' && (
-                                <button
-                                  type="button"
-                                  onClick={() => openReleaseModal(rec)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer"
-                                >
-                                  <Truck className="w-3.5 h-3.5" />
-                                  Release / Dispatch Item
-                                </button>
-                              )}
+                              {rec.status === 'Approved - Ready to Release' &&
+                                (canRelease ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => openReleaseModal(rec)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer"
+                                  >
+                                    <Truck className="w-3.5 h-3.5" />
+                                    Release / Dispatch Item
+                                  </button>
+                                ) : (
+                                  <span
+                                    title={`Restricted to Admin or ${rec.originLocationName}${rec.parentRegionName ? ` / ${rec.parentRegionName}` : ''} users`}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200"
+                                  >
+                                    <Lock className="w-3 h-3" />
+                                    Branch Restricted
+                                  </span>
+                                ))}
 
-                              {rec.status === 'Sent to Service / Repair' && (
-                                <button
-                                  type="button"
-                                  onClick={() => setCompleteModalRecord(rec)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-teal-600 hover:bg-teal-700 cursor-pointer"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  Mark Repaired / Receive Back
-                                </button>
-                              )}
+                              {rec.status === 'Sent to Service / Repair' &&
+                                (canReceive ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCompleteModalRecord(rec)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-teal-600 hover:bg-teal-700 cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Mark Repaired / Receive Back
+                                  </button>
+                                ) : (
+                                  <span
+                                    title={`Restricted to Admin or ${rec.originLocationName}${rec.parentRegionName ? ` / ${rec.parentRegionName}` : ''} users`}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200"
+                                  >
+                                    <Lock className="w-3 h-3" />
+                                    Branch Restricted
+                                  </span>
+                                ))}
 
                               {rec.status === 'Completed / Returned' && rec.repairCost !== undefined && (
                                 <span className="text-[11px] font-bold text-emerald-700 tabular-nums">

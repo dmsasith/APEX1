@@ -820,16 +820,294 @@ export interface AtomicFlushPayload {
   cleanConfig: SystemConfig;
   cleanProjectTypes: ProjectType[];
   flushLog: AuditLogEntry;
-  backups: StockBackup[];
+  /** @deprecated Backups are now persisted & read-back verified independently via saveSingleBackupToFirebase BEFORE flushing so a flush can NEVER overwrite or erase existing backups. */
+  backups?: StockBackup[];
   flushMeta: FlushMeta;
+}
+
+export function sortAndDedupeBackups(list: unknown[]): StockBackup[] {
+  if (!Array.isArray(list)) return [];
+  const byId = new Map<string, StockBackup>();
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const b = raw as StockBackup;
+    const idStr = typeof b.id === 'string' ? b.id.trim() : '';
+    const nameStr = typeof b.name === 'string' ? b.name : '';
+    if (!idStr) continue;
+    if (idStr.startsWith('auto-backup-') || nameStr.startsWith('[Daily Auto-Backup]')) continue;
+    if (!b.snapshot || typeof b.snapshot !== 'object') continue;
+    const existing = byId.get(idStr);
+    if (!existing) {
+      byId.set(idStr, b);
+    } else {
+      const existingItems = Number(existing.itemCount || 0) + Number(existing.transactionCount || 0);
+      const nextItems = Number(b.itemCount || 0) + Number(b.transactionCount || 0);
+      if (nextItems >= existingItems) {
+        byId.set(idStr, b);
+      }
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const numDiff = (Number(b.backupNumber) || 0) - (Number(a.backupNumber) || 0);
+    if (numDiff !== 0) return numDiff;
+    const aMs = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const bMs = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return bMs - aMs;
+  });
+}
+
+const MAX_SAFE_SINGLE_BACKUP_BYTES = 7_500_000;
+
+function stripOversizedDataUris(value: unknown, maxUriLength = 120_000): unknown {
+  if (typeof value === 'string') {
+    if (value.startsWith('data:') && value.length > maxUriLength) {
+      return '';
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((v) => stripOversizedDataUris(v, maxUriLength));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = stripOversizedDataUris(v, maxUriLength);
+    }
+    return out;
+  }
+  return value;
+}
+
+function prepareSingleBackupForCloud(backup: StockBackup): {
+  payload: StockBackup;
+  compactApplied: boolean;
+  sizeBytes: number;
+} {
+  const sanitized = sanitizeData(backup);
+  const fullJson = JSON.stringify(sanitized);
+  if (fullJson.length <= MAX_SAFE_SINGLE_BACKUP_BYTES) {
+    return {
+      payload: sanitized,
+      compactApplied: false,
+      sizeBytes: fullJson.length,
+    };
+  }
+
+  // Strip only massive inline base64 media (>120KB) while keeping 100% of stock, transactions, sites, users, serials & repairs
+  let compacted = stripOversizedDataUris(sanitized, 120_000) as StockBackup;
+  let compactJson = JSON.stringify(compacted);
+
+  if (compactJson.length > MAX_SAFE_SINGLE_BACKUP_BYTES) {
+    compacted = stripOversizedDataUris(compacted, 20_000) as StockBackup;
+    if (compacted.snapshot && Array.isArray(compacted.snapshot.auditLogs) && compacted.snapshot.auditLogs.length > 1200) {
+      compacted = {
+        ...compacted,
+        snapshot: {
+          ...compacted.snapshot,
+          auditLogs: compacted.snapshot.auditLogs.slice(0, 1200),
+        },
+      };
+    }
+    compactJson = JSON.stringify(compacted);
+  }
+
+  return {
+    payload: compacted,
+    compactApplied: true,
+    sizeBytes: compactJson.length,
+  };
+}
+
+/**
+ * Isolated, verified single-backup persistence to Firebase RTDB:
+ * Writes strictly to `tenantsData/${tenantId}/backups/${safeKey}` so pre-existing backups
+ * are NEVER overwritten or touched, then immediately performs a cloud read-back verification.
+ */
+export async function saveSingleBackupToFirebase(
+  tenantId: string,
+  backup: StockBackup
+): Promise<{
+  verified: boolean;
+  cloudKey: string;
+  sizeBytes: number;
+  compactApplied: boolean;
+  error?: string;
+}> {
+  const safeKey = String(backup?.id || `backup-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (!tenantId) {
+    return {
+      verified: false,
+      cloudKey: safeKey,
+      sizeBytes: 0,
+      compactApplied: false,
+      error: 'Missing active workspace tenant ID.',
+    };
+  }
+  if (!firebaseAuth.currentUser) {
+    return {
+      verified: false,
+      cloudKey: safeKey,
+      sizeBytes: 0,
+      compactApplied: false,
+      error: 'Cloud authentication session is not active. Please log in again before flushing.',
+    };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      verified: false,
+      cloudKey: safeKey,
+      sizeBytes: 0,
+      compactApplied: false,
+      error: 'Device is offline. An active internet connection is required to verify Cloud Backup.',
+    };
+  }
+
+  try {
+    await firebaseAuth.currentUser.getIdToken(false);
+  } catch (tokenErr: any) {
+    return {
+      verified: false,
+      cloudKey: safeKey,
+      sizeBytes: 0,
+      compactApplied: false,
+      error: `Cloud authentication token expired (${tokenErr?.message || 're-login required'}).`,
+    };
+  }
+
+  const { payload, compactApplied, sizeBytes } = prepareSingleBackupForCloud(backup);
+  const path = `tenantsData/${tenantId}/backups/${safeKey}`;
+  const backupRef = ref(rtdb, path);
+  const trackKey = `${tenantId}::backups`;
+  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'in_flight' });
+
+  let lastErr: unknown = null;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await set(backupRef, payload);
+      // Mandatory read-back verification from Firebase RTDB before declaring backup durable
+      const verifySnap = await get(backupRef);
+      const val = verifySnap.exists() ? verifySnap.val() : null;
+      const validVerified = Boolean(
+        val &&
+          typeof val === 'object' &&
+          val.id === backup.id &&
+          Number(val.backupNumber) === Number(backup.backupNumber) &&
+          val.snapshot &&
+          typeof val.snapshot === 'object'
+      );
+      if (validVerified) {
+        tenantWriteTracker.set(trackKey, {
+          startedAtMs: Date.now(),
+          status: 'confirmed',
+          confirmedAtMs: Date.now(),
+        });
+        return {
+          verified: true,
+          cloudKey: safeKey,
+          sizeBytes,
+          compactApplied,
+        };
+      }
+      lastErr = new Error('Cloud read-back verification returned incomplete backup data.');
+    } catch (err: any) {
+      lastErr = err;
+      const msg = String(err?.message || err || '');
+      if (msg.toUpperCase().includes('PERMISSION_DENIED')) {
+        break;
+      }
+    }
+    if (attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, attempt * 1200));
+    }
+  }
+
+  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
+  const errMsg = lastErr instanceof Error ? lastErr.message : String(lastErr || 'Unknown Firebase error');
+  return {
+    verified: false,
+    cloudKey: safeKey,
+    sizeBytes,
+    compactApplied,
+    error: errMsg,
+  };
+}
+
+/**
+ * Surgical single-backup deletion in Firebase RTDB:
+ * Removes ONLY the specific child matching `backupId` (whether stored under legacy numeric index
+ * or ID key) so no other backups are ever rewritten or placed at risk.
+ */
+export async function deleteSingleBackupFromFirebase(
+  tenantId: string,
+  backupId: string
+): Promise<boolean> {
+  if (!tenantId || !backupId || !firebaseAuth.currentUser) return false;
+  try {
+    const backupsRootRef = ref(rtdb, `tenantsData/${tenantId}/backups`);
+    const snap = await get(backupsRootRef);
+    if (!snap.exists()) return true;
+    const raw = snap.val();
+    const keysToDelete: string[] = [];
+
+    if (Array.isArray(raw)) {
+      raw.forEach((entry, idx) => {
+        if (entry && typeof entry === 'object' && entry.id === backupId) {
+          keysToDelete.push(String(idx));
+        }
+      });
+    } else if (raw && typeof raw === 'object') {
+      for (const [childKey, entry] of Object.entries(raw as Record<string, any>)) {
+        if (entry && typeof entry === 'object' && entry.id === backupId) {
+          keysToDelete.push(childKey);
+        }
+      }
+    }
+
+    const safeDirectKey = backupId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (keysToDelete.length === 0) {
+      keysToDelete.push(safeDirectKey);
+    }
+
+    await Promise.all(
+      keysToDelete.map((k) => set(ref(rtdb, `tenantsData/${tenantId}/backups/${k}`), null))
+    );
+    return true;
+  } catch (err) {
+    console.warn(`Failed deleting single backup ${backupId} for tenant ${tenantId}:`, err);
+    return false;
+  }
+}
+
+/**
+ * Authoritative cloud fetch for tenant backups (supports both legacy numeric arrays and ID-keyed maps).
+ * Returns `null` on auth/network error so callers never mistake an error for an empty backup list.
+ */
+export async function fetchTenantBackupsFromFirebase(
+  tenantId: string
+): Promise<StockBackup[] | null> {
+  if (!tenantId || !firebaseAuth.currentUser) return null;
+  try {
+    const snap = await get(ref(rtdb, `tenantsData/${tenantId}/backups`));
+    if (!snap.exists()) return [];
+    const normalized = normalizeFirebaseList<StockBackup>(snap.val());
+    return sortAndDedupeBackups(normalized);
+  } catch (err) {
+    console.warn(`Failed fetching backups for tenant ${tenantId} from Firebase:`, err);
+    return null;
+  }
 }
 
 /**
  * Single atomic multi-path Firebase RTDB flush so all operational & master records
  * are wiped simultaneously and stamped with flushMeta to prevent stale tab/device resurrection.
+ * IMPORTANT: NEVER writes, rewrites, or nulls `tenantsData/${tenantId}/backups` — backups are
+ * saved and read-back verified independently in Phase 1 via `saveSingleBackupToFirebase`.
  */
 export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload): Promise<void> {
-  if (!firebaseAuth.currentUser) return;
+  if (!firebaseAuth.currentUser) {
+    throw new Error('Firebase cloud authentication is not active. Flush aborted.');
+  }
   const {
     tenantId,
     isMasterTenant,
@@ -838,7 +1116,6 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     cleanConfig,
     cleanProjectTypes,
     flushLog,
-    backups,
     flushMeta,
   } = payload;
 
@@ -871,17 +1148,14 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
   const safeProjectTypes = Array.isArray(cleanProjectTypes)
     ? cleanProjectTypes.filter((pt) => pt && typeof pt.id === 'string' && pt.id.length > 0)
     : [];
-  const safeBackups = Array.isArray(backups)
-    ? backups.filter((b) => b && typeof b.id === 'string' && b.id.length > 0)
-    : [];
 
+  // NEVER include `tenantsData/${tenantId}/backups` here — backups are strictly immutable during workspace flush!
   const updates: Record<string, unknown> = {
     [`tenantsData/${tenantId}/sites`]: [sanitizeData(safeSite)],
     [`tenantsData/${tenantId}/users`]: [sanitizeData(safeUser)],
     [`tenantsData/${tenantId}/config`]: sanitizeData(safeConfig),
     [`tenantsData/${tenantId}/projectTypes`]: safeProjectTypes.length > 0 ? sanitizeData(safeProjectTypes) : null,
     [`tenantsData/${tenantId}/auditLogs`]: [sanitizeData(safeFlushLog)],
-    [`tenantsData/${tenantId}/backups`]: safeBackups.length > 0 ? sanitizeData(safeBackups) : null,
     [`tenantsData/${tenantId}/flushMeta`]: sanitizeData(flushMeta),
     [`tenantsData/${tenantId}/deletedRecordIds`]: null,
     [`tenantsData/${tenantId}/items`]: null,
@@ -915,9 +1189,15 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     const remainingEntries = Object.entries(updates).filter(
       ([path]) => !path.endsWith('/flushMeta')
     );
-    await Promise.allSettled(
+    const results = await Promise.allSettled(
       remainingEntries.map(([path, value]) => set(ref(rtdb, path), value))
     );
+    const failedPaths = remainingEntries
+      .filter((_, idx) => results[idx].status === 'rejected')
+      .map(([path]) => path);
+    if (failedPaths.length > 0) {
+      throw new Error(`Cloud flush failed on ${failedPaths.length} collection(s): ${failedPaths.slice(0, 3).join(', ')}`);
+    }
   }
 
   // Best-effort clear of newer native maintenance/serial nodes without letting older deployed RTDB rules abort the flush
@@ -971,7 +1251,9 @@ export interface AtomicRestorePayload {
 export async function atomicRestoreWorkspaceInFirebase(
   payload: AtomicRestorePayload
 ): Promise<void> {
-  if (!firebaseAuth.currentUser) return;
+  if (!firebaseAuth.currentUser) {
+    throw new Error('Firebase cloud authentication is not active. Please log in again before restoring.');
+  }
   const { tenantId, isMasterTenant, restoreMeta, snapshot } = payload;
 
   const updates: Record<string, unknown> = {
@@ -1425,7 +1707,8 @@ export function subscribeToFirebaseTenantData<T>(
         return;
       }
       if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
-        onData(normalizeFirebaseList<any>(val) as T);
+        const normalized = normalizeFirebaseList<any>(val);
+        onData((key === 'backups' ? sortAndDedupeBackups(normalized) : normalized) as T);
       } else {
         onData(val as T);
       }
@@ -1664,7 +1947,8 @@ export async function fetchTenantDataFromFirebase<T>(
         return null;
       }
       if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
-        return normalizeFirebaseList<any>(val) as T;
+        const normalized = normalizeFirebaseList<any>(val);
+        return (key === 'backups' ? sortAndDedupeBackups(normalized) : normalized) as T;
       }
       return val as T;
     }

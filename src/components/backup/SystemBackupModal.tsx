@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldAlert,
   Database,
@@ -20,6 +20,9 @@ import {
   Eye,
   HardDrive,
   FolderDown,
+  RefreshCw,
+  ShieldCheck,
+  WifiOff,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { StockBackup, isSuperAdmin } from '../../types';
@@ -37,9 +40,11 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     config,
     currentUser,
     backups,
+    refreshBackupsFromCloud,
     restoreBackup,
     deleteBackup,
     flushSystemWithBackup,
+    isFirebaseSignedIn,
     items,
     sites,
     teams,
@@ -69,11 +74,13 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
   const [activeTab, setActiveTab] = useState<'flush' | 'backups'>('backups');
   const [showOfflineViewer, setShowOfflineViewer] = useState(false);
   const [viewerBackupData, setViewerBackupData] = useState<StockBackup | null>(null);
+  const [isSyncingBackups, setIsSyncingBackups] = useState(false);
 
   // Flush states
   const [adminPassword, setAdminPassword] = useState('');
   const [backupName, setBackupName] = useState('');
   const [confirmText, setConfirmText] = useState('');
+  const [autoDownloadPcCopy, setAutoDownloadPcCopy] = useState(true);
   const [flushStatus, setFlushStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -83,6 +90,21 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
   const [restoreSuccessMsg, setRestoreSuccessMsg] = useState<string | null>(null);
   const [restoreErrorMsg, setRestoreErrorMsg] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
+
+  // Always pull the freshest authoritative cloud backup vault whenever the modal opens
+  useEffect(() => {
+    if (!isOpen || !isFirebaseSignedIn) return;
+    let active = true;
+    setIsSyncingBackups(true);
+    refreshBackupsFromCloud()
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setIsSyncingBackups(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isFirebaseSignedIn]);
 
   if (!isOpen) return null;
 
@@ -128,9 +150,35 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     serviceRepairs.length +
     serializedUnits.length;
 
+  const nextBackupNumber = backups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+  const isCloudVaultReady = Boolean(isFirebaseSignedIn && isOnline);
+
+  const handleManualRefreshCloudBackups = async () => {
+    if (isSyncingBackups) return;
+    setIsSyncingBackups(true);
+    try {
+      const fresh = await refreshBackupsFromCloud();
+      setRestoreSuccessMsg(`Cloud Backup Vault synced (${fresh.length} verified archive${fresh.length === 1 ? '' : 's'} found).`);
+      setTimeout(() => setRestoreSuccessMsg(null), 4000);
+    } catch {
+      setRestoreErrorMsg('Could not sync Cloud Backup Vault. Please check your internet connection.');
+    } finally {
+      setIsSyncingBackups(false);
+    }
+  };
+
   const handleExecuteFlush = async (e: React.FormEvent) => {
     e.preventDefault();
     setFlushStatus(null);
+
+    if (!isCloudVaultReady) {
+      setFlushStatus({
+        type: 'error',
+        text: 'SYSTEM FLUSH BLOCKED FOR SAFETY: Firebase Cloud session is not active or device is offline. Please re-login with internet access so your backup can be verified in Cloud first.',
+      });
+      return;
+    }
 
     if (confirmText.trim().toUpperCase() !== 'FLUSH ALL DATA') {
       setFlushStatus({
@@ -148,13 +196,19 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
       return;
     }
 
-    const nextBackupNumber = backups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
     setIsProcessing(true);
     try {
       const defaultName = backupName.trim() || `Pre-Flush Archive #${nextBackupNumber}`;
       const result = await flushSystemWithBackup(adminPassword, defaultName);
 
       if (result.success) {
+        if (autoDownloadPcCopy && result.backup) {
+          try {
+            handleExportBackupJson(result.backup);
+          } catch (dlErr) {
+            console.warn('Auto PC JSON download warning:', dlErr);
+          }
+        }
         setFlushStatus({
           type: 'success',
           text: result.message,
@@ -197,13 +251,15 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
   };
 
   const handleExportBackupJson = (b: StockBackup) => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(b, null, 2));
+    const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('href', url);
     downloadAnchor.setAttribute('download', `StockBackup_${b.backupNumber}_${b.name.replace(/[^a-z0-9]/gi, '_')}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
   };
 
   const handleExportLiveTenantSnapshotJson = () => {
@@ -257,13 +313,15 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
       },
     };
 
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(liveSnapshot, null, 2));
+    const blob = new Blob([JSON.stringify(liveSnapshot, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('href', url);
     downloadAnchor.setAttribute('download', `${currentTenant.slug.toUpperCase()}_Full_Offline_Backup_${new Date().toISOString().split('T')[0]}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
   };
 
   const handleSaveDirectToPcHardDrive = async () => {
@@ -491,6 +549,33 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
           {/* TAB 1: SYSTEM FLUSH WITH AUTO BACKUP */}
           {activeTab === 'flush' && (
             <form onSubmit={handleExecuteFlush} className="space-y-4">
+              {/* Live Cloud Vault Verification Gate */}
+              <div
+                className={`rounded-xl p-3.5 border flex items-start gap-3 text-xs ${
+                  isCloudVaultReady
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    : 'bg-rose-50 border-rose-300 text-rose-950'
+                }`}
+              >
+                {isCloudVaultReady ? (
+                  <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <WifiOff className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-0.5">
+                  <div className="font-bold">
+                    {isCloudVaultReady
+                      ? 'Two-Phase Cloud Vault Active (Zero-Loss Guard Enabled)'
+                      : 'Cloud Vault Disconnected — System Flush Locked for Safety'}
+                  </div>
+                  <p className="text-[11px] leading-relaxed opacity-90">
+                    {isCloudVaultReady
+                      ? `Backup #${nextBackupNumber} will be saved to an isolated cloud slot and verified by live Firebase read-back BEFORE any record is cleared. All ${backups.length} existing backup(s) remain completely untouched.`
+                      : 'Your Firebase cloud session is inactive or your device is offline. System Flush is strictly disabled until cloud verification is available so your data can never be lost.'}
+                  </p>
+                </div>
+              </div>
+
               <div className="bg-rose-50 border border-rose-200 rounded-xl p-4">
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
@@ -504,10 +589,10 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
                     <div className="p-2.5 bg-white/80 rounded-lg border border-rose-200 text-slate-800 font-medium mt-2">
                       <div className="text-emerald-700 font-bold flex items-center gap-1.5 mb-1">
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>Automatic Backup Guarantee (Backup #{backups.length + 1})</span>
+                        <span>Verified Cloud Backup Guarantee (Backup #{nextBackupNumber})</span>
                       </div>
                       <p className="text-[11px] text-slate-600 leading-relaxed">
-                        Before clearing anything, the system will automatically freeze and archive your complete current stock snapshot ({totalCurrentRecords} records) with your custom name, exact date, and time. You can restore it anytime in 1-click!
+                        Before clearing anything, the system saves your complete current stock snapshot ({totalCurrentRecords} records) to Firebase Cloud and verifies it with a read-back check. If cloud backup fails for any reason, the flush automatically aborts with zero data deleted.
                       </p>
                     </div>
                   </div>
@@ -516,18 +601,31 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
 
               {flushStatus && (
                 <div
-                  className={`p-3 rounded-lg text-xs font-semibold flex items-center gap-2 ${
+                  className={`p-3 rounded-lg text-xs font-semibold flex items-start gap-2 ${
                     flushStatus.type === 'success'
                       ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                       : 'bg-rose-100 text-rose-800 border border-rose-300'
                   }`}
                 >
                   {flushStatus.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   )}
-                  <span>{flushStatus.text}</span>
+                  <div className="space-y-2 flex-1">
+                    <span>{flushStatus.text}</span>
+                    {flushStatus.type === 'success' && (
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('backups')}
+                          className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md text-[11px] font-bold cursor-pointer"
+                        >
+                          View Verified Backups ({backups.length})
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -540,13 +638,13 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
                     type="text"
                     value={backupName}
                     onChange={(e) => setBackupName(e.target.value)}
-                    placeholder={`e.g. Pre-Audit Reset (Default: Backup #${backups.length + 1})`}
+                    placeholder={`e.g. Pre-Audit Reset (Default: Backup #${nextBackupNumber})`}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-rose-500 focus:outline-none"
                   />
                   <Calendar className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Saved with current timestamp ({new Date().toLocaleDateString()}) and version number.
+                  Saved with current timestamp ({new Date().toLocaleDateString()}) and version number #{nextBackupNumber}.
                 </p>
               </div>
 
@@ -584,15 +682,36 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
                 />
               </div>
 
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoDownloadPcCopy}
+                  onChange={(e) => setAutoDownloadPcCopy(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-slate-800">
+                    Also download an instant offline .json backup copy to my PC (Recommended)
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Creates a double-safety local copy in your Downloads folder right after Cloud Backup verification succeeds.
+                  </p>
+                </div>
+              </label>
+
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isProcessing}
-                  className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors disabled:opacity-50"
+                  disabled={isProcessing || !isCloudVaultReady}
+                  className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ShieldAlert className="w-4 h-4" />
                   <span>
-                    {isProcessing ? 'Creating Backup & Flushing...' : `Save Backup #${backups.length + 1} & Flush System Now`}
+                    {isProcessing
+                      ? 'Verifying Cloud Backup & Flushing...'
+                      : !isCloudVaultReady
+                      ? 'Cloud Session Required to Flush'
+                      : `Verify Cloud Backup #${nextBackupNumber} & Flush System Now`}
                   </span>
                 </button>
               </div>
@@ -604,14 +723,31 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Saved Pre-Flush Archives ({backups.length})
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>Saved Pre-Flush Archives ({backups.length})</span>
+                    {isSyncingBackups && (
+                      <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        Syncing Cloud Vault...
+                      </span>
+                    )}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Cloud backups are created strictly on System Flush. Use PC exports below for zero-cloud-cost offline backups.
+                    Each pre-flush archive is stored in its own isolated Firebase Cloud slot and verified before any flush.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isSyncingBackups || !isCloudVaultReady}
+                    onClick={handleManualRefreshCloudBackups}
+                    className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                    title="Fetch latest verified archives from Firebase Cloud"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncingBackups ? 'animate-spin' : ''}`} />
+                    <span>Sync Cloud</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={handleExportLiveTenantSnapshotJson}

@@ -49,10 +49,17 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
   onSendUnitToService,
   onViewUnitHistory,
 }) => {
-  const { getSerializedUnitsAtLocation, activeServiceRepairs } = useStock();
+  const {
+    getSerializedUnitsAtLocation,
+    activeServiceRepairs,
+    canUserSendLocationToService,
+    canUserReceiveServiceRepair,
+  } = useStock();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'in-repair'>('all');
   const [completingRepair, setCompletingRepair] = useState<ServiceRepairRecord | null>(null);
+  const canSendFromThisLocation =
+    locationType !== 'Team' && canUserSendLocationToService(locationType, locationId);
 
   const units = useMemo(
     () =>
@@ -248,9 +255,10 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                 const activeRepair = activeRepairBySerial.get(snKey);
                 const lastCompletedRepair = latestCompletedRepairBySerial.get(snKey);
                 const isSentToRepair = unit.status === 'Sent to Service / Repair';
-                const canSendToService = unit.status === 'Active' && !unit.inTransitRequestId;
+                const canSendToService =
+                  canSendFromThisLocation && unit.status === 'Active' && !unit.inTransitRequestId;
                 const canReceiveBack = Boolean(
-                  activeRepair && activeRepair.status === 'Sent to Service / Repair'
+                  activeRepair && canUserReceiveServiceRepair(activeRepair)
                 );
 
                 return (
@@ -361,7 +369,8 @@ export const SerializedUnitsSubTable: React.FC<SerializedUnitsSubTableProps> = (
                             <span>Receive Back (Active)</span>
                           </button>
                         ) : (
-                          onSendUnitToService && (
+                          onSendUnitToService &&
+                          canSendFromThisLocation && (
                             <button
                               type="button"
                               disabled={!canSendToService}

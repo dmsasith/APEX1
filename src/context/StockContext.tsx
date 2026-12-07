@@ -183,6 +183,10 @@ import {
   atomicFlushWorkspaceInFirebase,
   atomicRestoreWorkspaceInFirebase,
   clearFlushMetaInFirebase,
+  saveSingleBackupToFirebase,
+  deleteSingleBackupFromFirebase,
+  fetchTenantBackupsFromFirebase,
+  sortAndDedupeBackups,
   firebaseConfig,
   firebaseAuth,
   isMasterOwnerFirebaseSession,
@@ -657,7 +661,14 @@ interface StockContextType {
   };
 
   // Asset Service / Repair Lifecycle & Sub-Site -> Regional Approval Gate
+  canUserViewServiceRepair: (repair: ServiceRepairRecord) => boolean;
+  canUserSendLocationToService: (
+    locationType: ServiceRepairLocationType,
+    locationId: string
+  ) => boolean;
   canUserApproveServiceRepair: (repair: ServiceRepairRecord) => boolean;
+  canUserReleaseServiceRepair: (repair: ServiceRepairRecord) => boolean;
+  canUserReceiveServiceRepair: (repair: ServiceRepairRecord) => boolean;
   createServiceRepairRequest: (payload: {
     itemId: string;
     assetId: string;
@@ -699,12 +710,20 @@ interface StockContextType {
   ) => { success: boolean; message: string; record?: ServiceRepairRecord };
 
   // Versioned Pre-Flush Backups & Admin System Flush
+  refreshBackupsFromCloud: () => Promise<StockBackup[]>;
+  saveBackupToCloud: (backup: StockBackup) => Promise<{ success: boolean; message: string; backup?: StockBackup }>;
   restoreBackup: (backupOrId: string | StockBackup) => Promise<void>;
   deleteBackup: (backupId: string) => void;
   flushSystemWithBackup: (
     adminPassword: string,
     backupName: string
-  ) => Promise<{ success: boolean; message: string; backupNumber?: number }>;
+  ) => Promise<{
+    success: boolean;
+    message: string;
+    backupNumber?: number;
+    backup?: StockBackup;
+    cloudVerified?: boolean;
+  }>;
 
   // Inventory Calculations
   getMainWarehouseStock: (itemId: string) => {
@@ -833,6 +852,7 @@ interface StockContextType {
 
   // Firebase Realtime Database
   firebaseConnected: boolean;
+  isFirebaseSignedIn: boolean;
   isFirebaseSyncing: boolean;
   syncWithFirebaseNow: () => Promise<void>;
   firebaseDbUrl: string;
@@ -1457,9 +1477,14 @@ const PROTECTED_LOCAL_STORAGE_SUFFIXES = new Set<string>([
   'deleted_tenant_ids',
 ]);
 
-function freeBloatedLocalStorageSpace(activeTenantId?: string): void {
+function freeBloatedLocalStorageSpace(
+  activeTenantId?: string,
+  options?: { aggressiveEvictBackups?: boolean }
+): void {
   try {
     if (typeof window === 'undefined') return;
+    const evictActiveBackups = options?.aggressiveEvictBackups === true;
+
     // 1. Remove legacy un-prefixed duplicate blobs
     HEAVY_SKIP_LEGACY_DUPLICATE_KEYS.forEach((heavyKey) => {
       try {
@@ -1470,13 +1495,15 @@ function freeBloatedLocalStorageSpace(activeTenantId?: string): void {
     const activePrefix = activeTenantId ? `${STORAGE_KEY_PREFIX}${activeTenantId}_` : '';
     const tenantCachePrefix = `${STORAGE_KEY_PREFIX}tenant-`;
 
-    // 2. Evict oversized backup archives, legacy comtec keys, and OTHER inactive tenants' cached data
+    // 2. Evict legacy comtec keys, daily auto snapshots, and OTHER inactive tenants' cached data.
+    //    NEVER blindly delete the active tenant's `_backups` key during routine login — only evict it on actual QuotaExceededError!
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (!k) continue;
       const suffix = k.startsWith(STORAGE_KEY_PREFIX) ? k.slice(STORAGE_KEY_PREFIX.length) : '';
       if (PROTECTED_LOCAL_STORAGE_SUFFIXES.has(suffix)) continue;
 
+      const isActiveTenantBackupKey = Boolean(activePrefix && k === `${activePrefix}backups`);
       const isOtherTenantCache =
         activePrefix &&
         k.startsWith(tenantCachePrefix) &&
@@ -1485,8 +1512,8 @@ function freeBloatedLocalStorageSpace(activeTenantId?: string): void {
 
       if (
         isOtherTenantCache ||
-        k.endsWith('_backups') ||
-        k === STORAGE_KEY_PREFIX + 'backups' ||
+        (evictActiveBackups && k.endsWith('_backups')) ||
+        (!isActiveTenantBackupKey && k === STORAGE_KEY_PREFIX + 'backups') ||
         k.includes('tenant-comtec-main_') ||
         k.startsWith('apex_daily_auto_snapshot_')
       ) {
@@ -1496,9 +1523,10 @@ function freeBloatedLocalStorageSpace(activeTenantId?: string): void {
       }
     }
 
-    // 3. Also evict oversized secondary blobs (> 200KB) even for the active tenant (they stay live in Firebase RTDB)
+    // 3. Evict oversized secondary blobs (> 200KB) for the active tenant (skip backups unless actually out of quota)
     if (activePrefix) {
       HEAVY_CLOUD_FIRST_KEYS.forEach((heavyKey) => {
+        if (heavyKey === 'backups' && !evictActiveBackups) return;
         const fullKey = `${activePrefix}${heavyKey}`;
         try {
           const val = localStorage.getItem(fullKey);
@@ -1549,7 +1577,7 @@ function saveTenantDataLocalOnly<T>(tenantId: string, key: string, data: T) {
           err?.code === 22 ||
           String(err?.message || '').toLowerCase().includes('quota');
         if (isQuota) {
-          freeBloatedLocalStorageSpace(tenantId);
+          freeBloatedLocalStorageSpace(tenantId, { aggressiveEvictBackups: true });
           localStorage.setItem(storageKey, payload);
         } else {
           throw err;
@@ -2569,25 +2597,39 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         syncCollection<AuditLogEntry>('auditLogs', setAuditLogs),
         syncCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates),
         syncCollection<DigitalSignature>('digitalSignatures', setDigitalSignatures),
+        // ALWAYS fetch cloud backups on every login/reload so saved pre-flush archives are immediately available
+        fetchTenantBackupsFromFirebase(targetTenantId).then((remoteBackups) => {
+          if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
+          if (remoteBackups === null) return;
+          const cleanRemote = sortAndDedupeBackups(
+            filterPostFlushRecords(targetTenantId, 'backups', remoteBackups)
+          );
+          runWithRemoteGuard(() => {
+            setBackups((prev) => {
+              if (
+                !effectiveReplaceFromCloud &&
+                cleanRemote.length === 0 &&
+                Array.isArray(prev) &&
+                prev.length > 0 &&
+                hasUnconfirmedFirebaseWrite(targetTenantId, 'backups')
+              ) {
+                return sortAndDedupeBackups(prev);
+              }
+              saveTenantDataLocalOnly(targetTenantId, 'backups', cleanRemote);
+              return cleanRemote;
+            });
+          });
+        }),
       ];
 
-      // Clean up legacy daily auto-backup artifacts & oversized duplicated backups to keep browser localStorage well under 5MB
-      freeBloatedLocalStorageSpace();
+      // Clean up legacy daily auto-backup artifacts & inactive tenant caches without erasing active tenant's backups
+      freeBloatedLocalStorageSpace(targetTenantId);
       try {
         localStorage.removeItem(`apex_daily_auto_snapshot_${targetTenantId}`);
         localStorage.removeItem(`apex_last_daily_backup_date_${targetTenantId}`);
         localStorage.removeItem(`apex_last_daily_backup_time_${targetTenantId}`);
         localStorage.removeItem(`apex_auto_download_daily_pc_${targetTenantId}`);
       } catch {}
-
-      const autoBackupPruneFlag = `apex_pruned_autobackups_v1_${targetTenantId}`;
-      const needsAutoBackupPrune = (() => {
-        try {
-          return sessionStorage.getItem(autoBackupPruneFlag) !== '1';
-        } catch {
-          return false;
-        }
-      })();
 
       // Download remaining operational collections via get() when explicitly forced (Manual Cloud Sync / Restore)
       if (effectiveForceFullRefresh) {
@@ -2601,20 +2643,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           syncCollection<ClientFreeIssueEntry>('clientFreeIssues', setClientFreeIssues),
           syncCollection<BranchReturn>('branchReturns', setBranchReturns),
           syncCollection<DamagedStockRestoration>('damagedRestorations', setDamagedRestorations),
-          syncCollection<SupplierReturn>('supplierReturns', setSupplierReturns),
-          syncCollection<StockBackup>('backups', setBackups).then(() => {
-            try {
-              sessionStorage.setItem(autoBackupPruneFlag, '1');
-            } catch {}
-          })
-        );
-      } else if (needsAutoBackupPrune) {
-        tasks.push(
-          syncCollection<StockBackup>('backups', setBackups).then(() => {
-            try {
-              sessionStorage.setItem(autoBackupPruneFlag, '1');
-            } catch {}
-          })
+          syncCollection<SupplierReturn>('supplierReturns', setSupplierReturns)
         );
       }
 
@@ -2775,7 +2804,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         ) {
           runWithRemoteGuard(() => {
             setter((prev) => {
-              const cleanRemote = filterPostFlushRecords(activeTenantId, key, remoteList);
+              const filteredRemote = filterPostFlushRecords(activeTenantId, key, remoteList);
+              const cleanRemote =
+                key === 'backups'
+                  ? (sortAndDedupeBackups(filteredRemote) as unknown as T[])
+                  : filteredRemote;
               if (
                 cleanRemote.length === 0 &&
                 Array.isArray(prev) &&
@@ -2785,7 +2818,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               ) {
                 const safePrev = filterPostFlushRecords(activeTenantId, key, prev);
                 if (safePrev.length > 0) {
-                  writeTenantDataToFirebase(activeTenantId, key, safePrev).catch(() => {});
+                  // NEVER bulk-overwrite backups from a listener; single backups are written via saveSingleBackupToFirebase
+                  if (key !== 'backups') {
+                    writeTenantDataToFirebase(activeTenantId, key, safePrev).catch(() => {});
+                  }
                   return safePrev;
                 }
               }
@@ -15257,10 +15293,27 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [serviceRepairs]
   );
 
-  const canUserApproveServiceRepair = useCallback(
+  const isUserServiceRepairAdmin = useCallback((): boolean => {
+    if (!currentUser || isReadOnlyViewer(currentUser.role)) return false;
+    return (
+      isCentralOrAllSiteAdmin(currentUser.role) ||
+      currentUser.username === 'admin' ||
+      isUserAllSites(currentUser)
+    );
+  }, [currentUser]);
+
+  const userBelongsToRepairBranchChain = useCallback(
     (repair: ServiceRepairRecord): boolean => {
-      if (!currentUser || repair.status !== 'Pending Regional Approval') return false;
-      if (isSuperAdmin(currentUser.role) || isUserAllSites(currentUser)) return true;
+      if (!currentUser) return false;
+      // HQ repairs belong exclusively to Central / All-Site Admin
+      if (repair.originLocationType === 'HQ' || repair.originLocationId === 'MAIN') {
+        return false;
+      }
+      // Relevant Regional Branch or Sub-Site user
+      if (repair.originLocationId && userHasSiteAccess(currentUser, repair.originLocationId, sites)) {
+        return true;
+      }
+      // Parent Regional Branch user for a child Sub-Site repair
       if (repair.parentRegionId && userHasSiteAccess(currentUser, repair.parentRegionId, sites)) {
         return true;
       }
@@ -15272,6 +15325,77 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return false;
     },
     [currentUser, sites]
+  );
+
+  const canUserViewServiceRepair = useCallback(
+    (repair: ServiceRepairRecord): boolean => {
+      if (!currentUser) return false;
+      if (
+        isCentralOrAllSiteAdmin(currentUser.role) ||
+        currentUser.username === 'admin' ||
+        isUserAllSites(currentUser)
+      ) {
+        return true;
+      }
+      return userBelongsToRepairBranchChain(repair);
+    },
+    [currentUser, userBelongsToRepairBranchChain]
+  );
+
+  const canUserSendLocationToService = useCallback(
+    (locationType: ServiceRepairLocationType, locationId: string): boolean => {
+      if (!currentUser || isReadOnlyViewer(currentUser.role)) return false;
+      if (isUserServiceRepairAdmin()) return true;
+      if (locationType === 'HQ' || locationId === 'MAIN') return false;
+      const targetSite = sites.find((s) => s.id === locationId && !s.isDeleted);
+      if (!targetSite || targetSite.isMainWarehouse) return false;
+      if (userHasSiteAccess(currentUser, targetSite.id, sites)) return true;
+      const parent = getParentSite(targetSite, sites);
+      if (parent && userHasSiteAccess(currentUser, parent.id, sites)) return true;
+      return false;
+    },
+    [currentUser, sites, isUserServiceRepairAdmin]
+  );
+
+  const canUserApproveServiceRepair = useCallback(
+    (repair: ServiceRepairRecord): boolean => {
+      if (!currentUser || isReadOnlyViewer(currentUser.role) || repair.status !== 'Pending Regional Approval') {
+        return false;
+      }
+      if (isUserServiceRepairAdmin()) return true;
+      if (repair.parentRegionId && userHasSiteAccess(currentUser, repair.parentRegionId, sites)) {
+        return true;
+      }
+      const originSite = sites.find((s) => s.id === repair.originLocationId);
+      const parent = originSite ? getParentSite(originSite, sites) : undefined;
+      if (parent && userHasSiteAccess(currentUser, parent.id, sites)) {
+        return true;
+      }
+      return false;
+    },
+    [currentUser, sites, isUserServiceRepairAdmin]
+  );
+
+  const canUserReleaseServiceRepair = useCallback(
+    (repair: ServiceRepairRecord): boolean => {
+      if (!currentUser || isReadOnlyViewer(currentUser.role) || repair.status !== 'Approved - Ready to Release') {
+        return false;
+      }
+      if (isUserServiceRepairAdmin()) return true;
+      return userBelongsToRepairBranchChain(repair);
+    },
+    [currentUser, isUserServiceRepairAdmin, userBelongsToRepairBranchChain]
+  );
+
+  const canUserReceiveServiceRepair = useCallback(
+    (repair: ServiceRepairRecord): boolean => {
+      if (!currentUser || isReadOnlyViewer(currentUser.role) || repair.status !== 'Sent to Service / Repair') {
+        return false;
+      }
+      if (isUserServiceRepairAdmin()) return true;
+      return userBelongsToRepairBranchChain(repair);
+    },
+    [currentUser, isUserServiceRepairAdmin, userBelongsToRepairBranchChain]
   );
 
   const createServiceRepairRequest: StockContextType['createServiceRepairRequest'] = (payload) => {
@@ -15314,20 +15438,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         : undefined;
 
     if (resolvedLocationId === 'MAIN' || matchedSite?.isMainWarehouse) {
-      try {
-        assertPermission('procurement-admin');
-      } catch (err: any) {
-        return { success: false, message: err?.message || 'Access Denied: Only Central HQ Administrators can dispatch HQ assets to service.' };
+      if (!canUserSendLocationToService('HQ', 'MAIN')) {
+        return {
+          success: false,
+          message: 'ACCESS_DENIED: Only Central HQ / All-Site Administrators can send HQ assets to service.',
+        };
       }
       resolvedType = 'HQ';
       resolvedLocationId = 'MAIN';
       resolvedLocationName = matchedSite?.name || 'Main Central Warehouse';
     } else if (matchedSite) {
-      try {
-        assertPermission('site-operation', matchedSite.id);
-      } catch (err: any) {
-        return { success: false, message: err?.message || 'Access Denied.' };
-      }
       resolvedLocationId = matchedSite.id;
       resolvedLocationName = matchedSite.name;
       if (isSubSite(matchedSite) || Boolean(matchedSite.parentSiteId)) {
@@ -15337,6 +15457,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         parentRegionName = parent?.name || matchedSite.parentSiteName;
       } else {
         resolvedType = 'Region';
+      }
+      if (!canUserSendLocationToService(resolvedType, resolvedLocationId)) {
+        return {
+          success: false,
+          message: `ACCESS_DENIED: Only Administrators or users assigned to "${resolvedLocationName}"${
+            parentRegionName ? ` / "${parentRegionName}"` : ''
+          } can send assets from this branch to service.`,
+        };
       }
     } else {
       return { success: false, message: 'Valid Origin Location (HQ, Region, or Sub-Site) is required.' };
@@ -15639,11 +15767,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return { success: false, message: 'Service / Repair record not found.' };
     }
     try {
-      if (existing.originLocationType === 'HQ' || existing.originLocationId === 'MAIN') {
-        assertPermission('procurement-admin');
-      } else {
-        assertPermission('site-operation', existing.originLocationId);
-      }
+      assertPermission('write');
     } catch (err: any) {
       return { success: false, message: err?.message || 'Access Denied.' };
     }
@@ -15657,6 +15781,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return {
         success: false,
         message: `Cannot release ${existing.repairNumber}: current status is "${existing.status}".`,
+      };
+    }
+    if (!canUserReleaseServiceRepair(existing)) {
+      return {
+        success: false,
+        message: `ACCESS_DENIED: Only Administrators or users assigned to "${existing.originLocationName}"${
+          existing.parentRegionName ? ` / "${existing.parentRegionName}"` : ''
+        } can release/dispatch this repair item.`,
       };
     }
     try {
@@ -15812,31 +15944,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!existing) {
       return { success: false, message: 'Service / Repair record not found.' };
     }
-    const isCentralOrAll =
-      isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
-    if (!isCentralOrAll) {
-      const hasOriginAccess =
-        existing.originLocationId !== 'MAIN' &&
-        userHasSiteAccess(currentUser, existing.originLocationId, sites);
-      const hasParentRegionAccess = Boolean(
-        existing.parentRegionId && userHasSiteAccess(currentUser, existing.parentRegionId, sites)
-      );
-      const hasReceiveSiteAccess = Boolean(
-        payload.receivedLocationId &&
-          payload.receivedLocationId !== 'MAIN' &&
-          userHasSiteAccess(currentUser, payload.receivedLocationId, sites)
-      );
-      if (!hasOriginAccess && !hasParentRegionAccess && !hasReceiveSiteAccess) {
-        return {
-          success: false,
-          message: `ACCESS_DENIED: You do not have branch access to complete repair return for "${existing.originLocationName}".`,
-        };
-      }
-    }
+    const isCentralOrAll = isUserServiceRepairAdmin();
     if (existing.status !== 'Sent to Service / Repair') {
       return {
         success: false,
         message: `Only assets currently in "Sent to Service / Repair" status can be marked repaired & returned.`,
+      };
+    }
+    if (!canUserReceiveServiceRepair(existing)) {
+      return {
+        success: false,
+        message: `ACCESS_DENIED: Only Administrators or users assigned to "${existing.originLocationName}"${
+          existing.parentRegionName ? ` / "${existing.parentRegionName}"` : ''
+        } can mark this asset repaired or receive it back.`,
       };
     }
     try {
@@ -15925,16 +16045,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             };
           }
           receiveId = 'MAIN';
-        } else if (
-          !isCentralOrAll &&
-          receiveId !== existing.originLocationId &&
-          receiveId !== existing.parentRegionId &&
-          !userHasSiteAccess(currentUser, receiveId, sites)
-        ) {
-          return {
-            success: false,
-            message: `ACCESS_DENIED: You do not have permission to receive this repaired asset into "${destSite.name}".`,
-          };
+        } else if (!isCentralOrAll) {
+          const isAllowedBranchTarget =
+            receiveId === existing.originLocationId ||
+            (Boolean(existing.parentRegionId) && receiveId === existing.parentRegionId);
+          if (!isAllowedBranchTarget || !canUserSendLocationToService(receiveType, receiveId)) {
+            return {
+              success: false,
+              message: `ACCESS_DENIED: You do not have permission to receive this repaired asset into "${destSite.name}".`,
+            };
+          }
         }
       }
     }
@@ -16011,9 +16131,82 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   // Versioned Pre-Flush Backups & Admin Password Protected Full System Flush
+  const refreshBackupsFromCloud = async (): Promise<StockBackup[]> => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    if (!targetTenantId || !firebaseAuth.currentUser) {
+      return sortAndDedupeBackups(backups);
+    }
+    const remoteBackups = await fetchTenantBackupsFromFirebase(targetTenantId);
+    if (remoteBackups === null) {
+      return sortAndDedupeBackups(backups);
+    }
+    const cleanRemote = sortAndDedupeBackups(
+      filterPostFlushRecords(targetTenantId, 'backups', remoteBackups)
+    );
+    runWithRemoteGuard(() => {
+      setBackups(cleanRemote);
+      saveTenantDataLocalOnly(targetTenantId, 'backups', cleanRemote);
+    });
+    return cleanRemote;
+  };
+
+  const saveBackupToCloud = async (
+    backup: StockBackup
+  ): Promise<{ success: boolean; message: string; backup?: StockBackup }> => {
+    if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
+      return {
+        success: false,
+        message: 'Access Denied: Saving cloud backups is strictly restricted to Central Super Admin.',
+      };
+    }
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const remoteExisting = await fetchTenantBackupsFromFirebase(targetTenantId);
+    if (remoteExisting === null) {
+      return {
+        success: false,
+        message: 'Cannot reach Firebase Cloud Database. Please verify your internet connection and active session.',
+      };
+    }
+    const mergedExisting = sortAndDedupeBackups([...remoteExisting, ...backups]);
+    const nextNum =
+      backup.backupNumber && backup.backupNumber > 0
+        ? backup.backupNumber
+        : mergedExisting.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
+
+    const prepared: StockBackup = {
+      ...backup,
+      id: backup.id || `backup-${Date.now()}`,
+      backupNumber: nextNum,
+      createdAt: backup.createdAt || new Date().toISOString(),
+      createdBy: backup.createdBy || actorDisplayName,
+    };
+
+    const saveRes = await saveSingleBackupToFirebase(targetTenantId, prepared);
+    if (!saveRes.verified) {
+      return {
+        success: false,
+        message: `Cloud backup verification failed: ${saveRes.error || 'Unknown error'}`,
+      };
+    }
+
+    const updatedList = sortAndDedupeBackups([prepared, ...mergedExisting]);
+    runWithRemoteGuard(() => {
+      setBackups(updatedList);
+      saveTenantDataLocalOnly(targetTenantId, 'backups', updatedList);
+    });
+    return {
+      success: true,
+      backup: prepared,
+      message: `Backup #${prepared.backupNumber} ("${prepared.name}") saved & verified in Firebase Cloud!`,
+    };
+  };
+
   const restoreBackup = async (backupOrId: string | StockBackup): Promise<void> => {
     if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
       throw new Error('Access Denied: Restoring backups is strictly restricted to Central Super Admin.');
+    }
+    if (!firebaseAuth.currentUser) {
+      throw new Error('Cloud authentication session is not active. Please log in again before restoring a backup.');
     }
     const backup =
       typeof backupOrId === 'string'
@@ -16079,7 +16272,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
       saveTenantRestoreMetaLocal(targetTenantId, restoreMeta);
 
-      // Wipe EVERY previous tenant & legacy localStorage key for workspace collections so zero stale data leaks across restores
+      // Wipe EVERY previous tenant & legacy localStorage key for workspace collections (NEVER touching `backups`!)
       const allRestoreKeys = [
         'config', 'sites', 'users', 'items', 'teams', 'projects', 'projectTypes',
         'mainStockEntries', 'stockRequests', 'teamIssues', 'teamReturns', 'projectUsages',
@@ -16272,9 +16465,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const backup = backups.find((b) => b.id === backupId);
     setBackups((prev) => {
       const next = prev.filter((b) => b.id !== backupId);
-      saveToStorage('backups', next);
-      saveTenantData(targetTenantId, 'backups', next);
+      saveTenantDataLocalOnly(targetTenantId, 'backups', next);
       return next;
+    });
+    // Surgical single-child deletion in Firebase RTDB — NEVER rewrites or risks any other saved backups!
+    deleteSingleBackupFromFirebase(targetTenantId, backupId).catch((err) => {
+      console.warn('Single cloud backup deletion failed:', err);
     });
     if (backup) {
       addAuditLog('RECORD_DELETED', `BACKUP-#${backup.backupNumber}`, 'Main Central Warehouse', `Deleted backup archive "${backup.name}"`);
@@ -16284,13 +16480,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const flushSystemWithBackup = async (
     adminPassword: string,
     backupName: string
-  ): Promise<{ success: boolean; message: string; backupNumber?: number }> => {
+  ): Promise<{
+    success: boolean;
+    message: string;
+    backupNumber?: number;
+    backup?: StockBackup;
+    cloudVerified?: boolean;
+  }> => {
     if (!isSuperAdmin(currentUser?.role) && currentUser?.username !== 'admin') {
       return {
         success: false,
         message: 'Access Denied: Full System Flush is strictly restricted to Central Super Admin.',
       };
     }
+
+    // PRE-FLIGHT GATE 1: Verify live Firebase Cloud session BEFORE anything else
+    if (!firebaseAuth.currentUser) {
+      return {
+        success: false,
+        message:
+          'SYSTEM FLUSH BLOCKED FOR SAFETY: Your Firebase Cloud session is not active. Please log out and log back in before flushing so your backup can be verified in the Cloud. Zero data was deleted.',
+      };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return {
+        success: false,
+        message:
+          'SYSTEM FLUSH BLOCKED FOR SAFETY: You appear to be offline. An active internet connection is required to verify Cloud Backup before flushing. Zero data was deleted.',
+      };
+    }
+
+    // PRE-FLIGHT GATE 2: Verify Admin Password
     const trimmedPw = (adminPassword || '').trim();
     const isMasterFlush =
       (currentTenantIdRef.current === DEFAULT_TENANT.id ||
@@ -16316,9 +16536,23 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const isMaster = targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     const activeTenant = tenants.find((t) => t.id === targetTenantId) || currentTenant;
 
-    // 1. Create complete, deep-cloned versioned backup snapshot BEFORE flush
-    const backupNumber = backups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
+    // PHASE 1A: Pull the authoritative existing backups list from Firebase Cloud FIRST
+    // so we NEVER lose track of older backups or misnumber the new snapshot.
+    const existingCloudBackups = await fetchTenantBackupsFromFirebase(targetTenantId);
+    if (existingCloudBackups === null) {
+      return {
+        success: false,
+        message:
+          'SYSTEM FLUSH BLOCKED FOR SAFETY: Unable to connect to Firebase Cloud Backup Vault to verify existing archives. Check your internet connection or re-login. Zero data was deleted.',
+      };
+    }
+
+    const mergedExistingBackups = sortAndDedupeBackups([...existingCloudBackups, ...backups]);
+    const backupNumber =
+      mergedExistingBackups.reduce((max, b) => Math.max(max, Number(b.backupNumber) || 0), 0) + 1;
     const assignedName = (backupName || '').trim() || `Pre-Flush Auto Backup #${backupNumber}`;
+
+    // Build complete, deep-cloned versioned backup snapshot BEFORE any wipe
     const rawSnapshot: StockBackup['snapshot'] = {
       config,
       sites,
@@ -16365,13 +16599,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         purchaseOrders.length +
         supplierReturns.length +
         serviceRepairs.length,
-      reason: 'Automatic snapshot preserved prior to full system flush',
+      reason: 'Automatic snapshot preserved & cloud-verified prior to full system flush',
       snapshot: JSON.parse(JSON.stringify(rawSnapshot)),
     };
 
-    const newBackups = [autoBackup, ...backups];
+    // PHASE 1B (HARD SAFETY GATE): Save ONLY this single backup to its isolated cloud path
+    // `tenantsData/${targetTenantId}/backups/${autoBackup.id}` AND read it back from Firebase RTDB
+    // to prove 100% durable persistence BEFORE wiping a single byte of workspace data!
+    const backupSaveResult = await saveSingleBackupToFirebase(targetTenantId, autoBackup);
+    if (!backupSaveResult.verified) {
+      return {
+        success: false,
+        message: `SYSTEM FLUSH ABORTED FOR SAFETY: Could not save & verify Backup #${backupNumber} ("${assignedName}") in Firebase Cloud (${backupSaveResult.error || 'Write rejected'}). Your current workspace data is 100% UNTOUCHED! Please download an offline .json copy first.`,
+      };
+    }
 
-    // 2. Build clean post-flush baseline records & flushMeta barrier
+    const newBackups = sortAndDedupeBackups([autoBackup, ...mergedExistingBackups]);
+
+    // Build clean post-flush baseline records & flushMeta barrier
     const cleanMainSite: Site = {
       id: 'site-main',
       name: 'Main Central Warehouse',
@@ -16407,7 +16652,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       referenceNo: `FLUSH-#${backupNumber}`,
       siteName: 'Main Central Warehouse',
       performedBy: actorDisplayName,
-      details: `Full System Flush completed under admin authorization. Prior inventory and records saved as Backup #${backupNumber} ("${assignedName}"). System reset to clean state.`,
+      details: `Full System Flush completed under admin authorization. Prior inventory and records saved & cloud-verified as Backup #${backupNumber} ("${assignedName}"). System reset to clean state.`,
     };
     const flushMeta: FlushMeta = {
       flushId: `flush-${flushMs}`,
@@ -16429,15 +16674,27 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       updatedAt: flushIso,
     };
 
-    // Pause background useEffect writers while atomic local + cloud wipe executes
+    // PHASE 2: Execute Cloud Flush FIRST (backups node is NEVER touched by atomicFlushWorkspaceInFirebase!),
+    // then cleanly reset local storage & React state only after Cloud Flush succeeds.
     isFlushingRef.current = true;
     try {
-      // 3. Persist flushMeta locally FIRST and clear stale restoreMeta + deletedRecordIds
+      await atomicFlushWorkspaceInFirebase({
+        tenantId: targetTenantId,
+        isMasterTenant: isMaster,
+        cleanSite: cleanMainSite,
+        cleanUser: cleanAdminUser,
+        cleanConfig: cleanFlushedConfig,
+        cleanProjectTypes: INITIAL_PROJECT_TYPES,
+        flushLog,
+        flushMeta,
+      });
+
+      // Persist flushMeta locally and clear stale restoreMeta + deletedRecordIds
       saveTenantFlushMetaLocal(targetTenantId, flushMeta);
       clearTenantRestoreMetaLocal(targetTenantId);
       persistTenantDeletedRecordIdsLocal(targetTenantId, new Set<string>());
 
-      // 4. Purge all tenant, legacy, and comtec localStorage keys cleanly
+      // Purge operational tenant & legacy localStorage keys cleanly (NEVER wiping `backups`!)
       const clearedArrayKeys = [
         'items',
         'teams',
@@ -16475,25 +16732,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             localStorage.setItem(STORAGE_KEY_PREFIX + k, JSON.stringify([]));
           }
         });
-        localStorage.setItem(getTenantStorageKey(targetTenantId, 'config'), JSON.stringify(cleanFlushedConfig));
-        localStorage.setItem(getTenantStorageKey(targetTenantId, 'sites'), JSON.stringify([cleanMainSite]));
-        localStorage.setItem(getTenantStorageKey(targetTenantId, 'users'), JSON.stringify([cleanAdminUser]));
-        localStorage.setItem(getTenantStorageKey(targetTenantId, 'projectTypes'), JSON.stringify(INITIAL_PROJECT_TYPES));
-        localStorage.setItem(getTenantStorageKey(targetTenantId, 'auditLogs'), JSON.stringify([flushLog]));
-        localStorage.setItem(getTenantStorageKey(targetTenantId, 'backups'), JSON.stringify(newBackups));
-        if (isMaster) {
-          localStorage.setItem(STORAGE_KEY_PREFIX + 'config', JSON.stringify(cleanFlushedConfig));
-          localStorage.setItem(STORAGE_KEY_PREFIX + 'sites', JSON.stringify([cleanMainSite]));
-          localStorage.setItem(STORAGE_KEY_PREFIX + 'users', JSON.stringify([cleanAdminUser]));
-          localStorage.setItem(STORAGE_KEY_PREFIX + 'projectTypes', JSON.stringify(INITIAL_PROJECT_TYPES));
-          localStorage.setItem(STORAGE_KEY_PREFIX + 'auditLogs', JSON.stringify([flushLog]));
-          localStorage.setItem(STORAGE_KEY_PREFIX + 'backups', JSON.stringify(newBackups));
-        }
+        saveTenantDataLocalOnly(targetTenantId, 'config', cleanFlushedConfig);
+        saveTenantDataLocalOnly(targetTenantId, 'sites', [cleanMainSite]);
+        saveTenantDataLocalOnly(targetTenantId, 'users', [cleanAdminUser]);
+        saveTenantDataLocalOnly(targetTenantId, 'projectTypes', INITIAL_PROJECT_TYPES);
+        saveTenantDataLocalOnly(targetTenantId, 'auditLogs', [flushLog]);
+        saveTenantDataLocalOnly(targetTenantId, 'backups', newBackups);
       } catch (storageErr) {
         console.warn('Local storage cleanup warning during flush:', storageErr);
       }
 
-      // 5. Update in-memory React state immediately
+      // Update in-memory React state cleanly
       setConfig(cleanFlushedConfig);
       setBackups(newBackups);
       setSites([cleanMainSite]);
@@ -16520,35 +16769,33 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setAuditLogs([flushLog]);
       setCurrentUser(cleanAdminUser);
 
-      // 6. Execute single atomic multi-path flush on Firebase Realtime Database and AWAIT confirmation
-      await atomicFlushWorkspaceInFirebase({
-        tenantId: targetTenantId,
-        isMasterTenant: isMaster,
-        cleanSite: cleanMainSite,
-        cleanUser: cleanAdminUser,
-        cleanConfig: cleanFlushedConfig,
-        cleanProjectTypes: INITIAL_PROJECT_TYPES,
-        flushLog,
-        backups: newBackups,
-        flushMeta,
-      });
+      const compactNote = backupSaveResult.compactApplied
+        ? ' (Oversized embedded images were trimmed in the cloud copy; full original media is preserved in the local JSON download.)'
+        : '';
 
       return {
         success: true,
-        message: `System permanently flushed across Local & Cloud storage for ${activeTenant.companyName}! Versioned Backup #${backupNumber} ("${assignedName}") was preserved and all tenant accounts remain 100% safe.`,
         backupNumber,
+        backup: autoBackup,
+        cloudVerified: true,
+        message: `Backup #${backupNumber} ("${assignedName}") was SAVED & VERIFIED in Firebase Cloud first (all ${mergedExistingBackups.length} previous backups preserved untouched), and ${activeTenant.companyName} was cleanly flushed!${compactNote}`,
       };
     } catch (err) {
-      console.error('Atomic Firebase flush failed:', err);
+      console.error('Atomic Firebase flush failed after cloud backup verification:', err);
+      // Even if Phase 2 wipe failed, keep our verified backup visible in React state so the user never loses sight of it
+      setBackups(newBackups);
+      saveTenantDataLocalOnly(targetTenantId, 'backups', newBackups);
       return {
         success: false,
-        message:
-          'Local workspace cleared, but Cloud database flush could not be confirmed. Please check your internet connection and run System Flush once more.',
+        backupNumber,
+        backup: autoBackup,
+        cloudVerified: true,
+        message: `Your Backup #${backupNumber} ("${assignedName}") WAS safely verified in Firebase Cloud, but the workspace wipe could not complete (${err instanceof Error ? err.message : 'network error'}). Your current workspace data remains intact — please check your internet connection and retry.`,
       };
     } finally {
       setTimeout(() => {
         isFlushingRef.current = false;
-      }, 250);
+      }, 600);
     }
   };
 
@@ -17768,11 +18015,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       getSerializedUnitsForItem,
       getSerializedUnitsAtLocation,
       registerSerializedUnit,
+      canUserViewServiceRepair,
+      canUserSendLocationToService,
       canUserApproveServiceRepair,
+      canUserReleaseServiceRepair,
+      canUserReceiveServiceRepair,
       createServiceRepairRequest,
       approveSubSiteServiceRepair,
       releaseServiceRepairItem,
       completeServiceRepairReturn,
+      refreshBackupsFromCloud,
+      saveBackupToCloud,
       restoreBackup,
       deleteBackup,
       flushSystemWithBackup,
@@ -17829,6 +18082,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       dispatchSupplierReturn,
       settleSupplierReturn,
       firebaseConnected,
+      isFirebaseSignedIn,
       isFirebaseSyncing,
       syncWithFirebaseNow,
       firebaseDbUrl: firebaseConfig.databaseURL,
@@ -17920,6 +18174,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       superAdminDisplayLabel,
       needsSuperAdminIdentity,
       firebaseConnected,
+      isFirebaseSignedIn,
       isFirebaseSyncing,
       recycleBinItems,
       recycleBinCount,
@@ -17937,7 +18192,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       pendingRequestsCount,
       getSiteStockLockStatus,
       getItemFlowLockStatus,
+      canUserViewServiceRepair,
+      canUserSendLocationToService,
       canUserApproveServiceRepair,
+      canUserReleaseServiceRepair,
+      canUserReceiveServiceRepair,
       isSerialNumberDuplicate,
       generateNextAutoSerials,
       getSerializedUnitsForItem,

@@ -53,6 +53,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     currentUser,
     activeSite,
     activeServiceRepairs,
+    canUserSendLocationToService,
     getSerializedUnitsAtLocation,
     getMainWarehouseStock,
     getSiteItemStock,
@@ -60,11 +61,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     updateItem,
   } = useStock();
 
-  const canPickAnyOrigin = Boolean(
-    currentUser && (isSuperAdmin(currentUser.role) || isUserAllSites(currentUser))
-  );
-
-  // Build available origin locations scoped to the user's permissions
+  // Build available origin locations strictly scoped to the user's service/repair permissions
   const availableOrigins = useMemo(() => {
     const list: Array<{
       type: ServiceRepairLocationType;
@@ -74,7 +71,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     }> = [];
 
     const mainSite = activeSites.find((s) => s.isMainWarehouse);
-    if (canPickAnyOrigin || (currentUser && mainSite && userHasSiteAccess(currentUser, mainSite.id, activeSites))) {
+    if (canUserSendLocationToService('HQ', 'MAIN')) {
       list.push({
         type: 'HQ',
         id: 'MAIN',
@@ -85,13 +82,14 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     activeSites
       .filter((s) => !s.isMainWarehouse)
       .forEach((s) => {
-        if (!canPickAnyOrigin && currentUser && !userHasSiteAccess(currentUser, s.id, activeSites)) {
+        const sub = isSubSite(s);
+        const locType: ServiceRepairLocationType = sub ? 'Sub-Site' : 'Region';
+        if (!canUserSendLocationToService(locType, s.id)) {
           return;
         }
-        const sub = isSubSite(s);
         const parent = sub ? getParentSite(s, activeSites) : undefined;
         list.push({
-          type: sub ? 'Sub-Site' : 'Region',
+          type: locType,
           id: s.id,
           name: s.name,
           parentRegionName: parent?.name || s.parentSiteName,
@@ -99,7 +97,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
       });
 
     return list;
-  }, [activeSites, canPickAnyOrigin, currentUser]);
+  }, [activeSites, canUserSendLocationToService]);
 
   const [onlyAssetsFilter, setOnlyAssetsFilter] = useState<boolean>(true);
   const [itemSearch, setItemSearch] = useState<string>('');

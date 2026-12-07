@@ -70,6 +70,8 @@ export const MainStockView: React.FC = () => {
     getMainWarehouseStock,
     getPendingReservedStock,
     activeServiceRepairs,
+    canUserSendLocationToService,
+    canUserReceiveServiceRepair,
     activeSerializedUnits,
     isSerialNumberDuplicate,
     getSerializedUnitsAtLocation,
@@ -1262,27 +1264,33 @@ export const MainStockView: React.FC = () => {
                                       </span>
                                     </div>
                                   ))}
-                                  {hqSentRepairs.length > 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (hqSentRepairs.length === 1) {
-                                          setCompletingServiceRepair(hqSentRepairs[0]);
-                                        } else {
-                                          setActiveTab('service-repairs');
-                                        }
-                                      }}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
-                                    >
-                                      <RotateCcw className="w-2.5 h-2.5 shrink-0" />
-                                      <span>
-                                        {hqSentRepairs.length === 1
-                                          ? 'Receive Back (Active)'
-                                          : `Receive Back (${hqSentRepairs.length})`}
-                                      </span>
-                                    </button>
-                                  )}
+                                  {(() => {
+                                    const actionableHqRepairs = hqSentRepairs.filter((r) =>
+                                      canUserReceiveServiceRepair(r)
+                                    );
+                                    if (actionableHqRepairs.length === 0) return null;
+                                    return (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (actionableHqRepairs.length === 1) {
+                                            setCompletingServiceRepair(actionableHqRepairs[0]);
+                                          } else {
+                                            setActiveTab('service-repairs');
+                                          }
+                                        }}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                      >
+                                        <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                                        <span>
+                                          {actionableHqRepairs.length === 1
+                                            ? 'Receive Back (Active)'
+                                            : `Receive Back (${actionableHqRepairs.length})`}
+                                        </span>
+                                      </button>
+                                    );
+                                  })()}
                                 </div>
                               );
                             })()}
@@ -1327,18 +1335,20 @@ export const MainStockView: React.FC = () => {
                                         : 'Summary'}
                                     </span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSendServiceAssetId(undefined);
-                                      setSendServiceItem(item);
-                                    }}
-                                    className="no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
-                                    title="Send unit from HQ Main Stock to Service / Repair"
-                                  >
-                                    <Wrench className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Service</span>
-                                  </button>
+                                  {canUserSendLocationToService('HQ', 'MAIN') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSendServiceAssetId(undefined);
+                                        setSendServiceItem(item);
+                                      }}
+                                      className="no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
+                                      title="Send unit from HQ Main Stock to Service / Repair"
+                                    >
+                                      <Wrench className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Service</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -2578,10 +2588,14 @@ export const MainStockView: React.FC = () => {
           setHistoryModalItem(null);
           setHistoryModalAssetId(undefined);
         }}
-        onSendToService={(itm, assetId) => {
-          setSendServiceAssetId(assetId);
-          setSendServiceItem(itm);
-        }}
+        onSendToService={
+          canUserSendLocationToService('HQ', 'MAIN')
+            ? (itm, assetId) => {
+                setSendServiceAssetId(assetId);
+                setSendServiceItem(itm);
+              }
+            : undefined
+        }
       />
 
       <CompleteServiceRepairModal

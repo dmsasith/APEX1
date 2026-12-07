@@ -23,7 +23,13 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
   onClose,
   onCompleted,
 }) => {
-  const { completeServiceRepairReturn, activeSites, config, currentTenant } = useStock();
+  const {
+    completeServiceRepairReturn,
+    canUserSendLocationToService,
+    activeSites,
+    config,
+    currentTenant,
+  } = useStock();
 
   const [serviceCenterName, setServiceCenterName] = useState('');
   const [repairedDate, setRepairedDate] = useState('');
@@ -67,16 +73,18 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
       label: string;
       type: ServiceRepairLocationType;
       id: string;
-    }> = [
-      {
+    }> = [];
+
+    if (canUserSendLocationToService(repair.originLocationType, repair.originLocationId)) {
+      opts.push({
         key: 'ORIGIN',
         label: `Origin Location (${repair.originLocationName})`,
         type: repair.originLocationType,
         id: repair.originLocationId,
-      },
-    ];
+      });
+    }
 
-    if (repair.originLocationType !== 'HQ') {
+    if (repair.originLocationType !== 'HQ' && canUserSendLocationToService('HQ', 'MAIN')) {
       const mainSite = activeSites.find((s) => s.isMainWarehouse);
       opts.push({
         key: 'HQ',
@@ -86,7 +94,11 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
       });
     }
 
-    if (repair.parentRegionId && repair.originLocationId !== repair.parentRegionId) {
+    if (
+      repair.parentRegionId &&
+      repair.originLocationId !== repair.parentRegionId &&
+      canUserSendLocationToService('Region', repair.parentRegionId)
+    ) {
       opts.push({
         key: `SITE:${repair.parentRegionId}`,
         label: `Parent Region (${repair.parentRegionName || 'Region'})`,
@@ -96,7 +108,7 @@ export const CompleteServiceRepairModal: React.FC<CompleteServiceRepairModalProp
     }
 
     return opts;
-  }, [repair, activeSites]);
+  }, [repair, activeSites, canUserSendLocationToService]);
 
   if (!repair) return null;
 

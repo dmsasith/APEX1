@@ -100,7 +100,9 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
     clientFreeIssues,
     getClientFreeStockBalance,
     activeServiceRepairs,
+    canUserSendLocationToService,
     canUserApproveServiceRepair,
+    canUserReceiveServiceRepair,
     serializedUnits,
     getSerializedUnitsAtLocation,
   } = useStock();
@@ -1106,13 +1108,23 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
-            <SplitActionButton
-              tone="amber"
-              icon={Wrench}
-              onClick={() => setSendServiceItem(null)}
-            >
-              Send to Service / Repair
-            </SplitActionButton>
+            {selectedSite &&
+              canUserSendLocationToService(
+                selectedSite.isMainWarehouse
+                  ? 'HQ'
+                  : isSubSite(selectedSite)
+                  ? 'Sub-Site'
+                  : 'Region',
+                selectedSite.isMainWarehouse ? 'MAIN' : selectedSite.id
+              ) && (
+                <SplitActionButton
+                  tone="amber"
+                  icon={Wrench}
+                  onClick={() => setSendServiceItem(null)}
+                >
+                  Send to Service / Repair
+                </SplitActionButton>
+              )}
             {activeSection === 'inventory' ? (
               <SplitActionButton
                 tone="lime"
@@ -2535,28 +2547,34 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                     </span>
                                   </div>
                                 )}
-                                {sentToRepairRecords.length > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (sentToRepairRecords.length === 1) {
-                                        setCompletingServiceRepair(sentToRepairRecords[0]);
-                                      } else {
-                                        setActiveSection('service-repairs');
-                                      }
-                                    }}
-                                    className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
-                                    title="Mark repaired & restore back to Active stock at this site"
-                                  >
-                                    <RotateCcw className="w-2.5 h-2.5 shrink-0" />
-                                    <span>
-                                      {sentToRepairRecords.length === 1
-                                        ? 'Receive Back (Active)'
-                                        : `Receive Back (${sentToRepairRecords.length})`}
-                                    </span>
-                                  </button>
-                                )}
+                                {(() => {
+                                  const actionableReceiveRecords = sentToRepairRecords.filter((r) =>
+                                    canUserReceiveServiceRepair(r)
+                                  );
+                                  if (actionableReceiveRecords.length === 0) return null;
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (actionableReceiveRecords.length === 1) {
+                                          setCompletingServiceRepair(actionableReceiveRecords[0]);
+                                        } else {
+                                          setActiveSection('service-repairs');
+                                        }
+                                      }}
+                                      className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                      title="Mark repaired & restore back to Active stock at this site"
+                                    >
+                                      <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                                      <span>
+                                        {actionableReceiveRecords.length === 1
+                                          ? 'Receive Back (Active)'
+                                          : `Receive Back (${actionableReceiveRecords.length})`}
+                                      </span>
+                                    </button>
+                                  );
+                                })()}
                                 {(() => {
                                   const pendingInfo = getPendingReservedStock(item.id, {
                                     sourceSiteId: selectedSiteId,
@@ -2606,18 +2624,20 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                           : 'Flow Summary'}
                                       </span>
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setSendServiceAssetId(undefined);
-                                        setSendServiceItem(item);
-                                      }}
-                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold shadow-2xs transition-all cursor-pointer"
-                                      title="Send unit from this site to Service / Repair"
-                                    >
-                                      <Wrench className="w-3 h-3 shrink-0" />
-                                      <span>Service</span>
-                                    </button>
+                                    {canUserSendLocationToService(siteLocType, selectedSiteId) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSendServiceAssetId(undefined);
+                                          setSendServiceItem(item);
+                                        }}
+                                        className="no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold shadow-2xs transition-all cursor-pointer"
+                                        title="Send unit from this site to Service / Repair"
+                                      >
+                                        <Wrench className="w-3 h-3 shrink-0" />
+                                        <span>Service</span>
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -4233,10 +4253,22 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           setHistoryModalItem(null);
           setHistoryModalAssetId(undefined);
         }}
-        onSendToService={(itm, assetId) => {
-          setSendServiceAssetId(assetId);
-          setSendServiceItem(itm);
-        }}
+        onSendToService={
+          selectedSite &&
+          canUserSendLocationToService(
+            selectedSite.isMainWarehouse
+              ? 'HQ'
+              : isSubSite(selectedSite)
+              ? 'Sub-Site'
+              : 'Region',
+            selectedSite.isMainWarehouse ? 'MAIN' : selectedSite.id
+          )
+            ? (itm, assetId) => {
+                setSendServiceAssetId(assetId);
+                setSendServiceItem(itm);
+              }
+            : undefined
+        }
       />
 
       <RegionalApproveServiceModal

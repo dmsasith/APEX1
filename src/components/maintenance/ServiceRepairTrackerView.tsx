@@ -8,14 +8,34 @@ import {
   Send,
   ShieldCheck,
 } from 'lucide-react';
-import { Item, ServiceRepairStatus } from '../../types';
+import { Item, ServiceRepairStatus, isSubSite } from '../../types';
 import { useStock } from '../../context/StockContext';
 import { ServiceRepairsPanel } from './ServiceRepairsPanel';
 import { SendToServiceModal } from './SendToServiceModal';
 import { ItemRepairHistoryModal, calculateDowntimeDays } from './ItemRepairHistoryModal';
 
 export const ServiceRepairTrackerView: React.FC = () => {
-  const { activeServiceRepairs, config } = useStock();
+  const {
+    activeServiceRepairs,
+    activeSites,
+    canUserViewServiceRepair,
+    canUserSendLocationToService,
+    config,
+  } = useStock();
+
+  const visibleServiceRepairs = useMemo(
+    () => activeServiceRepairs.filter((r) => canUserViewServiceRepair(r)),
+    [activeServiceRepairs, canUserViewServiceRepair]
+  );
+
+  const canSendAnyAssetToService = useMemo(() => {
+    if (canUserSendLocationToService('HQ', 'MAIN')) return true;
+    return activeSites.some(
+      (s) =>
+        !s.isMainWarehouse &&
+        canUserSendLocationToService(isSubSite(s) ? 'Sub-Site' : 'Region', s.id)
+    );
+  }, [activeSites, canUserSendLocationToService]);
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRepairStatus>('ALL');
   const [sendModalOpen, setSendModalOpen] = useState(false);
@@ -33,7 +53,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
     let totalDowntimeDays = 0;
     let downtimeCount = 0;
 
-    activeServiceRepairs.forEach((r) => {
+    visibleServiceRepairs.forEach((r) => {
       if (r.status === 'Pending Regional Approval') pendingApproval += 1;
       else if (r.status === 'Approved - Ready to Release') readyToRelease += 1;
       else if (r.status === 'Sent to Service / Repair') outForRepair += 1;
@@ -50,7 +70,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
     });
 
     return {
-      total: activeServiceRepairs.length,
+      total: visibleServiceRepairs.length,
       pendingApproval,
       readyToRelease,
       outForRepair,
@@ -58,7 +78,7 @@ export const ServiceRepairTrackerView: React.FC = () => {
       totalCost,
       avgDowntime: downtimeCount > 0 ? Math.round((totalDowntimeDays / downtimeCount) * 10) / 10 : 0,
     };
-  }, [activeServiceRepairs]);
+  }, [visibleServiceRepairs]);
 
   const handleToggleKpiFilter = (target: ServiceRepairStatus) => {
     setStatusFilter((prev) => (prev === target ? 'ALL' : target));
@@ -92,18 +112,20 @@ export const ServiceRepairTrackerView: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSendModalItem(null);
-              setSendModalAssetId(undefined);
-              setSendModalOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-md transition-colors shrink-0 cursor-pointer"
-          >
-            <Send className="w-4 h-4" />
-            Send Asset to Service / Repair
-          </button>
+          {canSendAnyAssetToService && (
+            <button
+              type="button"
+              onClick={() => {
+                setSendModalItem(null);
+                setSendModalAssetId(undefined);
+                setSendModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-md transition-colors shrink-0 cursor-pointer"
+            >
+              <Send className="w-4 h-4" />
+              Send Asset to Service / Repair
+            </button>
+          )}
         </div>
 
         {/* 4 Clickable Lifecycle KPI Cards */}
@@ -234,12 +256,16 @@ export const ServiceRepairTrackerView: React.FC = () => {
           setHistoryItem(null);
           setHistoryAssetId(undefined);
         }}
-        onSendToService={(item, assetId) => {
-          setHistoryItem(null);
-          setSendModalItem(item);
-          setSendModalAssetId(assetId);
-          setSendModalOpen(true);
-        }}
+        onSendToService={
+          canSendAnyAssetToService
+            ? (item, assetId) => {
+                setHistoryItem(null);
+                setSendModalItem(item);
+                setSendModalAssetId(assetId);
+                setSendModalOpen(true);
+              }
+            : undefined
+        }
       />
     </div>
   );
