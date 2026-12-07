@@ -1279,9 +1279,34 @@ export async function handleApiRequest(
       );
     }
 
-    // Enforce server-authoritative trial subscription (never trust client-supplied paid status or extraSiteSlots)
+    // Enforce server-authoritative trial subscription using configured platformPricing (default: 7-day free trial)
+    let configuredTrialDays = 7;
+    let configuredMonthlyPrice = 19.9;
+    try {
+      const pricingRes = await firebaseRtdbFetch<Record<string, unknown>>(
+        env,
+        'tenantsData/tenant-apex-main/platformPricing',
+        { timeoutMs: 4000 }
+      );
+      const pricingData = pricingRes.ok ? pricingRes.data : null;
+      if (pricingData && typeof pricingData === 'object') {
+        const rawDays = Number(pricingData.trialDays);
+        if (Number.isFinite(rawDays) && rawDays >= 1 && rawDays <= 90) {
+          configuredTrialDays = Math.round(rawDays);
+        }
+        const rawPrice = Number(pricingData.monthlyPrice);
+        if (Number.isFinite(rawPrice) && rawPrice > 0) {
+          configuredMonthlyPrice = rawPrice;
+        }
+      }
+    } catch {
+      // Fall back to default 7-day free trial if platformPricing fetch fails
+    }
+
     const nowDate = new Date();
-    const trialEndsDate = new Date(nowDate.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const trialEndsDate = new Date(
+      nowDate.getTime() + configuredTrialDays * 24 * 60 * 60 * 1000
+    );
     const sanitizedTenant: Tenant = {
       id: tenant.id,
       companyName: tenant.companyName.trim().slice(0, 190),
@@ -1298,7 +1323,7 @@ export async function handleApiRequest(
         status: 'trialing',
         trialStartedAt: nowDate.toISOString(),
         trialEndsAt: trialEndsDate.toISOString(),
-        monthlyPrice: 19.9,
+        monthlyPrice: configuredMonthlyPrice,
         currency: 'USD',
         extraSiteSlots: 0,
       },
