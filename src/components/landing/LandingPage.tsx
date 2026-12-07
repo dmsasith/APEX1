@@ -79,6 +79,7 @@ import {
 import indTelecomFtthFiberImg from '../../assets/images/ind_telecom_ftth_fiber_1796362926752.jpg';
 import heroWarehouseBlueprintImg from '../../assets/images/hero_warehouse_blueprint_planning_1796323471852.jpg';
 import heroCivilCraneImg from '../../assets/images/hero_civil_crane_construction_1796323472748.jpg';
+import builtForCommanderImg from '../../assets/images/built_for_commander_1796655176705.jpg';
 import indElectricalPowerMepImg from '../../assets/images/ind_electrical_power_mep_1796325895865.jpg';
 import indWaterPipelineUtilityImg from '../../assets/images/ind_water_pipeline_utility_1796325898254.jpg';
 import indSolarPvEnergyImg from '../../assets/images/ind_solar_pv_energy_1796325897935.jpg';
@@ -1483,10 +1484,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                   <div className="lg:col-span-5 flex items-center justify-center lg:justify-end">
                     <div className="relative w-full max-w-[440px] lg:max-w-none lg:h-full min-h-[260px] sm:min-h-[310px] rounded-tl-[64px] rounded-tr-[22px] rounded-br-[64px] rounded-bl-[22px] border-[2.5px] border-white/85 bg-gradient-to-br from-[#0d1f47] to-[#061028] shadow-[0_24px_60px_-14px_rgba(56,189,248,0.4)] overflow-hidden">
                       <img
-                        src={heroCivilCraneImg}
-                        alt="Multi-site civil construction engineers and crane operations managed with ApexStox"
+                        src={builtForCommanderImg}
+                        alt="Infrastructure operations manager overlooking multi-site construction and warehouse logistics with ApexStox"
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center brightness-[1.03] contrast-[1.04]"
+                        className="w-full h-full object-cover object-[58%_18%] brightness-[1.03] contrast-[1.04]"
                       />
                       {/* Measured Bottom Scrim for High-Contrast Editorial Caption */}
                       <div className="absolute inset-0 bg-gradient-to-t from-[#040918]/92 via-[#040918]/25 to-transparent" />

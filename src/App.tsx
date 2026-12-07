@@ -46,74 +46,92 @@ import { useStock } from './context/StockContext';
 import { getThemeConfig } from './utils/themeUtils';
 import { isSuperAdmin, isCentralOrAllSiteAdmin, isReadOnlyViewer } from './types';
 import { verifyPaymentsLkSubscription } from './utils/paymentsLkClient';
+import { LandingPage } from './components/landing/LandingPage';
 
-const MainStockView = lazy(() =>
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  retries = 2
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return await factory();
+      } catch (err) {
+        lastError = err;
+        if (attempt < retries) {
+          await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+        }
+      }
+    }
+    throw lastError;
+  });
+}
+
+const MainStockView = lazyWithRetry(() =>
   import('./components/mainStock/MainStockView').then((m) => ({ default: m.MainStockView }))
 );
-const ClientFreeIssueView = lazy(() =>
+const ClientFreeIssueView = lazyWithRetry(() =>
   import('./components/mainStock/ClientFreeIssueView').then((m) => ({ default: m.ClientFreeIssueView }))
 );
-const MasterRegistrationsView = lazy(() =>
+const MasterRegistrationsView = lazyWithRetry(() =>
   import('./components/registrations/MasterRegistrationsView').then((m) => ({ default: m.MasterRegistrationsView }))
 );
-const StockRequestsView = lazy(() =>
+const StockRequestsView = lazyWithRetry(() =>
   import('./components/requests/StockRequestsView').then((m) => ({ default: m.StockRequestsView }))
 );
-const IssueToTeamsView = lazy(() =>
+const IssueToTeamsView = lazyWithRetry(() =>
   import('./components/dispatch/IssueToTeamsView').then((m) => ({ default: m.IssueToTeamsView }))
 );
-const IssueToSubSitesView = lazy(() =>
+const IssueToSubSitesView = lazyWithRetry(() =>
   import('./components/dispatch/IssueToSubSitesView').then((m) => ({ default: m.IssueToSubSitesView }))
 );
-const TeamReturnsView = lazy(() =>
+const TeamReturnsView = lazyWithRetry(() =>
   import('./components/returns/TeamReturnsView').then((m) => ({ default: m.TeamReturnsView }))
 );
-const BranchStockReturnView = lazy(() =>
+const BranchStockReturnView = lazyWithRetry(() =>
   import('./components/returns/BranchStockReturnView').then((m) => ({ default: m.BranchStockReturnView }))
 );
-const TeamInHandDashboard = lazy(() =>
+const TeamInHandDashboard = lazyWithRetry(() =>
   import('./components/teamStock/TeamInHandDashboard').then((m) => ({ default: m.TeamInHandDashboard }))
 );
-const SiteInventoriesView = lazy(() =>
+const SiteInventoriesView = lazyWithRetry(() =>
   import('./components/siteStock/SiteInventoriesView').then((m) => ({ default: m.SiteInventoriesView }))
 );
-const AuditTrailReportsView = lazy(() =>
+const AuditTrailReportsView = lazyWithRetry(() =>
   import('./components/audit/AuditTrailReportsView').then((m) => ({ default: m.AuditTrailReportsView }))
 );
-const RecycleBinView = lazy(() =>
+const RecycleBinView = lazyWithRetry(() =>
   import('./components/recycleBin/RecycleBinView').then((m) => ({ default: m.RecycleBinView }))
 );
-const ItemsManagementView = lazy(() =>
+const ItemsManagementView = lazyWithRetry(() =>
   import('./components/items/ItemsManagementView').then((m) => ({ default: m.ItemsManagementView }))
 );
-const ProjectsManagementView = lazy(() =>
+const ProjectsManagementView = lazyWithRetry(() =>
   import('./components/projects/ProjectsManagementView').then((m) => ({ default: m.ProjectsManagementView }))
 );
-const ProjectMaterialUsageView = lazy(() =>
+const ProjectMaterialUsageView = lazyWithRetry(() =>
   import('./components/projects/ProjectMaterialUsageView').then((m) => ({ default: m.ProjectMaterialUsageView }))
 );
-const LetterheadTemplatesView = lazy(() =>
+const LetterheadTemplatesView = lazyWithRetry(() =>
   import('./components/templates/LetterheadTemplatesView').then((m) => ({ default: m.LetterheadTemplatesView }))
 );
-const ProcurementView = lazy(() =>
+const ProcurementView = lazyWithRetry(() =>
   import('./components/procurement/ProcurementView').then((m) => ({ default: m.ProcurementView }))
 );
-const LoginScreen = lazy(() =>
+const LoginScreen = lazyWithRetry(() =>
   import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen }))
 );
-const LandingPage = lazy(() =>
-  import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage }))
-);
-const SaasMasterAdminView = lazy(() =>
+const SaasMasterAdminView = lazyWithRetry(() =>
   import('./components/saas/SaasMasterAdminView').then((m) => ({ default: m.SaasMasterAdminView }))
 );
-const DeveloperPortalGateway = lazy(() =>
+const DeveloperPortalGateway = lazyWithRetry(() =>
   import('./components/saas/DeveloperPortalGateway').then((m) => ({ default: m.DeveloperPortalGateway }))
 );
-const BranchDirectoryView = lazy(() =>
+const BranchDirectoryView = lazyWithRetry(() =>
   import('./components/directory/BranchDirectoryView').then((m) => ({ default: m.BranchDirectoryView }))
 );
-const ServiceRepairTrackerView = lazy(() =>
+const ServiceRepairTrackerView = lazyWithRetry(() =>
   import('./components/maintenance/ServiceRepairTrackerView').then((m) => ({
     default: m.ServiceRepairTrackerView,
   }))
@@ -1021,11 +1039,50 @@ function AppRoot() {
   );
 }
 
+class ModuleErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#060f26] text-white p-6">
+          <div className="max-w-md w-full rounded-2xl bg-[#0b1838] border border-white/15 p-6 text-center space-y-4 shadow-2xl">
+            <h2 className="text-lg font-extrabold text-white">App Update Detected</h2>
+            <p className="text-sm text-slate-300">
+              A module needed to refresh after a recent update. Click below to reload cleanly.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm cursor-pointer transition"
+            >
+              Reload Application
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <StockProvider>
-      <OfflineIndicator />
-      <AppRoot />
-    </StockProvider>
+    <ModuleErrorBoundary>
+      <StockProvider>
+        <OfflineIndicator />
+        <AppRoot />
+      </StockProvider>
+    </ModuleErrorBoundary>
   );
 }
