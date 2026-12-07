@@ -171,7 +171,7 @@ const MORE_HELP_TOPICS: QuickPrompt[] = [
     id: 'telecom-new-connection-nc',
     labelEn: '🌐 11 Contracting Section Templates & "+ Add Field"',
     labelSi: '🌐 කර්මාන්ත 11 Section Templates සහ "+ Add Field"',
-    promptEn: 'How do the 11 uniform Contracting Trade Section Templates (Telecom, Water, Electric, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) and "+ Add Field" work for registration and 3-step Daily Progress?',
+    promptEn: 'How do the 11 uniform Industry Section Templates (Telecom, Water, Electric, Solar, Joinery, Ceilings, Landscaping, Aluminum, HVAC, CCTV/Fire, Civil/Road) and "+ Add Field" work for registration and 3-step Daily Progress?',
     promptSi: 'Telecom, Water, Electric, Solar ඇතුළු කර්මාන්ත 11ක Section Templates load කරලා "+ Add Field" මගින් අලුත් fields දාලා Register සහ 1-2-3 Daily Progress කරන්නේ කොහොමද?',
     targetTab: 'projects',
   },

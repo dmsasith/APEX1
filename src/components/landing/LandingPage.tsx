@@ -874,8 +874,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     // 4. PROJECTS, ALL 11 INDUSTRY TEMPLATES & WASTAGE / OFFCUT ACCOUNTING
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
-      feature: 'All 11 Utility & Specialty Contracting Workflows (Core Utility + Finishing Trades)',
+      categoryLabel: 'Projects & All 11 Industries',
+      feature: 'All 11 Utility & Specialty Contracting Workflows (Core Utility + Finishing Industries)',
       detail: 'Ready for Telecom, Electrical, Solar & Water utilities PLUS Pantry Joinery, Ceilings, Landscaping, Aluminum Fabrication, HVAC, CCTV/Security & Civil/Road Maintenance.',
       isSpecialHighlight: true,
       apex: '✓ Utility + Specialty Contractor Workflows',
@@ -887,7 +887,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: '3-Tier Project Hierarchy + "Main Project -> Under New Connections" & Section-Filtered FOC',
       detail: 'Receive bulk Client FOC under a Main Project and nest Sub-Projects OR New Connections (Telecom, Water, Electric, Solar) beneath it. Usage dropdowns show only FOC stock allocated to that active section—zero cross-section clutter.',
       isSpecialHighlight: true,
@@ -900,7 +900,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: 'International Industry Section Templates (Telecom, Water, Electric & Solar PV)',
       detail: '1-click auto-load of international standard fields for Telecom New Connection (ITU-T G.984), Water Supply (ISO 4064 / AWWA), Electrical Power (IEC 60364), Solar PV & Net-Metering (IEC 62446) & Standard EPC.',
       isSpecialHighlight: true,
@@ -913,9 +913,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: '"+ Add Field" Dynamic Custom Section Field Builder & Core Label Customizer',
-      detail: 'Adapt labels for any trade (e.g., Exchange/LEA, Unit/Apartment, Zone, Feeder) and click "+ Add Field" when creating/editing a section to add unlimited custom technical fields.',
+      detail: 'Adapt labels for any industry (e.g., Exchange/LEA, Unit/Apartment, Zone, Feeder) and click "+ Add Field" when creating/editing a section to add unlimited custom technical fields.',
       isSpecialHighlight: true,
       apex: '✓ Unlimited "+ Add Field" Custom Builder',
       manual: '✕ Breaks spreadsheet formulas when columns change',
@@ -926,7 +926,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: '3-Step Connection Daily Progress with Session-Locked Team & Area',
       detail: 'Step 1 (Team & Area) sits at the top and LOCKS until page refresh so supervisors across Telecom, Solar, Joinery, Ceiling & MEP jobs can log 20+ daily installs back-to-back.',
       isSpecialHighlight: true,
@@ -939,9 +939,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: 'Custom Project Section Registry, BOM Templates & 1-Click Template Restore',
-      detail: 'Create custom sections for any contracting trade, attach Default Material Templates (BOM) that auto-fill daily progress, and quick-load standard templates in 1 click.',
+      detail: 'Create custom sections for any contracting industry, attach Default Material Templates (BOM) that auto-fill daily progress, and quick-load standard templates in 1 click.',
       apex: '✓ Custom Sections + Auto BOM + 1-Click Load',
       manual: '✕ Copy-pasting templates across sheets',
       sortly: '✕ Not Available',
@@ -951,7 +951,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: 'Installed Qty + "Wastage / Offcuts Qty" Dual Tracking & Live In-Hand Validation',
       detail: 'Enter both Installed Qty and Wastage/Offcut Qty per item (cables, pipes, gypsum sheets, aluminum profiles, boards); validates live (Used + Wastage <= Team In-Hand) across ledgers and PU vouchers.',
       isSpecialHighlight: true,
@@ -964,7 +964,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: 'User-Site Branch Lock & Project-Reserved Item Override Workflow',
       detail: 'Automatically locks usage entry if a project belongs to another branch, and protects project-reserved items with an Admin Cross-Project Override approval flow.',
       apex: '✓ Auto Branch Lock + Override Approval',
@@ -976,7 +976,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     },
     {
       category: 'projects',
-      categoryLabel: 'Projects & All 11 Trades',
+      categoryLabel: 'Projects & All 11 Industries',
       feature: '"Full Report for This Site (Project)" — Team Subtotals + Site Grand Total',
       detail: '1-click A4 PDF & Excel report showing Part 1 (Every Team’s individual consumption, wastage & Team Subtotal) and Part 2 (Full Site Consolidated Grand Total).',
       isSpecialHighlight: true,
@@ -1431,7 +1431,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold tracking-wide text-sky-300/95">
                       <span>Enterprise Field &amp; Warehouse Platform</span>
                       <span aria-hidden="true" className="text-white/35">·</span>
-                      <span className="text-amber-300/95">11 Contracting Trades Supported</span>
+                      <span className="text-amber-300/95">11 Industries Supported</span>
                     </div>
 
                     <h2 className="text-[30px] sm:text-[42px] lg:text-[48px] font-black tracking-tight leading-[1.08] text-balance bg-gradient-to-r from-amber-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">
@@ -1446,7 +1446,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       Purpose-built for civil construction, telecom FTTH, electrical MEP, solar PV, water pipeline, HVAC, and finishing teams. Track regional &amp; sub-site transfers, client-supplied free materials (FOC), serialized machinery repairs, installed vs. wastage logs, and daily crew custody in real time.
                     </p>
 
-                    {/* Primary CTA + Secondary Trade Link */}
+                    {/* Primary CTA + Secondary Industries Link */}
                     <div className="pt-1 flex flex-wrap items-center gap-4 sm:gap-5">
                       <button
                         type="button"
@@ -1462,7 +1462,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                         onClick={() => handleSwitchToOverviewSection('industries')}
                         className="no-glass-btn group inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-sky-300 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <span>Explore All 11 Trades</span>
+                        <span>Explore All 11 Industries</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                       </button>
                     </div>
@@ -2049,17 +2049,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
               <div className="text-center max-w-4xl mx-auto mb-6 sm:mb-8">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#081024] text-amber-300 text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm mb-3">
                   <Building2 className="w-3.5 h-3.5 text-amber-400" />
-                  <span>11 UTILITY, INFRASTRUCTURE &amp; FINISHING CONTRACTING TRADES</span>
+                  <span>11 UTILITY, INFRASTRUCTURE &amp; FINISHING INDUSTRIES</span>
                 </div>
                 <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-black text-[#081024] tracking-tight text-balance leading-tight">
                   See How ApexStox Fits Your Exact Field Workflow
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-2.5 font-semibold max-w-2xl mx-auto">
-                  Flip through all 11 specialized industry cards below—or click any trade tab—to inspect how your materials, Client FOC stock, offcuts, tools, and site teams are controlled.
+                  Flip through all 11 specialized industry cards below—or click any industry tab—to inspect how your materials, Client FOC stock, offcuts, tools, and site teams are controlled.
                 </p>
               </div>
 
-              {/* Quick-Jump Trade Selector Bar (All 11 Industries) */}
+              {/* Quick-Jump Industry Selector Bar (All 11 Industries) */}
               <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 mb-4 sm:mb-6 no-scrollbar">
                 {allElevenIndustries.map((ind, idx) => {
                   const TabIcon = ind.icon;
@@ -2186,7 +2186,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-500/40" />
                             </div>
                             <span className="ml-1.5 px-2.5 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[11px] font-bold tracking-wider">
-                              TRADE {ind.num} / 11
+                              INDUSTRY {ind.num} / 11
                             </span>
                             <span className="hidden sm:inline-block text-xs font-bold text-slate-700 truncate">
                               {ind.tierLabel}
@@ -2987,7 +2987,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                   </h3>
                   <p className="text-sm sm:text-base text-slate-200 mt-4 leading-relaxed max-w-3xl mx-auto font-medium">
                     Spreadsheets, WhatsApp &amp; paper slips leak field stock—and retail apps like{' '}
-                    <strong className="text-white">Sortly, Zoho, inFlow, or Cin7</strong> lock out 2-tier/3-tier sites, Installed vs. Wastage tracking, Client FOC pools, upstream returns &amp; ISO 9001:2015 A4/PDF vouchers across all 11 contracting trades.
+                    <strong className="text-white">Sortly, Zoho, inFlow, or Cin7</strong> lock out 2-tier/3-tier sites, Installed vs. Wastage tracking, Client FOC pools, upstream returns &amp; ISO 9001:2015 A4/PDF vouchers across all 11 contracting industries.
                   </p>
                   <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl bg-amber-400/15 border border-amber-400/40 px-4 sm:px-6 py-2.5 text-xs sm:text-base font-extrabold text-amber-300 shadow-sm">
                     <span>
@@ -3057,7 +3057,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                     <div className="mt-3 pt-3 border-t border-white/10 text-[11.5px] text-slate-200 space-y-1 leading-snug">
                       <div className="flex items-start gap-1.5"><span className="text-rose-400 font-black">✗</span><span>Capped at 5–8 users (+$20/mo/seat)</span></div>
                       <div className="flex items-start gap-1.5"><span className="text-rose-400 font-black">✗</span><span>No Crew In-Hand or Client FOC</span></div>
-                      <div className="flex items-start gap-1.5"><span className="text-rose-400 font-black">✗</span><span>No Trade Presets or Wastage</span></div>
+                      <div className="flex items-start gap-1.5"><span className="text-rose-400 font-black">✗</span><span>No Industry Presets or Wastage</span></div>
                     </div>
                   </div>
 
@@ -3130,7 +3130,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       { id: 'pricing', label: 'Pricing & Scale' },
                       { id: 'warehouse', label: 'Warehouse, PO & FOC' },
                       { id: 'field', label: 'Site & Field Crews' },
-                      { id: 'projects', label: 'Projects & All 11 Trades' },
+                      { id: 'projects', label: 'Projects & All 11 Industries' },
                       { id: 'security', label: 'ISO Formats & Security' },
                     ].map((tab) => (
                       <button

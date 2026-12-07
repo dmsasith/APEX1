@@ -4298,7 +4298,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     1. Load Industry Section Template (Auto-Loads Standard Fields) *
                   </label>
                   <span className="text-xs font-bold text-emerald-700">
-                    Open dropdown to choose from 11 trades + Custom
+                    Open dropdown to choose from 11 industries + Custom
                   </span>
                 </div>
 
@@ -4433,11 +4433,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       {/* Vertical Dropdown Card List */}
                       {isIndustryDropdownOpen && (
                         <div className="absolute left-0 right-0 mt-2 z-30 bg-white rounded-2xl border border-slate-300 shadow-2xl p-3 sm:p-4 max-h-[420px] overflow-y-auto space-y-4">
-                          {/* Group 1: Main Utility & Energy Trades */}
+                          {/* Group 1: Main Utility & Energy Industries */}
                           <div className="space-y-2">
                             <div className="px-1 flex items-center justify-between">
                               <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                                Main Utility &amp; Energy Trades (4)
+                                Main Utility &amp; Energy Industries (4)
                               </span>
                             </div>
                             <div className="space-y-2.5">
@@ -4445,11 +4445,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                             </div>
                           </div>
 
-                          {/* Group 2: Interior, Finishing & Civil Trades */}
+                          {/* Group 2: Interior, Finishing & Civil Industries */}
                           <div className="space-y-2 pt-3 border-t border-slate-200">
                             <div className="px-1 flex items-center justify-between">
                               <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                                Interior, Finishing &amp; Civil Trades (7)
+                                Interior, Finishing &amp; Civil Industries (7)
                               </span>
                             </div>
                             <div className="space-y-2.5">

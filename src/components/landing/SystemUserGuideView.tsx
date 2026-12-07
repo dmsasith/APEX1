@@ -134,13 +134,13 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     screenPath: 'Project & New Section Registry / Project Registry',
     title: 'Create Project Sections & Register Projects',
     summary:
-      'Organize work by trade section (Telecom, Water, Electrical, Solar, Civil, etc.) and bind every project to a Site Branch or ALL AREAS.',
+      'Organize work by industry section (Telecom, Water, Electrical, Solar, Civil, etc.) and bind every project to a Site Branch or ALL AREAS.',
     icon: FolderKanban,
     steps: [
       {
         stepTitle: '1. Main Admin Sets Up Project Sections & Main Projects',
         detail:
-          'Only Main Admin creates, edits, or deletes Project Sections (using built-in trade templates or custom fields) and registers parent "Main Projects" that hold shared Client FOC pools.',
+          'Only Main Admin creates, edits, or deletes Project Sections (using built-in industry templates or custom fields) and registers parent "Main Projects" that hold shared Client FOC pools.',
       },
       {
         stepTitle: '2. Register a Project Inside an Existing Section',

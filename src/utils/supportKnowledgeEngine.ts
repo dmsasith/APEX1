@@ -678,6 +678,8 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'configure material template',
       '11 contracting',
       '11 trade',
+      '11 industries',
+      '11 industry',
       'section hadala',
       'sections hadala',
       'template hadana',
@@ -686,9 +688,9 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'add field',
     ],
     answerEn: (ctx) =>
-      `**How to Create Project Sections Across All 11 Contracting Trades, Add Custom Fields ("+ Add Field") & Configure Material Templates (BOM):**\n\n` +
-      `**Part 1 — Create a Project Section Across 11 Ready-Made Contracting Trades:**\n` +
-      `1. Open **Project & New Section Registry -> New Section Registry & Material Templates** tab and click any uniform template card across **all 11 contracting trades** (or **+ Create New Section / Load Template**):\n` +
+      `**How to Create Project Sections Across All 11 Contracting Industries, Add Custom Fields ("+ Add Field") & Configure Material Templates (BOM):**\n\n` +
+      `**Part 1 — Create a Project Section Across 11 Ready-Made Contracting Industries:**\n` +
+      `1. Open **Project & New Section Registry -> New Section Registry & Material Templates** tab and click any uniform template card across **all 11 contracting industries** (or **+ Create New Section / Load Template**):\n` +
       `   • **Utility & Energy (4):** Telecom New Connection, Water Supply, Electrical Power, Solar PV & Renewable Energy\n` +
       `   • **Specialty Contracting & Civil (7):** Pantry Cupboards & Joinery, Ceiling Installation, Landscaping & Irrigation, Aluminum & Glazing, HVAC & Refrigeration, CCTV/Security/Fire, Civil, Road & Municipal\n` +
       `2. Loading any card auto-populates Section Name, Code, Theme Color, 6 Core Field Labels & International Technical Fields. Add unlimited custom fields via **+ Add Field**.\n\n` +
@@ -1572,7 +1574,7 @@ export function resolveSmartSystemSupportAnswer(
       `1. **Machinery / Tools / Vehicles & Printed Serial Numbers:** Register generic models -> Bulk PO -> 1-by-1 Serial Entry at GRN, with exact Serial Numbers printed automatically on Site & Team Issue Vouchers.\n` +
       `2. **5-Stage Service / Repair, Priority Queue & Team Return Rule:** Team-held items must first return to Site with **"Need to be Repaired"** (releasing team custody into the Site's \`Needs Repair\` queue), follow Sub-Site -> Regional approval, require Head Office or Region sign-off for **"Repair Done & Ready to Release Back"**, and then **"Receive to Stock"** into Site Stock only.\n` +
       `3. **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Dispatch Regional stock to linked Sub-Sites with barcode scanning & Transfer Notes.\n` +
-      `4. **Per-Item Remark / Pole No. in Material Usage & 11 Contracting Trades:** Full Site Reports, Excel/CSV exports, and strict Section-Filtered Teams.\n` +
+      `4. **Per-Item Remark / Pole No. in Material Usage & 11 Contracting Industries:** Full Site Reports, Excel/CSV exports, and strict Section-Filtered Teams.\n` +
       `5. **5-Stage Client FOC, Returns (RV/BRM/RTV), Cloud-Protected Backups & "Off Digital Signature":** Safe backup restore across logout/flush, wet-ink signing mode & multi-currency FX billing.\n\n` +
       `Click any **Quick Help** topic above or ask about any specific feature!`,
   };
