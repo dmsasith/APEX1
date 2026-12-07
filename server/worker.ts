@@ -28,6 +28,28 @@ export default {
       return new Response('Static assets binding (ASSETS) is not configured.', { status: 500 });
     }
 
+    const applyCacheHeaders = (resp: Response, pathname: string): Response => {
+      const headers = new Headers(resp.headers);
+      const isNoCacheEntry =
+        pathname === '/' ||
+        pathname === '/index.html' ||
+        pathname === '/sw.js' ||
+        pathname === '/registerSW.js' ||
+        pathname === '/manifest.webmanifest' ||
+        pathname.endsWith('.html');
+
+      if (isNoCacheEntry) {
+        headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else if (pathname.startsWith('/assets/')) {
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+      return new Response(resp.body, {
+        status: resp.status,
+        statusText: resp.statusText,
+        headers,
+      });
+    };
+
     const assetResponse = await env.ASSETS.fetch(request);
 
     // 3. SPA fallback to /index.html for client-side navigation paths when asset is not found
@@ -37,9 +59,12 @@ export default {
       !url.pathname.includes('.')
     ) {
       const indexUrl = new URL('/index.html', url.origin);
-      return env.ASSETS.fetch(new Request(indexUrl.toString(), { method: 'GET', headers: request.headers }));
+      const fallbackResp = await env.ASSETS.fetch(
+        new Request(indexUrl.toString(), { method: 'GET', headers: request.headers })
+      );
+      return applyCacheHeaders(fallbackResp, '/index.html');
     }
 
-    return assetResponse;
+    return applyCacheHeaders(assetResponse, url.pathname);
   },
 };
