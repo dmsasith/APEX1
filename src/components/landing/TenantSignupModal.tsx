@@ -12,6 +12,7 @@ import {
   X,
   ArrowRight,
   AlertCircle,
+  AlertTriangle,
   Crown,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
@@ -80,6 +81,7 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [acknowledgedPreviewMode, setAcknowledgedPreviewMode] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [legalDocTab, setLegalDocTab] = useState<LegalDocId>('terms');
 
@@ -88,6 +90,7 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
       setErrorMsg(null);
       setSuccessMsg(null);
       setIsSubmitting(false);
+      setAcknowledgedPreviewMode(false);
       if (previewCurrency && PREVIEW_CURRENCY_TO_SYMBOL[previewCurrency]) {
         const mappedSymbol = PREVIEW_CURRENCY_TO_SYMBOL[previewCurrency];
         setFormData((prev) =>
@@ -123,6 +126,13 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    if (!acknowledgedPreviewMode) {
+      setErrorMsg(
+        'Please confirm that this workspace is for trial testing with sample data only (do not enter real production stock before next year’s official launch).'
+      );
+      return;
+    }
 
     if (!agreedToTerms) {
       setErrorMsg('You must agree to the Terms & Conditions to proceed.');
@@ -230,6 +240,20 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
 
         {/* Content & Form */}
         <div className="p-6">
+          {/* Pre-Launch Preview & Testing Notice */}
+          <div className="mb-4 p-3.5 rounded-xl bg-amber-500/12 border border-amber-400/45 text-amber-100 flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs leading-relaxed space-y-0.5">
+              <div className="font-extrabold text-amber-300">
+                Pre-Launch Preview — Trial &amp; Testing Only
+              </div>
+              <p className="text-amber-100/90 font-medium">
+                You are welcome to create an account and test all features using sample data.{' '}
+                <strong className="text-white">Please do not enter real/live company stock yet</strong> — official production launch begins <strong className="text-amber-300">next year</strong>.
+              </p>
+            </div>
+          </div>
+
           {errorMsg && (
             <div className="mb-4 p-3 bg-rose-950/50 border border-rose-800/80 rounded-xl text-xs text-rose-300 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
@@ -528,6 +552,19 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
                 </div>
               </div>
               
+              <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/35">
+                <input
+                  type="checkbox"
+                  id="preview-testing-ack"
+                  checked={acknowledgedPreviewMode}
+                  onChange={(e) => setAcknowledgedPreviewMode(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded border-amber-500/60 bg-slate-950 accent-amber-400 cursor-pointer shrink-0"
+                />
+                <label htmlFor="preview-testing-ack" className="text-xs text-amber-100 leading-relaxed cursor-pointer">
+                  I understand this account is for <strong className="text-amber-300">trial testing only</strong> — I will use sample data and <strong className="text-white">will not enter real production stock</strong> until the official launch next year.
+                </label>
+              </div>
+
               <div className="flex items-start gap-2 px-1">
                 <input
                   type="checkbox"

@@ -765,6 +765,19 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         </div>
       )}
 
+      {/* Pre-Launch Testing Mode Reminder Strip (Tenant Workspaces) */}
+      {!isMasterOwner && (
+        <div
+          role="note"
+          className="no-print bg-amber-950 text-amber-100 border-b border-amber-500/40 px-4 py-1.5 text-center text-[11px] sm:text-xs font-medium"
+        >
+          <span className="font-extrabold text-amber-300">Pre-Launch Preview · Trial Testing Only: </span>
+          <span>
+            Please test with sample data and <strong className="text-white">do not enter real live company stock yet</strong> — official production launch begins <strong className="text-amber-300">next year</strong>.
+          </span>
+        </div>
+      )}
+
       {/* Top Layout Header with Dynamic Company & System Name */}
       <Header
         onOpenPendingRequests={handleOpenPendingRequests}

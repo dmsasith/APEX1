@@ -462,6 +462,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToLanding }) => 
             </div>
 
             <div className="p-7">
+              <div className="mb-5 p-3.5 rounded-2xl bg-amber-50/95 border border-amber-300/90 text-amber-950 text-xs flex items-start gap-2.5 shadow-2xs">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="leading-relaxed">
+                  <span className="font-extrabold text-amber-950">Pre-Launch Preview (Trial Testing Only): </span>
+                  <span className="font-medium text-amber-900">
+                    Use sample data for testing and please <strong>do not enter real production stock yet</strong>. Official launch starts <strong>next year</strong>.
+                  </span>
+                </div>
+              </div>
+
               {resetNoticeMsg && (
                 <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50/95 border border-emerald-200 border-l-4 border-l-emerald-500 text-emerald-900 text-xs font-semibold flex items-start gap-2.5 shadow-2xs">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />

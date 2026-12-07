@@ -1165,6 +1165,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
       {/* Top Specular Gold Crystal Rule */}
       <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-amber-400/85 to-transparent relative z-50 no-print" />
 
+      {/* Pre-Launch Preview & Trial Testing Notice Strip */}
+      <div
+        role="note"
+        className="relative z-40 bg-gradient-to-r from-[#1a1405] via-[#261c07] to-[#1a1405] border-b border-amber-400/35 px-3 sm:px-6 py-2 text-center no-print"
+      >
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-medium text-amber-100">
+          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="font-extrabold text-amber-300">Pre-Launch Preview (Trial Testing Only):</span>
+          <span>
+            Explore &amp; test with sample data — please <strong className="text-white">do not enter real production stock yet</strong>. Official launch begins <strong className="text-amber-300">next year</strong>.
+          </span>
+        </div>
+      </div>
+
       {/* Sticky Translucent Frosted Sapphire Glass Navigation Bar */}
       <header className="sticky top-0 z-40 bg-[#060c1d]/78 backdrop-blur-2xl border-b border-white/12 shadow-[0_14px_38px_-12px_rgba(2,6,18,0.72)] no-print">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
