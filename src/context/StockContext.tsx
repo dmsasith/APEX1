@@ -19,6 +19,7 @@ import {
   ExcelItemRow,
   ImportResult,
   Project,
+  PROJECT_APPROVAL_STAGES,
   ProjectMaterialUsage,
   ProjectUsageItemRow,
   BranchReturn,
@@ -6797,6 +6798,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateLetterheadTemplate = (updated: LetterheadTemplate) => {
+    assertPermission('central-admin');
     const stamped: LetterheadTemplate = { ...updated, updatedAt: new Date().toISOString() };
     setLetterheadTemplates((prev) => {
       const next = prev.map((t) => (t.id === stamped.id ? stamped : t));
@@ -6807,6 +6809,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const addLetterheadTemplate = (data: Omit<LetterheadTemplate, 'id'>) => {
+    assertPermission('central-admin');
     const newTpl: LetterheadTemplate = {
       ...data,
       id: `tpl-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -6823,6 +6826,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteLetterheadTemplate = (id: string) => {
+    assertPermission('central-admin');
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
     if (letterheadTemplates.length <= 1) return;
     markTenantRecordsDeleted(targetTenantId, [id]);
@@ -6885,6 +6889,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, [activeTemplate]);
 
   const updateSectionFormat = (groupId: DocumentFormatGroupId, fmtConfig: SectionFormatConfig) => {
+    assertPermission('central-admin');
     const nowIso = new Date().toISOString();
     const updatedFormats: Partial<Record<DocumentFormatGroupId, SectionFormatConfig>> = {
       ...(activeTemplate?.sectionFormats || {}),
@@ -6913,6 +6918,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const resetSectionFormat = (groupId: DocumentFormatGroupId) => {
+    assertPermission('central-admin');
     const nowIso = new Date().toISOString();
     const defaultCfg = DEFAULT_SECTION_FORMATS[groupId];
     const updatedFormats: Partial<Record<DocumentFormatGroupId, SectionFormatConfig>> = {
@@ -6949,6 +6955,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateDigitalSignatures = (signatures: DigitalSignature[]) => {
+    assertPermission('central-admin');
     const nowIso = new Date().toISOString();
     const stamped = signatures.map((s) => ({ ...s, updatedAt: nowIso }));
     setDigitalSignatures(stamped);
@@ -6956,6 +6963,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const addDigitalSignature = (data: Omit<DigitalSignature, 'id' | 'createdAt'>) => {
+    assertPermission('central-admin');
     const nowIso = new Date().toISOString();
     const newSig: DigitalSignature = {
       ...data,
@@ -6973,6 +6981,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const deleteDigitalSignature = (id: string) => {
+    assertPermission('central-admin');
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
     markTenantRecordsDeleted(targetTenantId, [id]);
     setDigitalSignatures((prev) => {
@@ -8011,6 +8020,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   );
 
   const registerSerializedUnit: StockContextType['registerSerializedUnit'] = (input) => {
+    if (
+      (input.locationType === 'Region' || input.locationType === 'Sub-Site') &&
+      input.locationId &&
+      input.locationId !== 'MAIN'
+    ) {
+      assertPermission('site-operation', input.locationId);
+    } else {
+      assertPermission('procurement-admin');
+    }
     const cleanSerial = (input.serialNumber || '').trim().toUpperCase();
     if (!cleanSerial) {
       throw new Error('Serial Number / Asset ID is required.');
@@ -8221,6 +8239,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const autoGenerateMissingBarcodes = (): { updatedCount: number } => {
+    assertPermission('procurement-admin');
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     let updatedCount = 0;
     const prefix = config.barcodePrefix || 'APX-';
@@ -8345,6 +8364,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     rows: ExcelItemRow[],
     mode: 'sync' | 'append' | 'replace'
   ): ImportResult => {
+    assertPermission('procurement-admin');
     let added = 0;
     let updated = 0;
     let skipped = 0;
@@ -8532,15 +8552,92 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return newTeam;
   };
 
+  const resolveProjectEffectiveSiteId = (p?: Partial<Project>): string => {
+    if (!p) return '';
+    if (p.siteId === 'ALL_AREAS' || (p.siteName && p.siteName.trim().toUpperCase() === 'ALL AREAS')) {
+      return 'ALL_AREAS';
+    }
+    if (p.siteId) return p.siteId;
+    if (p.parentProjectId) {
+      const parent = projects.find((mp) => mp.id === p.parentProjectId);
+      if (parent?.siteId === 'ALL_AREAS' || (parent?.siteName && parent.siteName.trim().toUpperCase() === 'ALL AREAS')) {
+        return 'ALL_AREAS';
+      }
+      if (parent?.siteId) return parent.siteId;
+    }
+    if (p.siteName) {
+      const byName = sites.find(
+        (s) => !s.isDeleted && !s.isMainWarehouse && s.name.trim().toLowerCase() === p.siteName!.trim().toLowerCase()
+      );
+      if (byName) return byName.id;
+    }
+    if (p.district) {
+      if (p.district.trim().toUpperCase() === 'ALL AREAS') return 'ALL_AREAS';
+      const dLow = p.district.trim().toLowerCase();
+      const byDist = sites.find(
+        (s) =>
+          !s.isDeleted &&
+          !s.isMainWarehouse &&
+          (s.name.trim().toLowerCase().includes(dLow) ||
+            dLow.includes(s.name.trim().toLowerCase()) ||
+            (s.location && s.location.trim().toLowerCase().includes(dLow)))
+      );
+      if (byDist) return byDist.id;
+    }
+    return '';
+  };
+
   const addProject = (
     projectData: Omit<Project, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>
   ): Project => {
     assertPermission('write');
+    const isAllSitesProjectAdmin =
+      isCentralOrAllSiteAdmin(currentUser?.role) ||
+      currentUser?.username === 'admin' ||
+      isUserAllSites(currentUser);
+
+    const parentProj = projectData.parentProjectId
+      ? projects.find((p) => p.id === projectData.parentProjectId)
+      : undefined;
+    const effectiveStage = projectData.approvalStage || parentProj?.approvalStage;
+    const effectiveRef = (projectData.referenceNo || parentProj?.referenceNo || '').trim();
+
+    if (!effectiveStage || !PROJECT_APPROVAL_STAGES.includes(effectiveStage)) {
+      throw new Error(
+        'APPROVED_PROJECT_ONLY: Only projects in "Approved", "Passed", or "Ready to Implement" stage can be registered.'
+      );
+    }
+    if (!effectiveRef || effectiveRef.length < 2) {
+      throw new Error(
+        'REFERENCE_REQUIRED: An official Reference / Approval No is mandatory to register an approved project.'
+      );
+    }
+
+    const resolvedSiteId = resolveProjectEffectiveSiteId(projectData);
+    if (!isAllSitesProjectAdmin) {
+      if (!resolvedSiteId || resolvedSiteId === 'ALL_AREAS') {
+        throw new Error(
+          'BRANCH_SCOPE_RESTRICTED: Branch users can only register approved projects for their own assigned Site Branch (ALL AREAS is restricted to Central / All-Site Admins).'
+        );
+      }
+      assertPermission('site-operation', resolvedSiteId);
+    }
+
+    const matchedBranchSite =
+      resolvedSiteId && resolvedSiteId !== 'ALL_AREAS'
+        ? sites.find((s) => s.id === resolvedSiteId)
+        : undefined;
+
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const pId = (projectData.projectId || '').trim().toUpperCase();
     const newProject: Project = {
       ...projectData,
       projectId: pId,
+      siteId: projectData.siteId || (resolvedSiteId || undefined),
+      siteName: projectData.siteName || matchedBranchSite?.name,
+      approvalStage: effectiveStage,
+      referenceNo: effectiveRef,
+      approvalConfirmed: true,
       id: `proj-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       createdAt: new Date().toISOString(),
       isDeleted: false,
@@ -8557,8 +8654,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     addAuditLog(
       'PROJECT_CREATED',
       newProject.projectId,
-      'Project Office',
-      `Registered project: ${newProject.projectId} - ${newProject.projectName} (${newProject.district})`
+      matchedBranchSite?.name || 'Project Office',
+      `Registered approved project: ${newProject.projectId} - ${newProject.projectName} [Stage: ${effectiveStage}, Ref: ${effectiveRef}] (${newProject.district})`
     );
     return newProject;
   };
@@ -8566,7 +8663,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const bulkImportProjects = (
     rows: Array<Omit<Project, 'id' | 'createdAt' | 'isDeleted' | 'deletedAt' | 'deletedBy'>>
   ): { added: number; updated: number } => {
-    assertPermission('procurement-admin');
+    assertPermission('write');
+    const isAllSitesProjectAdmin =
+      isCentralOrAllSiteAdmin(currentUser?.role) ||
+      currentUser?.username === 'admin' ||
+      isUserAllSites(currentUser);
+
     let added = 0;
     let updated = 0;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
@@ -8576,8 +8678,28 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       rows.forEach((r) => {
         const pId = (r.projectId || '').trim().toUpperCase();
         if (!pId) return;
+        const cleanRef = (r.referenceNo || '').trim();
+        if (!r.approvalStage || !PROJECT_APPROVAL_STAGES.includes(r.approvalStage) || cleanRef.length < 2) {
+          return;
+        }
+        const rowSiteId = resolveProjectEffectiveSiteId(r);
+        if (!isAllSitesProjectAdmin) {
+          if (!rowSiteId || rowSiteId === 'ALL_AREAS' || !userHasSiteAccess(currentUser, rowSiteId, sites)) {
+            return;
+          }
+        }
         const idx = copy.findIndex((p) => !p.isDeleted && p.projectId.toUpperCase() === pId);
         if (idx >= 0) {
+          if (!isAllSitesProjectAdmin) {
+            const existingSiteId = resolveProjectEffectiveSiteId(copy[idx]);
+            if (
+              !existingSiteId ||
+              existingSiteId === 'ALL_AREAS' ||
+              !userHasSiteAccess(currentUser, existingSiteId, sites)
+            ) {
+              return;
+            }
+          }
           copy[idx] = { ...copy[idx], ...r, projectId: pId };
           updated++;
         } else {
@@ -10262,6 +10384,44 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateProject = (id: string, updates: Partial<Project>) => {
+    assertPermission('write');
+    const existingProj = projects.find((p) => p.id === id);
+    const isAllSitesProjectAdmin =
+      isCentralOrAllSiteAdmin(currentUser?.role) ||
+      currentUser?.username === 'admin' ||
+      isUserAllSites(currentUser);
+
+    if (
+      updates.approvalStage !== undefined &&
+      (!updates.approvalStage || !PROJECT_APPROVAL_STAGES.includes(updates.approvalStage))
+    ) {
+      throw new Error(
+        'APPROVED_PROJECT_ONLY: Only projects in "Approved", "Passed", or "Ready to Implement" stage are permitted.'
+      );
+    }
+    if (updates.referenceNo !== undefined && updates.referenceNo.trim().length < 2) {
+      throw new Error('REFERENCE_REQUIRED: Official Reference / Approval No is mandatory.');
+    }
+
+    if (!isAllSitesProjectAdmin) {
+      const existingSiteId = resolveProjectEffectiveSiteId(existingProj);
+      if (!existingSiteId || existingSiteId === 'ALL_AREAS') {
+        throw new Error(
+          'BRANCH_SCOPE_RESTRICTED: Only Central / All-Site Admins can modify ALL AREAS or unassigned global projects.'
+        );
+      }
+      assertPermission('site-operation', existingSiteId);
+
+      if (updates.siteId !== undefined) {
+        if (!updates.siteId || updates.siteId === 'ALL_AREAS') {
+          throw new Error(
+            'BRANCH_SCOPE_RESTRICTED: Branch users can only assign projects to their own accessible Site Branch.'
+          );
+        }
+        assertPermission('site-operation', updates.siteId);
+      }
+    }
+
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const nowIso = new Date().toISOString();
     setProjects((prev) => {
@@ -10443,6 +10603,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Soft Delete Mechanism (is_deleted = true, deleted_at, deleted_by)
   const softDeleteItem = (id: string) => {
+    assertPermission('procurement-admin');
     const itm = items.find((i) => i.id === id);
     const flowLock = getItemFlowLockStatus(id);
     if (flowLock.isLocked) {
@@ -10474,6 +10635,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const softDeleteSite = (id: string) => {
+    assertPermission('central-admin');
     const timestamp = new Date().toISOString();
     const deletedBy = actorDisplayName;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
@@ -10568,6 +10730,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const softDeleteUser = (id: string) => {
+    assertPermission('central-admin');
     const timestamp = new Date().toISOString();
     const deletedBy = actorDisplayName;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
@@ -10662,6 +10825,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const softDeleteProject = (id: string) => {
+    assertPermission('write');
+    const proj = projects.find((p) => p.id === id);
+    const isAllSitesProjectAdmin =
+      isCentralOrAllSiteAdmin(currentUser?.role) ||
+      currentUser?.username === 'admin' ||
+      isUserAllSites(currentUser);
+    if (!isAllSitesProjectAdmin) {
+      const targetSiteId = resolveProjectEffectiveSiteId(proj);
+      if (!targetSiteId || targetSiteId === 'ALL_AREAS') {
+        throw new Error(
+          'BRANCH_SCOPE_RESTRICTED: Only Central / All-Site Admins can delete ALL AREAS or unassigned global projects.'
+        );
+      }
+      assertPermission('site-operation', targetSiteId);
+    }
     const timestamp = new Date().toISOString();
     const deletedBy = actorDisplayName;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
@@ -10676,7 +10854,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return updated;
     });
-    const proj = projects.find((p) => p.id === id);
     addAuditLog(
       'PROJECT_CREATED',
       proj?.projectId || id,
@@ -10687,6 +10864,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Bulk Soft Delete (atomic batch updates to avoid race conditions and stale parent/child checks)
   const bulkSoftDeleteItems = (ids: string[]) => {
+    assertPermission('procurement-admin');
     if (!ids || ids.length === 0) return;
     for (const id of ids) {
       const flowLock = getItemFlowLockStatus(id);
@@ -10723,6 +10901,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const bulkSoftDeleteSites = (ids: string[]) => {
+    assertPermission('central-admin');
     if (!ids || ids.length === 0) return;
     const idSet = new Set(ids);
     const removableIds = new Set<string>();
@@ -10826,6 +11005,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const bulkSoftDeleteUsers = (ids: string[]) => {
+    assertPermission('central-admin');
     if (!ids || ids.length === 0) return;
     const idSet = new Set(ids);
     const timestamp = new Date().toISOString();
@@ -11006,6 +11186,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Restore Mechanism
   const restoreItem = (id: string) => {
+    assertPermission('central-admin');
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const timestamp = new Date().toISOString();
     unmarkTenantRecordDeleted(activeTenantId, id);
@@ -11031,6 +11212,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const restoreSite = (id: string) => {
+    assertPermission('central-admin');
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const timestamp = new Date().toISOString();
     const site = sites.find((s) => s.id === id);
@@ -11064,6 +11246,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const restoreUser = (id: string) => {
+    assertPermission('central-admin');
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const timestamp = new Date().toISOString();
     unmarkTenantRecordDeleted(activeTenantId, id);
@@ -11117,6 +11300,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const restoreProject = (id: string) => {
+    assertPermission('central-admin');
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const timestamp = new Date().toISOString();
     unmarkTenantRecordDeleted(activeTenantId, id);
@@ -11141,6 +11325,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const bulkRestore = (records: Array<{ id: string; type: RecycleEntityType }>) => {
+    assertPermission('central-admin');
     if (!records || records.length === 0) return;
     const isMain = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
@@ -11241,6 +11426,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Permanent Delete Mechanism
   const permanentlyDeleteItem = (id: string) => {
+    assertPermission('central-admin');
     const itm = items.find((i) => i.id === id);
     const flowLock = getItemFlowLockStatus(id);
     if (flowLock.isLocked) {
@@ -11269,6 +11455,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const permanentlyDeleteSite = (id: string) => {
+    assertPermission('central-admin');
     const site = sites.find((s) => s.id === id);
     if (site?.isMainWarehouse) return;
     if (site && isSubSite(site)) {
@@ -11332,6 +11519,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const permanentlyDeleteUser = (id: string) => {
+    assertPermission('central-admin');
     const user = users.find((u) => u.id === id);
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
@@ -11409,6 +11597,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const permanentlyDeleteProject = (id: string) => {
+    assertPermission('central-admin');
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     markTenantRecordsDeleted(activeTenantId, [id]);
     const proj = projects.find((p) => p.id === id);
@@ -11430,6 +11619,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const bulkPermanentlyDelete = (records: Array<{ id: string; type: RecycleEntityType }>) => {
+    assertPermission('central-admin');
     if (!records || records.length === 0) return;
     const isMain = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
@@ -13152,6 +13342,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     reason: string;
     items: Array<{ itemId: string; quantity: number; condition: ReturnCondition; serialNumbers?: string[] }>;
   }): TeamReturn[] => {
+    assertPermission('site-operation', data.siteId);
     const validRows = (data.items || []).filter(
       (r) => r.itemId && Number.isFinite(Number(r.quantity)) && Number(r.quantity) > 0
     );
@@ -13509,6 +13700,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const createCrossProjectOverrideRequest = (
     data: Omit<CrossProjectOverrideRequest, 'id' | 'requestNumber' | 'status' | 'requestedDate' | 'requestedBy'>
   ): CrossProjectOverrideRequest => {
+    assertPermission('site-operation', data.siteId);
     const nextNum = getNextSequenceNumber(crossProjectRequests.map((r) => r.requestNumber));
     const requestNumber = `OVR-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newReq: CrossProjectOverrideRequest = {
@@ -13536,6 +13728,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const acceptCrossProjectOverrideRequest = (requestId: string, adminNotes?: string) => {
+    assertPermission('central-admin');
     const req = crossProjectRequests.find((r) => r.id === requestId);
     if (!req || req.status !== 'Pending Admin Review') return;
     assertNotDuplicateSubmission(`ovr-accept:${requestId}`, 2500);
@@ -13563,6 +13756,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const rejectCrossProjectOverrideRequest = (requestId: string, adminNotes?: string) => {
+    assertPermission('central-admin');
     const req = crossProjectRequests.find((r) => r.id === requestId);
     if (!req || req.status !== 'Pending Admin Review') return;
 
@@ -13768,6 +13962,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateClientFreeIssue = (id: string, updates: Partial<ClientFreeIssueEntry>) => {
+    assertPermission('procurement-admin');
     const existing = clientFreeIssues.find((e) => e.id === id);
     // Prevent reducing FOC voucher quantities below already dispatched or consumed quantities
     if (existing && updates.items) {
@@ -14318,6 +14513,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     editReason?: string
   ) => {
     const existingUsage = projectUsages.find((u) => u.id === id);
+    if (existingUsage?.siteId) {
+      assertPermission('site-operation', existingUsage.siteId);
+    }
+    if (updates.siteId && updates.siteId !== existingUsage?.siteId) {
+      assertPermission('site-operation', updates.siteId);
+    } else if (!existingUsage?.siteId && !updates.siteId) {
+      assertPermission('write');
+    }
     const changesSummary: string[] = [];
     const nowIso = new Date().toISOString();
 
@@ -14773,6 +14976,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!sourceSiteId || fromSite?.isMainWarehouse) {
       throw new Error('Main Central Warehouse cannot create a branch-to-main return to itself.');
     }
+    assertPermission('site-operation', sourceSiteId);
     const siteName = data.siteName || data.fromSiteName || fromSite?.name || 'Site Branch';
 
     const parentSite = fromSite && isSubSite(fromSite) ? getParentSite(fromSite, sites) : undefined;

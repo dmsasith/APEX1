@@ -421,7 +421,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   );
   const [showQuickAddNcMainModal, setShowQuickAddNcMainModal] = useState<boolean>(false);
   const [quickNcMainName, setQuickNcMainName] = useState<string>('');
-  const [quickNcMainSiteId, setQuickNcMainSiteId] = useState<string>('ALL_AREAS');
+  const [quickNcMainSiteId, setQuickNcMainSiteId] = useState<string>(() =>
+    isSiteRestricted
+      ? selectedSiteId || allowedSites.find((s) => !s.isMainWarehouse)?.id || ''
+      : 'ALL_AREAS'
+  );
   const [quickNcMainReferenceNo, setQuickNcMainReferenceNo] = useState<string>('');
   const [quickNcMainApprovalStage, setQuickNcMainApprovalStage] = useState<ProjectApprovalStage | ''>('');
 
@@ -944,8 +948,19 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       );
       return;
     }
+    if (
+      isSiteRestricted &&
+      (!quickNcMainSiteId ||
+        quickNcMainSiteId === 'ALL_AREAS' ||
+        !userHasSiteAccess(currentUser, quickNcMainSiteId, activeSites))
+    ) {
+      setErrorMsg(
+        'Branch Permission Restriction: You can only register approved projects for your assigned Site Branch.'
+      );
+      return;
+    }
     const activeSec = activeProjectTypes.find((pt) => pt.id === selectedSectionId);
-    const isAllAreasMain = quickNcMainSiteId === 'ALL_AREAS';
+    const isAllAreasMain = !isSiteRestricted && quickNcMainSiteId === 'ALL_AREAS';
     const assignedBranchObj = isAllAreasMain
       ? undefined
       : activeSites.find((s) => s.id === quickNcMainSiteId);
@@ -2897,7 +2912,13 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         type="button"
                         onClick={() => {
                           setShowQuickAddNcMainModal((prev) => !prev);
-                          if (!quickNcMainSiteId) setQuickNcMainSiteId('ALL_AREAS');
+                          if (!quickNcMainSiteId) {
+                            setQuickNcMainSiteId(
+                              isSiteRestricted
+                                ? selectedSiteId || allowedSites.find((s) => !s.isMainWarehouse)?.id || ''
+                                : 'ALL_AREAS'
+                            );
+                          }
                         }}
                         className="px-3 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-[11px] flex items-center gap-1 shadow-xs cursor-pointer transition"
                       >
@@ -2999,8 +3020,10 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                               onChange={(e) => setQuickNcMainSiteId(e.target.value)}
                               className="w-full px-2.5 py-2 text-xs font-extrabold border border-emerald-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                             >
-                              <option value="ALL_AREAS">🌐 ALL AREAS</option>
-                              {sortSitesHierarchically(activeSites.filter((s) => !s.isMainWarehouse)).map((s) => (
+                              {!isSiteRestricted && <option value="ALL_AREAS">🌐 ALL AREAS</option>}
+                              {sortSitesHierarchically(
+                                (isSiteRestricted ? allowedSites : activeSites).filter((s) => !s.isMainWarehouse)
+                              ).map((s) => (
                                 <option key={s.id} value={s.id}>
                                   {formatSiteHierarchyLabel(s, activeSites, true)}
                                 </option>

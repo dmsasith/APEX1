@@ -65,7 +65,11 @@ import {
   isUserAllSites,
   getUserAssignedSiteIds,
   isSuperAdmin,
+  isCentralOrAllSiteAdmin,
+  isReadOnlyViewer,
+  userHasSiteAccess,
 } from '../../types';
+import { Lock } from 'lucide-react';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
@@ -357,21 +361,35 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   } = useStock();
 
   const isMainAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
+  const isAllSitesAdmin =
+    isCentralOrAllSiteAdmin(currentUser?.role) ||
+    currentUser?.username === 'admin' ||
+    isUserAllSites(currentUser);
+  const isViewerOnly = isReadOnlyViewer(currentUser?.role);
 
   const branchSites = useMemo(
     () => activeSites.filter((s) => !s.isMainWarehouse),
     [activeSites]
   );
 
+  // Branch sites accessible to the logged-in user for registering/editing projects
+  const accessibleBranchSites = useMemo(
+    () =>
+      isAllSitesAdmin
+        ? branchSites
+        : branchSites.filter((s) => userHasSiteAccess(currentUser, s.id, activeSites)),
+    [isAllSitesAdmin, branchSites, currentUser, activeSites]
+  );
+
   // Auto-resolve the logged-in user's assigned Site Branch (for Site Area auto-selection)
   const userDefaultBranchSiteId = useMemo(() => {
     const assignedIds = getUserAssignedSiteIds(currentUser, activeSites);
-    const matchedBranch = branchSites.find((b) => assignedIds.includes(b.id));
-    if (!isUserAllSites(currentUser) && matchedBranch) {
+    const matchedBranch = accessibleBranchSites.find((b) => assignedIds.includes(b.id));
+    if (!isAllSitesAdmin && matchedBranch) {
       return matchedBranch.id;
     }
-    return matchedBranch?.id || branchSites[0]?.id || '';
-  }, [currentUser, activeSites, branchSites]);
+    return matchedBranch?.id || accessibleBranchSites[0]?.id || branchSites[0]?.id || '';
+  }, [currentUser, activeSites, accessibleBranchSites, branchSites, isAllSitesAdmin]);
 
   // Helper to build auto Sub-Project ID & Sub-Project Name from Parent Main Project + Site Area
   const buildAutoAreaSubProjectFields = (parentProj: Project | undefined, targetBranchId: string) => {
@@ -445,6 +463,18 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       if (byDist) return { siteId: byDist.id, siteName: byDist.name };
     }
     return { siteId: '', siteName: p.siteName || '' };
+  };
+
+  // Check whether the current user is allowed to edit or soft-delete a specific project
+  const canUserManageProject = (p?: Project): boolean => {
+    if (!p || isViewerOnly) return false;
+    if (isAllSitesAdmin) return true;
+    const resolved = resolveProjectSite(p);
+    return Boolean(
+      resolved.siteId &&
+        resolved.siteId !== 'ALL_AREAS' &&
+        userHasSiteAccess(currentUser, resolved.siteId, activeSites)
+    );
   };
 
   const [activeTab, setActiveTab] = useState<'projects' | 'sections'>(
@@ -810,18 +840,24 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setProjectScope(effectiveScope);
 
     const defaultBranchId =
-      siteBranchFilter !== 'all' && siteBranchFilter !== 'ALL_AREAS'
+      siteBranchFilter !== 'all' &&
+      siteBranchFilter !== 'ALL_AREAS' &&
+      (isAllSitesAdmin || accessibleBranchSites.some((b) => b.id === siteBranchFilter))
         ? siteBranchFilter
-        : userDefaultBranchSiteId || branchSites[0]?.id || '';
-    const defaultBranchObj = branchSites.find((b) => b.id === defaultBranchId);
+        : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || '';
+    const fallbackScopeSiteId = isAllSitesAdmin ? 'ALL_AREAS' : defaultBranchId;
 
     if (effectiveScope === 'sub') {
       const candidateMain = preselectedParent;
       const resolvedParentSite = resolveProjectSite(candidateMain);
-      const chosenBranchId =
-        preselectedParent && resolvedParentSite.siteId && resolvedParentSite.siteId !== 'ALL_AREAS'
-          ? resolvedParentSite.siteId
-          : 'ALL_AREAS';
+      const parentSpecificAccessible =
+        preselectedParent &&
+        resolvedParentSite.siteId &&
+        resolvedParentSite.siteId !== 'ALL_AREAS' &&
+        (isAllSitesAdmin || accessibleBranchSites.some((b) => b.id === resolvedParentSite.siteId));
+      const chosenBranchId = parentSpecificAccessible
+        ? resolvedParentSite.siteId
+        : defaultBranchId || fallbackScopeSiteId;
       const chosenBranchObj =
         chosenBranchId !== 'ALL_AREAS' ? branchSites.find((b) => b.id === chosenBranchId) : undefined;
       const subCount = activeProjects.filter((p) => getEffectiveScope(p) === 'sub').length;
@@ -831,7 +867,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         : {
             subProjectId: `SUB-${year}-${String(subCount + 1).padStart(4, '0')}`,
             subProjectName: '',
-            districtName: 'ALL AREAS',
+            districtName: chosenBranchObj?.location || chosenBranchObj?.name || 'ALL AREAS',
           };
 
       setParentProjectId(candidateMain?.id || '');
@@ -855,7 +891,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     } else if (effectiveScope === 'main') {
       const nextMain = getNextMainProjectSeq();
       setParentProjectId('');
-      setAssignedSiteId('ALL_AREAS');
+      setAssignedSiteId(fallbackScopeSiteId);
       setProjectId(nextMain.projectId);
       setProjectName('');
       setCustomerName('');
@@ -874,7 +910,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     } else {
       const nextInd = getNextIndividualProjectSeq();
       setParentProjectId('');
-      setAssignedSiteId('ALL_AREAS');
+      setAssignedSiteId(fallbackScopeSiteId);
       setProjectId(nextInd.projectId);
       setProjectName('');
       setCustomerName('');
@@ -901,11 +937,20 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     const parentObj = activeProjects.find((p) => p.id === newParentId);
     if (parentObj) {
       const resolvedParentSite = resolveProjectSite(parentObj);
+      const fallbackBranchId = isAllSitesAdmin
+        ? 'ALL_AREAS'
+        : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || '';
+      const parentBranchAccessible =
+        resolvedParentSite.siteId &&
+        resolvedParentSite.siteId !== 'ALL_AREAS' &&
+        (isAllSitesAdmin || accessibleBranchSites.some((b) => b.id === resolvedParentSite.siteId));
       const nextBranchId =
         overrideSiteBranchId ||
-        (resolvedParentSite.siteId && resolvedParentSite.siteId !== 'ALL_AREAS'
+        (parentBranchAccessible
           ? resolvedParentSite.siteId
-          : assignedSiteId || 'ALL_AREAS');
+          : assignedSiteId && (isAllSitesAdmin || assignedSiteId !== 'ALL_AREAS')
+          ? assignedSiteId
+          : fallbackBranchId);
       if (nextBranchId) {
         setAssignedSiteId(nextBranchId);
       }
@@ -929,12 +974,16 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   };
 
   const handleOpenEditModal = (p: Project) => {
+    if (!canUserManageProject(p)) {
+      showToast('Branch Permission Restriction: You can only edit projects assigned to your Site Branch.');
+      return;
+    }
     setEditingProject(p);
     const effScope = getEffectiveScope(p);
     const resolvedSite = resolveProjectSite(p);
     setProjectScope(effScope);
     setParentProjectId(p.parentProjectId || '');
-    setAssignedSiteId(resolvedSite.siteId || branchSites[0]?.id || '');
+    setAssignedSiteId(resolvedSite.siteId || userDefaultBranchSiteId || accessibleBranchSites[0]?.id || '');
     setProjectId(p.projectId);
     setProjectName(p.projectName);
     setCustomerName(p.customerName || p.projectName || '');
@@ -1043,8 +1092,22 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     }
 
     if (branchSites.length > 0 && !assignedSiteId) {
-      setFormError('Please select the Assigned Site Branch (or ALL AREAS) for this project.');
+      setFormError('Please select the Assigned Site Branch for this project.');
       return;
+    }
+
+    if (editingProject && !canUserManageProject(editingProject)) {
+      setFormError('Branch Permission Restriction: You can only edit projects assigned to your Site Branch.');
+      return;
+    }
+
+    if (!isAllSitesAdmin) {
+      if (!resolvedBranchId || resolvedBranchId === 'ALL_AREAS' || !userHasSiteAccess(currentUser, resolvedBranchId, activeSites)) {
+        setFormError(
+          'Branch Permission Restriction: You can only register or edit approved projects for your own assigned Site Branch.'
+        );
+        return;
+      }
     }
 
     const parentObjForDefaults =
@@ -1123,8 +1186,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       projectScope === 'sub' ? activeProjects.find((p) => p.id === parentProjectId) : undefined;
 
     // If user linked a Sub-Project to an existing Individual project, promote that parent to 'main'
-    // Also ensure the parent project has the assignedSiteId if it was missing
-    if (projectScope === 'sub' && parentObj) {
+    // Also ensure the parent project has the assignedSiteId if it was missing and user has permission to manage parentObj
+    if (projectScope === 'sub' && parentObj && canUserManageProject(parentObj)) {
       const parentUpdates: Partial<Project> = {};
       if (parentObj.projectScope !== 'main') {
         parentUpdates.projectScope = 'main';
@@ -1592,6 +1655,27 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           ? activeProjects.find((ap) => ap.projectId.toUpperCase() === pParentCode)
           : undefined;
 
+        const defaultImportBranch =
+          accessibleBranchSites.find(
+            (b) =>
+              pDist &&
+              (b.name.trim().toLowerCase().includes(pDist.toLowerCase()) ||
+                pDist.toLowerCase().includes(b.name.trim().toLowerCase()))
+          ) ||
+          accessibleBranchSites.find((b) => b.id === userDefaultBranchSiteId) ||
+          accessibleBranchSites[0];
+
+        if (!isAllSitesAdmin && !defaultImportBranch) {
+          skippedCount++;
+          continue;
+        }
+
+        const existingMatch = activeProjects.find((ap) => ap.projectId.toUpperCase() === pId.toUpperCase());
+        if (existingMatch && !canUserManageProject(existingMatch)) {
+          skippedCount++;
+          continue;
+        }
+
         parsedRows.push({
           projectId: pId.toUpperCase(),
           projectName: pName,
@@ -1599,13 +1683,15 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           parentProjectId: matchedParent?.id,
           parentProjectCode: matchedParent?.projectId || (pParentCode || undefined),
           parentProjectName: matchedParent?.projectName,
+          siteId: defaultImportBranch?.id || (isAllSitesAdmin ? 'ALL_AREAS' : undefined),
+          siteName: defaultImportBranch?.name || (isAllSitesAdmin ? 'ALL AREAS' : undefined),
           projectTypeId: matchType.id,
           projectTypeName: matchType.name,
           referenceNo: pRef,
           approvalStage: validStage,
           approvalConfirmed: true,
-          district: pDist,
-          subArea: pSub,
+          district: pDist || defaultImportBranch?.location || defaultImportBranch?.name || '',
+          subArea: pSub || defaultImportBranch?.name || '',
           status: 'Active',
         });
       }
@@ -3099,7 +3185,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                   <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                                   <span>{resolvedSite.siteName}</span>
                                 </div>
-                              ) : (
+                              ) : canUserManageProject(p) ? (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditModal(p)}
@@ -3109,6 +3195,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                   <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                                   <span className="underline decoration-amber-300 underline-offset-2">Assign Branch</span>
                                 </button>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-400">
+                                  <span>Unassigned Branch</span>
+                                </span>
                               )}
 
                               {(matchedType?.name || p.projectTypeName) && (
@@ -3185,33 +3275,49 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                           {/* 5. Clean Ghost Actions */}
                           <td className="py-4 pl-3 pr-5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-1">
-                              {(effScope === 'main' || effScope === 'individual') && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenAddModal(p.projectTypeId, 'sub', p)}
-                                  className="no-glass-btn px-2.5 py-1.5 rounded-lg bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 hover:border-teal-300 text-[11.5px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
-                                  title={`Add a Sub-Project under "${p.projectName}"`}
+                              {!isViewerOnly &&
+                                (effScope === 'main' || effScope === 'individual') &&
+                                (isAllSitesAdmin ||
+                                  resolvedSite.siteId === 'ALL_AREAS' ||
+                                  canUserManageProject(p)) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenAddModal(p.projectTypeId, 'sub', p)}
+                                    className="no-glass-btn px-2.5 py-1.5 rounded-lg bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 hover:border-teal-300 text-[11.5px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
+                                    title={`Add a Sub-Project under "${p.projectName}"`}
+                                  >
+                                    <Plus className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                                    <span>Sub</span>
+                                  </button>
+                                )}
+                              {canUserManageProject(p) ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditModal(p)}
+                                    className="no-glass-btn p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                                    title="Edit project details, scope, or parent Main Project"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteConfirmProject(p)}
+                                    className="no-glass-btn p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer shrink-0"
+                                    title="Move project to Recycle Bin"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              ) : (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 text-slate-500 text-[11px] font-semibold"
+                                  title="Branch Permission: You can only edit or delete projects assigned to your Site Branch"
                                 >
-                                  <Plus className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                                  <span>Sub</span>
-                                </button>
+                                  <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                                  <span>{isViewerOnly ? 'View Only' : 'Other Branch'}</span>
+                                </span>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(p)}
-                                className="no-glass-btn p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
-                                title="Edit project details, scope, or parent Main Project"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteConfirmProject(p)}
-                                className="no-glass-btn p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer shrink-0"
-                                title="Move project to Recycle Bin"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
                             </div>
                           </td>
                         </tr>
@@ -3591,7 +3697,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       const nextMain = getNextMainProjectSeq();
                       setParentProjectId('');
                       setProjectId(nextMain.projectId);
-                      setAssignedSiteId('ALL_AREAS');
+                      setAssignedSiteId(
+                        isAllSitesAdmin
+                          ? 'ALL_AREAS'
+                          : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                      );
                       setDistrict('');
                       setSubArea('');
                     } else if (projectScope === 'sub') {
@@ -3655,7 +3765,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         const nextMain = getNextMainProjectSeq();
                         setParentProjectId('');
                         setProjectId(nextMain.projectId);
-                        setAssignedSiteId('ALL_AREAS');
+                        setAssignedSiteId(
+                          isAllSitesAdmin
+                            ? 'ALL_AREAS'
+                            : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                        );
                         setDistrict('');
                         setSubArea('');
                       }
@@ -3681,7 +3795,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     onClick={() => {
                       setProjectScope('sub');
                       if (!editingProject) {
-                        setAssignedSiteId('ALL_AREAS');
+                        setAssignedSiteId(
+                          isAllSitesAdmin
+                            ? 'ALL_AREAS'
+                            : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                        );
                         setDistrict('');
                         setSubArea('');
                         if (!parentProjectId) {
@@ -3716,7 +3834,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         const nextInd = getNextIndividualProjectSeq();
                         setParentProjectId('');
                         setProjectId(nextInd.projectId);
-                        setAssignedSiteId('ALL_AREAS');
+                        setAssignedSiteId(
+                          isAllSitesAdmin
+                            ? 'ALL_AREAS'
+                            : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                        );
                         setDistrict('');
                         setSubArea('');
                       }
@@ -3842,10 +3964,12 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     className="w-full px-3.5 py-2.5 border-2 border-emerald-400 rounded-xl text-xs sm:text-sm font-bold text-slate-900 bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none shadow-2xs cursor-pointer"
                   >
                     <option value="">-- Select Assigned Site Branch / Area * --</option>
-                    <option value="ALL_AREAS">
-                      🌐 ALL AREAS (All Site Branches — Any Site Can Request FOC &amp; Log Usage)
-                    </option>
-                    {branchSites.map((bs) => (
+                    {isAllSitesAdmin && (
+                      <option value="ALL_AREAS">
+                        🌐 ALL AREAS (All Site Branches — Any Site Can Request FOC &amp; Log Usage)
+                      </option>
+                    )}
+                    {accessibleBranchSites.map((bs) => (
                       <option key={bs.id} value={bs.id}>
                         🏢 {bs.name} {bs.location ? `(${bs.location})` : ''}
                       </option>

@@ -4937,13 +4937,15 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                           ) : (
                             <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-slate-400 dark:text-slate-500 flex items-center justify-between">
                               <span>Individual member details not logged</span>
-                              <button
-                                type="button"
-                                onClick={() => setEditingTeam({ ...t })}
-                                className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
-                              >
-                                + Add Member
-                              </button>
+                              {isCentralAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTeam({ ...t })}
+                                  className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  + Add Member
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -4967,14 +4969,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                             <History className="w-3 h-3" />
                             <span>Assigned Sites ({completeHistory.length})</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setTeamModalState({ teamId: t.id, tab: 'transfer' })}
-                            className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-400/40 text-[11px] font-extrabold transition flex items-center gap-1 cursor-pointer"
-                          >
-                            <ArrowRightLeft className="w-3 h-3" />
-                            <span>Transfer Site</span>
-                          </button>
+                          {canTransferThisTeam && (
+                            <button
+                              type="button"
+                              onClick={() => setTeamModalState({ teamId: t.id, tab: 'transfer' })}
+                              className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-400/40 text-[11px] font-extrabold transition flex items-center gap-1 cursor-pointer"
+                            >
+                              <ArrowRightLeft className="w-3 h-3" />
+                              <span>Transfer Site</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
