@@ -4168,7 +4168,12 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                     r.branchReturnNumber === selectedBranchReturnForPrint.branchReturnNumber &&
                     !r.isDeleted
                 )
-                .map((r) => ({ itemId: r.itemId, quantity: r.quantity, condition: r.condition }))
+                .map((r) => ({
+                  itemId: r.itemId,
+                  quantity: r.quantity,
+                  condition: r.condition,
+                  serialNumbers: r.serialNumbers,
+                }))
           ).map((row) => {
             const itm = items.find((i) => i.id === row.itemId);
             return {
@@ -4177,6 +4182,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
               category: itm?.category || 'General',
               quantity: row.quantity,
               unit: itm?.unit || 'units',
+              ...(row.serialNumbers && row.serialNumbers.length > 0 ? { serialNumbers: row.serialNumbers } : {}),
             };
           })}
         />

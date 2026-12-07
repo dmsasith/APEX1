@@ -1214,6 +1214,7 @@ export const TeamReturnsView: React.FC = () => {
                         itemId: r.itemId,
                         quantity: r.quantity,
                         condition: r.condition,
+                        ...(r.serialNumbers && r.serialNumbers.length > 0 ? { serialNumbers: r.serialNumbers } : {}),
                       })),
             },
           }}

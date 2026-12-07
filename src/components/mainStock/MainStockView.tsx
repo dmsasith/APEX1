@@ -2506,6 +2506,9 @@ export const MainStockView: React.FC = () => {
               category: items.find((i) => i.id === selectedReturnForPrint.itemId)?.category || 'General Equipment',
               quantity: selectedReturnForPrint.quantity,
               unit: items.find((i) => i.id === selectedReturnForPrint.itemId)?.unit || 'Nos',
+              ...(selectedReturnForPrint.serialNumbers && selectedReturnForPrint.serialNumbers.length > 0
+                ? { serialNumbers: selectedReturnForPrint.serialNumbers }
+                : {}),
             },
           ]}
         />
@@ -2537,6 +2540,11 @@ export const MainStockView: React.FC = () => {
               quantity: selectedEntryForPrint.quantity,
               unit: items.find((i) => i.id === selectedEntryForPrint.itemId)?.unit || 'Nos',
               remarks: `${config.currencySymbol}${formatNumber(Math.round(selectedEntryForPrint.quantity * selectedEntryForPrint.unitCost))}`,
+              ...(selectedEntryForPrint.serialNumbers && selectedEntryForPrint.serialNumbers.length > 0
+                ? { serialNumbers: selectedEntryForPrint.serialNumbers }
+                : selectedEntryForPrint.serialNumber
+                ? { serialNumbers: [selectedEntryForPrint.serialNumber] }
+                : {}),
             },
           ]}
         />

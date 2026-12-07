@@ -1072,7 +1072,12 @@ export const BranchStockReturnView: React.FC = () => {
             ? selectedReturnForPrint.batchItems
             : branchReturns
                 .filter((r) => r.branchReturnNumber === selectedReturnForPrint.branchReturnNumber && !r.isDeleted)
-                .map((r) => ({ itemId: r.itemId, quantity: r.quantity, condition: r.condition }))
+                .map((r) => ({
+                  itemId: r.itemId,
+                  quantity: r.quantity,
+                  condition: r.condition,
+                  serialNumbers: r.serialNumbers,
+                }))
           ).map((row) => {
             const itm = items.find((i) => i.id === row.itemId);
             return {
@@ -1081,6 +1086,7 @@ export const BranchStockReturnView: React.FC = () => {
               category: itm?.category || 'Telecom Equipment',
               quantity: row.quantity,
               unit: itm?.unit || 'Nos',
+              ...(row.serialNumbers && row.serialNumbers.length > 0 ? { serialNumbers: row.serialNumbers } : {}),
             };
           })}
         />

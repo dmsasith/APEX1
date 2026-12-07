@@ -30,6 +30,7 @@ export interface PrintableDocumentItem {
   quantity: number;
   unit?: string;
   remarks?: string;
+  serialNumbers?: string[];
 }
 
 export interface PrintableDocumentModalProps {
@@ -65,6 +66,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
     sites,
     items,
     teams,
+    serializedUnits,
     currentTenant,
     config,
     currentUser,
@@ -375,6 +377,36 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
   const colSec = effectiveFormat.colSecondaryLabel || 'Category';
   const colRem = effectiveFormat.colRemarksLabel || 'Remarks / Condition';
 
+  const renderSerialBadges = (
+    serials?: string[],
+    label = 'Serial No(s):',
+    tone: 'default' | 'amber' = 'default'
+  ) => {
+    const cleanSerials = Array.from(
+      new Set((serials || []).map((s) => (s || '').trim()).filter(Boolean))
+    );
+    if (cleanSerials.length === 0) return null;
+    const badgeClasses =
+      tone === 'amber'
+        ? 'border-amber-500 bg-amber-50 text-amber-950'
+        : 'border-slate-500 bg-slate-100 text-slate-950';
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-700 mr-0.5">
+          {label}
+        </span>
+        {cleanSerials.map((sn) => (
+          <span
+            key={sn}
+            className={`inline-block font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border leading-tight ${badgeClasses}`}
+          >
+            {sn}
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   // Render items table based on document type
   const renderTableAndBody = () => {
     if (!document) {
@@ -451,7 +483,13 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                             )}
                             <div>
                               <span className="font-mono font-bold mr-1.5">{item.itemCode}</span>
+                              {matchedItm && isMachineryItem(matchedItm) && (
+                                <span className="text-[11px] font-bold bg-slate-200 px-1.5 py-0.5 rounded mr-1">
+                                  [Machinery]
+                                </span>
+                              )}
                               <span>{item.itemName}</span>
+                              {renderSerialBadges(item.serialNumbers)}
                             </div>
                           </div>
                         </td>
@@ -554,6 +592,27 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     const itm = items.find((i) => i.id === row.itemId);
                     const isNotIssued =
                       isApprovedOrAccepted && (Boolean(row.willNotIssue) || row.approvedQty === 0);
+                    const fallbackInTransitSerials =
+                      (!row.serialNumbers || row.serialNumbers.length === 0) &&
+                      req.status === 'Approved / In-Transit'
+                        ? serializedUnits
+                            .filter(
+                              (u) =>
+                                !u.isDeleted &&
+                                u.inTransitRequestId === req.id &&
+                                u.itemId === row.itemId
+                            )
+                            .map((u) => u.serialNumber)
+                        : [];
+                    const dispatchedSerials =
+                      row.serialNumbers && row.serialNumbers.length > 0
+                        ? row.serialNumbers
+                        : fallbackInTransitSerials;
+                    const receivedSerials = row.receivedSerialNumbers || [];
+                    const discrepancySerials = row.discrepancySerialNumbers || [];
+                    const hasSerialDiscrepancy = discrepancySerials.length > 0;
+                    const primarySerials =
+                      dispatchedSerials.length > 0 ? dispatchedSerials : receivedSerials;
                     return (
                       <tr key={row.itemId} className={`h-8 ${isNotIssued ? 'bg-slate-50 text-slate-600' : ''}`}>
                         <td className="py-2 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
@@ -587,6 +646,14 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                                     Short-Closed: {formatNumber(row.shortClosedQty ?? (row.requestedQty - row.approvedQty))}
                                   </span>
                                 )}
+                              {!isNotIssued && !hasSerialDiscrepancy && renderSerialBadges(primarySerials)}
+                              {!isNotIssued && hasSerialDiscrepancy && (
+                                <>
+                                  {renderSerialBadges(dispatchedSerials, 'Dispatched S/N:')}
+                                  {renderSerialBadges(receivedSerials, 'Received S/N:')}
+                                  {renderSerialBadges(discrepancySerials, 'Short / Missing S/N:', 'amber')}
+                                </>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -701,7 +768,13 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                             )}
                             <div>
                               <span className="font-mono font-bold mr-1.5">{itm?.itemCode}</span>
+                              {itm && isMachineryItem(itm) && (
+                                <span className="text-[11px] font-bold bg-slate-200 px-1.5 py-0.5 rounded mr-1">
+                                  [Machinery]
+                                </span>
+                              )}
                               <span>{itm?.itemName}</span>
+                              {renderSerialBadges(row.serialNumbers)}
                             </div>
                           </div>
                         </td>
@@ -775,10 +848,16 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     const rowsToRender =
                       ret.batchItems && ret.batchItems.length > 0
                         ? ret.batchItems
-                        : [{ itemId: ret.itemId, quantity: ret.quantity, condition: ret.condition }];
+                        : [{ itemId: ret.itemId, quantity: ret.quantity, condition: ret.condition, serialNumbers: ret.serialNumbers }];
 
                     return rowsToRender.map((row, idx) => {
                       const itm = items.find((i) => i.id === row.itemId);
+                      const rowSerials =
+                        row.serialNumbers && row.serialNumbers.length > 0
+                          ? row.serialNumbers
+                          : rowsToRender.length === 1
+                          ? ret.serialNumbers
+                          : undefined;
                       return (
                         <tr key={`${row.itemId}-${idx}`} className="h-8">
                           <td className="py-2 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
@@ -793,7 +872,13 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                               )}
                               <div>
                                 <span className="font-mono font-bold mr-1.5">{itm?.itemCode || 'CODE'}</span>
+                                {itm && isMachineryItem(itm) && (
+                                  <span className="text-[11px] font-bold bg-slate-200 px-1.5 py-0.5 rounded mr-1">
+                                    [Machinery]
+                                  </span>
+                                )}
                                 <span>{itm?.itemName || 'Material Item'}</span>
+                                {renderSerialBadges(rowSerials)}
                               </div>
                             </div>
                           </td>
@@ -937,6 +1022,18 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                   ) : (
                     rep.items.map((row, idx) => {
                       const itm = items.find((i) => i.id === row.itemId || i.itemCode === row.itemCode);
+                      const teamHeldSerials = serializedUnits
+                        .filter(
+                          (u) =>
+                            !u.isDeleted &&
+                            u.itemId === row.itemId &&
+                            u.currentLocationType === 'Team' &&
+                            u.currentLocationId === rep.team.id &&
+                            u.status !== 'Scrapped' &&
+                            u.status !== 'Consumed' &&
+                            u.status !== 'Returned to Supplier'
+                        )
+                        .map((u) => u.serialNumber);
                       return (
                         <tr key={row.itemId} className="h-7">
                           <td className="py-1.5 px-1.5 text-center font-mono border-r border-black">{idx + 1}</td>
@@ -951,7 +1048,13 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                               )}
                               <div>
                                 <span className="font-mono font-bold mr-1.5">{row.itemCode}</span>
+                                {itm && isMachineryItem(itm) && (
+                                  <span className="text-[11px] font-bold bg-slate-200 px-1.5 py-0.5 rounded mr-1">
+                                    [Machinery]
+                                  </span>
+                                )}
                                 <span>{row.itemName}</span>
+                                {renderSerialBadges(teamHeldSerials)}
                               </div>
                             </div>
                           </td>

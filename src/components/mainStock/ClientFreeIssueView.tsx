@@ -4281,6 +4281,11 @@ export const ClientFreeIssueView: React.FC = () => {
             itemName: `${it.itemName || 'Material'}${it.remarks ? ` [${it.remarks}]` : ''}`,
             quantity: it.quantity,
             unit: it.unit || 'units',
+            ...(it.serialNumbers && it.serialNumbers.length > 0
+              ? { serialNumbers: it.serialNumbers }
+              : it.serialNumber
+              ? { serialNumbers: [it.serialNumber] }
+              : {}),
           }))}
         />
       )}
