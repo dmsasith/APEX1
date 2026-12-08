@@ -1,0 +1,42 @@
+name: Daily Firebase RTDB Backup
+
+on:
+  schedule:
+    # Runs daily at 18:30 UTC (12:00 AM Sri Lanka Time)
+    - cron: '30 18 * * *'
+  workflow_dispatch: # Allows manual testing anytime
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
+          token_format: 'access_token'
+          access_token_scopes: 'https://www.googleapis.com/auth/firebase.database,https://www.googleapis.com/auth/userinfo.email'
+
+      - name: Download & Compress Firebase RTDB JSON
+        run: |
+          TIMESTAMP=$(date -u +"%Y-%m-%d_%H-%M")
+          RAW_FILE="backup.json"
+          GZ_FILE="apexstox-rtdb-backup-${TIMESTAMP}.json.gz"
+          HTTP_CODE=$(curl -s -o "$RAW_FILE" -w "%{http_code}" \
+            -H "Authorization: Bearer ${{ steps.auth.outputs.access_token }}" \
+            "${{ secrets.FIREBASE_DATABASE_URL }}/.json")
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Backup failed with HTTP status: $HTTP_CODE"
+            exit 1
+          fi
+          gzip -c "$RAW_FILE" > "$GZ_FILE"
+          rm -f "$RAW_FILE"
+          echo "BACKUP_FILE=$GZ_FILE" >> $GITHUB_ENV
+
+      - name: Upload Private Backup Artifact (30 Days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
