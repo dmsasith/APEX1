@@ -14,7 +14,6 @@ import {
   Crown,
   Upload,
   Image as ImageIcon,
-  Camera,
   Boxes,
   Factory,
   Cpu,
@@ -39,6 +38,7 @@ import { SystemConfigModal } from './common/SystemConfigModal';
 import { BarcodeScannerModal } from './common/BarcodeScannerModal';
 import { TutorialVideosModal } from './common/TutorialVideosModal';
 import { PWAInstallButton } from './common/PWAInstallButton';
+import { ApexStoxLogo } from './common/ApexStoxLogo';
 import { getThemeConfig, APP_THEMES } from '../utils/themeUtils';
 
 const SystemUserGuideView = lazy(() =>
@@ -309,83 +309,48 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
     ? `${assignedHeaderSiteNames[0]} +${assignedHeaderSiteNames.length - 1} more`
     : assignedHeaderSiteNames[0] || 'Branch Site';
 
-  const renderCurrentLogo = (type: 'icon' | 'image' | 'monogram', image?: string, iconId?: string, monogram?: string, color?: string) => {
-    if (type === 'image' && image) {
-      return (
-        <div className="w-full h-full rounded-[14px] bg-white/95 flex items-center justify-center p-0.5">
-          <img src={image} alt={config.companyName} className="w-full h-full object-contain rounded-lg" />
-        </div>
-      );
-    }
-    if (type === 'monogram') {
-      const selectedColor = MONOGRAM_COLORS.find((c) => c.id === color) || MONOGRAM_COLORS[0];
-      return (
-        <div className={`w-full h-full rounded-[14px] ${selectedColor.bgClass} flex items-center justify-center font-bold text-white text-xs tracking-wider shadow-inner`}>
-          {monogram || config.companyName.slice(0, 2).toUpperCase()}
-        </div>
-      );
-    }
-    const iconObj = PRESET_ICONS.find((p) => p.id === iconId) || PRESET_ICONS[0];
-    const IconComponent = iconObj.icon;
-    return <IconComponent className={`w-5 h-5 ${currentTheme.logoBadgeText} stroke-[2.2]`} />;
-  };
-
   return (
     <>
       <div className={`sticky top-0 ${showToneMenu ? 'z-50' : 'z-40'} no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5`}>
         <header className="glass-waterfall-shell max-w-[1680px] w-full mx-auto rounded-[22px] text-white border border-white/45 transition-all duration-150">
           {/* Main Top Frosted Glass Row — Synchronized to Active Glass Tone Waterfall */}
-          <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2.5 min-h-[60px] flex items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
-            {/* Zone 1: Company & System Identity (Left-aligned with Sidebar) */}
-            <div className="relative z-10 flex items-center gap-3.5 min-w-0 flex-1">
-              {isCentralAdmin ? (
-                <button
-                  type="button"
-                  onClick={handleOpenLogoModal}
-                  className={`group relative w-10 h-10 rounded-2xl border ${currentTheme.logoBadgeBg} flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer`}
-                  title="Click to customize Company Logo & Identity (Main Admin Only)"
-                >
-                  {renderCurrentLogo(config.logoType || (config.logoImage ? 'image' : 'icon'), config.logoImage, config.logoIcon, config.logoMonogram, config.logoColor)}
-                  <div className="absolute inset-0 bg-[#071026]/55 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                    <Camera className={`w-4 h-4 ${currentTheme.accentText}`} />
-                  </div>
-                </button>
-              ) : (
-                <div className={`relative w-10 h-10 rounded-2xl border ${currentTheme.logoBadgeBg} flex items-center justify-center shrink-0`}>
-                  {renderCurrentLogo(config.logoType || (config.logoImage ? 'image' : 'icon'), config.logoImage, config.logoIcon, config.logoMonogram, config.logoColor)}
-                </div>
-              )}
+          <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2 min-h-[64px] flex items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
+            {/* Zone 1: Theme-Blended ApexStox Wordmark + Stacked Company & System Identity */}
+            <div className="relative z-10 flex flex-col justify-center min-w-[190px] sm:min-w-[230px] flex-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <ApexStoxLogo intervalMs={60_000} />
+              </div>
 
               {!isEditingNames ? (
-                <div className="flex flex-col min-w-0">
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-col min-w-0 mt-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     {isCentralAdmin ? (
                       <>
                         <span
                           onClick={handleOpenLogoModal}
-                          className="font-extrabold text-white tracking-tight text-base sm:text-[17px] leading-tight truncate cursor-pointer hover:text-amber-100 transition-colors drop-shadow-[0_1px_2px_rgba(10,30,60,0.28)]"
-                          title="Click to customize"
+                          className="font-bold text-white tracking-tight text-[13.5px] sm:text-[14px] leading-tight whitespace-nowrap cursor-pointer hover:text-amber-100 transition-colors drop-shadow-[0_1px_2px_rgba(10,30,60,0.28)]"
+                          title="Click to customize Company Name & Identity"
                         >
                           {config.companyName}
                         </span>
                         <button
                           type="button"
                           onClick={handleOpenLogoModal}
-                          className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
-                          aria-label="Edit"
+                          className="p-0.5 rounded-md text-white/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                          aria-label="Edit Company Name"
                         >
-                          <Edit3 className="w-3.5 h-3.5" />
+                          <Edit3 className="w-3 h-3" />
                         </button>
                       </>
                     ) : (
-                      <span className="font-extrabold text-white tracking-tight text-base sm:text-[17px] leading-tight truncate drop-shadow-[0_1px_2px_rgba(10,30,60,0.28)]">
+                      <span className="font-bold text-white tracking-tight text-[13.5px] sm:text-[14px] leading-tight whitespace-nowrap drop-shadow-[0_1px_2px_rgba(10,30,60,0.28)]">
                         {config.companyName}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-cyan-50 truncate mt-0.5">
-                    <span className="text-amber-100 font-bold truncate drop-shadow-[0_1px_1px_rgba(10,30,60,0.28)]">{config.systemName}</span>
-                  </div>
+                  <span className="text-[11px] text-amber-100/95 font-semibold truncate leading-tight mt-0.5 drop-shadow-[0_1px_1px_rgba(10,30,60,0.25)]">
+                    {config.systemName}
+                  </span>
                 </div>
             ) : (
               <form onSubmit={handleSaveInlineNames} className={`flex items-center gap-2 ${currentTheme.headerPillBg} p-1.5 rounded-2xl border shadow-lg`}>
