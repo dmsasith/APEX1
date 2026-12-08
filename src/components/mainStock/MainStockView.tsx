@@ -1372,7 +1372,7 @@ export const MainStockView: React.FC = () => {
                                         : 'Summary'}
                                     </span>
                                   </button>
-                                  {canUserSendLocationToService('HQ', 'MAIN') && (
+                                  {isMachineryItem(item) && canUserSendLocationToService('HQ', 'MAIN') && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -1380,28 +1380,30 @@ export const MainStockView: React.FC = () => {
                                         setSendServiceItem(item);
                                       }}
                                       className="no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
-                                      title="Send unit from HQ Main Stock to Service / Repair"
+                                      title="Send machine/equipment unit from HQ Main Stock to Service / Repair"
                                     >
                                       <Wrench className="w-3.5 h-3.5 shrink-0" />
                                       <span>Service</span>
                                     </button>
                                   )}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setHistoryModalAssetId(undefined);
-                                      setHistoryModalItem(item);
-                                    }}
-                                    className={`no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
-                                      repairCount > 0
-                                        ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
-                                        : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                                    }`}
-                                    title="View Repair History for this Item"
-                                  >
-                                    <History className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{repairCount > 0 ? `History (${repairCount})` : 'History'}</span>
-                                  </button>
+                                  {(isMachineryItem(item) || repairCount > 0) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setHistoryModalAssetId(undefined);
+                                        setHistoryModalItem(item);
+                                      }}
+                                      className={`no-glass-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
+                                        repairCount > 0
+                                          ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
+                                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                                      }`}
+                                      title="View Repair History for this Machine / Equipment"
+                                    >
+                                      <History className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{repairCount > 0 ? `History (${repairCount})` : 'History'}</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -1428,10 +1430,14 @@ export const MainStockView: React.FC = () => {
                                   locationType="HQ"
                                   locationId="MAIN"
                                   locationName="HQ Main Warehouse"
-                                  onSendUnitToService={(itm, sn) => {
-                                    setSendServiceAssetId(sn);
-                                    setSendServiceItem(itm);
-                                  }}
+                                  onSendUnitToService={
+                                    isMachineryItem(item)
+                                      ? (itm, sn) => {
+                                          setSendServiceAssetId(sn);
+                                          setSendServiceItem(itm);
+                                        }
+                                      : undefined
+                                  }
                                   onViewUnitHistory={(itm, sn) => {
                                     setHistoryModalAssetId(sn);
                                     setHistoryModalItem(itm);

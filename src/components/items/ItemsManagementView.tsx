@@ -796,27 +796,31 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                           const itemRepairCount = activeServiceRepairs.filter((r) => r.itemId === item.id).length;
                           return (
                             <div className="flex items-center justify-center gap-1 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={() => setSendServiceItem(item)}
-                                className="p-1 rounded text-amber-600 hover:text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer"
-                                title="Send Unit of this Item to Service / Repair"
-                              >
-                                <Wrench className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setHistoryModalItem(item)}
-                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors cursor-pointer ${
-                                  itemRepairCount > 0
-                                    ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
-                                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
-                                }`}
-                                title="View Chronological Repair History"
-                              >
-                                <History className="w-3 h-3" />
-                                <span>{itemRepairCount > 0 ? itemRepairCount : 'Hist'}</span>
-                              </button>
+                              {isMachineryItem(item) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSendServiceItem(item)}
+                                  className="p-1 rounded text-amber-600 hover:text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer"
+                                  title="Send Machine / Equipment Unit to Service / Repair"
+                                >
+                                  <Wrench className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {(isMachineryItem(item) || itemRepairCount > 0) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setHistoryModalItem(item)}
+                                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors cursor-pointer ${
+                                    itemRepairCount > 0
+                                      ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
+                                      : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+                                  }`}
+                                  title="View Chronological Repair History"
+                                >
+                                  <History className="w-3 h-3" />
+                                  <span>{itemRepairCount > 0 ? itemRepairCount : 'Hist'}</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setLabelPrintItems([item])}

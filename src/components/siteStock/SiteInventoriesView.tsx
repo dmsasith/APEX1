@@ -2778,7 +2778,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                           : 'Flow Summary'}
                                       </span>
                                     </button>
-                                    {canUserSendLocationToService(siteLocType, selectedSiteId) && (
+                                    {isMachineryItem(item) && canUserSendLocationToService(siteLocType, selectedSiteId) && (
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -2786,28 +2786,30 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                           setSendServiceItem(item);
                                         }}
                                         className="no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold shadow-2xs transition-all cursor-pointer"
-                                        title="Send unit from this site to Service / Repair"
+                                        title="Send machine/equipment unit from this site to Service / Repair"
                                       >
                                         <Wrench className="w-3 h-3 shrink-0" />
                                         <span>Service</span>
                                       </button>
                                     )}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setHistoryModalAssetId(undefined);
-                                        setHistoryModalItem(item);
-                                      }}
-                                      className={`no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer ${
-                                        repairCount > 0
-                                          ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
-                                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                                      }`}
-                                      title="View Repair History for this Item"
-                                    >
-                                      <History className="w-3 h-3 shrink-0" />
-                                      <span>{repairCount > 0 ? repairCount : 'Hist'}</span>
-                                    </button>
+                                    {(isMachineryItem(item) || repairCount > 0) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setHistoryModalAssetId(undefined);
+                                          setHistoryModalItem(item);
+                                        }}
+                                        className={`no-glass-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold border shadow-2xs transition-all cursor-pointer ${
+                                          repairCount > 0
+                                            ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300'
+                                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                                        }`}
+                                        title="View Repair History for this Machine / Equipment"
+                                      >
+                                        <History className="w-3 h-3 shrink-0" />
+                                        <span>{repairCount > 0 ? repairCount : 'Hist'}</span>
+                                      </button>
+                                    )}
                                   </div>
                                 );
                               })()}
@@ -2822,10 +2824,14 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                                     locationType={siteLocType}
                                     locationId={selectedSiteId}
                                     locationName={selectedSite?.name || 'Site Yard'}
-                                    onSendUnitToService={(itm, sn) => {
-                                      setSendServiceAssetId(sn);
-                                      setSendServiceItem(itm);
-                                    }}
+                                    onSendUnitToService={
+                                      isMachineryItem(item)
+                                        ? (itm, sn) => {
+                                            setSendServiceAssetId(sn);
+                                            setSendServiceItem(itm);
+                                          }
+                                        : undefined
+                                    }
                                     onViewUnitHistory={(itm, sn) => {
                                       setHistoryModalAssetId(sn);
                                       setHistoryModalItem(itm);

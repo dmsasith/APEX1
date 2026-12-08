@@ -105,7 +105,6 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     return list;
   }, [activeSites, canUserSendLocationToService]);
 
-  const [onlyAssetsFilter, setOnlyAssetsFilter] = useState<boolean>(true);
   const [itemSearch, setItemSearch] = useState<string>('');
   const [selectedItemId, setSelectedItemId] = useState<string>('');
   const [originId, setOriginId] = useState<string>('MAIN');
@@ -134,17 +133,11 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     setSentDate(getCountryTodayIsoDate());
     setItemSearch('');
 
-    if (initialItem) {
+    if (initialItem && isMachineryItem(initialItem)) {
       setSelectedItemId(initialItem.id);
-      setOnlyAssetsFilter(isMachineryItem(initialItem) || /tool|vehicle|machin|equip|gen|pump/i.test(`${initialItem.category} ${initialItem.itemName}`));
     } else {
-      setOnlyAssetsFilter(true);
-      const firstAsset = activeItems.find(
-        (i) =>
-          isMachineryItem(i) ||
-          /tool|vehicle|machin|equip|gen|pump|drill|welder/i.test(`${i.category} ${i.itemName}`)
-      );
-      setSelectedItemId(firstAsset?.id || activeItems[0]?.id || '');
+      const firstMachinery = activeItems.find((i) => isMachineryItem(i));
+      setSelectedItemId(firstMachinery?.id || '');
     }
 
     // Resolve default origin
@@ -187,12 +180,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
   const filteredItems = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
     return activeItems.filter((item) => {
-      const isAsset =
-        isMachineryItem(item) ||
-        /tool|vehicle|machin|equip|gen|pump|drill|welder|crane|lorry|truck/i.test(
-          `${item.category} ${item.itemName} ${item.description || ''}`
-        );
-      if (onlyAssetsFilter && !isAsset && item.id !== selectedItemId) return false;
+      if (!isMachineryItem(item)) return false;
       if (!q) return true;
       return (
         item.itemName.toLowerCase().includes(q) ||
@@ -200,7 +188,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
         item.category.toLowerCase().includes(q)
       );
     });
-  }, [activeItems, onlyAssetsFilter, itemSearch, selectedItemId]);
+  }, [activeItems, itemSearch]);
 
   const selectedItem = useMemo(
     () => activeItems.find((i) => i.id === selectedItemId) || null,
@@ -489,19 +477,11 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <label className="block text-xs font-bold text-slate-700">
-                Select Equipment / Tool / Vehicle / Machinery <span className="text-rose-500">*</span>
+                Select Machinery / Equipment <span className="text-rose-500">*</span>
               </label>
-              <button
-                type="button"
-                onClick={() => setOnlyAssetsFilter((v) => !v)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                  onlyAssetsFilter
-                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                    : 'bg-slate-100 text-slate-600 border-slate-200'
-                }`}
-              >
-                {onlyAssetsFilter ? 'Showing Machinery / Tools / Vehicles' : 'Showing Full Catalog'} (Click to toggle)
-              </button>
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                Machinery Section Only
+              </span>
             </div>
 
             <div className="relative">
