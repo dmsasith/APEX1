@@ -356,12 +356,20 @@ export const TeamReturnsView: React.FC = () => {
       }
     }
 
+    const allNeedsRepair = activeRows.length > 0 && activeRows.every((r) => r.condition === 'Need to be Repaired');
+    const allDamaged = activeRows.length > 0 && activeRows.every((r) => r.condition === 'Damaged / Scrap');
+    const fallbackReason = allNeedsRepair
+      ? 'Returned for repair / maintenance inspection.'
+      : allDamaged
+      ? 'Damaged item returned to site branch.'
+      : 'Work completed, remaining balance returned to site branch.';
+
     try {
       const createdReturns = returnMultipleStockFromTeam({
         siteId: selectedSiteId,
         teamId: selectedTeamId,
         returnedBy,
-        reason: reason.trim() || 'Work completed, remaining balance returned to site branch.',
+        reason: reason.trim() || fallbackReason,
         items: activeRows.map((r) => {
           const catItem = items.find((c) => c.id === r.itemId);
           return {

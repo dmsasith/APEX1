@@ -128,7 +128,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
     setErrorMsg('');
     setAssetId(initialAssetId || '');
     setQuantity(Math.max(1, Math.round(Number(initialQuantity || 1))));
-    setFaultDescription(initialFaultDescription || '');
+    setFaultDescription('');
     setServiceCenterName('');
     setDispatchNotes(initialNotes || '');
     setSentDate(getCountryTodayIsoDate());
@@ -695,9 +695,17 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
               rows={2}
               value={faultDescription}
               onChange={(e) => setFaultDescription(e.target.value)}
-              placeholder="Describe mechanical fault, engine service interval, hydraulic leak, calibration issue..."
-              className="w-full px-3 py-2 text-xs text-slate-800 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="e.g., Splicer electrode worn out, battery not charging, hydraulic oil leak, motor overheating, or routine service required..."
+              className="w-full px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+            {initialFaultDescription &&
+              !/^(work completed, remaining balance returned to site branch\.?|returned by field team\s*[—-]\s*need to be repaired\.?|pending repair dispatch at site\.?|returned for repair \/ maintenance inspection\.?)$/i.test(
+                initialFaultDescription.trim()
+              ) && (
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Return remark: <span className="font-semibold text-slate-700">{initialFaultDescription.trim()}</span>
+                </p>
+              )}
           </div>
 
           {/* Workflow Routing: Strict Sub-Site Approval Gate vs Direct HQ / Region Release */}
