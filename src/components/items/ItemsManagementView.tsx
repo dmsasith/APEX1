@@ -1,16 +1,13 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   FileSpreadsheet,
   Download,
-  Upload,
   PlusCircle,
   Search,
   Filter,
   Trash2,
   CheckCircle2,
   AlertTriangle,
-  RefreshCw,
-  FileCheck,
   Edit2,
   Package,
   Layers,
@@ -25,12 +22,8 @@ import {
   History,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
-import { Item, ExcelItemRow, ImportResult, isSuperAdmin } from '../../types';
-import {
-  downloadSampleExcelTemplate,
-  exportItemsToExcel,
-  parseExcelItemsFile,
-} from '../../utils/excelItemUtils';
+import { Item, isSuperAdmin } from '../../types';
+import { exportItemsToExcel } from '../../utils/excelItemUtils';
 import { formatNumber, formatDate } from '../../utils/exportUtils';
 import {
   isMachineryItem,
@@ -68,7 +61,6 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     updateItem,
     softDeleteItem,
     clearAllItems,
-    bulkImportItems,
     getMainWarehouseStock,
     getItemFlowLockStatus,
     activeServiceRepairs,
@@ -90,18 +82,6 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
       setSelectedItemType(initialType);
     }
   }, [initialType]);
-
-  // Excel Upload & Modal State
-  const [isDragging, setIsDragging] = useState(false);
-  const [isParsing, setIsParsing] = useState(false);
-  const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [importMode, setImportMode] = useState<'sync' | 'append' | 'replace'>('sync');
-  const [parsedPreview, setParsedPreview] = useState<{
-    rows: ExcelItemRow[];
-    errors: string[];
-    warnings: string[];
-    fileName: string;
-  } | null>(null);
 
   // Manual Item Create Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -215,8 +195,6 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     onConfirm: () => {},
   });
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
@@ -257,55 +235,6 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     DEFAULT_PAGE_SIZE,
     `${searchQuery}|${selectedCategory}|${selectedItemType}`
   );
-
-  // Handle file selection and parsing
-  const handleFileProcess = async (file: File) => {
-    if (!file.name.match(/\.(xlsx|xls)$/i)) {
-      showToast('Please upload a valid Excel spreadsheet (.xlsx or .xls)', 'error');
-      return;
-    }
-
-    setIsParsing(true);
-    const result = await parseExcelItemsFile(file);
-    setIsParsing(false);
-
-    if (result.errors.length > 0 && result.rows.length === 0) {
-      showToast(result.errors[0], 'error');
-      return;
-    }
-
-    setParsedPreview({
-      rows: result.rows,
-      errors: result.errors,
-      warnings: result.warnings,
-      fileName: file.name,
-    });
-    setUploadModalOpen(true);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileProcess(e.dataTransfer.files[0]);
-    }
-  };
-
-  // Commit Import
-  const handleCommitImport = () => {
-    if (!parsedPreview || parsedPreview.rows.length === 0) return;
-
-    const result = bulkImportItems(parsedPreview.rows, importMode);
-
-    showToast(
-      `Excel Import Completed! Added: ${result.added} new item(s), Updated: ${result.updated} existing, Skipped: ${result.skipped}.`,
-      'success'
-    );
-
-    setUploadModalOpen(false);
-    setParsedPreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
 
   const resetCreateModalState = (nextType: 'Material' | 'Machinery' = newItemType) => {
     const nextCat = nextType === 'Machinery' ? 'Machinery' : INDUSTRY_ITEM_CATEGORIES[0];
@@ -500,26 +429,18 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
             <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase max-w-full">
               <span>Master Catalog</span>
               <span aria-hidden="true" className="text-emerald-400/50">·</span>
-              <span className="text-emerald-200">Excel Import & Central Registry</span>
+              <span className="text-emerald-200">Central Registry &amp; Barcodes</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               Items Management
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Import, dynamic-sync, download templates, and manage inventory assembly units.
-              All items synchronize across Main Stock and all Site Branch allocations.
+              View, export, print barcode labels, and manage inventory items and machinery.
+              For bulk CSV/Excel registration, use Master Registrations.
             </p>
           </div>
 
           <div className="split-pill-toolbar 2xl:w-auto 2xl:justify-end">
-            <SplitActionButton
-              tone="ice"
-              icon={Download}
-              onClick={downloadSampleExcelTemplate}
-              title="Download formatted .xlsx sample template matching assembly unit specifications"
-            >
-              Download Sample Template (.xlsx)
-            </SplitActionButton>
 
             <SplitActionButton
               tone="slate"
@@ -587,75 +508,20 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
         </div>
       </div>
 
-      {/* Excel Uploader Zone Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-        {/* Drag and Drop Excel Uploader Zone (Central Admin Only) */}
-        {isCentralAdmin ? (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            className={`mt-5 p-6 border-2 border-dashed rounded-xl transition-all flex flex-col sm:flex-row items-center justify-between gap-4 ${
-              isDragging
-                ? 'border-emerald-500 bg-emerald-50/70 scale-[1.005]'
-                : 'border-slate-300 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-400'
-            }`}
-          >
-            <div className="flex items-center gap-4 text-left">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
-                <Upload className="w-6 h-6 animate-bounce" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900">
-                  Import or Update Items from Excel Spreadsheet
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Drag and drop your <code className="font-mono text-emerald-700 bg-emerald-50 px-1 rounded">.xlsx</code> or <code className="font-mono text-emerald-700 bg-emerald-50 px-1 rounded">.xls</code> file here, or click to browse.
-                  Supports <em>Unit Designation</em>, <em>Description of Assembly Unit</em>, and custom columns.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0">
-              <input
-                type="file"
-                ref={fileInputRef}
-                accept=".xlsx, .xls"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    handleFileProcess(e.target.files[0]);
-                  }
-                }}
-                className="hidden"
-              />
-              <SplitActionButton
-                tone="lime"
-                icon={isParsing ? RefreshCw : Upload}
-                disabled={isParsing}
-                onClick={() => fileInputRef.current?.click()}
-                iconClassName={isParsing ? 'animate-spin' : ''}
-              >
-                {isParsing ? 'Parsing Excel Sheet...' : 'Select Excel File (.xlsx)'}
-              </SplitActionButton>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-5 p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-4 text-xs text-slate-600">
-            <div className="flex items-center gap-2.5">
-              <Package className="w-4 h-4 text-slate-500 shrink-0" />
-              <span>
-                <strong>Central Catalog Information:</strong> Master material items and specifications are managed by Super Admin Central. Site branch users can search items, verify unit dimensions, and export the official catalog.
-              </span>
-            </div>
-            <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-md shrink-0">
-              Read-Only for Branch Sites
+      {/* Read-Only Notice for Branch Sites */}
+      {!isCentralAdmin && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-4 text-xs text-slate-600">
+          <div className="flex items-center gap-2.5">
+            <Package className="w-4 h-4 text-slate-500 shrink-0" />
+            <span>
+              <strong>Central Catalog Information:</strong> Master material items and machinery specifications are managed by Super Admin Central. Site branch users can search items, verify unit dimensions, and export the official catalog.
             </span>
           </div>
-        )}
-      </div>
+          <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md shrink-0">
+            Read-Only for Branch Sites
+          </span>
+        </div>
+      )}
 
       {/* Classification Switcher Buttons & Search Controls */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
@@ -803,7 +669,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     <Package className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <div>No items found matching your filter.</div>
                     <div className="mt-1 text-slate-400 text-[11px]">
-                      Upload an Excel spreadsheet above or click <strong>&ldquo;Download Sample Template&rdquo;</strong> to get started.
+                      Register items or bulk-import via <strong>Master Registrations</strong> to get started.
                     </div>
                   </td>
                 </tr>
@@ -1008,196 +874,6 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
           itemLabel="items"
         />
       </div>
-
-      {/* Excel Import Preview & Mode Selection Modal */}
-      {uploadModalOpen && parsedPreview && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 border border-slate-200 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-slate-900">
-                    Review Excel Import Preview
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    File: <strong className="text-slate-700">{parsedPreview.fileName}</strong> · {parsedPreview.rows.length} valid item rows recognized
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setUploadModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Import Mode Selector */}
-            <div className="my-4 p-4 bg-slate-50 border border-slate-200 rounded-xl">
-              <label className="block text-xs font-bold text-slate-800 mb-2">
-                Select Import Update Mode:
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label
-                  className={`p-3 border rounded-xl cursor-pointer flex flex-col justify-between transition-all ${
-                    importMode === 'sync'
-                      ? 'border-emerald-600 bg-white ring-2 ring-emerald-500/20'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="importMode"
-                      value="sync"
-                      checked={importMode === 'sync'}
-                      onChange={() => setImportMode('sync')}
-                      className="text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <strong className="text-xs text-slate-900">Sync / Overwrite</strong>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Updates existing items matching Item Code with new data; appends new items.
-                  </p>
-                </label>
-
-                <label
-                  className={`p-3 border rounded-xl cursor-pointer flex flex-col justify-between transition-all ${
-                    importMode === 'append'
-                      ? 'border-blue-600 bg-white ring-2 ring-blue-500/20'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="importMode"
-                      value="append"
-                      checked={importMode === 'append'}
-                      onChange={() => setImportMode('append')}
-                      className="text-blue-600 focus:ring-blue-500"
-                    />
-                    <strong className="text-xs text-slate-900">Append Only</strong>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Only adds new items. Existing item codes remain unchanged.
-                  </p>
-                </label>
-
-                <label
-                  className={`p-3 border rounded-xl cursor-pointer flex flex-col justify-between transition-all ${
-                    importMode === 'replace'
-                      ? 'border-rose-600 bg-white ring-2 ring-rose-500/20'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="importMode"
-                      value="replace"
-                      checked={importMode === 'replace'}
-                      onChange={() => setImportMode('replace')}
-                      className="text-rose-600 focus:ring-rose-500"
-                    />
-                    <strong className="text-xs text-slate-900">Swap / Replace All</strong>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Archives old catalog and activates only the items in this Excel sheet.
-                  </p>
-                </label>
-              </div>
-            </div>
-
-            {/* Warnings or Errors Banner */}
-            {parsedPreview.warnings.length > 0 && (
-              <div className="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <div className="font-semibold">Notice regarding duplicate codes in Excel:</div>
-                  {parsedPreview.warnings.slice(0, 3).map((w, i) => (
-                    <div key={i} className="text-[11px]">{w}</div>
-                  ))}
-                  {parsedPreview.warnings.length > 3 && (
-                    <div className="text-[11px] font-semibold">...and {parsedPreview.warnings.length - 3} more.</div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Preview Table */}
-            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-100 text-slate-700 font-semibold sticky top-0 border-b border-slate-200">
-                  <tr>
-                    <th className="py-2.5 px-3">Item Code</th>
-                    <th className="py-2.5 px-4">Description of Assembly Unit</th>
-                    <th className="py-2.5 px-3">Category</th>
-                    <th className="py-2.5 px-3 text-center">Unit</th>
-                    <th className="py-2.5 px-3 text-right">Price</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {parsedPreview.rows.slice(0, 20).map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-mono font-bold text-slate-900">
-                        {row.itemCode}
-                      </td>
-                      <td className="py-2 px-4 text-slate-800 font-medium">
-                        {row.itemName}
-                      </td>
-                      <td className="py-2 px-3 text-slate-600 truncate max-w-xs">
-                        {row.category}
-                      </td>
-                      <td className="py-2 px-3 text-center text-slate-700">
-                        {row.unit}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono text-slate-600">
-                        {config.currencySymbol}{formatNumber(row.unitPrice || 0)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {parsedPreview.rows.length > 20 && (
-                <div className="p-2 text-center text-[11px] text-slate-500 bg-slate-50 border-t border-slate-200">
-                  Showing first 20 rows of {parsedPreview.rows.length} total valid rows from Excel file.
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-200 mt-4">
-              <span className="text-xs text-slate-500">
-                Total to commit: <strong className="font-mono text-slate-900">{parsedPreview.rows.length}</strong> items
-              </span>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setUploadModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCommitImport}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
-                >
-                  <FileCheck className="w-4 h-4" />
-                  <span>Commit Import ({importMode.toUpperCase()})</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Manual Single Item Create Modal */}
       {showCreateModal && (

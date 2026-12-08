@@ -296,9 +296,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               tone="ice"
               icon={FileSpreadsheet}
               onClick={() => onNavigate('items')}
-              title="Import assembly units from Excel or manage catalog"
+              title="View and manage active master items & machinery catalog"
             >
-              Items (Excel Import)
+              Items Catalog
             </SplitActionButton>
             <SplitActionButton
               tone="indigo"

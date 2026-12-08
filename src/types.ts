@@ -516,6 +516,7 @@ export interface ExcelItemRow {
   itemName: string;
   category?: string;
   itemType?: 'Material' | 'Machinery';
+  isSerialized?: boolean;
   unit: string;
   description?: string;
   unitPrice?: number;

@@ -8387,6 +8387,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           (i) => i.itemCode.toUpperCase() === code
         );
 
+        const resolvedItemType: 'Material' | 'Machinery' =
+          row.itemType === 'Machinery' || row.itemType === 'Material'
+            ? row.itemType
+            : code.startsWith('MCH-')
+            ? 'Machinery'
+            : 'Material';
+
         if (existingIndex >= 0) {
           if (mode === 'append') {
             skipped++;
@@ -8400,6 +8407,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               );
             }
             const preservedName = isFlowLocked ? prev.itemName : name;
+            const nextCategory = row.category?.trim() || prev.category;
+            const nextItemType = row.itemType || prev.itemType || resolvedItemType;
+            const nextIsSerialized =
+              row.isSerialized !== undefined
+                ? row.isSerialized
+                : prev.isSerialized !== undefined
+                ? prev.isSerialized
+                : defaultIsSerializedForCategory(nextCategory, nextItemType);
+
             currentItems[existingIndex] = {
               ...prev,
               barcode:
@@ -8407,7 +8423,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 prev.barcode ||
                 generateUniqueBarcode(code, config.barcodePrefix || 'APX-', currentItems),
               itemName: preservedName,
-              category: row.category?.trim() || prev.category,
+              category: nextCategory,
+              itemType: nextItemType,
+              isSerialized: nextIsSerialized,
               unit: row.unit?.trim() || prev.unit,
               unitPrice: row.unitPrice !== undefined ? row.unitPrice : prev.unitPrice,
               lowStockThreshold:
@@ -8422,7 +8440,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             updated++;
           }
         } else {
-          // Add new item
+          // Add new item (Material or Machinery)
+          const newCategory =
+            row.category?.trim() ||
+            (resolvedItemType === 'Machinery' ? 'Machinery' : 'Electrical & Power');
+          const newIsSerialized =
+            row.isSerialized !== undefined
+              ? row.isSerialized
+              : defaultIsSerializedForCategory(newCategory, resolvedItemType);
+
           const newItem: Item = {
             id: `item-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
             itemCode: code,
@@ -8430,8 +8456,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               row.barcode?.trim().toUpperCase() ||
               generateUniqueBarcode(code, config.barcodePrefix || 'APX-', currentItems),
             itemName: name,
-            category: row.category?.trim() || 'Assembly Units (Manholes & Handholes)',
-            unit: row.unit?.trim() || 'Pcs',
+            category: newCategory,
+            itemType: resolvedItemType,
+            isSerialized: newIsSerialized,
+            unit: row.unit?.trim() || (resolvedItemType === 'Machinery' ? 'Nos' : 'Pcs'),
             unitPrice: row.unitPrice ?? 0,
             lowStockThreshold: row.lowStockThreshold ?? config.defaultLowStockThreshold,
             description: row.description?.trim() || name,
@@ -8454,9 +8482,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     addAuditLog(
       'ITEMS_IMPORTED_EXCEL',
-      `EXCEL-IMP-${Date.now().toString().slice(-4)}`,
+      `CSV-IMP-${Date.now().toString().slice(-4)}`,
       'Main Central Warehouse',
-      `Imported items via Excel [${mode.toUpperCase()}]: ${added} added, ${updated} updated, ${skipped} skipped out of ${rows.length} records.`
+      `Imported items & machinery via CSV/Excel [${mode.toUpperCase()}]: ${added} added, ${updated} updated, ${skipped} skipped out of ${rows.length} records.`
     );
 
     return {

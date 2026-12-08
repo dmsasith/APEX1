@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   PackagePlus,
   Building,
@@ -39,11 +39,17 @@ import {
   ArrowDown,
   ArrowRight,
   Calendar,
+  Download,
+  Upload,
+  FileSpreadsheet,
+  FileCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
   UserRole,
   Item,
+  ExcelItemRow,
   Site,
   User as UserType,
   Team,
@@ -69,6 +75,10 @@ import {
   isPlaceholderSupervisorName,
 } from '../../types';
 import { formatDate, formatNumber } from '../../utils/exportUtils';
+import {
+  downloadSampleExcelTemplate,
+  parseExcelItemsFile,
+} from '../../utils/excelItemUtils';
 import {
   isMachineryItem,
   isSerializedAssetItem,
@@ -129,6 +139,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     addSite,
     addUser,
     addItem,
+    bulkImportItems,
     addTeam,
     updateSite,
     updateUser,
@@ -267,6 +278,68 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const [itemReservationFilter, setItemReservationFilter] = useState<'all' | 'general' | 'reserved'>('all');
   const [barcodeScanTarget, setBarcodeScanTarget] = useState<'create' | 'edit' | null>(null);
   const [labelPrintItems, setLabelPrintItems] = useState<Item[] | null>(null);
+
+  // --- BULK CSV / EXCEL IMPORT STATE (ITEMS & MACHINERY) ---
+  const itemCsvInputRef = useRef<HTMLInputElement>(null);
+  const [isItemCsvDragging, setIsItemCsvDragging] = useState(false);
+  const [isParsingItemCsv, setIsParsingItemCsv] = useState(false);
+  const [itemCsvModalOpen, setItemCsvModalOpen] = useState(false);
+  const [itemImportMode, setItemImportMode] = useState<'sync' | 'append' | 'replace'>('sync');
+  const [parsedItemCsvPreview, setParsedItemCsvPreview] = useState<{
+    rows: ExcelItemRow[];
+    errors: string[];
+    warnings: string[];
+    fileName: string;
+  } | null>(null);
+
+  const handleItemCsvFileProcess = async (file: File) => {
+    if (!file.name.match(/\.(csv|xlsx|xls)$/i)) {
+      showToast('Please upload a valid .csv, .xlsx, or .xls file using the Sample CSV format.', 'warning');
+      return;
+    }
+
+    setIsParsingItemCsv(true);
+    const result = await parseExcelItemsFile(file);
+    setIsParsingItemCsv(false);
+
+    if (result.errors.length > 0 && result.rows.length === 0) {
+      showToast(result.errors[0], 'warning');
+      return;
+    }
+
+    setParsedItemCsvPreview({
+      rows: result.rows,
+      errors: result.errors,
+      warnings: result.warnings,
+      fileName: file.name,
+    });
+    setItemCsvModalOpen(true);
+  };
+
+  const handleItemCsvDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsItemCsvDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleItemCsvFileProcess(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleCommitItemCsvImport = () => {
+    if (!parsedItemCsvPreview || parsedItemCsvPreview.rows.length === 0) return;
+
+    const result = bulkImportItems(parsedItemCsvPreview.rows, itemImportMode);
+    const machineryCount = parsedItemCsvPreview.rows.filter((r) => r.itemType === 'Machinery').length;
+    const materialCount = parsedItemCsvPreview.rows.length - machineryCount;
+
+    showToast(
+      `Bulk Import Completed! Added: ${result.added}, Updated: ${result.updated}, Skipped: ${result.skipped} (${materialCount} Material, ${machineryCount} Machinery).`,
+      'success'
+    );
+
+    setItemCsvModalOpen(false);
+    setParsedItemCsvPreview(null);
+    if (itemCsvInputRef.current) itemCsvInputRef.current.value = '';
+  };
 
   // --- DYNAMIC MACHINERY CATEGORIES STATE (ADMIN) ---
   const [customMachineryCategories, setCustomMachineryCategories] = useState<string[]>(() => {
@@ -1763,6 +1836,82 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
       {/* TAB 1: ADD & MANAGE ITEMS */}
       {activeTab === 'items' && (
+        <div className="space-y-5">
+          {/* Bulk CSV / Excel Registration Bar for Items & Machinery (HQ Admin Only) */}
+          {isCentralAdmin && (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsItemCsvDragging(true);
+              }}
+              onDragLeave={() => setIsItemCsvDragging(false)}
+              onDrop={handleItemCsvDrop}
+              className={`rounded-2xl border-2 border-dashed p-4 sm:p-5 transition-all flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${
+                isItemCsvDragging
+                  ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 shadow-md'
+                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs hover:border-emerald-400'
+              }`}
+            >
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <FileSpreadsheet className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-white tracking-tight">
+                    Bulk Register Items &amp; Machinery (Excel / CSV)
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    Download the <strong className="text-slate-700 dark:text-slate-200">Sample Excel Template (.xlsx)</strong> with built-in system dropdown lists for{' '}
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">Item Type</span>,{' '}
+                    <span className="font-semibold text-indigo-700 dark:text-indigo-400">Category</span>,{' '}
+                    <span className="font-semibold text-sky-700 dark:text-sky-400">Unit</span> &amp;{' '}
+                    <span className="font-semibold text-amber-700 dark:text-amber-400">Serialized Tracking</span> so users simply select exact values without typos, then upload <code className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-1 rounded">.xlsx</code> / <code className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-1 rounded">.csv</code> here.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <input
+                  type="file"
+                  ref={itemCsvInputRef}
+                  accept=".xlsx,.xls,.csv,text/csv"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      handleItemCsvFileProcess(e.target.files[0]);
+                    }
+                  }}
+                  className="hidden"
+                />
+                <SplitActionButton
+                  tone="slate"
+                  icon={Download}
+                  onClick={() => {
+                    downloadSampleExcelTemplate({
+                      extraMaterialCategories: allMaterialCategories,
+                      extraMachineryCategories: allMachineryCategories,
+                      extraUnits: activeItems.map((i) => i.unit).filter(Boolean),
+                    }).catch(() => {
+                      showToast('Could not generate Excel template. Please try again.', 'warning');
+                    });
+                  }}
+                  title="Download Excel Template (.xlsx) with built-in system dropdown lists for Item Type, Category, Unit & Serialized Tracking"
+                >
+                  Sample Excel (Dropdowns)
+                </SplitActionButton>
+                <SplitActionButton
+                  tone="emerald"
+                  icon={isParsingItemCsv ? RefreshCw : Upload}
+                  disabled={isParsingItemCsv}
+                  iconClassName={isParsingItemCsv ? 'animate-spin' : ''}
+                  onClick={() => itemCsvInputRef.current?.click()}
+                  title="Upload filled Excel (.xlsx) or CSV file to bulk register Items & Machinery"
+                >
+                  {isParsingItemCsv ? 'Reading File...' : 'Import Excel / CSV'}
+                </SplitActionButton>
+              </div>
+            </div>
+          )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Creation Form */}
           {isCentralAdmin ? (
@@ -2539,6 +2688,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
             </div>
             <TablePaginationBar pagination={masterItemsPagination} itemLabel="items" />
           </div>
+        </div>
         </div>
       )}
 
@@ -7372,6 +7522,249 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
             sites={activeSites}
             users={activeUsers}
           />
+        );
+      })()}
+      {/* Bulk Items & Machinery CSV / Excel Import Preview Modal */}
+      {itemCsvModalOpen && parsedItemCsvPreview && (() => {
+        const machineryRowsCount = parsedItemCsvPreview.rows.filter((r) => r.itemType === 'Machinery').length;
+        const materialRowsCount = parsedItemCsvPreview.rows.length - machineryRowsCount;
+        const serializedRowsCount = parsedItemCsvPreview.rows.filter((r) => r.isSerialized).length;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-5xl w-full p-6 border border-slate-200 dark:border-slate-800 max-h-[90vh] flex flex-col">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                      Review Bulk Items &amp; Machinery Import
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      File: <strong className="text-slate-700 dark:text-slate-200">{parsedItemCsvPreview.fileName}</strong>
+                      {' · '}
+                      <strong className="text-emerald-700 dark:text-emerald-400">{materialRowsCount} Material</strong>
+                      {' · '}
+                      <strong className="text-amber-700 dark:text-amber-400">{machineryRowsCount} Machinery</strong>
+                      {' · '}
+                      <span>{serializedRowsCount} Serialized</span>
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setItemCsvModalOpen(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Import Mode Selector */}
+              <div className="my-4 p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+                  Select Import Update Mode:
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label
+                    className={`p-3 border rounded-xl cursor-pointer flex flex-col justify-between transition-all ${
+                      itemImportMode === 'sync'
+                        ? 'border-emerald-600 bg-white dark:bg-slate-900 ring-2 ring-emerald-500/20'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="masterItemImportMode"
+                        value="sync"
+                        checked={itemImportMode === 'sync'}
+                        onChange={() => setItemImportMode('sync')}
+                        className="text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <strong className="text-xs text-slate-900 dark:text-white">Sync / Overwrite</strong>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Updates existing items matching Item Code with new data; adds new Materials &amp; Machinery.
+                    </p>
+                  </label>
+
+                  <label
+                    className={`p-3 border rounded-xl cursor-pointer flex flex-col justify-between transition-all ${
+                      itemImportMode === 'append'
+                        ? 'border-blue-600 bg-white dark:bg-slate-900 ring-2 ring-blue-500/20'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="masterItemImportMode"
+                        value="append"
+                        checked={itemImportMode === 'append'}
+                        onChange={() => setItemImportMode('append')}
+                        className="text-blue-600 focus:ring-blue-500"
+                      />
+                      <strong className="text-xs text-slate-900 dark:text-white">Append Only</strong>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Only registers new items. Existing item codes remain untouched.
+                    </p>
+                  </label>
+
+                  <label
+                    className={`p-3 border rounded-xl cursor-pointer flex flex-col justify-between transition-all ${
+                      itemImportMode === 'replace'
+                        ? 'border-rose-600 bg-white dark:bg-slate-900 ring-2 ring-rose-500/20'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="masterItemImportMode"
+                        value="replace"
+                        checked={itemImportMode === 'replace'}
+                        onChange={() => setItemImportMode('replace')}
+                        className="text-rose-600 focus:ring-rose-500"
+                      />
+                      <strong className="text-xs text-slate-900 dark:text-white">Swap / Replace All</strong>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Moves unlocked old catalog items to Recycle Bin and activates this uploaded list.
+                    </p>
+                  </label>
+                </div>
+              </div>
+
+              {/* Warnings Banner */}
+              {parsedItemCsvPreview.warnings.length > 0 && (
+                <div className="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="font-semibold">Notice regarding duplicate item codes in file:</div>
+                    {parsedItemCsvPreview.warnings.slice(0, 3).map((w, i) => (
+                      <div key={i} className="text-[11px]">{w}</div>
+                    ))}
+                    {parsedItemCsvPreview.warnings.length > 3 && (
+                      <div className="text-[11px] font-semibold">
+                        ...and {parsedItemCsvPreview.warnings.length - 3} more.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Errors Banner (partial skipped rows) */}
+              {parsedItemCsvPreview.errors.length > 0 && (
+                <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="font-semibold">Skipped invalid rows ({parsedItemCsvPreview.errors.length}):</div>
+                    {parsedItemCsvPreview.errors.slice(0, 3).map((err, i) => (
+                      <div key={i} className="text-[11px]">{err}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Preview Table */}
+              <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold sticky top-0 border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="py-2.5 px-3">Item Code</th>
+                      <th className="py-2.5 px-3">Type</th>
+                      <th className="py-2.5 px-3">Item / Machinery Name</th>
+                      <th className="py-2.5 px-3">Category</th>
+                      <th className="py-2.5 px-2.5 text-center">Unit</th>
+                      <th className="py-2.5 px-2.5 text-center">Serial Track</th>
+                      <th className="py-2.5 px-3 text-right">Price</th>
+                      <th className="py-2.5 px-2.5 text-right">Min Lvl</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {parsedItemCsvPreview.rows.slice(0, 30).map((row, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td className="py-2 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                          {row.itemCode}
+                        </td>
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          <span
+                            className={`text-[11px] font-bold ${
+                              row.itemType === 'Machinery'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-emerald-700 dark:text-emerald-400'
+                            }`}
+                          >
+                            {row.itemType === 'Machinery' ? 'Machinery' : 'Material'}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-slate-800 dark:text-slate-200 font-medium">
+                          {row.itemName}
+                        </td>
+                        <td className="py-2 px-3 text-slate-600 dark:text-slate-400 truncate max-w-[180px]">
+                          {row.category}
+                        </td>
+                        <td className="py-2 px-2.5 text-center text-slate-700 dark:text-slate-300">
+                          {row.unit}
+                        </td>
+                        <td className="py-2 px-2.5 text-center font-semibold">
+                          <span className={row.isSerialized ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}>
+                            {row.isSerialized ? 'Yes' : 'No'}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                          {config.currencySymbol}{formatNumber(row.unitPrice || 0)}
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono text-slate-600 dark:text-slate-400 tabular-nums">
+                          {row.lowStockThreshold ?? config.defaultLowStockThreshold}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {parsedItemCsvPreview.rows.length > 30 && (
+                  <div className="p-2 text-center text-[11px] text-slate-500 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-700">
+                    Showing first 30 rows of {parsedItemCsvPreview.rows.length} total valid rows from file.
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Actions */}
+              <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800 mt-4">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Total ready to register:{' '}
+                  <strong className="font-mono text-slate-900 dark:text-white">
+                    {parsedItemCsvPreview.rows.length}
+                  </strong>{' '}
+                  records ({materialRowsCount} Material, {machineryRowsCount} Machinery)
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setItemCsvModalOpen(false)}
+                    className="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCommitItemCsvImport}
+                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                  >
+                    <FileCheck className="w-4 h-4" />
+                    <span>Commit Import ({itemImportMode.toUpperCase()})</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         );
       })()}
     </div>
