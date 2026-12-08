@@ -773,11 +773,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
       {/* 4 Vibrant Distinct-Color Frosted Glass KPI Cards (60fps Zero-Blur-Orb) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Card 1: Master Item Catalog (Emerald & Teal Frosted Glass) */}
+        {/* Card 1: Master Item Catalog (Vibrant Balanced Emerald-Teal Glass) */}
         <button
           type="button"
           onClick={() => onNavigate('items')}
-          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-emerald-500/94 via-emerald-600/95 to-teal-700/96 text-white rounded-2xl border border-emerald-300/45 hover:from-emerald-500 hover:to-teal-700 hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_14px_30px_-10px_rgba(5,150,105,0.35)] cursor-pointer group"
+          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-[#139c7e]/95 via-[#0f8772]/96 to-[#0f6d67]/97 text-white rounded-2xl border border-emerald-300/40 hover:from-[#16a888] hover:to-[#117871] hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_13px_28px_-10px_rgba(15,135,114,0.34)] cursor-pointer group"
         >
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
@@ -810,11 +810,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </button>
 
-        {/* Card 2: Central Stock Units (Royal Cobalt & Indigo Frosted Glass) */}
+        {/* Card 2: Central Stock Units (Vibrant Balanced Royal Cobalt-Indigo Glass) */}
         <button
           type="button"
           onClick={() => onNavigate('main-stock')}
-          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-indigo-500/94 via-blue-700/95 to-indigo-900/96 text-white rounded-2xl border border-indigo-300/45 hover:from-indigo-500 hover:to-indigo-800 hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_14px_30px_-10px_rgba(67,56,202,0.35)] cursor-pointer group"
+          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-[#4c5cd4]/95 via-[#2e55b8]/96 to-[#293680]/97 text-white rounded-2xl border border-indigo-300/40 hover:from-[#5464de] hover:to-[#313f91] hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_13px_28px_-10px_rgba(58,82,190,0.35)] cursor-pointer group"
         >
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
@@ -896,11 +896,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </button>
 
-        {/* Card 3: Active Branches (Aqua & Cerulean Sky Frosted Glass) */}
+        {/* Card 3: Active Branches (Vibrant Balanced Cerulean-Ocean Glass) */}
         <button
           type="button"
           onClick={() => onNavigate('site-stock')}
-          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-sky-500/94 via-cyan-600/95 to-blue-800/96 text-white rounded-2xl border border-sky-300/45 hover:from-sky-500 hover:to-blue-700 hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_14px_30px_-10px_rgba(2,132,199,0.35)] cursor-pointer group"
+          className="no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden bg-gradient-to-br from-[#168ec4]/95 via-[#1379ad]/96 to-[#1d5494]/97 text-white rounded-2xl border border-sky-300/40 hover:from-[#1999d1] hover:to-[#215fa6] hover:-translate-y-0.5 p-5 flex flex-col justify-between min-h-[172px] text-left transition-all duration-200 shadow-[0_13px_28px_-10px_rgba(19,121,173,0.34)] cursor-pointer group"
         >
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">
             <div>
@@ -949,8 +949,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           }}
           className={`no-glass-btn org-shimmer-btn glass-waterfall-band relative overflow-hidden text-white rounded-2xl border p-5 flex flex-col justify-between min-h-[172px] text-left hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group ${
             totalLowStockAlertsCount > 0
-              ? 'bg-gradient-to-br from-rose-500/94 via-orange-600/95 to-amber-700/96 hover:from-rose-500 hover:to-amber-600 border-amber-300/45 shadow-[0_14px_30px_-10px_rgba(225,29,72,0.35)]'
-              : 'bg-gradient-to-br from-purple-600/92 via-violet-700/94 to-slate-800/96 hover:from-purple-600 hover:to-slate-700 border-purple-300/40 shadow-[0_14px_30px_-10px_rgba(88,28,135,0.30)]'
+              ? 'bg-gradient-to-br from-[#de4d55]/95 via-[#d4572a]/96 to-[#b34d19]/97 hover:from-[#e6555d] hover:to-[#bf541d] border-amber-200/40 shadow-[0_13px_28px_-10px_rgba(212,87,42,0.34)]'
+              : 'bg-gradient-to-br from-[#6846a8]/94 via-[#563d94]/95 to-[#373263]/96 hover:from-[#724db8] hover:to-[#403a73] border-purple-300/40 shadow-[0_13px_28px_-10px_rgba(86,61,148,0.30)]'
           }`}
         >
           <div className="relative z-10 flex items-start justify-between gap-3 w-full">

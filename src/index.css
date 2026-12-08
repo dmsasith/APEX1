@@ -54,10 +54,10 @@
   :root,
   html[data-theme="sapphire"] {
     --theme-canvas-bg:
-      radial-gradient(at 6% 8%, rgba(56, 189, 248, 0.22) 0px, transparent 44%),
-      radial-gradient(at 92% 12%, rgba(251, 191, 36, 0.14) 0px, transparent 44%),
-      radial-gradient(at 15% 88%, rgba(59, 130, 246, 0.16) 0px, transparent 46%),
-      linear-gradient(145deg, #e4eef9 0%, #eef3fc 42%, #fdfaf0 74%, #f4f7fb 100%);
+      radial-gradient(at 6% 8%, rgba(56, 189, 248, 0.16) 0px, transparent 45%),
+      radial-gradient(at 92% 12%, rgba(251, 191, 36, 0.11) 0px, transparent 45%),
+      radial-gradient(at 15% 88%, rgba(59, 130, 246, 0.12) 0px, transparent 47%),
+      linear-gradient(145deg, #e7eff8 0%, #f0f4fb 43%, #faf8f0 75%, #f4f7fb 100%);
     --theme-hero-bg: linear-gradient(135deg, rgba(7, 17, 40, 0.97) 0%, rgba(15, 38, 86, 0.93) 54%, rgba(7, 17, 40, 0.98) 100%);
     --theme-hero-border: rgba(251, 191, 36, 0.28);
     --theme-table-hover: rgba(191, 219, 254, 0.72);
