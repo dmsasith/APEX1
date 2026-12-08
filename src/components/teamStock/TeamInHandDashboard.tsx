@@ -29,6 +29,7 @@ import {
   getUserSupervisedSites,
   isCentralOrAllSiteAdmin,
   isSubSite,
+  getParentSite,
 } from '../../types';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { getTemporaryAssignmentBadgeLabel } from '../../utils/teamAssignmentUtils';
@@ -130,12 +131,70 @@ export const TeamInHandDashboard: React.FC = () => {
   const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
   const [printDoc, setPrintDoc] = useState<TeamInHandSummary | null>(null);
   const [isSiteDropdownOpen, setIsSiteDropdownOpen] = useState(false);
+  const [expandedRegionId, setExpandedRegionId] = useState<string | null>(null);
   const siteDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Organize accessible sites cleanly into Regions -> child Sub-Sites, orphan Sub-Sites, and Central Warehouse
+  const hierarchicalSites = useMemo(() => {
+    const linkedSet = new Set(userLinkedSiteIds);
+    const regions = orderedSelectableSites.filter((s) => !s.isMainWarehouse && !isSubSite(s));
+    const subSites = orderedSelectableSites.filter((s) => !s.isMainWarehouse && isSubSite(s));
+    const warehouses = orderedSelectableSites.filter((s) => s.isMainWarehouse);
+
+    const regionIdSet = new Set(regions.map((r) => r.id));
+
+    const regionGroups = regions
+      .map((region) => {
+        const children = subSites
+          .filter((sub) => sub.parentSiteId === region.id)
+          .sort((a, b) => {
+            const aLinked = linkedSet.has(a.id) ? 1 : 0;
+            const bLinked = linkedSet.has(b.id) ? 1 : 0;
+            if (aLinked !== bLinked) return bLinked - aLinked;
+            return a.name.localeCompare(b.name);
+          });
+        const containsUserSite =
+          linkedSet.has(region.id) || children.some((c) => linkedSet.has(c.id));
+        return { region, subSites: children, containsUserSite };
+      })
+      .sort((a, b) => {
+        if (a.containsUserSite !== b.containsUserSite) return a.containsUserSite ? -1 : 1;
+        return a.region.name.localeCompare(b.region.name);
+      });
+
+    // Sub-sites whose parent region is not in the user's selectable scope (e.g., sub-site-only manager)
+    const orphanSubSites = subSites
+      .filter((sub) => !sub.parentSiteId || !regionIdSet.has(sub.parentSiteId))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return {
+      regionGroups,
+      orphanSubSites,
+      warehouses,
+      totalSubSitesCount: subSites.length,
+    };
+  }, [orderedSelectableSites, userLinkedSiteIds]);
 
   // Sync default site selection whenever the logged-in user changes
   useEffect(() => {
     setSiteFilter(defaultUserSiteId);
   }, [currentUser?.id, defaultUserSiteId]);
+
+  // Auto-expand the parent region when opening the site dropdown if a sub-site or expandable region is selected
+  useEffect(() => {
+    if (!isSiteDropdownOpen) return;
+    if (siteFilter === 'all') return;
+    const current = activeSites.find((s) => s.id === siteFilter);
+    if (!current) return;
+    if (isSubSite(current) && current.parentSiteId) {
+      setExpandedRegionId(current.parentSiteId);
+    } else {
+      const group = hierarchicalSites.regionGroups.find((g) => g.region.id === current.id);
+      if (group && group.subSites.length > 0) {
+        setExpandedRegionId(group.region.id);
+      }
+    }
+  }, [isSiteDropdownOpen, siteFilter, activeSites, hierarchicalSites.regionGroups]);
 
   // Close custom site dropdown on outside click or Escape
   useEffect(() => {
@@ -504,9 +563,18 @@ export const TeamInHandDashboard: React.FC = () => {
                   </div>
                   <div className="text-[10px] text-slate-500 font-medium truncate">
                     {selectedSiteObj
-                      ? `${getSiteTierLabel(selectedSiteObj)}${
-                          selectedSiteObj.location ? ` · ${selectedSiteObj.location}` : ''
-                        } · ${crewCountBySiteId.get(selectedSiteObj.id) || 0} crews`
+                      ? (() => {
+                          const parentRegion = isSubSite(selectedSiteObj)
+                            ? getParentSite(selectedSiteObj, activeSites)
+                            : undefined;
+                          const tierText = parentRegion
+                            ? `Sub-Site of ${parentRegion.name}`
+                            : getSiteTierLabel(selectedSiteObj);
+                          const crewTotal = crewCountBySiteId.get(selectedSiteObj.id) || 0;
+                          return `${tierText}${
+                            selectedSiteObj.location ? ` · ${selectedSiteObj.location}` : ''
+                          } · ${crewTotal} crew${crewTotal !== 1 ? 's' : ''}`;
+                        })()
                       : `Showing ${filteredSummaries.length} field crews across ${orderedSelectableSites.length} sites`}
                   </div>
                 </div>
@@ -520,99 +588,25 @@ export const TeamInHandDashboard: React.FC = () => {
             </button>
 
             {isSiteDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-full sm:w-[360px] bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/15 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
-                    Select Operational Site
-                  </span>
+              <div className="absolute right-0 mt-2 w-full sm:w-[390px] bg-white rounded-2xl border border-slate-200 shadow-2xl shadow-slate-900/15 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+                {/* Dropdown Header */}
+                <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                      Select Region / Sub-Site
+                    </span>
+                  </div>
                   <span className="text-[10px] font-mono text-slate-300">
-                    {orderedSelectableSites.length} Site{orderedSelectableSites.length !== 1 ? 's' : ''}
+                    {hierarchicalSites.regionGroups.length} Region{hierarchicalSites.regionGroups.length !== 1 ? 's' : ''}
+                    {hierarchicalSites.totalSubSitesCount > 0
+                      ? ` · ${hierarchicalSites.totalSubSitesCount} Sub`
+                      : ''}
                   </span>
                 </div>
 
-                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 p-1.5">
-                  {/* Option: Assigned Sites first, then All Operational Sites */}
-                  {orderedSelectableSites.map((s) => {
-                    const isSelected = siteFilter === s.id;
-                    const isUserSite = userLinkedSiteIds.includes(s.id);
-                    const siteCrews = crewCountBySiteId.get(s.id) || 0;
-                    const tierLabel = getSiteTierLabel(s);
-
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => {
-                          setSiteFilter(s.id);
-                          setIsSiteDropdownOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-emerald-50/90 text-emerald-950 font-bold'
-                            : 'hover:bg-slate-50 text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                              isSelected
-                                ? 'bg-emerald-600 text-white'
-                                : isUserSite
-                                ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            <MapPin className="w-3.5 h-3.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                                {s.name}
-                              </span>
-                              {isUserSite && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-extrabold uppercase">
-                                  Your Site
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
-                              <span
-                                className={`font-bold ${
-                                  s.isMainWarehouse
-                                    ? 'text-indigo-700'
-                                    : isSubSite(s)
-                                    ? 'text-sky-700'
-                                    : 'text-blue-700'
-                                }`}
-                              >
-                                {tierLabel}
-                              </span>
-                              {s.location && (
-                                <>
-                                  <span>·</span>
-                                  <span className="truncate">{s.location}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
-                              siteCrews > 0
-                                ? 'bg-blue-50 text-blue-800 border-blue-200'
-                                : 'bg-slate-50 text-slate-400 border-slate-200'
-                            }`}
-                          >
-                            {siteCrews} crew{siteCrews !== 1 ? 's' : ''}
-                          </span>
-                          {isSelected && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-
+                <div className="max-h-[400px] overflow-y-auto p-2 space-y-1.5">
+                  {/* Quick All Operational Sites Option */}
                   {(hasAllSitesAccess || orderedSelectableSites.length > 1) && (
                     <button
                       type="button"
@@ -620,10 +614,10 @@ export const TeamInHandDashboard: React.FC = () => {
                         setSiteFilter('all');
                         setIsSiteDropdownOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer mt-1 ${
+                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                         siteFilter === 'all'
-                          ? 'bg-emerald-50/90 text-emerald-950 font-bold'
-                          : 'hover:bg-slate-50 text-slate-700'
+                          ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 font-bold'
+                          : 'bg-slate-50/70 hover:bg-slate-100/80 border-slate-200/80 text-slate-700'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -631,27 +625,468 @@ export const TeamInHandDashboard: React.FC = () => {
                           className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                             siteFilter === 'all'
                               ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-100 text-slate-600'
+                              : 'bg-white text-slate-600 border border-slate-200'
                           }`}
                         >
                           <Layers className="w-3.5 h-3.5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-extrabold text-slate-900">
+                          <div className="text-xs font-extrabold text-slate-900">
                             {hasAllSitesAccess ? 'All Operational Sites' : 'All My Assigned Sites'}
                           </div>
                           <div className="text-[10px] text-slate-500">
-                            View combined custody across all {orderedSelectableSites.length} sites
+                            Combined custody across all {orderedSelectableSites.length} sites
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white text-slate-700 border border-slate-200">
                           {allTeamsInHandStock.length} crews
                         </span>
                         {siteFilter === 'all' && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
                       </div>
                     </button>
+                  )}
+
+                  {/* Regional Branches Section with Expandable Sub-Sites */}
+                  {hierarchicalSites.regionGroups.length > 0 && (
+                    <div className="pt-1 space-y-1.5">
+                      <div className="px-2 flex items-center justify-between">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                          Regional Branches
+                        </span>
+                        {hierarchicalSites.totalSubSitesCount > 0 && (
+                          <span className="text-[10px] text-slate-400 font-medium">
+                            Click region to view sub-sites
+                          </span>
+                        )}
+                      </div>
+
+                      {hierarchicalSites.regionGroups.map(({ region, subSites }) => {
+                        const hasSubSites = subSites.length > 0;
+                        const isRegionExpanded = expandedRegionId === region.id;
+                        const isRegionSelected = siteFilter === region.id;
+                        const hasSelectedSub = subSites.some((sub) => sub.id === siteFilter);
+                        const isRegionUserSite = userLinkedSiteIds.includes(region.id);
+                        const regionCrews = crewCountBySiteId.get(region.id) || 0;
+                        const totalGroupCrews =
+                          regionCrews +
+                          subSites.reduce((acc, sub) => acc + (crewCountBySiteId.get(sub.id) || 0), 0);
+
+                        return (
+                          <div
+                            key={region.id}
+                            className={`rounded-xl border transition-all overflow-hidden ${
+                              isRegionExpanded || isRegionSelected || hasSelectedSub
+                                ? 'border-emerald-300/90 bg-emerald-50/25 shadow-2xs'
+                                : 'border-slate-200/80 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            {/* Region Header Row */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (hasSubSites) {
+                                  setExpandedRegionId((prev) =>
+                                    prev === region.id ? null : region.id
+                                  );
+                                } else {
+                                  setSiteFilter(region.id);
+                                  setIsSiteDropdownOpen(false);
+                                }
+                              }}
+                              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                                isRegionSelected
+                                  ? 'bg-emerald-50/90 text-emerald-950'
+                                  : isRegionExpanded
+                                  ? 'bg-slate-50/90 text-slate-900'
+                                  : 'hover:bg-slate-50/80 text-slate-800'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <div
+                                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                    isRegionSelected || hasSelectedSub
+                                      ? 'bg-emerald-600 text-white shadow-2xs'
+                                      : isRegionUserSite
+                                      ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                      : 'bg-blue-50 text-blue-700 border border-blue-200/80'
+                                  }`}
+                                >
+                                  <Building2 className="w-3.5 h-3.5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate">
+                                      {region.name}
+                                    </span>
+                                    {isRegionUserSite && (
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-extrabold uppercase">
+                                        Your Site
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
+                                    <span className="font-bold text-blue-700">Regional Branch</span>
+                                    {region.location && (
+                                      <>
+                                        <span>·</span>
+                                        <span className="truncate">{region.location}</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {hasSubSites ? (
+                                  <>
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                                        isRegionExpanded || hasSelectedSub
+                                          ? 'bg-sky-100 text-sky-800 border-sky-300'
+                                          : 'bg-sky-50 text-sky-700 border-sky-200'
+                                      }`}
+                                    >
+                                      <span>
+                                        {subSites.length} Sub-Site{subSites.length !== 1 ? 's' : ''}
+                                      </span>
+                                      <ChevronDown
+                                        className={`w-3 h-3 transition-transform duration-150 ${
+                                          isRegionExpanded ? 'rotate-180' : ''
+                                        }`}
+                                      />
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                        totalGroupCrews > 0
+                                          ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                          : 'bg-slate-50 text-slate-400 border-slate-200'
+                                      }`}
+                                      title="Total crews across region & sub-sites"
+                                    >
+                                      {totalGroupCrews}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span
+                                      className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                        regionCrews > 0
+                                          ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                          : 'bg-slate-50 text-slate-400 border-slate-200'
+                                      }`}
+                                    >
+                                      {regionCrews} crew{regionCrews !== 1 ? 's' : ''}
+                                    </span>
+                                    {isRegionSelected && (
+                                      <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </button>
+
+                            {/* Expandable Region + Child Sub-Sites Tree Drawer */}
+                            {hasSubSites && isRegionExpanded && (
+                              <div className="bg-slate-50/80 border-t border-slate-200/80 px-2.5 py-2 space-y-1">
+                                {/* Option 1: Select the Regional Branch Itself */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSiteFilter(region.id);
+                                    setIsSiteDropdownOpen(false);
+                                  }}
+                                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                                    isRegionSelected
+                                      ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs'
+                                      : 'bg-white hover:bg-blue-50/70 text-slate-800 border-slate-200/90'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <MapPin
+                                      className={`w-3.5 h-3.5 shrink-0 ${
+                                        isRegionSelected ? 'text-emerald-100' : 'text-blue-600'
+                                      }`}
+                                    />
+                                    <div className="min-w-0">
+                                      <div
+                                        className={`text-xs font-extrabold truncate ${
+                                          isRegionSelected ? 'text-white' : 'text-slate-900'
+                                        }`}
+                                      >
+                                        {region.name} (Main Region)
+                                      </div>
+                                      <div
+                                        className={`text-[10px] truncate ${
+                                          isRegionSelected ? 'text-emerald-100' : 'text-slate-500'
+                                        }`}
+                                      >
+                                        Filter crews assigned directly to {region.name}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                        isRegionSelected
+                                          ? 'bg-white/15 text-white border-white/25'
+                                          : regionCrews > 0
+                                          ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                          : 'bg-slate-50 text-slate-400 border-slate-200'
+                                      }`}
+                                    >
+                                      {regionCrews} crew{regionCrews !== 1 ? 's' : ''}
+                                    </span>
+                                    {isRegionSelected && (
+                                      <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                                    )}
+                                  </div>
+                                </button>
+
+                                {/* Child Sub-Sites Connected Vertically Under Parent Region */}
+                                <div className="pl-3 ml-2 border-l-2 border-sky-300/80 space-y-1 pt-0.5">
+                                  {subSites.map((sub) => {
+                                    const isSubSelected = siteFilter === sub.id;
+                                    const isSubUserSite = userLinkedSiteIds.includes(sub.id);
+                                    const subCrews = crewCountBySiteId.get(sub.id) || 0;
+
+                                    return (
+                                      <button
+                                        key={sub.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setSiteFilter(sub.id);
+                                          setIsSiteDropdownOpen(false);
+                                        }}
+                                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                                          isSubSelected
+                                            ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs'
+                                            : 'bg-white hover:bg-sky-50/80 text-slate-800 border-slate-200/80 hover:border-sky-300'
+                                        }`}
+                                      >
+                                        <div className="flex items-start gap-2 min-w-0">
+                                          <div
+                                            className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${
+                                              isSubSelected
+                                                ? 'bg-white/20 text-white'
+                                                : 'bg-sky-50 text-sky-700 border border-sky-200'
+                                            }`}
+                                          >
+                                            <MapPin className="w-3 h-3" />
+                                          </div>
+                                          <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span
+                                                className={`text-xs font-extrabold truncate ${
+                                                  isSubSelected ? 'text-white' : 'text-slate-900'
+                                                }`}
+                                              >
+                                                {sub.name}
+                                              </span>
+                                              {isSubUserSite && (
+                                                <span
+                                                  className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border ${
+                                                    isSubSelected
+                                                      ? 'bg-white/20 text-white border-white/30'
+                                                      : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                                  }`}
+                                                >
+                                                  Your Site
+                                                </span>
+                                              )}
+                                            </div>
+                                            <div
+                                              className={`flex items-center gap-1 text-[10px] truncate ${
+                                                isSubSelected ? 'text-emerald-100' : 'text-slate-500'
+                                              }`}
+                                            >
+                                              <span
+                                                className={`font-bold ${
+                                                  isSubSelected ? 'text-sky-100' : 'text-sky-700'
+                                                }`}
+                                              >
+                                                Sub-Site
+                                              </span>
+                                              {sub.location && (
+                                                <>
+                                                  <span>·</span>
+                                                  <span className="truncate">{sub.location}</span>
+                                                </>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <span
+                                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                              isSubSelected
+                                                ? 'bg-white/15 text-white border-white/25'
+                                                : subCrews > 0
+                                                ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                                : 'bg-slate-50 text-slate-400 border-slate-200'
+                                            }`}
+                                          >
+                                            {subCrews} crew{subCrews !== 1 ? 's' : ''}
+                                          </span>
+                                          {isSubSelected && (
+                                            <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                                          )}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Orphan Sub-Sites (when user only has direct Sub-Site access without parent Region) */}
+                  {hierarchicalSites.orphanSubSites.length > 0 && (
+                    <div className="pt-1.5 space-y-1">
+                      <div className="px-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                          Assigned Sub-Sites
+                        </span>
+                      </div>
+                      {hierarchicalSites.orphanSubSites.map((sub) => {
+                        const isSelected = siteFilter === sub.id;
+                        const isUserSite = userLinkedSiteIds.includes(sub.id);
+                        const subCrews = crewCountBySiteId.get(sub.id) || 0;
+                        const parent = getParentSite(sub, activeSites);
+
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => {
+                              setSiteFilter(sub.id);
+                              setIsSiteDropdownOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 font-bold'
+                                : 'bg-white hover:bg-sky-50/60 border-slate-200/80 text-slate-700'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <div
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                  isSelected
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-sky-50 text-sky-700 border border-sky-200'
+                                }`}
+                              >
+                                <MapPin className="w-3.5 h-3.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-xs font-extrabold text-slate-900 truncate">
+                                    {sub.name}
+                                  </span>
+                                  {isUserSite && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-extrabold uppercase">
+                                      Your Site
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1 text-[10px] text-slate-500 mt-0.5">
+                                  <span className="font-bold text-sky-700">
+                                    Sub-Site{parent ? ` (${parent.name})` : ''}
+                                  </span>
+                                  {sub.location && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="truncate">{sub.location}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                  subCrews > 0
+                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                    : 'bg-slate-50 text-slate-400 border-slate-200'
+                                }`}
+                              >
+                                {subCrews} crew{subCrews !== 1 ? 's' : ''}
+                              </span>
+                              {isSelected && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Central Warehouse Section (Separated Neatly at Bottom) */}
+                  {hierarchicalSites.warehouses.length > 0 && (
+                    <div className="pt-1.5 border-t border-slate-100 space-y-1">
+                      <div className="px-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                          Central Warehouse
+                        </span>
+                      </div>
+                      {hierarchicalSites.warehouses.map((wh) => {
+                        const isSelected = siteFilter === wh.id;
+                        const whCrews = crewCountBySiteId.get(wh.id) || 0;
+
+                        return (
+                          <button
+                            key={wh.id}
+                            type="button"
+                            onClick={() => {
+                              setSiteFilter(wh.id);
+                              setIsSiteDropdownOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-indigo-50/90 border-indigo-300 text-indigo-950 font-bold'
+                                : 'bg-white hover:bg-slate-50 border-slate-200/80 text-slate-700'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <div
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                  isSelected
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                }`}
+                              >
+                                <Package className="w-3.5 h-3.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-xs font-extrabold text-slate-900 truncate">
+                                  {wh.name}
+                                </div>
+                                <div className="text-[10px] text-indigo-700 font-semibold mt-0.5 truncate">
+                                  Central Warehouse{wh.location ? ` · ${wh.location}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                  whCrews > 0
+                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                    : 'bg-slate-50 text-slate-400 border-slate-200'
+                                }`}
+                              >
+                                {whCrews} crew{whCrews !== 1 ? 's' : ''}
+                              </span>
+                              {isSelected && <Check className="w-4 h-4 text-indigo-600 shrink-0" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               </div>
