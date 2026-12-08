@@ -441,11 +441,15 @@ async function enforceMutatingCsrfPolicy(
   }
 
   // Origin header is missing — do NOT blindly bypass!
-  // 1. Allow if request carries a valid, cryptographically verified Bearer session token
+  // 1. Allow if request carries a valid, cryptographically verified Bearer session token or Firebase ID token
   const bearer = extractBearerToken(request);
   if (bearer) {
     const validSession = await verifySessionToken(env, bearer);
     if (validSession) {
+      return null;
+    }
+    const validFirebase = await verifyFirebaseIdToken(env, bearer);
+    if (validFirebase) {
       return null;
     }
   }
@@ -1706,5 +1710,446 @@ export async function handleApiRequest(
     }
   }
 
+  // =========================================================================
+  // 7. Cloudflare R2 Asset Upload & Public Fallback Serve Routes
+  // =========================================================================
+  if (method === 'POST' && pathname === '/api/assets/upload') {
+    return handleR2AssetUpload(request, env);
+  }
+
+  if ((method === 'GET' || method === 'HEAD') && pathname.startsWith('/api/assets/file/')) {
+    return handleR2AssetServe(request, env, pathname);
+  }
+
   return jsonResponse(request, env, { error: `API route not found: ${method} ${pathname}` }, 404);
+}
+
+// =========================================================================
+// Cloudflare R2 Asset Storage Helpers (Strict MIME, Magic-Byte & Auth Guard)
+// =========================================================================
+const ALLOWED_ASSET_CATEGORIES = new Set(['logo', 'item', 'letterhead', 'signature', 'qr']);
+const ALLOWED_IMAGE_MIME_TO_EXT: Record<string, string> = {
+  'image/webp': 'webp',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+};
+const EXT_TO_SAFE_MIME: Record<string, string> = {
+  webp: 'image/webp',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+};
+const MAX_R2_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB strict cap
+const SAFE_R2_ASSET_KEY_REGEX =
+  /^(tenants\/tenant-[a-zA-Z0-9_-]{1,100}|master)\/(logo|item|letterhead|signature|qr)\/[0-9]{10,16}-[a-f0-9]{8,32}\.(webp|png|jpg)$/;
+
+// Dev-only in-memory store used ONLY in local non-production Node preview when Cloudflare R2 binding is absent
+const devInMemoryR2Store = new Map<string, { bytes: Uint8Array; contentType: string; etag: string }>();
+
+function detectImageMagicMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+function resolveR2PublicBaseUrl(env: RuntimeEnv): string {
+  const configured = String(env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:') {
+        return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+      }
+    } catch {
+      // fall through to default custom domain
+    }
+  }
+  return 'https://assets.apexstox.com';
+}
+
+function base64PayloadToBytes(b64: string): Uint8Array | null {
+  try {
+    const clean = b64.includes(';base64,') ? b64.slice(b64.indexOf(';base64,') + 8) : b64;
+    const stripped = clean.replace(/\s+/g, '');
+    if (!stripped) return null;
+    const binary = atob(stripped);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      out[i] = binary.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+interface VerifiedUploadCaller {
+  uid: string;
+  tenantId?: string;
+  isMasterOwner: boolean;
+}
+
+async function verifyAssetUploadCaller(
+  request: Request,
+  env: RuntimeEnv,
+  formMasterPasscode?: string
+): Promise<VerifiedUploadCaller | null> {
+  // 1. Check Authorization: Bearer <Firebase ID Token OR ApexStox HMAC Session Token>
+  const bearer = extractBearerToken(request);
+  if (bearer) {
+    // Try Firebase ID token first (standard 3-part RS256 JWT)
+    if (bearer.split('.').length === 3) {
+      const fbToken = await verifyFirebaseIdToken(env, bearer);
+      if (fbToken) {
+        return {
+          uid: fbToken.uid,
+          tenantId: fbToken.tenantId,
+          isMasterOwner: Boolean(fbToken.isMasterOwner),
+        };
+      }
+    }
+    // Also accept verified server-signed ApexStox HMAC Bearer session token (2-part token)
+    const session = await verifySessionToken(env, bearer);
+    if (session) {
+      return {
+        uid: session.sub,
+        tenantId: session.tenantId,
+        isMasterOwner: Boolean(session.isMasterOwner || session.scope === 'master'),
+      };
+    }
+  }
+
+  // 2. Check optional MASTER_ADMIN_PASSCODE header/field for Master Admin uploads (e.g. QR setup)
+  const suppliedPasscode = (
+    request.headers.get('x-master-passcode') ||
+    formMasterPasscode ||
+    ''
+  ).trim();
+  const envPasscode = String(env.MASTER_ADMIN_PASSCODE || '').trim();
+  if (suppliedPasscode && envPasscode) {
+    const ok = await verifyEnvPasscode(suppliedPasscode, envPasscode);
+    if (ok) {
+      return {
+        uid: 'master-admin',
+        tenantId: 'tenant-apex-main',
+        isMasterOwner: true,
+      };
+    }
+  } else if (suppliedPasscode && !isProductionRuntime(env) && devClaimedMasterHash) {
+    const ok = await verifyPasswordHash(suppliedPasscode, devClaimedMasterHash);
+    if (ok) {
+      return {
+        uid: 'master-admin',
+        tenantId: 'tenant-apex-main',
+        isMasterOwner: true,
+      };
+    }
+  }
+
+  return null;
+}
+
+async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<Response> {
+  try {
+    const contentLengthHeader = Number(request.headers.get('content-length') || 0);
+    if (contentLengthHeader > 3.5 * 1024 * 1024) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Upload payload exceeds the strict 2 MB file size limit.' },
+        400
+      );
+    }
+
+    const contentTypeHeader = (request.headers.get('content-type') || '').toLowerCase();
+    let fileBytes: Uint8Array | null = null;
+    let declaredMime = '';
+    let rawTenantId = '';
+    let rawCategory = '';
+    let formMasterPasscode = '';
+
+    if (contentTypeHeader.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      const fileEntry = formData.get('file');
+      rawTenantId = String(formData.get('tenantId') || '').trim();
+      rawCategory = String(formData.get('category') || '').trim().toLowerCase();
+      formMasterPasscode = String(formData.get('masterPasscode') || '').trim();
+
+      if (fileEntry && typeof fileEntry !== 'string' && typeof fileEntry.arrayBuffer === 'function') {
+        const ab = await fileEntry.arrayBuffer();
+        fileBytes = new Uint8Array(ab);
+        declaredMime = String(fileEntry.type || '').trim().toLowerCase();
+      }
+    } else if (contentTypeHeader.includes('application/json')) {
+      const body = await parseJsonBody(request);
+      rawTenantId = String(body?.tenantId || '').trim();
+      rawCategory = String(body?.category || '').trim().toLowerCase();
+      formMasterPasscode = String(body?.masterPasscode || '').trim();
+      declaredMime = String(body?.mimeType || body?.contentType || '').trim().toLowerCase();
+
+      const dataUrlOrB64 = String(body?.dataUrl || body?.fileBase64 || body?.file || '').trim();
+      if (dataUrlOrB64) {
+        if (!declaredMime && dataUrlOrB64.startsWith('data:')) {
+          const semi = dataUrlOrB64.indexOf(';');
+          if (semi > 5) {
+            declaredMime = dataUrlOrB64.slice(5, semi).trim().toLowerCase();
+          }
+        }
+        fileBytes = base64PayloadToBytes(dataUrlOrB64);
+      }
+    } else if (ALLOWED_IMAGE_MIME_TO_EXT[contentTypeHeader.split(';')[0].trim()]) {
+      const ab = await request.arrayBuffer();
+      fileBytes = new Uint8Array(ab);
+      declaredMime = contentTypeHeader.split(';')[0].trim();
+      rawTenantId = String(request.headers.get('x-tenant-id') || '').trim();
+      rawCategory = String(request.headers.get('x-asset-category') || '').trim().toLowerCase();
+    } else {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Unsupported upload payload. Send multipart/form-data, JSON, or image binary.' },
+        400
+      );
+    }
+
+    // 1. Verify authentication
+    const caller = await verifyAssetUploadCaller(request, env, formMasterPasscode);
+    if (!caller) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Authentication required to upload assets.' },
+        401
+      );
+    }
+
+    // 2. Validate category
+    if (!ALLOWED_ASSET_CATEGORIES.has(rawCategory)) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Invalid asset category. Allowed: logo, item, letterhead, signature, qr.' },
+        400
+      );
+    }
+
+    // 3. Validate tenant scope / authorization
+    const isMasterAsset = rawCategory === 'qr' || rawTenantId === 'master';
+    if (isMasterAsset) {
+      if (!caller.isMasterOwner) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Master Admin authorization is required for platform assets.' },
+          403
+        );
+      }
+    } else {
+      const effectiveTenantId = rawTenantId || caller.tenantId || '';
+      if (!TENANT_ID_REGEX.test(effectiveTenantId)) {
+        return jsonResponse(request, env, { error: 'Valid tenantId is required.' }, 400);
+      }
+      if (!caller.isMasterOwner && caller.tenantId && caller.tenantId !== effectiveTenantId) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Access denied: cannot upload assets to another workspace tenant.' },
+          403
+        );
+      }
+      rawTenantId = effectiveTenantId;
+    }
+
+    // 4. Validate file presence, size, MIME, and magic bytes
+    if (!fileBytes || fileBytes.byteLength === 0) {
+      return jsonResponse(request, env, { error: 'No image file data provided.' }, 400);
+    }
+    if (fileBytes.byteLength > MAX_R2_UPLOAD_BYTES) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'File exceeds the strict 2 MB upload size limit.' },
+        400
+      );
+    }
+
+    const detectedMime = detectImageMagicMime(fileBytes);
+    if (!detectedMime || !ALLOWED_IMAGE_MIME_TO_EXT[detectedMime]) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Invalid image format. Only valid WebP, PNG, and JPEG images are permitted.' },
+        400
+      );
+    }
+    if (declaredMime && declaredMime !== 'image/jpg' && declaredMime !== detectedMime && !ALLOWED_IMAGE_MIME_TO_EXT[declaredMime]) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Unsupported MIME type. Allowed: image/webp, image/png, image/jpeg.' },
+        400
+      );
+    }
+
+    const finalMime = detectedMime;
+    const ext = ALLOWED_IMAGE_MIME_TO_EXT[finalMime];
+    const randBytes = new Uint8Array(12);
+    globalThis.crypto.getRandomValues(randBytes);
+    const randomId = bytesToHex(randBytes);
+
+    const sanitizedTenantId = rawTenantId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const key = isMasterAsset
+      ? `master/${rawCategory}/${Date.now()}-${randomId}.${ext}`
+      : `tenants/${sanitizedTenantId}/${rawCategory}/${Date.now()}-${randomId}.${ext}`;
+
+    // 5. Persist to Cloudflare R2 bucket (or local dev fallback in non-production preview)
+    if (env.ASSETS_BUCKET) {
+      await env.ASSETS_BUCKET.put(key, fileBytes, {
+        httpMetadata: {
+          contentType: finalMime,
+          cacheControl: 'public, max-age=31536000, immutable',
+        },
+        customMetadata: {
+          tenantId: isMasterAsset ? 'master' : sanitizedTenantId,
+          category: rawCategory,
+          uploadedBy: caller.uid.slice(0, 64),
+        },
+      });
+
+      const publicBase = resolveR2PublicBaseUrl(env);
+      return jsonResponse(request, env, {
+        url: `${publicBase}/${key}`,
+        fallbackUrl: `/api/assets/file/${key}`,
+        key,
+        contentType: finalMime,
+        sizeBytes: fileBytes.byteLength,
+      });
+    }
+
+    if (!isProductionRuntime(env)) {
+      // Bounded dev-only preview store so local Node dev works before deploying to Cloudflare Workers
+      if (devInMemoryR2Store.size >= 250) {
+        const oldestKey = devInMemoryR2Store.keys().next().value;
+        if (oldestKey) devInMemoryR2Store.delete(oldestKey);
+      }
+      devInMemoryR2Store.set(key, {
+        bytes: fileBytes,
+        contentType: finalMime,
+        etag: `"dev-${randomId}"`,
+      });
+      const devUrl = `/api/assets/file/${key}`;
+      return jsonResponse(request, env, {
+        url: devUrl,
+        fallbackUrl: devUrl,
+        key,
+        contentType: finalMime,
+        sizeBytes: fileBytes.byteLength,
+        storageMode: 'dev-memory-fallback',
+      });
+    }
+
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Cloudflare R2 ASSETS_BUCKET binding is not configured.' },
+      503
+    );
+  } catch (err) {
+    console.error('[R2 Asset Upload Error]:', err);
+    return jsonResponse(request, env, { error: 'Asset upload failed. Please try again.' }, 500);
+  }
+}
+
+async function handleR2AssetServe(
+  request: Request,
+  env: RuntimeEnv,
+  pathname: string
+): Promise<Response> {
+  const rawKey = pathname.slice('/api/assets/file/'.length);
+  let decodedKey = '';
+  try {
+    decodedKey = decodeURIComponent(rawKey);
+  } catch {
+    return new Response('Invalid asset key.', { status: 400 });
+  }
+
+  if (!SAFE_R2_ASSET_KEY_REGEX.test(decodedKey)) {
+    return new Response('Invalid asset key.', { status: 400 });
+  }
+
+  const extMatch = decodedKey.match(/\.(webp|png|jpg)$/);
+  const fallbackMime = extMatch ? EXT_TO_SAFE_MIME[extMatch[1]] : 'application/octet-stream';
+
+  const buildPublicImageHeaders = (contentType: string, etag?: string): Headers => {
+    const safeContentType = ALLOWED_IMAGE_MIME_TO_EXT[contentType] ? contentType : fallbackMime;
+    const headers = new Headers();
+    headers.set('Content-Type', safeContentType);
+    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    headers.set('Access-Control-Allow-Origin', '*');
+    if (etag) {
+      headers.set('ETag', etag);
+    }
+    return headers;
+  };
+
+  if (env.ASSETS_BUCKET) {
+    const obj = await env.ASSETS_BUCKET.get(decodedKey);
+    if (!obj) {
+      return new Response('Asset not found.', { status: 404 });
+    }
+    const headers = buildPublicImageHeaders(
+      obj.httpMetadata?.contentType || fallbackMime,
+      obj.httpEtag || obj.etag
+    );
+    if (request.method.toUpperCase() === 'HEAD') {
+      headers.set('Content-Length', String(obj.size));
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(obj.body, { status: 200, headers });
+  }
+
+  if (!isProductionRuntime(env)) {
+    const devObj = devInMemoryR2Store.get(decodedKey);
+    if (!devObj) {
+      return new Response('Asset not found.', { status: 404 });
+    }
+    const headers = buildPublicImageHeaders(devObj.contentType, devObj.etag);
+    if (request.method.toUpperCase() === 'HEAD') {
+      headers.set('Content-Length', String(devObj.bytes.byteLength));
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(devObj.bytes as BodyInit, { status: 200, headers });
+  }
+
+  return new Response('Asset storage unavailable.', { status: 503 });
 }

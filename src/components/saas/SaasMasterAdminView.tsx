@@ -65,6 +65,7 @@ import { TenantWorkspaceInspectorModal } from './TenantWorkspaceInspectorModal';
 import { TenantPackageEditModal } from './TenantPackageEditModal';
 import { TenantWorkspaceEditModal } from './TenantWorkspaceEditModal';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { compressQrImageBlob, uploadImageAssetToR2 } from '../../utils/r2AssetUploader';
 
 export const SaasMasterAdminView: React.FC = () => {
   const {
@@ -88,6 +89,7 @@ export const SaasMasterAdminView: React.FC = () => {
   const [editingPackageTenant, setEditingPackageTenant] = useState<Tenant | null>(null);
   const [editingWorkspaceTenant, setEditingWorkspaceTenant] = useState<Tenant | null>(null);
   const [showBankSetupModal, setShowBankSetupModal] = useState(false);
+  const [isUploadingQr, setIsUploadingQr] = useState(false);
   const [showPricingPanel, setShowPricingPanel] = useState(true);
   const [showVideosPanel, setShowVideosPanel] = useState(true);
 
@@ -474,65 +476,34 @@ export const SaasMasterAdminView: React.FC = () => {
     showNotification('SaaS Payment QR & Bank Transfer Details saved to Cloud and synced across all tenants!');
   };
 
-  const handleQrFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleQrFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
+    if (!file.type.startsWith('image/')) {
+      showNotification('Please select a valid QR image file (PNG, WebP, or JPEG).');
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
       showNotification('Selected QR image exceeds 5MB limit. Please choose a smaller image.');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      if (!base64) return;
 
-      // Optimize large QR images onto a high-contrast white canvas so they stay crisp & lightweight for Cloud + localStorage
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 900;
-          let targetW = img.naturalWidth || 600;
-          let targetH = img.naturalHeight || 600;
-          if (targetW > maxDim || targetH > maxDim) {
-            const scale = Math.min(maxDim / targetW, maxDim / targetH);
-            targetW = Math.round(targetW * scale);
-            targetH = Math.round(targetH * scale);
-          }
-
-          if (base64.length <= 240000 && img.naturalWidth <= maxDim && img.naturalHeight <= maxDim) {
-            setBankQrImage(base64);
-            return;
-          }
-
-          const canvas = document.createElement('canvas');
-          canvas.width = targetW;
-          canvas.height = targetH;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            setBankQrImage(base64);
-            return;
-          }
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, targetW, targetH);
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(img, 0, 0, targetW, targetH);
-
-          let out = canvas.toDataURL('image/png');
-          if (out.length > 350000) {
-            out = canvas.toDataURL('image/webp', 0.92);
-          }
-          if (out.length > 350000) {
-            out = canvas.toDataURL('image/jpeg', 0.9);
-          }
-          setBankQrImage(out);
-        } catch {
-          setBankQrImage(base64);
-        }
-      };
-      img.onerror = () => setBankQrImage(base64);
-      img.src = base64;
-    };
-    reader.readAsDataURL(file);
+    setIsUploadingQr(true);
+    try {
+      const compressed = await compressQrImageBlob(file);
+      const uploaded = await uploadImageAssetToR2({
+        fileOrBlob: compressed.blob,
+        tenantId: 'master',
+        category: 'qr',
+      });
+      setBankQrImage(uploaded.url);
+      showNotification(`Bank QR optimized (${compressed.sizeKb} KB) & uploaded to Cloud R2!`);
+    } catch (err) {
+      showNotification(err instanceof Error ? err.message : 'Failed to upload Bank QR image.');
+    } finally {
+      setIsUploadingQr(false);
+    }
   };
 
   const handleSavePricingPlans = (e: React.FormEvent) => {
@@ -2390,8 +2361,14 @@ export const SaasMasterAdminView: React.FC = () => {
                   type="file"
                   accept="image/*"
                   onChange={handleQrFileChange}
-                  className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
+                  disabled={isUploadingQr}
+                  className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 disabled:opacity-60 cursor-pointer"
                 />
+                {isUploadingQr && (
+                  <p className="text-[11px] font-semibold text-indigo-700">
+                    Optimizing QR &amp; uploading to Cloud R2...
+                  </p>
+                )}
 
                 {bankQrImage && (
                   <div className="mt-2 text-center p-2 bg-white rounded-lg border border-slate-200">
@@ -2405,16 +2382,18 @@ export const SaasMasterAdminView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowBankSetupModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                  disabled={isUploadingQr}
+                  className="px-4 py-2 border border-slate-300 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  disabled={isUploadingQr}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Save Bank & QR Details</span>
+                  <span>{isUploadingQr ? 'Uploading QR...' : 'Save Bank & QR Details'}</span>
                 </button>
               </div>
             </form>

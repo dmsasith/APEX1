@@ -5,6 +5,41 @@ export interface WorkerAssetsBinding {
   fetch(input: Request | string | URL, init?: RequestInit): Promise<Response>;
 }
 
+export interface R2HttpMetadata {
+  contentType?: string;
+  contentLanguage?: string;
+  contentDisposition?: string;
+  contentEncoding?: string;
+  cacheControl?: string;
+  cacheExpiry?: Date;
+}
+
+export interface R2PutOptions {
+  httpMetadata?: R2HttpMetadata | Headers;
+  customMetadata?: Record<string, string>;
+}
+
+export interface R2ObjectBodyBinding {
+  key: string;
+  size: number;
+  etag?: string;
+  httpEtag?: string;
+  httpMetadata?: R2HttpMetadata;
+  body: ReadableStream<Uint8Array> | null;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+export interface R2BucketBinding {
+  put(
+    key: string,
+    value: ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob | null,
+    options?: R2PutOptions
+  ): Promise<unknown>;
+  get(key: string): Promise<R2ObjectBodyBinding | null>;
+  head?(key: string): Promise<{ key: string; size: number; httpEtag?: string; httpMetadata?: R2HttpMetadata } | null>;
+  delete?(keys: string | string[]): Promise<void>;
+}
+
 export interface RuntimeEnv {
   NODE_ENV?: string;
   ENVIRONMENT?: string;
@@ -20,7 +55,9 @@ export interface RuntimeEnv {
   FIREBASE_PROJECT_ID?: string;
   PAYMENTS_LK_SECRET_KEY?: string;
   PAYMENTS_LK_WEBHOOK_SECRET?: string;
+  R2_PUBLIC_URL?: string;
   ASSETS?: WorkerAssetsBinding;
+  ASSETS_BUCKET?: R2BucketBinding;
   [key: string]: unknown;
 }
 

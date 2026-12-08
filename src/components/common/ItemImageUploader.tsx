@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { ImagePlus, Trash2, CheckCircle2, Loader2, Sparkles, UploadCloud, Eye, X } from 'lucide-react';
 import { compressImageUnder200KB, getDataUrlSizeKb } from '../../utils/imageCompressionUtils';
+import { dataUrlToBlob, uploadImageAssetToR2 } from '../../utils/r2AssetUploader';
+import { useStock } from '../../context/StockContext';
 
 interface ItemImageUploaderProps {
   imageUrl?: string;
@@ -8,6 +10,7 @@ interface ItemImageUploaderProps {
   onChange: (imageUrl: string | undefined, imageSizeKb: number | undefined) => void;
   compact?: boolean;
   label?: string;
+  tenantId?: string;
 }
 
 export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
@@ -16,7 +19,10 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
   onChange,
   compact = false,
   label = 'Item Photo / Reference Image (Optional • Auto-Compressed < 200KB)',
+  tenantId,
 }) => {
+  const { currentTenant } = useStock();
+  const effectiveTenantId = tenantId || currentTenant?.id || 'tenant-apex-main';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
   const [compressionStats, setCompressionStats] = useState<{
@@ -30,7 +36,7 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
   const [showPreviewModal, setShowPreviewModal] = useState(false);
 
   const displayedSizeKb =
-    imageSizeKb ?? (imageUrl ? getDataUrlSizeKb(imageUrl) : undefined);
+    imageSizeKb ?? (imageUrl && imageUrl.startsWith('data:') ? getDataUrlSizeKb(imageUrl) : undefined);
 
   const processFile = async (file: File) => {
     setErrorMsg(null);
@@ -41,15 +47,21 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
     setIsCompressing(true);
     try {
       const result = await compressImageUnder200KB(file, 200);
+      const compressedBlob = dataUrlToBlob(result.dataUrl);
+      const uploaded = await uploadImageAssetToR2({
+        fileOrBlob: compressedBlob,
+        tenantId: effectiveTenantId,
+        category: 'item',
+      });
       setCompressionStats({
         originalKb: result.originalSizeKb,
-        compressedKb: result.sizeKb,
+        compressedKb: uploaded.sizeKb || result.sizeKb,
         width: result.width,
         height: result.height,
       });
-      onChange(result.dataUrl, result.sizeKb);
+      onChange(uploaded.url, uploaded.sizeKb || result.sizeKb);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to compress image.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to compress and upload image.');
     } finally {
       setIsCompressing(false);
       if (fileInputRef.current) {
@@ -202,7 +214,7 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
             <div>
               <p className="text-xs font-bold text-slate-700">
                 {isCompressing
-                  ? 'Compressing photo under 200KB...'
+                  ? 'Optimizing (< 200KB) & uploading to cloud...'
                   : 'Click to upload item image or drag & drop (Optional)'}
               </p>
               <p className="text-[11px] text-slate-500">

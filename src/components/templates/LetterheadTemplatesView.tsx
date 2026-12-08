@@ -47,6 +47,11 @@ import {
   recropHeaderBannerFromImage,
   deriveCompanyMonogram,
 } from '../../utils/formatAnalyzerUtils';
+import {
+  compressLogoOrSignatureBlob,
+  dataUrlToBlob,
+  uploadImageAssetToR2,
+} from '../../utils/r2AssetUploader';
 
 export const LetterheadTemplatesView: React.FC = () => {
   const {
@@ -97,6 +102,9 @@ export const LetterheadTemplatesView: React.FC = () => {
   // ------------------ SECTION FORMAT UPLOADER & STUDIO STATE ------------------
   const [editingGroupId, setEditingGroupId] = useState<DocumentFormatGroupId>('REQUISITION_ISSUE_USAGE');
   const [uploadingGroupId, setUploadingGroupId] = useState<DocumentFormatGroupId | null>(null);
+  const [isUploadingLetterheadLogo, setIsUploadingLetterheadLogo] = useState(false);
+  const [isUploadingSig, setIsUploadingSig] = useState(false);
+  const [isSavingFormat, setIsSavingFormat] = useState(false);
   const [draftFormat, setDraftFormat] = useState<SectionFormatConfig>(() =>
     getEffectiveSectionFormat('REQUISITION_ISSUE_USAGE')
   );
@@ -257,6 +265,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     setEditingGroupId(groupId);
 
     try {
+      const activeTenantId = currentTenant?.id || 'tenant-apex-main';
       const currentCfg = sectionFormats[groupId];
       const cropPct = currentCfg?.headerCropHeightPercent || 22;
       const analysis = await analyzeUploadedFormatFile(
@@ -265,14 +274,28 @@ export const LetterheadTemplatesView: React.FC = () => {
         autoTenantCompanyName
       );
 
+      // Upload both the rasterized full-page JPEG and cropped header banner JPEG to Cloudflare R2
+      const [fullPageUpload, bannerUpload] = await Promise.all([
+        uploadImageAssetToR2({
+          fileOrBlob: dataUrlToBlob(analysis.fullPageDataUrl),
+          tenantId: activeTenantId,
+          category: 'letterhead',
+        }),
+        uploadImageAssetToR2({
+          fileOrBlob: dataUrlToBlob(analysis.headerBannerDataUrl),
+          tenantId: activeTenantId,
+          category: 'letterhead',
+        }),
+      ]);
+
       const newConfig: SectionFormatConfig = {
         ...currentCfg,
         groupId,
         isCustomUploaded: true,
         uploadedFileName: file.name,
         uploadedFileType: analysis.fileType,
-        uploadedFileDataUrl: analysis.fullPageDataUrl,
-        uploadedHeaderBannerDataUrl: analysis.headerBannerDataUrl,
+        uploadedFileDataUrl: fullPageUpload.url,
+        uploadedHeaderBannerDataUrl: bannerUpload.url,
         headerCropHeightPercent: cropPct,
         // Automatically use the uploaded header banner + live system data table so the printed document matches their uploaded format
         renderMode: 'uploaded_header_banner',
@@ -294,11 +317,16 @@ export const LetterheadTemplatesView: React.FC = () => {
       const groupDef = COMPANY_FORMAT_GROUPS.find((g) => g.groupId === groupId);
       const affectedCount = groupDef?.affectedSections.length || 1;
       showFeedback(
-        `✓ "${file.name}" (${analysis.fileType.toUpperCase()}) converted into system format and applied across ${affectedCount} section(s)!`
+        `✓ "${file.name}" (${analysis.fileType.toUpperCase()}) uploaded to Cloud R2 and applied across ${affectedCount} section(s)!`
       );
     } catch (err) {
       console.error('Format upload analysis error:', err);
-      showFeedback('Could not process the uploaded file. Please try a valid PDF, PNG, or JPG.', 'error');
+      showFeedback(
+        err instanceof Error
+          ? err.message
+          : 'Could not process and upload the file. Please try a valid PDF, PNG, or JPG.',
+        'error'
+      );
     } finally {
       setUploadingGroupId(null);
     }
@@ -317,13 +345,51 @@ export const LetterheadTemplatesView: React.FC = () => {
     }
   };
 
-  const handleSaveDraftFormat = (e: React.FormEvent) => {
+  const handleSaveDraftFormat = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSectionFormat(editingGroupId, draftFormat);
-    const groupDef = COMPANY_FORMAT_GROUPS.find((g) => g.groupId === editingGroupId);
-    showFeedback(
-      `✓ Saved format settings for "${groupDef?.title || editingGroupId}". All linked sections will now print with this format!`
-    );
+    setIsSavingFormat(true);
+    try {
+      const activeTenantId = currentTenant?.id || 'tenant-apex-main';
+      let finalFormat: SectionFormatConfig = { ...draftFormat };
+
+      // Ensure any locally recropped header banner Data URL is uploaded to R2 before persisting to RTDB
+      if (finalFormat.uploadedHeaderBannerDataUrl?.startsWith('data:image/')) {
+        const uploadedBanner = await uploadImageAssetToR2({
+          fileOrBlob: dataUrlToBlob(finalFormat.uploadedHeaderBannerDataUrl),
+          tenantId: activeTenantId,
+          category: 'letterhead',
+        });
+        finalFormat = {
+          ...finalFormat,
+          uploadedHeaderBannerDataUrl: uploadedBanner.url,
+        };
+      }
+      if (finalFormat.uploadedFileDataUrl?.startsWith('data:image/')) {
+        const uploadedFull = await uploadImageAssetToR2({
+          fileOrBlob: dataUrlToBlob(finalFormat.uploadedFileDataUrl),
+          tenantId: activeTenantId,
+          category: 'letterhead',
+        });
+        finalFormat = {
+          ...finalFormat,
+          uploadedFileDataUrl: uploadedFull.url,
+        };
+      }
+
+      updateSectionFormat(editingGroupId, finalFormat);
+      setDraftFormat(finalFormat);
+      const groupDef = COMPANY_FORMAT_GROUPS.find((g) => g.groupId === editingGroupId);
+      showFeedback(
+        `✓ Saved format settings for "${groupDef?.title || editingGroupId}". All linked sections will now print with this format!`
+      );
+    } catch (err) {
+      showFeedback(
+        err instanceof Error ? err.message : 'Failed to upload updated format banner to cloud storage.',
+        'error'
+      );
+    } finally {
+      setIsSavingFormat(false);
+    }
   };
 
   const handleToggleShareFormat01With02 = (share: boolean) => {
@@ -345,24 +411,39 @@ export const LetterheadTemplatesView: React.FC = () => {
   };
 
   // ------------------ TAB 2: MASTER LETTERHEAD HANDLERS ------------------
-  const handleLogoImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1 * 1024 * 1024) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-      showFeedback(`Logo image (${sizeMb} MB) exceeds the 1MB limit. Please upload an image under 1MB.`, 'error');
-      e.target.value = '';
+    e.target.value = '';
+    if (!file.type.startsWith('image/')) {
+      showFeedback('Please select a valid image file (PNG, JPG, or WebP).', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      if (typeof evt.target?.result === 'string') {
-        setLogoImage(evt.target.result);
-        setLogoType('image');
-        showFeedback('Logo image uploaded successfully!');
-      }
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 5 * 1024 * 1024) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      showFeedback(`Logo image (${sizeMb} MB) exceeds the 5MB limit. Please upload a smaller image.`, 'error');
+      return;
+    }
+    setIsUploadingLetterheadLogo(true);
+    try {
+      const compressed = await compressLogoOrSignatureBlob(file, {
+        maxWidth: 600,
+        maxHeight: 600,
+        preserveTransparency: true,
+      });
+      const uploaded = await uploadImageAssetToR2({
+        fileOrBlob: compressed.blob,
+        tenantId: currentTenant?.id || 'tenant-apex-main',
+        category: 'letterhead',
+      });
+      setLogoImage(uploaded.url);
+      setLogoType('image');
+      showFeedback(`Logo image optimized (${compressed.sizeKb} KB) & uploaded to Cloud R2!`);
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : 'Failed to upload letterhead logo.', 'error');
+    } finally {
+      setIsUploadingLetterheadLogo(false);
+    }
   };
 
   const handleSaveTemplate = (e: React.FormEvent) => {
@@ -553,25 +634,41 @@ export const LetterheadTemplatesView: React.FC = () => {
     setSigDataUrl('');
   };
 
-  const handleFileUploadSig = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUploadSig = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1 * 1024 * 1024) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-      showFeedback(`Signature image (${sizeMb} MB) exceeds the 1MB limit. Please upload an image under 1MB.`, 'error');
-      e.target.value = '';
+    e.target.value = '';
+    if (!file.type.startsWith('image/')) {
+      showFeedback('Please select a valid signature image (PNG, JPG, or WebP).', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      if (typeof evt.target?.result === 'string') {
-        setSigDataUrl(evt.target.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 5 * 1024 * 1024) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      showFeedback(`Signature image (${sizeMb} MB) exceeds the 5MB limit. Please upload a smaller image.`, 'error');
+      return;
+    }
+    setIsUploadingSig(true);
+    try {
+      const compressed = await compressLogoOrSignatureBlob(file, {
+        maxWidth: 600,
+        maxHeight: 300,
+        preserveTransparency: true,
+        preferPng: true,
+      });
+      const uploaded = await uploadImageAssetToR2({
+        fileOrBlob: compressed.blob,
+        tenantId: currentTenant?.id || 'tenant-apex-main',
+        category: 'signature',
+      });
+      setSigDataUrl(uploaded.url);
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : 'Failed to upload signature image.', 'error');
+    } finally {
+      setIsUploadingSig(false);
+    }
   };
 
-  const handleSaveSignature = (e: React.FormEvent) => {
+  const handleSaveSignature = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sigName.trim()) {
       showFeedback('Please enter Signer Full Name.', 'error');
@@ -582,17 +679,34 @@ export const LetterheadTemplatesView: React.FC = () => {
       return;
     }
 
-    addDigitalSignature({
-      name: sigName.trim(),
-      role: sigRole.trim() || 'Logistics Officer',
-      department: sigDept.trim() || 'Operations',
-      signatureDataUrl: sigDataUrl,
-    });
+    setIsUploadingSig(true);
+    try {
+      let finalSigUrl = sigDataUrl;
+      if (finalSigUrl.startsWith('data:image/')) {
+        const uploaded = await uploadImageAssetToR2({
+          fileOrBlob: dataUrlToBlob(finalSigUrl),
+          tenantId: currentTenant?.id || 'tenant-apex-main',
+          category: 'signature',
+        });
+        finalSigUrl = uploaded.url;
+      }
 
-    setShowSigModal(false);
-    setSigName('');
-    setSigDataUrl('');
-    showFeedback(`Added digital signature for ${sigName}.`);
+      addDigitalSignature({
+        name: sigName.trim(),
+        role: sigRole.trim() || 'Logistics Officer',
+        department: sigDept.trim() || 'Operations',
+        signatureDataUrl: finalSigUrl,
+      });
+
+      setShowSigModal(false);
+      setSigName('');
+      setSigDataUrl('');
+      showFeedback(`Added digital signature for ${sigName}.`);
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : 'Failed to upload signature to cloud storage.', 'error');
+    } finally {
+      setIsUploadingSig(false);
+    }
   };
 
   // Find sample signatures matching names for the live preview
@@ -1322,10 +1436,11 @@ export const LetterheadTemplatesView: React.FC = () => {
 
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
+                    disabled={isSavingFormat}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
-                    <span>Save & Apply Format to Sections</span>
+                    <span>{isSavingFormat ? 'Uploading & Saving Format...' : 'Save & Apply Format to Sections'}</span>
                   </button>
                 </div>
               </form>
@@ -1856,11 +1971,18 @@ export const LetterheadTemplatesView: React.FC = () => {
 
                           <label className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer shadow-xs transition-colors">
                             <Upload className="w-3.5 h-3.5 text-slate-500" />
-                            <span>{logoImage ? 'Change Logo (Max 1MB)' : 'Upload Logo Image (Max 1MB)'}</span>
+                            <span>
+                              {isUploadingLetterheadLogo
+                                ? 'Optimizing & Uploading...'
+                                : logoImage
+                                ? 'Change Logo'
+                                : 'Upload Logo Image'}
+                            </span>
                             <input
                               type="file"
                               accept="image/*"
                               onChange={handleLogoImageUpload}
+                              disabled={isUploadingLetterheadLogo}
                               className="hidden"
                             />
                           </label>
@@ -2400,12 +2522,15 @@ export const LetterheadTemplatesView: React.FC = () => {
                   <label className="border-2 border-dashed border-slate-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-slate-50 transition-colors">
                     <Upload className="w-6 h-6 text-slate-400 mb-2" />
                     <span className="text-xs font-semibold text-slate-700">
-                      Choose signature image file (PNG / JPEG • Max 1MB)
+                      {isUploadingSig
+                        ? 'Optimizing & uploading signature to Cloud R2...'
+                        : 'Choose signature image file (PNG / JPEG / WebP)'}
                     </span>
                     <input
                       type="file"
                       accept="image/*"
                       onChange={handleFileUploadSig}
+                      disabled={isUploadingSig}
                       className="hidden"
                     />
                   </label>
@@ -2421,15 +2546,17 @@ export const LetterheadTemplatesView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowSigModal(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+                  disabled={isUploadingSig}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-60"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs"
+                  disabled={isUploadingSig}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold shadow-xs"
                 >
-                  Save Signature
+                  {isUploadingSig ? 'Saving to Cloud...' : 'Save Signature'}
                 </button>
               </div>
             </form>

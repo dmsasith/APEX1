@@ -858,20 +858,35 @@ export function sortAndDedupeBackups(list: unknown[]): StockBackup[] {
 
 const MAX_SAFE_SINGLE_BACKUP_BYTES = 7_500_000;
 
-function stripOversizedDataUris(value: unknown, maxUriLength = 120_000): unknown {
+/**
+ * Strips ANY legacy inline `data:image/...` Base64 string (and any other oversized `data:` URI)
+ * from workspace backup snapshots so manual backups in `tenantsData/{tenantId}/backups/{backupId}`
+ * never duplicate Base64 image blobs, while preserving all lightweight `https://...` R2 asset URLs intact.
+ */
+function stripOversizedDataUris(
+  value: unknown,
+  maxNonImageDataUriLength = 120_000,
+  stats?: { strippedCount: number }
+): unknown {
   if (typeof value === 'string') {
-    if (value.startsWith('data:') && value.length > maxUriLength) {
+    const trimmed = value.trim();
+    if (/^data:image\//i.test(trimmed)) {
+      if (stats) stats.strippedCount += 1;
+      return '';
+    }
+    if (trimmed.startsWith('data:') && trimmed.length > maxNonImageDataUriLength) {
+      if (stats) stats.strippedCount += 1;
       return '';
     }
     return value;
   }
   if (Array.isArray(value)) {
-    return value.map((v) => stripOversizedDataUris(v, maxUriLength));
+    return value.map((v) => stripOversizedDataUris(v, maxNonImageDataUriLength, stats));
   }
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = stripOversizedDataUris(v, maxUriLength);
+      out[k] = stripOversizedDataUris(v, maxNonImageDataUriLength, stats);
     }
     return out;
   }
@@ -884,21 +899,16 @@ function prepareSingleBackupForCloud(backup: StockBackup): {
   sizeBytes: number;
 } {
   const sanitized = sanitizeData(backup);
-  const fullJson = JSON.stringify(sanitized);
-  if (fullJson.length <= MAX_SAFE_SINGLE_BACKUP_BYTES) {
-    return {
-      payload: sanitized,
-      compactApplied: false,
-      sizeBytes: fullJson.length,
-    };
-  }
+  const stripStats = { strippedCount: 0 };
 
-  // Strip only massive inline base64 media (>120KB) while keeping 100% of stock, transactions, sites, users, serials & repairs
-  let compacted = stripOversizedDataUris(sanitized, 120_000) as StockBackup;
+  // Always strip legacy Base64 data:image/* blobs so backups stay compact while keeping 100% of https:// R2 URLs,
+  // stock records, transactions, sites, users, serials & repairs intact.
+  let compacted = stripOversizedDataUris(sanitized, 120_000, stripStats) as StockBackup;
   let compactJson = JSON.stringify(compacted);
+  let compactApplied = stripStats.strippedCount > 0;
 
   if (compactJson.length > MAX_SAFE_SINGLE_BACKUP_BYTES) {
-    compacted = stripOversizedDataUris(compacted, 20_000) as StockBackup;
+    compacted = stripOversizedDataUris(compacted, 20_000, stripStats) as StockBackup;
     if (compacted.snapshot && Array.isArray(compacted.snapshot.auditLogs) && compacted.snapshot.auditLogs.length > 1200) {
       compacted = {
         ...compacted,
@@ -909,11 +919,12 @@ function prepareSingleBackupForCloud(backup: StockBackup): {
       };
     }
     compactJson = JSON.stringify(compacted);
+    compactApplied = true;
   }
 
   return {
     payload: compacted,
-    compactApplied: true,
+    compactApplied,
     sizeBytes: compactJson.length,
   };
 }
