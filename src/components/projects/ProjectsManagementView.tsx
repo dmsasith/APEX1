@@ -498,7 +498,12 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   const [parentFilterId, setParentFilterId] = useState<string>('all');
   const [expandedMainProjectIds, setExpandedMainProjectIds] = useState<Record<string, boolean>>({});
   const [showRegistryPrintModal, setShowRegistryPrintModal] = useState(false);
-  const [offDigitalSignature, setOffDigitalSignature] = useState(false);
+  const [offDigitalSignature, setOffDigitalSignature] = useState<boolean>(
+    Boolean(config?.offDigitalSignature)
+  );
+  useEffect(() => {
+    setOffDigitalSignature(Boolean(config?.offDigitalSignature));
+  }, [config?.offDigitalSignature]);
   const [isExportingRegistryPdf, setIsExportingRegistryPdf] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);

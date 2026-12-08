@@ -2144,15 +2144,46 @@ async function handleR2AssetServe(
 
   if (!isProductionRuntime(env)) {
     const devObj = devInMemoryR2Store.get(decodedKey);
-    if (!devObj) {
-      return new Response('Asset not found.', { status: 404 });
+    if (devObj) {
+      const headers = buildPublicImageHeaders(devObj.contentType, devObj.etag);
+      if (request.method.toUpperCase() === 'HEAD') {
+        headers.set('Content-Length', String(devObj.bytes.byteLength));
+        return new Response(null, { status: 200, headers });
+      }
+      return new Response(devObj.bytes as BodyInit, { status: 200, headers });
     }
-    const headers = buildPublicImageHeaders(devObj.contentType, devObj.etag);
-    if (request.method.toUpperCase() === 'HEAD') {
-      headers.set('Content-Length', String(devObj.bytes.byteLength));
-      return new Response(null, { status: 200, headers });
+
+    // In local/preview dev mode without an R2 binding, proxy validated R2 keys server-side
+    // from the configured public R2 host so same-origin PDF export never hits browser CORS blocks.
+    const publicBase = resolveR2PublicBaseUrl(env);
+    if (publicBase && /^https:\/\//i.test(publicBase)) {
+      try {
+        const upstreamUrl = `${publicBase.replace(/\/+$/, '')}/${decodedKey}`;
+        const upstreamRes = await fetch(upstreamUrl, {
+          method: request.method.toUpperCase() === 'HEAD' ? 'HEAD' : 'GET',
+        });
+        if (upstreamRes.ok) {
+          const contentType =
+            (upstreamRes.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() ||
+            fallbackMime;
+          const headers = buildPublicImageHeaders(
+            contentType,
+            upstreamRes.headers.get('etag') || undefined
+          );
+          if (request.method.toUpperCase() === 'HEAD') {
+            const len = upstreamRes.headers.get('content-length');
+            if (len) headers.set('Content-Length', len);
+            return new Response(null, { status: 200, headers });
+          }
+          const bytes = new Uint8Array(await upstreamRes.arrayBuffer());
+          return new Response(bytes as BodyInit, { status: 200, headers });
+        }
+      } catch (proxyErr) {
+        console.warn('[R2 Asset Dev Proxy] Upstream fetch failed:', proxyErr);
+      }
     }
-    return new Response(devObj.bytes as BodyInit, { status: 200, headers });
+
+    return new Response('Asset not found.', { status: 404 });
   }
 
   return new Response('Asset storage unavailable.', { status: 503 });

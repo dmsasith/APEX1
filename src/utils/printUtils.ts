@@ -204,7 +204,7 @@ function prepareClonedPrintableTree(origEl: HTMLElement, clonedEl: HTMLElement):
   // Remove any UI-only `.no-print` elements or `print:hidden` elements inside clone
   clonedEl.querySelectorAll('.no-print, [class*="print:hidden"]').forEach((node) => node.remove());
 
-  // Unhide any print-only blocks inside clone
+  // Unhide any print-only blocks inside clone with !important so Tailwind v4 cannot override them
   const printDisplayMap: Array<[string, string]> = [
     ['[class*="print:block"]', 'block'],
     ['[class*="print:flex"]', 'flex'],
@@ -220,7 +220,9 @@ function prepareClonedPrintableTree(origEl: HTMLElement, clonedEl: HTMLElement):
     clonedEl.querySelectorAll(selector).forEach((node) => {
       if (node instanceof HTMLElement) {
         node.classList.remove('hidden');
-        node.style.display = displayVal;
+        node.style.setProperty('display', displayVal, 'important');
+        node.style.setProperty('visibility', 'visible', 'important');
+        node.style.setProperty('opacity', '1', 'important');
       }
     });
   });
@@ -231,12 +233,24 @@ function prepareClonedPrintableTree(origEl: HTMLElement, clonedEl: HTMLElement):
       '.overflow-auto, .overflow-y-auto, .overflow-x-auto, .overflow-hidden, [class*="max-h-"]'
     )
     .forEach((node) => {
-      if (node instanceof HTMLElement) {
+      if (node instanceof HTMLElement && node.tagName !== 'IMG') {
         node.style.overflow = 'visible';
         node.style.maxHeight = 'none';
         node.style.height = 'auto';
       }
     });
+
+  // Normalize cloned <img> elements for reliable PDF rasterization:
+  // - Strip `mix-blend-multiply` (breaks/vanishes inside SVG foreignObject & html2canvas)
+  // - Ensure eager loading & synchronous decoding
+  clonedEl.querySelectorAll('img').forEach((img) => {
+    img.classList.remove('mix-blend-multiply');
+    img.style.setProperty('mix-blend-mode', 'normal', 'important');
+    img.style.setProperty('opacity', '1', 'important');
+    img.style.setProperty('visibility', 'visible', 'important');
+    img.loading = 'eager';
+    img.decoding = 'sync';
+  });
 
   // Snapshot live <canvas> elements (barcodes, signatures) into crisp <img> tags
   const origCanvases = origEl.querySelectorAll('canvas');
@@ -260,17 +274,69 @@ function prepareClonedPrintableTree(origEl: HTMLElement, clonedEl: HTMLElement):
   });
 }
 
-async function inlineImageToDataUrl(url: string, timeoutMs = 4500): Promise<string | null> {
-  if (!url || /^data:/i.test(url)) return null;
+function toSameOriginR2ProxyUrl(rawUrl: string): string | null {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed || /^data:/i.test(trimmed) || /^blob:/i.test(trimmed)) return null;
+  if (trimmed.startsWith('/api/assets/file/')) return trimmed;
+
+  try {
+    const parsed = new URL(trimmed, typeof window !== 'undefined' ? window.location.origin : 'https://assets.apexstox.com');
+    const hostLower = parsed.host.toLowerCase();
+
+    if (parsed.pathname.startsWith('/api/assets/file/')) {
+      return parsed.pathname;
+    }
+
+    const configuredPublicBase = (
+      (import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_R2_PUBLIC_URL ||
+      ''
+    ).trim();
+    let configuredHost = '';
+    let configuredPrefix = '';
+    if (configuredPublicBase) {
+      try {
+        const pub = new URL(configuredPublicBase);
+        configuredHost = pub.host.toLowerCase();
+        configuredPrefix = pub.pathname.replace(/\/+$/, '');
+      } catch {
+        // ignore invalid env URL
+      }
+    }
+
+    if (hostLower === 'assets.apexstox.com') {
+      const key = parsed.pathname.replace(/^\/+/, '');
+      if (key && (key.startsWith('tenants/') || key.startsWith('master/'))) {
+        return `/api/assets/file/${key}`;
+      }
+    } else if (configuredHost && hostLower === configuredHost) {
+      let rel = parsed.pathname;
+      if (configuredPrefix && rel.startsWith(configuredPrefix)) {
+        rel = rel.slice(configuredPrefix.length);
+      }
+      const key = rel.replace(/^\/+/, '');
+      if (key && (key.startsWith('tenants/') || key.startsWith('master/'))) {
+        return `/api/assets/file/${key}`;
+      }
+    }
+  } catch {
+    // ignore URL parse errors
+  }
+
+  return null;
+}
+
+async function fetchUrlAsDataUrl(
+  url: string,
+  mode: RequestMode,
+  credentials: RequestCredentials,
+  timeoutMs = 5000
+): Promise<string | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const isSameOrigin =
-      url.startsWith('/') ||
-      (typeof window !== 'undefined' && url.startsWith(window.location.origin));
     const res = await fetch(url, {
-      mode: isSameOrigin ? 'same-origin' : 'cors',
-      credentials: isSameOrigin ? 'same-origin' : 'omit',
+      mode,
+      credentials,
       cache: 'no-cache',
       signal: controller.signal,
     });
@@ -280,7 +346,7 @@ async function inlineImageToDataUrl(url: string, timeoutMs = 4500): Promise<stri
     return await new Promise<string | null>((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () =>
-        resolve(typeof reader.result === 'string' ? reader.result : null);
+        resolve(typeof reader.result === 'string' && reader.result.startsWith('data:') ? reader.result : null);
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(blob);
     });
@@ -291,54 +357,132 @@ async function inlineImageToDataUrl(url: string, timeoutMs = 4500): Promise<stri
   }
 }
 
+async function inlineImageToDataUrl(url: string, timeoutMs = 5000): Promise<string | null> {
+  if (!url || /^data:/i.test(url)) return null;
+
+  // 1. Prefer same-origin `/api/assets/file/<key>` proxy for ApexStox R2 URLs (zero browser CORS failures)
+  const proxyUrl = toSameOriginR2ProxyUrl(url);
+  if (proxyUrl) {
+    const proxied = await fetchUrlAsDataUrl(proxyUrl, 'same-origin', 'same-origin', timeoutMs);
+    if (proxied) return proxied;
+  }
+
+  // 2. Fallback to direct fetch (same-origin or CORS-enabled external URL)
+  const isSameOrigin =
+    url.startsWith('/') ||
+    (typeof window !== 'undefined' && url.startsWith(window.location.origin));
+  return fetchUrlAsDataUrl(
+    url,
+    isSameOrigin ? 'same-origin' : 'cors',
+    isSameOrigin ? 'same-origin' : 'omit',
+    timeoutMs
+  );
+}
+
+function trySnapshotLiveImgToDataUrl(origImg?: HTMLImageElement | null): string | null {
+  if (!origImg || !origImg.complete || origImg.naturalWidth === 0 || origImg.naturalHeight === 0) {
+    return null;
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = origImg.naturalWidth;
+    canvas.height = origImg.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(origImg, 0, 0);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
+
+function waitForImageReady(img: HTMLImageElement, timeoutMs = 3500): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const finish = (ok: boolean) => {
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(ok);
+    };
+
+    const timer = setTimeout(() => {
+      finish(img.naturalWidth > 0);
+    }, timeoutMs);
+
+    const handleLoaded = () => {
+      if (typeof img.decode === 'function') {
+        img
+          .decode()
+          .then(() => finish(img.naturalWidth > 0))
+          .catch(() => finish(img.naturalWidth > 0));
+      } else {
+        finish(img.naturalWidth > 0);
+      }
+    };
+
+    if (img.complete && img.naturalWidth > 0) {
+      handleLoaded();
+      return;
+    }
+
+    img.onload = handleLoaded;
+    img.onerror = () => finish(false);
+
+    // If a freshly cloned <img> from a `hidden print:block` subtree reports `complete && naturalWidth === 0`,
+    // re-assigning `src` forces the browser to actually decode and load it now that the clone is visible.
+    if (img.complete && img.naturalWidth === 0) {
+      const currentSrc = img.getAttribute('src') || img.src;
+      if (currentSrc) {
+        img.src = '';
+        img.src = currentSrc;
+      }
+    }
+  });
+}
+
 /**
  * Inlines external / R2 images (digital signatures, logos, letterhead scans, item photos)
  * into Data URLs inside the cloned PDF staging tree so html-to-image & html2canvas
- * never drop cross-origin R2 images due to browser CORS cache mismatches,
- * and replaces broken images so rendering never aborts.
+ * never drop cross-origin R2 images or signatures inside `hidden print:block` sections.
  */
-async function waitForClonedImages(root: HTMLElement): Promise<void> {
+async function waitForClonedImages(root: HTMLElement, origRoot?: HTMLElement): Promise<void> {
   const imgs = Array.from(root.querySelectorAll('img'));
   if (imgs.length === 0) return;
+
+  const origImgsBySrc = new Map<string, HTMLImageElement>();
+  if (origRoot) {
+    origRoot.querySelectorAll('img').forEach((origImg) => {
+      const key = origImg.getAttribute('src') || origImg.src || '';
+      if (key && !origImgsBySrc.has(key)) {
+        origImgsBySrc.set(key, origImg);
+      }
+    });
+  }
 
   await Promise.all(
     imgs.map(async (img) => {
       const rawSrc = img.getAttribute('src') || img.src || '';
-      if (rawSrc && !/^data:/i.test(rawSrc) && !/^blob:/i.test(rawSrc)) {
-        const inlined = await inlineImageToDataUrl(rawSrc);
+      if (!rawSrc) {
+        img.src = TRANSPARENT_PIXEL;
+        img.style.display = 'none';
+        return;
+      }
+
+      if (!/^data:/i.test(rawSrc)) {
+        const inlined =
+          (await inlineImageToDataUrl(rawSrc)) ||
+          trySnapshotLiveImgToDataUrl(origImgsBySrc.get(rawSrc));
         if (inlined) {
           img.removeAttribute('crossorigin');
           img.src = inlined;
         }
       }
 
-      await new Promise<void>((resolve) => {
-        if (img.complete) {
-          if (img.naturalWidth === 0) {
-            img.src = TRANSPARENT_PIXEL;
-            img.style.display = 'none';
-          }
-          resolve();
-          return;
-        }
-        const timer = setTimeout(() => {
-          if (img.naturalWidth === 0) {
-            img.src = TRANSPARENT_PIXEL;
-            img.style.display = 'none';
-          }
-          resolve();
-        }, 2500);
-        img.onload = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-        img.onerror = () => {
-          clearTimeout(timer);
-          img.src = TRANSPARENT_PIXEL;
-          img.style.display = 'none';
-          resolve();
-        };
-      });
+      const loadedOk = await waitForImageReady(img);
+      if (!loadedOk) {
+        img.src = TRANSPARENT_PIXEL;
+        img.style.display = 'none';
+      }
     })
   );
 }
@@ -529,7 +673,7 @@ export async function exportElementToPdf(
     stagingHost.appendChild(clonedEl);
     document.body.appendChild(stagingHost);
 
-    await waitForClonedImages(clonedEl);
+    await waitForClonedImages(clonedEl, el);
 
     // Wait 2 animation frames so layout, tables, and grids settle inside stagingHost
     await new Promise<void>((resolve) =>
