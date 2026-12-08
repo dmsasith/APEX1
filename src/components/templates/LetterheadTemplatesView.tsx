@@ -2353,7 +2353,7 @@ export const LetterheadTemplatesView: React.FC = () => {
                       ? 'bg-amber-50 border-amber-400 text-amber-900 shadow-xs'
                       : 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-700'
                   }`}
-                  title="Default print mode: hide digital signatures and leave blank space for manual ink signatures"
+                  title="Default Print & PDF mode: hide digital signatures and leave blank space for manual ink signatures"
                 >
                   <input
                     type="checkbox"
@@ -2362,14 +2362,14 @@ export const LetterheadTemplatesView: React.FC = () => {
                       updateConfig({ offDigitalSignature: e.target.checked });
                       showFeedback(
                         e.target.checked
-                          ? 'Default Print Mode: Off Digital Signature enabled (blank hand-sign spaces on reports).'
-                          : 'Default Print Mode: Digital Signatures enabled on printed reports.',
+                          ? 'Default Print & PDF Mode: Off Digital Signature enabled (blank hand-sign spaces on reports & PDFs).'
+                          : 'Default Print & PDF Mode: Digital Signatures enabled on printed reports & PDFs.',
                         'success'
                       );
                     }}
                     className="rounded border-slate-400 text-amber-600 focus:ring-amber-500"
                   />
-                  <span>Off Digital Signature (Default for Printing)</span>
+                  <span>Off Digital Signature (Default for Print &amp; PDF)</span>
                 </label>
 
                 <button

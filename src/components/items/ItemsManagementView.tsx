@@ -20,6 +20,7 @@ import {
   Printer,
   Wrench,
   History,
+  PenTool,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { Item, isSuperAdmin } from '../../types';
@@ -49,6 +50,7 @@ import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/
 import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
 import { deleteImageAssetFromR2 } from '../../utils/r2AssetUploader';
+import { resolveSignerInfo } from '../../utils/signatureUtils';
 
 interface ItemsManagementViewProps {
   initialType?: 'all' | 'Material' | 'Machinery';
@@ -69,7 +71,16 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     config,
     currentUser,
     currentTenant,
+    activeTemplate,
+    digitalSignatures,
   } = useStock();
+
+  const [offDigitalSignature, setOffDigitalSignature] = useState<boolean>(
+    Boolean(config?.offDigitalSignature)
+  );
+  React.useEffect(() => {
+    setOffDigitalSignature(Boolean(config?.offDigitalSignature));
+  }, [config?.offDigitalSignature]);
 
   const unsavedCreateImageUrlsRef = React.useRef<Set<string>>(new Set());
   const unsavedEditImageUrlsRef = React.useRef<Set<string>>(new Set());
@@ -1887,6 +1898,24 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   <span>Print with Image</span>
                 </label>
 
+                <label
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer select-none transition-colors ${
+                    offDigitalSignature
+                      ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                      : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                  }`}
+                  title="Hide digital signatures on Print & PDF and leave blank hand-sign space"
+                >
+                  <input
+                    type="checkbox"
+                    checked={offDigitalSignature}
+                    onChange={(e) => setOffDigitalSignature(e.target.checked)}
+                    className="rounded border-slate-500 text-rose-500 focus:ring-rose-500"
+                  />
+                  <PenTool className="w-3.5 h-3.5 shrink-0" />
+                  <span>Off Digital Signature</span>
+                </label>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -2002,6 +2031,74 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     })}
                   </tbody>
                 </table>
+
+                {/* Official Sign-Off Footer (Included on Print & Download PDF) */}
+                {(() => {
+                  const prepSigner = resolveSignerInfo(
+                    digitalSignatures,
+                    activeTemplate?.preparedBy || currentUser?.fullName,
+                    'prepared',
+                    offDigitalSignature,
+                    currentUser?.fullName
+                  );
+                  const apprSigner = resolveSignerInfo(
+                    digitalSignatures,
+                    activeTemplate?.approvedBy || currentUser?.fullName,
+                    'approved',
+                    offDigitalSignature,
+                    currentUser?.fullName
+                  );
+                  return (
+                    <div className="print-keep-together avoid-break mt-8 pt-6 border-t border-slate-300 grid grid-cols-2 gap-10 text-center text-xs break-inside-avoid">
+                      <div>
+                        {prepSigner.signature ? (
+                          <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                            <img
+                              src={prepSigner.signature.signatureDataUrl}
+                              alt="Prepared Digital Signature"
+                              className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                            />
+                          </div>
+                        ) : (
+                          <div className="h-14 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                            Hand Signature
+                          </div>
+                        )}
+                        {prepSigner.displayName && (
+                          <div className="font-extrabold text-slate-900 mt-1.5">{prepSigner.displayName}</div>
+                        )}
+                        <div className="font-bold text-slate-700 mt-0.5">Prepared By</div>
+                        <div className="text-[11px] text-slate-500">
+                          {activeTemplate?.designeePrepared || 'Storekeeper / Inventory Controller'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
+                      </div>
+                      <div>
+                        {apprSigner.signature ? (
+                          <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                            <img
+                              src={apprSigner.signature.signatureDataUrl}
+                              alt="Approved Digital Signature"
+                              className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                            />
+                          </div>
+                        ) : (
+                          <div className="h-14 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                            Hand Signature &amp; Stamp
+                          </div>
+                        )}
+                        {apprSigner.displayName && (
+                          <div className="font-extrabold text-slate-900 mt-1.5">{apprSigner.displayName}</div>
+                        )}
+                        <div className="font-bold text-slate-700 mt-0.5">Authorized &amp; Approved By</div>
+                        <div className="text-[11px] text-slate-500">
+                          {activeTemplate?.designeeApproved || 'Authorized Manager / Operations'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

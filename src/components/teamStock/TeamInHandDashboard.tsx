@@ -17,10 +17,12 @@ import {
   Building2,
   Check,
   Sparkles,
+  PenTool,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDate, exportToCsv } from '../../utils/exportUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
+import { resolveSignerInfo } from '../../utils/signatureUtils';
 import {
   TeamInHandSummary,
   Site,
@@ -42,7 +44,17 @@ export const TeamInHandDashboard: React.FC = () => {
     teams,
     allTeamsInHandStock,
     currentUser,
+    config,
+    activeTemplate,
+    digitalSignatures,
   } = useStock();
+
+  const [offDigitalSignature, setOffDigitalSignature] = useState<boolean>(
+    Boolean(config?.offDigitalSignature)
+  );
+  useEffect(() => {
+    setOffDigitalSignature(Boolean(config?.offDigitalSignature));
+  }, [config?.offDigitalSignature]);
 
   // Identify sites directly assigned to or supervised by the logged-in user
   const userLinkedSiteIds = useMemo(() => {
@@ -404,6 +416,23 @@ export const TeamInHandDashboard: React.FC = () => {
 
           {/* Global Export & Print Buttons */}
           <div className="no-print split-pill-toolbar 2xl:w-auto 2xl:justify-end">
+            <label
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-bold cursor-pointer select-none transition-colors ${
+                offDigitalSignature
+                  ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                  : 'bg-white/10 hover:bg-white/20 border-white/20 text-slate-200'
+              }`}
+              title="Hide digital signatures on Print & PDF and leave blank hand-sign space"
+            >
+              <input
+                type="checkbox"
+                checked={offDigitalSignature}
+                onChange={(e) => setOffDigitalSignature(e.target.checked)}
+                className="rounded border-slate-400 text-rose-500 focus:ring-rose-500"
+              />
+              <PenTool className="w-3.5 h-3.5 shrink-0" />
+              <span>Off Digital Signature</span>
+            </label>
             <SplitActionButton
               tone="ice"
               icon={FileSpreadsheet}
@@ -1463,6 +1492,104 @@ export const TeamInHandDashboard: React.FC = () => {
           className="no-print"
         />
       </div>
+
+      {/* Official Sign-Off Footer (Included on Print & Download PDF) */}
+      {(() => {
+        const prepSigner = resolveSignerInfo(
+          digitalSignatures,
+          activeTemplate?.preparedBy || currentUser?.fullName,
+          'prepared',
+          offDigitalSignature,
+          currentUser?.fullName
+        );
+        const revSigner = resolveSignerInfo(
+          digitalSignatures,
+          activeTemplate?.reviewedBy || currentUser?.fullName,
+          'reviewed',
+          offDigitalSignature,
+          currentUser?.fullName
+        );
+        const apprSigner = resolveSignerInfo(
+          digitalSignatures,
+          activeTemplate?.approvedBy || currentUser?.fullName,
+          'approved',
+          offDigitalSignature,
+          currentUser?.fullName
+        );
+        return (
+          <div className="hidden print:block print-keep-together avoid-break mt-10 pt-6 border-t-2 border-slate-300 break-inside-avoid">
+            <div className="grid grid-cols-3 gap-8 text-center text-xs">
+              <div>
+                {prepSigner.signature ? (
+                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                    <img
+                      src={prepSigner.signature.signatureDataUrl}
+                      alt="Prepared Signature"
+                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                    Hand Signature
+                  </div>
+                )}
+                {prepSigner.displayName && (
+                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{prepSigner.displayName}</div>
+                )}
+                <div className="font-bold text-slate-800 mt-0.5">Prepared By</div>
+                <div className="text-[11px] text-slate-500">
+                  {activeTemplate?.designeePrepared || 'Storekeeper / Site Officer'}
+                </div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
+              </div>
+              <div>
+                {revSigner.signature ? (
+                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                    <img
+                      src={revSigner.signature.signatureDataUrl}
+                      alt="Reviewed Signature"
+                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                    Hand Signature
+                  </div>
+                )}
+                {revSigner.displayName && (
+                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{revSigner.displayName}</div>
+                )}
+                <div className="font-bold text-slate-800 mt-0.5">Verified / Reviewed By</div>
+                <div className="text-[11px] text-slate-500">Field Logistics Supervision</div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
+              </div>
+              <div>
+                {apprSigner.signature ? (
+                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
+                    <img
+                      src={apprSigner.signature.signatureDataUrl}
+                      alt="Approved Signature"
+                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
+                    Hand Signature &amp; Stamp
+                  </div>
+                )}
+                {apprSigner.displayName && (
+                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{apprSigner.displayName}</div>
+                )}
+                <div className="font-bold text-slate-800 mt-0.5">Authorized &amp; Approved By</div>
+                <div className="text-[11px] text-slate-500">
+                  {activeTemplate?.designeeApproved || 'Authorized Manager / Operations'}
+                </div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Printable Modal for Single Team Report */}
       {printDoc && (

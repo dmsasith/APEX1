@@ -260,45 +260,86 @@ function prepareClonedPrintableTree(origEl: HTMLElement, clonedEl: HTMLElement):
   });
 }
 
+async function inlineImageToDataUrl(url: string, timeoutMs = 4500): Promise<string | null> {
+  if (!url || /^data:/i.test(url)) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const isSameOrigin =
+      url.startsWith('/') ||
+      (typeof window !== 'undefined' && url.startsWith(window.location.origin));
+    const res = await fetch(url, {
+      mode: isSameOrigin ? 'same-origin' : 'cors',
+      credentials: isSameOrigin ? 'same-origin' : 'omit',
+      cache: 'no-cache',
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) return null;
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Waits briefly for all images inside the cloned staging tree to settle;
- * replaces broken or blocked external images so rendering never aborts.
+ * Inlines external / R2 images (digital signatures, logos, letterhead scans, item photos)
+ * into Data URLs inside the cloned PDF staging tree so html-to-image & html2canvas
+ * never drop cross-origin R2 images due to browser CORS cache mismatches,
+ * and replaces broken images so rendering never aborts.
  */
 async function waitForClonedImages(root: HTMLElement): Promise<void> {
   const imgs = Array.from(root.querySelectorAll('img'));
   if (imgs.length === 0) return;
 
   await Promise.all(
-    imgs.map(
-      (img) =>
-        new Promise<void>((resolve) => {
-          if (img.complete) {
-            if (img.naturalWidth === 0) {
-              img.src = TRANSPARENT_PIXEL;
-              img.style.display = 'none';
-            }
-            resolve();
-            return;
-          }
-          const timer = setTimeout(() => {
-            if (img.naturalWidth === 0) {
-              img.src = TRANSPARENT_PIXEL;
-              img.style.display = 'none';
-            }
-            resolve();
-          }, 1800);
-          img.onload = () => {
-            clearTimeout(timer);
-            resolve();
-          };
-          img.onerror = () => {
-            clearTimeout(timer);
+    imgs.map(async (img) => {
+      const rawSrc = img.getAttribute('src') || img.src || '';
+      if (rawSrc && !/^data:/i.test(rawSrc) && !/^blob:/i.test(rawSrc)) {
+        const inlined = await inlineImageToDataUrl(rawSrc);
+        if (inlined) {
+          img.removeAttribute('crossorigin');
+          img.src = inlined;
+        }
+      }
+
+      await new Promise<void>((resolve) => {
+        if (img.complete) {
+          if (img.naturalWidth === 0) {
             img.src = TRANSPARENT_PIXEL;
             img.style.display = 'none';
-            resolve();
-          };
-        })
-    )
+          }
+          resolve();
+          return;
+        }
+        const timer = setTimeout(() => {
+          if (img.naturalWidth === 0) {
+            img.src = TRANSPARENT_PIXEL;
+            img.style.display = 'none';
+          }
+          resolve();
+        }, 2500);
+        img.onload = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        img.onerror = () => {
+          clearTimeout(timer);
+          img.src = TRANSPARENT_PIXEL;
+          img.style.display = 'none';
+          resolve();
+        };
+      });
+    })
   );
 }
 
