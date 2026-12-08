@@ -48,6 +48,7 @@ import { RibbonButton } from '../common/RibbonButton';
 import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/TablePaginationBar';
 import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { ItemRepairHistoryModal } from '../maintenance/ItemRepairHistoryModal';
+import { deleteImageAssetFromR2 } from '../../utils/r2AssetUploader';
 
 interface ItemsManagementViewProps {
   initialType?: 'all' | 'Material' | 'Machinery';
@@ -67,7 +68,39 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     getSerializedUnitsForItem,
     config,
     currentUser,
+    currentTenant,
   } = useStock();
+
+  const unsavedCreateImageUrlsRef = React.useRef<Set<string>>(new Set());
+  const unsavedEditImageUrlsRef = React.useRef<Set<string>>(new Set());
+
+  const discardUnsavedUrls = (ref: React.MutableRefObject<Set<string>>, keepUrl?: string) => {
+    const activeTenantId = currentTenant?.id || 'tenant-apex-main';
+    ref.current.forEach((url) => {
+      if (url && url !== keepUrl) {
+        void deleteImageAssetFromR2(url, activeTenantId);
+      }
+    });
+    ref.current.clear();
+  };
+
+  React.useEffect(() => {
+    return () => {
+      discardUnsavedUrls(unsavedCreateImageUrlsRef);
+      discardUnsavedUrls(unsavedEditImageUrlsRef);
+    };
+  }, []);
+
+  const handleCloseCreateModal = () => {
+    discardUnsavedUrls(unsavedCreateImageUrlsRef);
+    setShowCreateModal(false);
+    resetCreateModalState(newItemType);
+  };
+
+  const handleCloseEditModal = () => {
+    discardUnsavedUrls(unsavedEditImageUrlsRef);
+    setEditingItem(null);
+  };
 
   const isCentralAdmin = isSuperAdmin(currentUser.role) || currentUser.username === 'admin';
 
@@ -280,6 +313,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
       openingQty > 0 ? openingQty : undefined
     );
 
+    discardUnsavedUrls(unsavedCreateImageUrlsRef, newItemImageUrl);
     showToast(
       newItemIsSerialized
         ? `Master Item ${codeUpper} created (Serialized — record individual Serial Numbers during GRN / Inbound Receiving).`
@@ -318,6 +352,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
         unitPrice: Math.max(0, Number(editingItem.unitPrice || 0)),
         lowStockThreshold: Math.max(1, Number(editingItem.lowStockThreshold || 1)),
       });
+      discardUnsavedUrls(unsavedEditImageUrlsRef, editingItem.imageUrl);
       showToast(`Item "${editingItem.itemCode}" updated successfully.`);
       setEditingItem(null);
     } catch (err: any) {
@@ -891,7 +926,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               </div>
               <button
                 type="button"
-                onClick={() => setShowCreateModal(false)}
+                onClick={handleCloseCreateModal}
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/80 transition-colors cursor-pointer"
                 title="Close"
                 aria-label="Close"
@@ -1238,6 +1273,8 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     setNewItemImageUrl(url);
                     setNewItemImageSizeKb(kb);
                   }}
+                  onUploadSuccess={(url) => unsavedCreateImageUrlsRef.current.add(url)}
+                  onUnsavedDiscarded={(url) => unsavedCreateImageUrlsRef.current.delete(url)}
                   compact
                 />
 
@@ -1290,10 +1327,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-slate-50/80 shrink-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowCreateModal(false);
-                    resetCreateModalState(newItemType);
-                  }}
+                  onClick={handleCloseCreateModal}
                   className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
@@ -1324,7 +1358,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               </div>
               <button
                 type="button"
-                onClick={() => setEditingItem(null)}
+                onClick={handleCloseEditModal}
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/80 transition-colors cursor-pointer"
                 title="Close"
                 aria-label="Close"
@@ -1708,6 +1742,8 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                       imageSizeKb: kb,
                     })
                   }
+                  onUploadSuccess={(url) => unsavedEditImageUrlsRef.current.add(url)}
+                  onUnsavedDiscarded={(url) => unsavedEditImageUrlsRef.current.delete(url)}
                   compact
                 />
               </div>
@@ -1716,7 +1752,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
               <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-slate-50/80 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setEditingItem(null)}
+                  onClick={handleCloseEditModal}
                   className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white cursor-pointer"
                 >
                   Cancel

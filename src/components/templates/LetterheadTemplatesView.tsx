@@ -50,6 +50,7 @@ import {
 import {
   compressLogoOrSignatureBlob,
   dataUrlToBlob,
+  deleteImageAssetFromR2,
   uploadImageAssetToR2,
 } from '../../utils/r2AssetUploader';
 
@@ -158,9 +159,51 @@ export const LetterheadTemplatesView: React.FC = () => {
   const [sigDataUrl, setSigDataUrl] = useState('');
   const [deleteSigId, setDeleteSigId] = useState<string | null>(null);
 
-  // Canvas drawing ref
+  // Canvas drawing ref & unsaved R2 upload trackers
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawing = useRef<boolean>(false);
+  const unsavedLetterheadLogosRef = useRef<Set<string>>(new Set());
+  const unsavedSigUrlsRef = useRef<Set<string>>(new Set());
+
+  const discardUnsavedLetterheadLogos = (keepUrl?: string) => {
+    const activeTenantId = currentTenant?.id || 'tenant-apex-main';
+    unsavedLetterheadLogosRef.current.forEach((url) => {
+      if (url && url !== keepUrl) {
+        void deleteImageAssetFromR2(url, activeTenantId);
+      }
+    });
+    unsavedLetterheadLogosRef.current.clear();
+  };
+
+  const discardUnsavedSigUploads = (keepUrl?: string) => {
+    const activeTenantId = currentTenant?.id || 'tenant-apex-main';
+    unsavedSigUrlsRef.current.forEach((url) => {
+      if (url && url !== keepUrl) {
+        void deleteImageAssetFromR2(url, activeTenantId);
+      }
+    });
+    unsavedSigUrlsRef.current.clear();
+  };
+
+  useEffect(() => {
+    return () => {
+      discardUnsavedLetterheadLogos();
+      discardUnsavedSigUploads();
+    };
+  }, []);
+
+  const handleCloseSigModal = () => {
+    discardUnsavedSigUploads();
+    setSigDataUrl('');
+    setShowSigModal(false);
+  };
+
+  // Clean up any unsaved temporary letterhead logo uploads when switching between templates
+  useEffect(() => {
+    return () => {
+      discardUnsavedLetterheadLogos();
+    };
+  }, [selectedTemplateId]);
 
   // When selectedTemplateId or activeTemplate changes, reload form with auto-populated Tenant details
   useEffect(() => {
@@ -426,6 +469,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     }
     setIsUploadingLetterheadLogo(true);
     try {
+      const activeTenantId = currentTenant?.id || 'tenant-apex-main';
       const compressed = await compressLogoOrSignatureBlob(file, {
         maxWidth: 600,
         maxHeight: 600,
@@ -433,9 +477,18 @@ export const LetterheadTemplatesView: React.FC = () => {
       });
       const uploaded = await uploadImageAssetToR2({
         fileOrBlob: compressed.blob,
-        tenantId: currentTenant?.id || 'tenant-apex-main',
+        tenantId: activeTenantId,
         category: 'letterhead',
       });
+      if (
+        logoImage &&
+        unsavedLetterheadLogosRef.current.has(logoImage) &&
+        logoImage !== uploaded.url
+      ) {
+        unsavedLetterheadLogosRef.current.delete(logoImage);
+        void deleteImageAssetFromR2(logoImage, activeTenantId);
+      }
+      unsavedLetterheadLogosRef.current.add(uploaded.url);
       setLogoImage(uploaded.url);
       setLogoType('image');
       showFeedback(`Logo image optimized (${compressed.sizeKb} KB) & uploaded to Cloud R2!`);
@@ -454,6 +507,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     }
 
     const existingTpl = letterheadTemplates.find((t) => t.id === selectedTemplateId);
+    const finalLogoImage = logoType === 'image' ? logoImage : undefined;
     const updatedTemplate: LetterheadTemplate = {
       id: selectedTemplateId,
       templateName: templateName.trim(),
@@ -465,7 +519,7 @@ export const LetterheadTemplatesView: React.FC = () => {
       address: address.trim(),
       logoText: logoText.trim() || autoTenantMonogram,
       logoType,
-      logoImage: logoType === 'image' ? logoImage : undefined,
+      logoImage: finalLogoImage,
       designeePrepared: designeePrepared.trim(),
       designeeApproved: designeeApproved.trim(),
       departmentPrepared: departmentPrepared.trim(),
@@ -481,6 +535,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     };
 
     updateLetterheadTemplate(updatedTemplate);
+    discardUnsavedLetterheadLogos(finalLogoImage);
     showFeedback(`Template "${updatedTemplate.templateName}" and signers saved successfully!`);
   };
 
@@ -509,6 +564,7 @@ export const LetterheadTemplatesView: React.FC = () => {
       orientation: 'portrait',
       sectionFormats: activeTemplate.sectionFormats,
     });
+    discardUnsavedLetterheadLogos(logoImage);
     setSelectedTemplateId(newTpl.id);
     showFeedback(`Duplicated template as "${newTpl.templateName}".`);
   };
@@ -649,6 +705,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     }
     setIsUploadingSig(true);
     try {
+      const activeTenantId = currentTenant?.id || 'tenant-apex-main';
       const compressed = await compressLogoOrSignatureBlob(file, {
         maxWidth: 600,
         maxHeight: 300,
@@ -657,9 +714,14 @@ export const LetterheadTemplatesView: React.FC = () => {
       });
       const uploaded = await uploadImageAssetToR2({
         fileOrBlob: compressed.blob,
-        tenantId: currentTenant?.id || 'tenant-apex-main',
+        tenantId: activeTenantId,
         category: 'signature',
       });
+      if (sigDataUrl && unsavedSigUrlsRef.current.has(sigDataUrl) && sigDataUrl !== uploaded.url) {
+        unsavedSigUrlsRef.current.delete(sigDataUrl);
+        void deleteImageAssetFromR2(sigDataUrl, activeTenantId);
+      }
+      unsavedSigUrlsRef.current.add(uploaded.url);
       setSigDataUrl(uploaded.url);
     } catch (err) {
       showFeedback(err instanceof Error ? err.message : 'Failed to upload signature image.', 'error');
@@ -698,6 +760,7 @@ export const LetterheadTemplatesView: React.FC = () => {
         signatureDataUrl: finalSigUrl,
       });
 
+      discardUnsavedSigUploads(finalSigUrl);
       setShowSigModal(false);
       setSigName('');
       setSigDataUrl('');
@@ -1957,7 +2020,16 @@ export const LetterheadTemplatesView: React.FC = () => {
                               />
                               <button
                                 type="button"
-                                onClick={() => setLogoImage('')}
+                                onClick={() => {
+                                  if (unsavedLetterheadLogosRef.current.has(logoImage)) {
+                                    unsavedLetterheadLogosRef.current.delete(logoImage);
+                                    void deleteImageAssetFromR2(
+                                      logoImage,
+                                      currentTenant?.id || 'tenant-apex-main'
+                                    );
+                                  }
+                                  setLogoImage('');
+                                }}
                                 className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white rounded-full p-1 hover:bg-rose-700 shadow-xs cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
@@ -2421,7 +2493,7 @@ export const LetterheadTemplatesView: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={() => setShowSigModal(false)}
+                onClick={handleCloseSigModal}
                 className="text-slate-400 hover:text-slate-700 font-bold"
               >
                 ✕
@@ -2545,7 +2617,7 @@ export const LetterheadTemplatesView: React.FC = () => {
               <div className="flex items-center justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setShowSigModal(false)}
+                  onClick={handleCloseSigModal}
                   disabled={isUploadingSig}
                   className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-60"
                 >

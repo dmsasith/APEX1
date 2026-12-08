@@ -202,6 +202,34 @@ import {
   OFFICIAL_SUPPORT_EMAIL,
   OFFICIAL_SYSTEM_URL,
 } from '../firebase';
+import { deleteImageAssetFromR2 } from '../utils/r2AssetUploader';
+
+const collectTemplateR2Urls = (tpl?: LetterheadTemplate): string[] => {
+  if (!tpl) return [];
+  const urls: string[] = [];
+  if (tpl.logoImage) urls.push(tpl.logoImage);
+  if (tpl.sectionFormats) {
+    Object.values(tpl.sectionFormats).forEach((fmt) => {
+      if (fmt?.uploadedFileDataUrl) urls.push(fmt.uploadedFileDataUrl);
+      if (fmt?.uploadedHeaderBannerDataUrl) urls.push(fmt.uploadedHeaderBannerDataUrl);
+    });
+  }
+  return urls;
+};
+
+const cleanupUnusedR2Urls = (
+  candidates: Array<string | undefined | null>,
+  remainingRefs: Set<string>,
+  tenantId?: string
+): void => {
+  const seen = new Set<string>();
+  for (const raw of candidates) {
+    const url = typeof raw === 'string' ? raw.trim() : '';
+    if (!url || seen.has(url) || remainingRefs.has(url)) continue;
+    seen.add(url);
+    void deleteImageAssetFromR2(url, tenantId);
+  }
+};
 
 export const STORAGE_KEY_PREFIX = 'apex_stock_site_v1_';
 
@@ -4764,6 +4792,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   ) => {
     assertPermission('saas-owner');
     const changedKeys = Object.keys(updates || {});
+    const previousBankQr = platformPricing?.bankQrImage;
 
     setPlatformPricing((prev) => {
       const mergedRaw = {
@@ -4817,6 +4846,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       return nextPricing;
     });
+
+    if (
+      updates.bankQrImage !== undefined &&
+      previousBankQr &&
+      previousBankQr !== updates.bankQrImage
+    ) {
+      void deleteImageAssetFromR2(previousBankQr, 'master');
+    }
 
     addAuditLog(
       'PLATFORM_PRICING_UPDATED',
@@ -6615,12 +6652,32 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const updateConfig = (newConfig: Partial<SystemConfig>) => {
     assertPermission('central-admin');
     const changedKeys = Object.keys(newConfig || {}).filter((k) => k !== 'updatedAt');
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const prevLogoImage = config?.logoImage;
+    const prevBankQrImage = config?.bankQrImage;
     setConfig((prev) => {
       const merged = { ...prev, ...newConfig, updatedAt: new Date().toISOString() };
       saveToStorage('config', merged);
       saveTenantData(currentTenantIdRef.current, 'config', merged);
       return merged;
     });
+
+    if (
+      newConfig.logoImage !== undefined &&
+      prevLogoImage &&
+      prevLogoImage !== newConfig.logoImage
+    ) {
+      const remainingRefs = new Set<string>(letterheadTemplates.flatMap(collectTemplateR2Urls));
+      cleanupUnusedR2Urls([prevLogoImage], remainingRefs, activeTenantId);
+    }
+    if (
+      newConfig.bankQrImage !== undefined &&
+      prevBankQrImage &&
+      prevBankQrImage !== newConfig.bankQrImage &&
+      platformPricing?.bankQrImage !== prevBankQrImage
+    ) {
+      void deleteImageAssetFromR2(prevBankQrImage, 'master');
+    }
 
     // Automatically sync updated company details to tenant record
     if (newConfig.email || newConfig.companyName || newConfig.phone || newConfig.currencySymbol) {
@@ -6779,12 +6836,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateLetterheadTemplate = (updated: LetterheadTemplate) => {
     assertPermission('central-admin');
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const prevTpl = letterheadTemplates.find((t) => t.id === updated.id);
     const stamped: LetterheadTemplate = { ...updated, updatedAt: new Date().toISOString() };
     setLetterheadTemplates((prev) => {
       const next = prev.map((t) => (t.id === stamped.id ? stamped : t));
-      saveTenantData(currentTenantIdRef.current, 'letterheadTemplates', next);
+      saveTenantData(targetTenantId, 'letterheadTemplates', next);
       return next;
     });
+    if (prevTpl) {
+      const nextTemplates = letterheadTemplates.map((t) => (t.id === stamped.id ? stamped : t));
+      const remainingRefs = new Set<string>([
+        ...nextTemplates.flatMap(collectTemplateR2Urls),
+        ...(config?.logoImage ? [config.logoImage] : []),
+      ]);
+      cleanupUnusedR2Urls(collectTemplateR2Urls(prevTpl), remainingRefs, targetTenantId);
+    }
     addAuditLog('OTHER', updated.id, 'System', `Updated Letterhead Template: ${updated.templateName}`);
   };
 
@@ -6809,6 +6876,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     assertPermission('central-admin');
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
     if (letterheadTemplates.length <= 1) return;
+    const deletedTpl = letterheadTemplates.find((t) => t.id === id);
+    const remaining = letterheadTemplates.filter((t) => t.id !== id);
+    if (remaining.length === 0) return;
     markTenantRecordsDeleted(targetTenantId, [id]);
     setLetterheadTemplates((prev) => {
       const filtered = prev.filter((t) => t.id !== id);
@@ -6816,8 +6886,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       saveTenantData(targetTenantId, 'letterheadTemplates', filtered);
       return filtered;
     });
+    if (deletedTpl) {
+      const remainingRefs = new Set<string>([
+        ...remaining.flatMap(collectTemplateR2Urls),
+        ...(config?.logoImage ? [config.logoImage] : []),
+      ]);
+      cleanupUnusedR2Urls(collectTemplateR2Urls(deletedTpl), remainingRefs, targetTenantId);
+    }
     if (activeTemplateId === id) {
-      const remaining = letterheadTemplates.filter((t) => t.id !== id);
       if (remaining.length > 0) {
         setActiveTemplateIdState(remaining[0].id);
       }
@@ -6870,6 +6946,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateSectionFormat = (groupId: DocumentFormatGroupId, fmtConfig: SectionFormatConfig) => {
     assertPermission('central-admin');
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const prevFmt = activeTemplate?.sectionFormats?.[groupId];
     const nowIso = new Date().toISOString();
     const updatedFormats: Partial<Record<DocumentFormatGroupId, SectionFormatConfig>> = {
       ...(activeTemplate?.sectionFormats || {}),
@@ -6886,9 +6964,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
     setLetterheadTemplates((prev) => {
       const next = prev.map((t) => (t.id === updatedTpl.id ? updatedTpl : t));
-      saveTenantData(currentTenantIdRef.current, 'letterheadTemplates', next);
+      saveTenantData(targetTenantId, 'letterheadTemplates', next);
       return next;
     });
+    if (prevFmt) {
+      const nextTemplates = letterheadTemplates.map((t) => (t.id === updatedTpl.id ? updatedTpl : t));
+      const remainingRefs = new Set<string>([
+        ...nextTemplates.flatMap(collectTemplateR2Urls),
+        ...(config?.logoImage ? [config.logoImage] : []),
+      ]);
+      cleanupUnusedR2Urls(
+        [prevFmt.uploadedFileDataUrl, prevFmt.uploadedHeaderBannerDataUrl],
+        remainingRefs,
+        targetTenantId
+      );
+    }
     addAuditLog(
       'TEMPLATE_UPDATED',
       groupId,
@@ -6899,6 +6989,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const resetSectionFormat = (groupId: DocumentFormatGroupId) => {
     assertPermission('central-admin');
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const prevFmt = activeTemplate?.sectionFormats?.[groupId];
     const nowIso = new Date().toISOString();
     const defaultCfg = DEFAULT_SECTION_FORMATS[groupId];
     const updatedFormats: Partial<Record<DocumentFormatGroupId, SectionFormatConfig>> = {
@@ -6915,9 +7007,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
     setLetterheadTemplates((prev) => {
       const next = prev.map((t) => (t.id === updatedTpl.id ? updatedTpl : t));
-      saveTenantData(currentTenantIdRef.current, 'letterheadTemplates', next);
+      saveTenantData(targetTenantId, 'letterheadTemplates', next);
       return next;
     });
+    if (prevFmt) {
+      const nextTemplates = letterheadTemplates.map((t) => (t.id === updatedTpl.id ? updatedTpl : t));
+      const remainingRefs = new Set<string>([
+        ...nextTemplates.flatMap(collectTemplateR2Urls),
+        ...(config?.logoImage ? [config.logoImage] : []),
+      ]);
+      cleanupUnusedR2Urls(
+        [prevFmt.uploadedFileDataUrl, prevFmt.uploadedHeaderBannerDataUrl],
+        remainingRefs,
+        targetTenantId
+      );
+    }
     addAuditLog(
       'TEMPLATE_UPDATED',
       groupId,
@@ -6936,10 +7040,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateDigitalSignatures = (signatures: DigitalSignature[]) => {
     assertPermission('central-admin');
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const prevUrls = digitalSignatures.map((s) => s.signatureDataUrl);
     const nowIso = new Date().toISOString();
     const stamped = signatures.map((s) => ({ ...s, updatedAt: nowIso }));
     setDigitalSignatures(stamped);
-    saveTenantData(currentTenantIdRef.current, 'digitalSignatures', stamped);
+    saveTenantData(targetTenantId, 'digitalSignatures', stamped);
+    const remainingRefs = new Set<string>(
+      stamped.map((s) => s.signatureDataUrl).filter((u): u is string => Boolean(u))
+    );
+    cleanupUnusedR2Urls(prevUrls, remainingRefs, targetTenantId);
   };
 
   const addDigitalSignature = (data: Omit<DigitalSignature, 'id' | 'createdAt'>) => {
@@ -6963,12 +7073,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const deleteDigitalSignature = (id: string) => {
     assertPermission('central-admin');
     const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    const deletedSig = digitalSignatures.find((s) => s.id === id);
     markTenantRecordsDeleted(targetTenantId, [id]);
     setDigitalSignatures((prev) => {
       const next = prev.filter((s) => s.id !== id);
       saveTenantData(targetTenantId, 'digitalSignatures', next);
       return next;
     });
+    if (deletedSig?.signatureDataUrl) {
+      const remainingRefs = new Set<string>(
+        digitalSignatures
+          .filter((s) => s.id !== id)
+          .map((s) => s.signatureDataUrl)
+          .filter((u): u is string => Boolean(u))
+      );
+      cleanupUnusedR2Urls([deletedSig.signatureDataUrl], remainingRefs, targetTenantId);
+    }
     addAuditLog('OTHER', id, 'System', `Deleted Digital Signature`);
   };
 
@@ -8786,6 +8906,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return updated;
     });
+    if ('imageUrl' in safeUpdates && itm?.imageUrl && itm.imageUrl !== safeUpdates.imageUrl) {
+      const remainingRefs = new Set<string>(
+        items
+          .filter((i) => i.id !== id)
+          .map((i) => i.imageUrl)
+          .filter((u): u is string => Boolean(u))
+      );
+      cleanupUnusedR2Urls([itm.imageUrl], remainingRefs, activeTenantId);
+    }
     addAuditLog(
       'MASTER_ITEM_UPDATED',
       safeUpdates.itemCode || itm?.itemCode || id,
@@ -11456,6 +11585,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return updated;
     });
+    if (itm?.imageUrl) {
+      const remainingRefs = new Set<string>(
+        items
+          .filter((i) => i.id !== id)
+          .map((i) => i.imageUrl)
+          .filter((u): u is string => Boolean(u))
+      );
+      cleanupUnusedR2Urls([itm.imageUrl], remainingRefs, activeTenantId);
+    }
     addAuditLog(
       'MASTER_ITEM_PERMANENTLY_DELETED',
       itm?.itemCode || id,
@@ -11675,12 +11813,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     markTenantRecordsDeleted(activeTenantId, allDeletedIds);
 
     if (itemIds.size > 0) {
+      const deletedItemUrls = items
+        .filter((i) => itemIds.has(i.id))
+        .map((i) => i.imageUrl);
+      const remainingItemRefs = new Set<string>(
+        items
+          .filter((i) => !itemIds.has(i.id))
+          .map((i) => i.imageUrl)
+          .filter((u): u is string => Boolean(u))
+      );
       setItems((prev) => {
         const updated = prev.filter((i) => !itemIds.has(i.id));
         saveTenantData(activeTenantId, 'items', updated);
         if (isMaster) writeItemsToFirebase(updated).catch(console.warn);
         return updated;
       });
+      cleanupUnusedR2Urls(deletedItemUrls, remainingItemRefs, activeTenantId);
     }
     if (siteIds.size > 0 || userIds.size > 0) {
       const deletedUserNamesLower = new Set(
@@ -11763,11 +11911,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       markTenantRecordsDeleted(activeTenantId, purgedIds);
     }
 
+    const purgedItemUrls = items.filter((i) => i.isDeleted).map((i) => i.imageUrl);
+    const remainingItemRefs = new Set<string>(
+      items
+        .filter((i) => !i.isDeleted)
+        .map((i) => i.imageUrl)
+        .filter((u): u is string => Boolean(u))
+    );
     setItems((prev) => {
       const updated = prev.filter((i) => !i.isDeleted);
       saveTenantData(activeTenantId, 'items', updated);
       return updated;
     });
+    cleanupUnusedR2Urls(purgedItemUrls, remainingItemRefs, activeTenantId);
     setSites((prev) => {
       const updated = sanitizeTenantSites(
         activeTenantId,

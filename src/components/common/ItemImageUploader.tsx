@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ImagePlus, Trash2, CheckCircle2, Loader2, Sparkles, UploadCloud, Eye, X } from 'lucide-react';
 import { compressImageUnder200KB, getDataUrlSizeKb } from '../../utils/imageCompressionUtils';
-import { dataUrlToBlob, uploadImageAssetToR2 } from '../../utils/r2AssetUploader';
+import { dataUrlToBlob, deleteImageAssetFromR2, uploadImageAssetToR2 } from '../../utils/r2AssetUploader';
 import { useStock } from '../../context/StockContext';
 
 interface ItemImageUploaderProps {
@@ -11,6 +11,12 @@ interface ItemImageUploaderProps {
   compact?: boolean;
   label?: string;
   tenantId?: string;
+  /** When true (e.g. SendToServiceModal fallback), uploaded URL is saved immediately to RTDB so it is not tracked as unsaved */
+  immediateSave?: boolean;
+  /** Called when a fresh R2 URL is uploaded during this form session so parent modals can discard it on Cancel */
+  onUploadSuccess?: (uploadedUrl: string) => void;
+  /** Called when an unsaved temporary R2 URL is cleaned up internally by this uploader */
+  onUnsavedDiscarded?: (discardedUrl: string) => void;
 }
 
 export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
@@ -20,10 +26,14 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
   compact = false,
   label = 'Item Photo / Reference Image (Optional • Auto-Compressed < 200KB)',
   tenantId,
+  immediateSave = false,
+  onUploadSuccess,
+  onUnsavedDiscarded,
 }) => {
   const { currentTenant } = useStock();
   const effectiveTenantId = tenantId || currentTenant?.id || 'tenant-apex-main';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const unsavedUrlsRef = useRef<Set<string>>(new Set());
   const [isCompressing, setIsCompressing] = useState(false);
   const [compressionStats, setCompressionStats] = useState<{
     originalKb: number;
@@ -53,6 +63,20 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
         tenantId: effectiveTenantId,
         category: 'item',
       });
+
+      // If replacing a previous UNSAVED temporary upload from this form session, delete it from R2 immediately.
+      // Previously SAVED RTDB images are NOT deleted here so clicking Cancel keeps them intact.
+      if (!immediateSave && imageUrl && unsavedUrlsRef.current.has(imageUrl) && imageUrl !== uploaded.url) {
+        unsavedUrlsRef.current.delete(imageUrl);
+        onUnsavedDiscarded?.(imageUrl);
+        void deleteImageAssetFromR2(imageUrl, effectiveTenantId);
+      }
+
+      if (!immediateSave) {
+        unsavedUrlsRef.current.add(uploaded.url);
+        onUploadSuccess?.(uploaded.url);
+      }
+
       setCompressionStats({
         originalKb: result.originalSizeKb,
         compressedKb: uploaded.sizeKb || result.sizeKb,
@@ -87,6 +111,12 @@ export const ItemImageUploader: React.FC<ItemImageUploaderProps> = ({
   };
 
   const handleRemove = () => {
+    // Only delete immediately if this URL was uploaded during the current unsaved form session
+    if (!immediateSave && imageUrl && unsavedUrlsRef.current.has(imageUrl)) {
+      unsavedUrlsRef.current.delete(imageUrl);
+      onUnsavedDiscarded?.(imageUrl);
+      void deleteImageAssetFromR2(imageUrl, effectiveTenantId);
+    }
     setCompressionStats(null);
     setErrorMsg(null);
     onChange(undefined, undefined);

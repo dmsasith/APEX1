@@ -536,6 +536,7 @@ export const SendToServiceModal: React.FC<SendToServiceModalProps> = ({
                 </div>
                 <ItemImageUploader
                   compact
+                  immediateSave
                   imageUrl={selectedItem.imageUrl}
                   imageSizeKb={selectedItem.imageSizeKb}
                   onChange={handlePhotoFallbackUpload}

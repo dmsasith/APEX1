@@ -117,6 +117,7 @@ import {
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
+import { deleteImageAssetFromR2 } from '../../utils/r2AssetUploader';
 
 interface MasterRegistrationsViewProps {
   initialTab?: 'items' | 'sites' | 'users' | 'teams' | 'clients';
@@ -188,6 +189,30 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const isCentralAdmin = isSuperAdmin(currentUser.role) || currentUser.username === 'admin';
 
   const [activeTab, setActiveTab] = useState<'items' | 'sites' | 'users' | 'teams' | 'clients'>(initialTab);
+  const unsavedCreateItemImagesRef = React.useRef<Set<string>>(new Set());
+  const unsavedEditItemImagesRef = React.useRef<Set<string>>(new Set());
+
+  const discardUnsavedItemImages = (ref: React.MutableRefObject<Set<string>>, keepUrl?: string) => {
+    const activeTenantId = currentTenant?.id || 'tenant-apex-main';
+    ref.current.forEach((url) => {
+      if (url && url !== keepUrl) {
+        void deleteImageAssetFromR2(url, activeTenantId);
+      }
+    });
+    ref.current.clear();
+  };
+
+  React.useEffect(() => {
+    return () => {
+      discardUnsavedItemImages(unsavedCreateItemImagesRef);
+      discardUnsavedItemImages(unsavedEditItemImagesRef);
+    };
+  }, []);
+
+  const handleCloseEditItemModal = () => {
+    discardUnsavedItemImages(unsavedEditItemImagesRef);
+    setEditingItem(null);
+  };
 
   React.useEffect(() => {
     if (initialTab) {
@@ -522,6 +547,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       openingQty
     );
 
+    discardUnsavedItemImages(unsavedCreateItemImagesRef, itemImageUrl);
     showToast(
       itemIsSerialized
         ? `Master Item ${upperCode} registered (Serialized — record Serial Numbers during GRN / Inbound Receiving).`
@@ -892,6 +918,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     setItemThreshold(config.defaultLowStockThreshold);
     setInitialReceivedQty('');
     setItemIsSerialized(defaultIsSerializedForCategory(nextCat, itemClassification));
+    discardUnsavedItemImages(unsavedCreateItemImagesRef);
     setItemImageUrl(undefined);
     setItemImageSizeKb(undefined);
   };
@@ -961,6 +988,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
         unitPrice: Math.max(0, Number(editingItem.unitPrice || 0)),
         lowStockThreshold: Math.max(1, Number(editingItem.lowStockThreshold || 1)),
       });
+      discardUnsavedItemImages(unsavedEditItemImagesRef, editingItem.imageUrl);
       showToast(`Item ${editingItem.itemCode} updated successfully.`);
       setEditingItem(null);
     } catch (err: any) {
@@ -2405,6 +2433,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   setItemImageUrl(url);
                   setItemImageSizeKb(kb);
                 }}
+                onUploadSuccess={(url) => unsavedCreateItemImagesRef.current.add(url)}
+                onUnsavedDiscarded={(url) => unsavedCreateItemImagesRef.current.delete(url)}
                 compact
               />
 
@@ -5157,7 +5187,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               </div>
               <button
                 type="button"
-                onClick={() => setEditingItem(null)}
+                onClick={handleCloseEditItemModal}
                 className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                 title="Close"
                 aria-label="Close"
@@ -5565,6 +5595,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     imageSizeKb: kb,
                   })
                 }
+                onUploadSuccess={(url) => unsavedEditItemImagesRef.current.add(url)}
+                onUnsavedDiscarded={(url) => unsavedEditItemImagesRef.current.delete(url)}
                 compact
               />
 
@@ -5573,7 +5605,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               <div className="flex justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setEditingItem(null)}
+                  onClick={handleCloseEditItemModal}
                   className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
                 >
                   Cancel

@@ -355,3 +355,84 @@ export async function uploadImageAssetToR2({
     sizeKb: Math.max(0.1, Math.round(((data.sizeBytes || fileOrBlob.size) / 1024) * 10) / 10),
   };
 }
+
+/**
+ * Checks whether a stored URL points to an ApexStox Cloudflare R2 asset
+ * (and is NOT empty or a legacy `data:image/...` Base64 string).
+ */
+export function isR2AssetUrl(url?: string | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed || /^data:/i.test(trimmed)) return false;
+  if (trimmed.startsWith('/api/assets/file/')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (parsed.pathname.startsWith('/api/assets/file/')) return true;
+    const host = parsed.host.toLowerCase();
+    if (host === 'assets.apexstox.com') return true;
+    // Also support custom configured R2 domains with our canonical object key paths
+    const cleanPath = parsed.pathname.replace(/^\/+/, '');
+    return /^(tenants\/tenant-[a-zA-Z0-9_-]{1,100}|master)\/(logo|item|letterhead|signature|qr)\//.test(
+      cleanPath
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function performDeleteRequest(
+  url: string,
+  tenantId: string | undefined,
+  bearerToken: string | null,
+  masterPasscode?: string
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+  };
+  if (bearerToken) {
+    headers.Authorization = `Bearer ${bearerToken}`;
+  }
+  if (masterPasscode) {
+    headers['X-Master-Passcode'] = masterPasscode;
+  }
+
+  return fetch('/api/assets/delete', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ url, ...(tenantId ? { tenantId } : {}) }),
+  });
+}
+
+/**
+ * Best-effort, non-blocking Cloudflare R2 asset deletion via POST /api/assets/delete.
+ * Quietly skips legacy Base64 strings and catches/logs any errors so UI save/delete actions are never blocked.
+ */
+export async function deleteImageAssetFromR2(
+  url: string | undefined,
+  tenantId?: string,
+  options?: { idToken?: string | null; masterPasscode?: string }
+): Promise<void> {
+  if (!url || !isR2AssetUrl(url)) return;
+
+  try {
+    const firebaseToken =
+      options?.idToken !== undefined ? options.idToken : await getCurrentFirebaseIdToken();
+    const sessionToken = getApiSessionToken();
+    const primaryToken = firebaseToken || sessionToken || null;
+
+    let res = await performDeleteRequest(url, tenantId, primaryToken, options?.masterPasscode);
+
+    if (res.status === 401 && sessionToken && sessionToken !== primaryToken) {
+      res = await performDeleteRequest(url, tenantId, sessionToken, options?.masterPasscode);
+    }
+
+    if (!res.ok) {
+      console.warn(`[R2 Cleanup] Skipping asset cleanup (HTTP ${res.status}) for ${url}`);
+    }
+  } catch (err) {
+    console.warn('[R2 Cleanup] Non-blocking asset deletion notice:', err);
+  }
+}
+

@@ -1711,10 +1711,14 @@ export async function handleApiRequest(
   }
 
   // =========================================================================
-  // 7. Cloudflare R2 Asset Upload & Public Fallback Serve Routes
+  // 7. Cloudflare R2 Asset Upload, Delete & Public Fallback Serve Routes
   // =========================================================================
   if (method === 'POST' && pathname === '/api/assets/upload') {
     return handleR2AssetUpload(request, env);
+  }
+
+  if (method === 'POST' && pathname === '/api/assets/delete') {
+    return handleR2AssetDelete(request, env);
   }
 
   if ((method === 'GET' || method === 'HEAD') && pathname.startsWith('/api/assets/file/')) {
@@ -2152,4 +2156,219 @@ async function handleR2AssetServe(
   }
 
   return new Response('Asset storage unavailable.', { status: 503 });
+}
+
+function extractR2AssetKeyFromUrl(
+  rawUrl: string,
+  env: RuntimeEnv,
+  requestOrigin?: string
+): { status: 'skip' } | { status: 'invalid'; reason: string } | { status: 'ok'; key: string } {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed || /^data:/i.test(trimmed)) {
+    return { status: 'skip' };
+  }
+
+  let rawKeyCandidate: string | null = null;
+
+  // 1. Support relative `/api/assets/file/<key>`
+  if (trimmed.startsWith('/api/assets/file/')) {
+    rawKeyCandidate = trimmed.slice('/api/assets/file/'.length).split(/[?#]/)[0];
+  } else {
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      return { status: 'skip' };
+    }
+
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { status: 'skip' };
+    }
+
+    const publicBase = resolveR2PublicBaseUrl(env);
+    let configuredPublicHost = '';
+    let configuredPublicPathPrefix = '';
+    try {
+      const pubUrl = new URL(publicBase);
+      configuredPublicHost = pubUrl.host.toLowerCase();
+      configuredPublicPathPrefix = pubUrl.pathname.replace(/\/+$/, '');
+    } catch {
+      configuredPublicHost = 'assets.apexstox.com';
+    }
+
+    const hostLower = parsed.host.toLowerCase();
+    const isSameOrigin = Boolean(requestOrigin && parsed.origin.toLowerCase() === requestOrigin.toLowerCase());
+
+    if (
+      parsed.pathname.startsWith('/api/assets/file/') &&
+      (isSameOrigin || hostLower === 'assets.apexstox.com' || (configuredPublicHost && hostLower === configuredPublicHost))
+    ) {
+      rawKeyCandidate = parsed.pathname.slice('/api/assets/file/'.length);
+    } else if (hostLower === 'assets.apexstox.com') {
+      rawKeyCandidate = parsed.pathname.replace(/^\/+/, '');
+    } else if (configuredPublicHost && hostLower === configuredPublicHost) {
+      let rel = parsed.pathname;
+      if (configuredPublicPathPrefix && rel.startsWith(configuredPublicPathPrefix)) {
+        rel = rel.slice(configuredPublicPathPrefix.length);
+      }
+      rawKeyCandidate = rel.replace(/^\/+/, '');
+    } else {
+      // Not an ApexStox R2 asset URL (e.g. external image link) — safely skip
+      return { status: 'skip' };
+    }
+  }
+
+  if (!rawKeyCandidate) {
+    return { status: 'invalid', reason: 'Missing R2 object key.' };
+  }
+
+  // Reject path traversal & control characters before and after URI decoding
+  if (
+    rawKeyCandidate.includes('..') ||
+    rawKeyCandidate.includes('\\') ||
+    rawKeyCandidate.includes('\0') ||
+    rawKeyCandidate.startsWith('/')
+  ) {
+    return { status: 'invalid', reason: 'Invalid R2 object key path.' };
+  }
+
+  let decodedKey = '';
+  try {
+    decodedKey = decodeURIComponent(rawKeyCandidate);
+  } catch {
+    return { status: 'invalid', reason: 'Malformed R2 object key encoding.' };
+  }
+
+  if (
+    decodedKey.includes('..') ||
+    decodedKey.includes('\\') ||
+    decodedKey.includes('\0') ||
+    decodedKey.startsWith('/') ||
+    !SAFE_R2_ASSET_KEY_REGEX.test(decodedKey)
+  ) {
+    return { status: 'invalid', reason: 'Invalid R2 object key format.' };
+  }
+
+  return { status: 'ok', key: decodedKey };
+}
+
+async function handleR2AssetDelete(request: Request, env: RuntimeEnv): Promise<Response> {
+  try {
+    const body = await parseJsonBody(request);
+    const formMasterPasscode = typeof body?.masterPasscode === 'string' ? body.masterPasscode.trim() : '';
+
+    // 1. Authenticate caller using the exact same verification as POST /api/assets/upload
+    const caller = await verifyAssetUploadCaller(request, env, formMasterPasscode);
+    if (!caller) {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Authentication required to delete assets.' },
+        401
+      );
+    }
+
+    const rawUrl = typeof body?.url === 'string' ? body.url.trim() : '';
+    const requestedTenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+
+    // 2. Extract and validate R2 object key from URL
+    let requestOrigin = '';
+    try {
+      requestOrigin = new URL(request.url).origin;
+    } catch {
+      requestOrigin = '';
+    }
+    const extracted = extractR2AssetKeyFromUrl(rawUrl, env, requestOrigin);
+    if (extracted.status === 'skip') {
+      return jsonResponse(request, env, { deleted: false, skipped: true }, 200);
+    }
+    if (extracted.status === 'invalid') {
+      return jsonResponse(request, env, { error: extracted.reason }, 400);
+    }
+
+    const { key } = extracted;
+
+    // 3. Enforce strict tenant isolation & prefix authorization
+    if (key.startsWith('master/')) {
+      if (!caller.isMasterOwner) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Access denied: Master Admin authorization is required to delete platform assets.' },
+          403
+        );
+      }
+    } else if (key.startsWith('tenants/')) {
+      const parts = key.split('/');
+      const keyTenantId = parts[1] || '';
+      if (!TENANT_ID_REGEX.test(keyTenantId)) {
+        return jsonResponse(request, env, { error: 'Invalid tenant prefix in asset key.' }, 400);
+      }
+
+      if (!caller.isMasterOwner) {
+        const sanitizedCallerTenantId = String(caller.tenantId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!sanitizedCallerTenantId || !key.startsWith(`tenants/${sanitizedCallerTenantId}/`)) {
+          return jsonResponse(
+            request,
+            env,
+            { error: 'Access denied: cannot delete assets outside your workspace tenant.' },
+            403
+          );
+        }
+        if (requestedTenantId && requestedTenantId !== sanitizedCallerTenantId) {
+          return jsonResponse(
+            request,
+            env,
+            { error: 'Access denied: tenantId mismatch.' },
+            403
+          );
+        }
+      } else if (requestedTenantId && requestedTenantId !== 'master') {
+        const sanitizedReqTenantId = requestedTenantId.replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!TENANT_ID_REGEX.test(sanitizedReqTenantId) || keyTenantId !== sanitizedReqTenantId) {
+          return jsonResponse(
+            request,
+            env,
+            { error: 'Access denied: requested tenantId does not match asset key prefix.' },
+            403
+          );
+        }
+      }
+    } else {
+      return jsonResponse(
+        request,
+        env,
+        { error: 'Access denied: asset key is outside permitted storage prefixes.' },
+        403
+      );
+    }
+
+    // 4. Perform R2 object deletion (or dev in-memory store cleanup in non-production preview)
+    if (env.ASSETS_BUCKET) {
+      if (typeof env.ASSETS_BUCKET.delete === 'function') {
+        await env.ASSETS_BUCKET.delete(key);
+      }
+      return jsonResponse(request, env, { deleted: true, key }, 200);
+    }
+
+    if (!isProductionRuntime(env)) {
+      devInMemoryR2Store.delete(key);
+      return jsonResponse(
+        request,
+        env,
+        { deleted: true, key, storageMode: 'dev-memory-fallback' },
+        200
+      );
+    }
+
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Cloudflare R2 ASSETS_BUCKET binding is not configured.' },
+      503
+    );
+  } catch (err) {
+    console.error('[R2 Asset Delete Error]:', err);
+    return jsonResponse(request, env, { error: 'Asset deletion failed.' }, 500);
+  }
 }

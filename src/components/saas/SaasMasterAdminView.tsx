@@ -65,7 +65,11 @@ import { TenantWorkspaceInspectorModal } from './TenantWorkspaceInspectorModal';
 import { TenantPackageEditModal } from './TenantPackageEditModal';
 import { TenantWorkspaceEditModal } from './TenantWorkspaceEditModal';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
-import { compressQrImageBlob, uploadImageAssetToR2 } from '../../utils/r2AssetUploader';
+import {
+  compressQrImageBlob,
+  deleteImageAssetFromR2,
+  uploadImageAssetToR2,
+} from '../../utils/r2AssetUploader';
 
 export const SaasMasterAdminView: React.FC = () => {
   const {
@@ -90,6 +94,7 @@ export const SaasMasterAdminView: React.FC = () => {
   const [editingWorkspaceTenant, setEditingWorkspaceTenant] = useState<Tenant | null>(null);
   const [showBankSetupModal, setShowBankSetupModal] = useState(false);
   const [isUploadingQr, setIsUploadingQr] = useState(false);
+  const unsavedQrUrlsRef = React.useRef<Set<string>>(new Set());
   const [showPricingPanel, setShowPricingPanel] = useState(true);
   const [showVideosPanel, setShowVideosPanel] = useState(true);
 
@@ -440,15 +445,39 @@ export const SaasMasterAdminView: React.FC = () => {
     fetchLiveRate();
   }, []);
 
+  const discardUnsavedQrUploads = (keepUrl?: string) => {
+    unsavedQrUrlsRef.current.forEach((url) => {
+      if (url && url !== keepUrl) {
+        void deleteImageAssetFromR2(url, 'master');
+      }
+    });
+    unsavedQrUrlsRef.current.clear();
+  };
+
+  React.useEffect(() => {
+    return () => {
+      discardUnsavedQrUploads();
+    };
+  }, []);
+
+  const handleCloseBankSetupModal = () => {
+    discardUnsavedQrUploads();
+    const savedBank = resolveGlobalBankConfig(platformPricing, config);
+    setBankQrImage(savedBank.bankQrImage || '');
+    setShowBankSetupModal(false);
+  };
+
   const handleSaveBankSettings = (e: React.FormEvent) => {
     e.preventDefault();
     const bankUpdatedAt = new Date().toISOString();
+    const previousSavedQr = resolveGlobalBankConfig(platformPricing, config).bankQrImage || '';
+    const nextQr = bankQrImage.trim();
     const bankData = {
       bankName: bankName.trim(),
       bankAccountName: bankAccountName.trim(),
       bankAccountNumber: bankAccountNumber.trim(),
       bankBranchSwift: bankBranchSwift.trim(),
-      bankQrImage: bankQrImage.trim(),
+      bankQrImage: nextQr,
       usdToLkrRate: Number(usdToLkrRate) || 332.64,
     };
 
@@ -472,6 +501,10 @@ export const SaasMasterAdminView: React.FC = () => {
     }
 
     updateConfig(bankData);
+    discardUnsavedQrUploads(nextQr || undefined);
+    if (previousSavedQr && previousSavedQr !== nextQr) {
+      void deleteImageAssetFromR2(previousSavedQr, 'master');
+    }
     setShowBankSetupModal(false);
     showNotification('SaaS Payment QR & Bank Transfer Details saved to Cloud and synced across all tenants!');
   };
@@ -497,6 +530,11 @@ export const SaasMasterAdminView: React.FC = () => {
         tenantId: 'master',
         category: 'qr',
       });
+      if (bankQrImage && unsavedQrUrlsRef.current.has(bankQrImage) && bankQrImage !== uploaded.url) {
+        unsavedQrUrlsRef.current.delete(bankQrImage);
+        void deleteImageAssetFromR2(bankQrImage, 'master');
+      }
+      unsavedQrUrlsRef.current.add(uploaded.url);
       setBankQrImage(uploaded.url);
       showNotification(`Bank QR optimized (${compressed.sizeKb} KB) & uploaded to Cloud R2!`);
     } catch (err) {
@@ -2227,7 +2265,8 @@ export const SaasMasterAdminView: React.FC = () => {
                 </h3>
               </div>
               <button
-                onClick={() => setShowBankSetupModal(false)}
+                type="button"
+                onClick={handleCloseBankSetupModal}
                 className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2349,7 +2388,13 @@ export const SaasMasterAdminView: React.FC = () => {
                   {bankQrImage && (
                     <button
                       type="button"
-                      onClick={() => setBankQrImage('')}
+                      onClick={() => {
+                        if (unsavedQrUrlsRef.current.has(bankQrImage)) {
+                          unsavedQrUrlsRef.current.delete(bankQrImage);
+                          void deleteImageAssetFromR2(bankQrImage, 'master');
+                        }
+                        setBankQrImage('');
+                      }}
                       className="text-[11px] text-rose-600 font-bold hover:underline cursor-pointer"
                     >
                       Clear QR Image
@@ -2381,7 +2426,7 @@ export const SaasMasterAdminView: React.FC = () => {
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setShowBankSetupModal(false)}
+                  onClick={handleCloseBankSetupModal}
                   disabled={isUploadingQr}
                   className="px-4 py-2 border border-slate-300 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition cursor-pointer"
                 >

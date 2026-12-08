@@ -40,7 +40,11 @@ import { TutorialVideosModal } from './common/TutorialVideosModal';
 import { PWAInstallButton } from './common/PWAInstallButton';
 import { ApexStoxLogo } from './common/ApexStoxLogo';
 import { getThemeConfig, APP_THEMES } from '../utils/themeUtils';
-import { compressLogoOrSignatureBlob, uploadImageAssetToR2 } from '../utils/r2AssetUploader';
+import {
+  compressLogoOrSignatureBlob,
+  deleteImageAssetFromR2,
+  uploadImageAssetToR2,
+} from '../utils/r2AssetUploader';
 
 const SystemUserGuideView = lazy(() =>
   import('./landing/SystemUserGuideView').then((m) => ({ default: m.SystemUserGuideView }))
@@ -143,6 +147,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
   );
   const [modalLogoColor, setModalLogoColor] = useState<string>(config.logoColor || 'sapphire');
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const unsavedLogoUrlsRef = useRef<Set<string>>(new Set());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -254,6 +259,29 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
     }
   };
 
+  const discardUnsavedLogoUploads = (keepUrl?: string) => {
+    const activeTenantId = currentTenant?.id || 'tenant-apex-main';
+    unsavedLogoUrlsRef.current.forEach((url) => {
+      if (url && url !== keepUrl) {
+        void deleteImageAssetFromR2(url, activeTenantId);
+      }
+    });
+    unsavedLogoUrlsRef.current.clear();
+  };
+
+  useEffect(() => {
+    return () => {
+      discardUnsavedLogoUploads();
+    };
+  }, []);
+
+  const handleCloseLogoModal = () => {
+    discardUnsavedLogoUploads();
+    setModalLogoImage(config.logoImage || '');
+    setModalLogoType(config.logoType || (config.logoImage ? 'image' : 'icon'));
+    setShowLogoModal(false);
+  };
+
   const handleOpenLogoModal = () => {
     if (!isCentralAdmin) {
       showStatus('Access restricted: Only Super Admin Central can change Company Identity & Logo.');
@@ -279,6 +307,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
 
     setIsUploadingLogo(true);
     try {
+      const activeTenantId = currentTenant?.id || 'tenant-apex-main';
       const compressed = await compressLogoOrSignatureBlob(file, {
         maxWidth: 600,
         maxHeight: 600,
@@ -286,9 +315,14 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
       });
       const uploaded = await uploadImageAssetToR2({
         fileOrBlob: compressed.blob,
-        tenantId: currentTenant?.id || 'tenant-apex-main',
+        tenantId: activeTenantId,
         category: 'logo',
       });
+      if (modalLogoImage && unsavedLogoUrlsRef.current.has(modalLogoImage) && modalLogoImage !== uploaded.url) {
+        unsavedLogoUrlsRef.current.delete(modalLogoImage);
+        void deleteImageAssetFromR2(modalLogoImage, activeTenantId);
+      }
+      unsavedLogoUrlsRef.current.add(uploaded.url);
       setModalLogoImage(uploaded.url);
       setModalLogoType('image');
       showStatus(`Company logo optimized (${compressed.sizeKb} KB) & uploaded to cloud storage.`);
@@ -303,17 +337,19 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
     e.preventDefault();
     if (!modalCompanyName.trim()) return;
 
+    const finalLogoImage = modalLogoType === 'image' ? modalLogoImage : '';
     const updatedConfig = {
       companyName: modalCompanyName.trim(),
       systemName: modalSystemName.trim() || 'ApexStox Stock & Site Management System',
       logoType: modalLogoType,
-      logoImage: modalLogoType === 'image' ? modalLogoImage : '',
+      logoImage: finalLogoImage,
       logoIcon: modalLogoIcon,
       logoMonogram: modalLogoMonogram.trim().toUpperCase(),
       logoColor: modalLogoColor,
     };
 
     updateConfig(updatedConfig);
+    discardUnsavedLogoUploads(finalLogoImage || undefined);
     setShowLogoModal(false);
     showStatus('Company name & logo updated and applied successfully.');
   };
@@ -830,7 +866,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
           <div className="bg-white text-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
               <h3 className="font-bold text-lg text-slate-900">Company Identity & Logo</h3>
-              <button onClick={() => setShowLogoModal(false)} className="p-1 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={handleCloseLogoModal} className="p-1 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleSaveBranding} className="space-y-4">
               <div>
@@ -856,6 +892,10 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                       <button
                         type="button"
                         onClick={() => {
+                          if (unsavedLogoUrlsRef.current.has(modalLogoImage)) {
+                            unsavedLogoUrlsRef.current.delete(modalLogoImage);
+                            void deleteImageAssetFromR2(modalLogoImage, currentTenant?.id || 'tenant-apex-main');
+                          }
                           setModalLogoImage('');
                           setModalLogoType('icon');
                         }}
@@ -886,7 +926,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                 </div>
               </div>
               <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
-                <button type="button" onClick={() => setShowLogoModal(false)} className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                <button type="button" onClick={handleCloseLogoModal} className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
                 <button type="submit" disabled={isUploadingLogo} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold">Save & Apply Identity</button>
               </div>
             </form>
