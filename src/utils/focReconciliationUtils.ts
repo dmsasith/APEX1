@@ -68,9 +68,9 @@ export const PROJECT_RECONCILIATION_STAGE_OPTIONS: Array<{
   },
   {
     value: 'PAT_COMPLETED_INV_PENDING',
-    label: 'PAT Completed — Invoice Sub Pending',
-    shortLabel: 'PAT Done / Inv Pending',
-    description: 'PAT signed off and completed; invoice submission to client is pending.',
+    label: 'PAT Completed (Invoice HQ Submission Pending)',
+    shortLabel: 'PAT Completed (Invoice HQ Submission Pending)',
+    description: 'PAT signed off and completed; invoice submission to client HQ is pending.',
   },
   {
     value: 'INVOICED_CLOSED',

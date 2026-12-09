@@ -581,7 +581,7 @@ export async function exportSltAnnex1Workbook(params: {
   });
   applyStandardSltSheetHeader(
     ws4,
-    'PAT Completed — Invoice Submission Pending (Excludes Invoiced / Closed Projects)',
+    'PAT Completed (Invoice HQ Submission Pending) — Excludes Invoiced / Closed Projects',
     'I'
   );
 

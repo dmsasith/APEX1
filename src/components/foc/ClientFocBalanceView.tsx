@@ -345,7 +345,7 @@ export const ClientFocBalanceView: React.FC = () => {
     { id: 'stores', label: '1. Store Location Details', count: dataset.sltStoreRows.length },
     { id: 'physical', label: '2. Physical Stock details', count: dataset.sltPhysicalRows.length },
     { id: 'wip_pat', label: '3. WIP-PAT pending', count: dataset.sltWipPatRows.length },
-    { id: 'pat_completed', label: '4. PAT Completed Inv sub Pending', count: dataset.sltPatCompletedRows.length },
+    { id: 'pat_completed', label: '4. PAT Completed (Invoice HQ Submission Pending)', count: dataset.sltPatCompletedRows.length },
     { id: 'summary', label: '5. Summary', count: dataset.sltSummaryRows.length },
   ];
 
@@ -691,7 +691,7 @@ export const ClientFocBalanceView: React.FC = () => {
               <option value="active_only">Active Only (Excl. Invoiced)</option>
               <option value="UNISSUED_STORE">In-Hand / Physical Stock</option>
               <option value="WIP_PAT_PENDING">WIP — PAT Pending</option>
-              <option value="PAT_COMPLETED_INV_PENDING">PAT Done — Inv Pending</option>
+              <option value="PAT_COMPLETED_INV_PENDING">PAT Completed (Invoice HQ Submission Pending)</option>
               <option value="INVOICED_CLOSED">Completed / Invoiced</option>
             </select>
           </div>
@@ -1535,7 +1535,7 @@ export const ClientFocBalanceView: React.FC = () => {
                     {dataset.sltPatCompletedRows.length === 0 ? (
                       <tr>
                         <td colSpan={9} className="py-10 text-center text-slate-500">
-                          No SLT PAT Completed — Invoice Submission Pending rows found for the active filters.
+                          No SLT PAT Completed (Invoice HQ Submission Pending) rows found for the active filters.
                         </td>
                       </tr>
                     ) : (
