@@ -102,6 +102,7 @@ export const ClientFreeIssueView: React.FC = () => {
     config,
     currentTenant,
     activeIndustryType,
+    activeIndustryLabel,
     currentUser,
     actorDisplayName,
     activeItems,
@@ -335,6 +336,15 @@ export const ClientFreeIssueView: React.FC = () => {
     [activeIndustryType]
   );
 
+  // FOC clients are strictly bound to the workspace's registered industry
+  const lockedClientIndustryCategory = useMemo(
+    () =>
+      activeIndustryType === 'custom'
+        ? activeIndustryLabel
+        : STANDARD_CLIENT_CATEGORIES[0] || activeIndustryLabel,
+    [activeIndustryType, activeIndustryLabel, STANDARD_CLIENT_CATEGORIES]
+  );
+
   const [customClientCategories, setCustomClientCategories] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('custom_client_categories');
@@ -348,13 +358,19 @@ export const ClientFreeIssueView: React.FC = () => {
   const [newCustomCategoryInput, setNewCustomCategoryInput] = useState('');
 
   const clientCategoryOptions = useMemo(() => {
-    return Array.from(
+    const merged = Array.from(
       new Set([
         ...STANDARD_CLIENT_CATEGORIES,
         ...customClientCategories,
         ...activeClients.filter((c) => c.category).map((c) => c.category!.trim()),
       ])
     );
+    const hasTelecomFiber = merged.some(
+      (c) => c.toLowerCase() === 'telecommunications & fiber network'
+    );
+    return hasTelecomFiber
+      ? merged.filter((c) => c.toLowerCase() !== 'telecom operator & network owner')
+      : merged;
   }, [STANDARD_CLIENT_CATEGORIES, customClientCategories, activeClients]);
 
   const triggerToast = (msg: string) => {
@@ -416,7 +432,7 @@ export const ClientFreeIssueView: React.FC = () => {
     setNewClientCode(`CLT-${String(clients.length + 1).padStart(4, '0')}`);
     setNewClientName('');
     setNewClientPreset(undefined);
-    setNewClientCategory(STANDARD_CLIENT_CATEGORIES[0]);
+    setNewClientCategory(lockedClientIndustryCategory);
     setNewClientContactPerson('');
     setNewClientPhone('');
     setNewClientEmail('');
@@ -441,7 +457,7 @@ export const ClientFreeIssueView: React.FC = () => {
       clientCode: finalCode.toUpperCase(),
       name: trimmedName,
       clientPreset: resolvedPreset,
-      category: newClientCategory,
+      category: lockedClientIndustryCategory,
       contactPerson: newClientContactPerson.trim(),
       phone: newClientPhone.trim(),
       email: newClientEmail.trim(),
@@ -3262,88 +3278,22 @@ export const ClientFreeIssueView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-bold text-slate-700">Industry Category *</label>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddCategoryInline(!showAddCategoryInline)}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-lg transition-all cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3 text-emerald-600" />
-                      <span>Add Category</span>
-                    </button>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Industry Category *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      readOnly
+                      value={lockedClientIndustryCategory}
+                      className="w-full pl-3 pr-16 py-2 border border-slate-200 rounded-xl text-xs font-semibold bg-slate-100/90 text-slate-700 cursor-not-allowed select-none focus:outline-none truncate"
+                      title="Automatically locked to your workspace industry"
+                    />
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-600 text-[10px] font-bold pointer-events-none">
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>Auto</span>
+                    </span>
                   </div>
-
-                  {showAddCategoryInline && (
-                    <div className="mb-2 p-2.5 bg-emerald-50/90 border border-emerald-300 rounded-xl space-y-2 animate-in fade-in slide-in-from-top-1">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-emerald-900">
-                        <span>Add New Industry Category</span>
-                        <button
-                          type="button"
-                          onClick={() => setShowAddCategoryInline(false)}
-                          className="text-emerald-700 hover:text-emerald-950 p-0.5 cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          placeholder="e.g. Solar & Renewable Energy"
-                          value={newCustomCategoryInput}
-                          onChange={(e) => setNewCustomCategoryInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddCustomCategory(e, false);
-                            }
-                          }}
-                          className="flex-1 px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          onClick={(e) => handleAddCustomCategory(e, false)}
-                          className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-xs shadow-2xs cursor-pointer active:scale-95"
-                        >
-                          Save
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <select
-                    value={newClientCategory}
-                    onChange={(e) => setNewClientCategory(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  >
-                    {clientCategoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat} {customClientCategories.includes(cat) ? '(Custom)' : ''}
-                      </option>
-                    ))}
-                  </select>
-
-                  {customClientCategories.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-1.5">
-                      {customClientCategories.map((cat) => (
-                        <span
-                          key={cat}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
-                        >
-                          <span>{cat}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveCustomCategory(cat)}
-                            className="text-emerald-500 hover:text-rose-600 cursor-pointer ml-0.5"
-                            title={`Delete custom category "${cat}"`}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -3362,6 +3312,9 @@ export const ClientFreeIssueView: React.FC = () => {
                           onClick={() => {
                             setNewClientName(preset.label);
                             setNewClientPreset(preset.preset);
+                            if (clientCategoryOptions.includes(preset.defaultCategory)) {
+                              setNewClientCategory(preset.defaultCategory);
+                            }
                           }}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                             isSel
@@ -3389,23 +3342,51 @@ export const ClientFreeIssueView: React.FC = () => {
                     </button>
                   </div>
                 )}
-                <input
-                  type="text"
-                  required
-                  value={newClientName}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setNewClientName(v);
-                    setNewClientPreset(detectClientPresetFromName(v));
-                  }}
-                  placeholder={
-                    isSriLankaTenant
-                      ? 'Select a Sri Lanka preset above or type custom client...'
-                      : 'e.g. National Grid / Infrastructure Client'
-                  }
-                  className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  autoFocus
-                />
+                {(() => {
+                  const isNameLocked = isSriLankaTenant && newClientPreset !== 'CUSTOM';
+                  return (
+                    <div className="relative">
+                      <input
+                        type="text"
+                        required
+                        readOnly={isNameLocked}
+                        value={newClientName}
+                        onChange={(e) => {
+                          if (isNameLocked) return;
+                          const v = e.target.value;
+                          setNewClientName(v);
+                          if (!isSriLankaTenant) {
+                            setNewClientPreset(detectClientPresetFromName(v));
+                          }
+                        }}
+                        placeholder={
+                          isSriLankaTenant
+                            ? newClientPreset === 'CUSTOM'
+                              ? 'Type custom client name...'
+                              : 'Select a preset above or click "+ Add Custom Client Name"'
+                            : 'e.g. National Grid / Infrastructure Client'
+                        }
+                        className={`w-full px-3.5 py-2 border rounded-xl text-xs font-bold focus:outline-none ${
+                          isNameLocked
+                            ? 'pr-24 border-slate-200 bg-slate-100/90 text-slate-700 cursor-not-allowed select-none'
+                            : 'border-emerald-300 bg-white text-slate-900 focus:ring-2 focus:ring-emerald-500'
+                        }`}
+                        autoFocus={!isNameLocked}
+                      />
+                      {isNameLocked && (
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-600 text-[10px] font-bold pointer-events-none">
+                          <Lock className="w-2.5 h-2.5" />
+                          <span>{newClientName ? 'Locked' : 'Select'}</span>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+                {isSriLankaTenant && newClientPreset && newClientPreset !== 'CUSTOM' && (
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    Locked to selected preset. Click <span className="font-semibold text-emerald-700">+ Add Custom Client Name</span> to enter a custom client.
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

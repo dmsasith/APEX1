@@ -138,6 +138,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     currentUser,
     actorDisplayName,
     activeIndustryType,
+    activeIndustryLabel,
     activeIndustryProfile,
     activeSites,
     activeUsers,
@@ -1749,16 +1750,22 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       setClientCodeInput(`CLT-${String(clients.length + 1).padStart(4, '0')}`);
     }
   }, [clients.length]);
+  const lockedClientIndustryCategory = React.useMemo(
+    () =>
+      activeIndustryType === 'custom'
+        ? activeIndustryLabel
+        : STANDARD_CLIENT_CATEGORIES[0] || activeIndustryLabel,
+    [activeIndustryType, activeIndustryLabel, STANDARD_CLIENT_CATEGORIES]
+  );
+
   const [clientNameInput, setClientNameInput] = useState('');
   const [clientPresetInput, setClientPresetInput] = useState<Client['clientPreset']>(undefined);
   const [clientCategoryInput, setClientCategoryInput] = useState(
-    STANDARD_CLIENT_CATEGORIES[0] || 'Corporate Account'
+    lockedClientIndustryCategory || 'Corporate Account'
   );
   React.useEffect(() => {
-    if (!clientNameInput.trim() && STANDARD_CLIENT_CATEGORIES[0]) {
-      setClientCategoryInput(STANDARD_CLIENT_CATEGORIES[0]);
-    }
-  }, [STANDARD_CLIENT_CATEGORIES]);
+    setClientCategoryInput(lockedClientIndustryCategory);
+  }, [lockedClientIndustryCategory]);
   const [clientContactPersonInput, setClientContactPersonInput] = useState('');
   const [clientEmailInput, setClientEmailInput] = useState('');
   const [clientPhoneInput, setClientPhoneInput] = useState('');
@@ -1771,15 +1778,23 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
-  const allClientCategories = Array.from(
-    new Set([
-      ...STANDARD_CLIENT_CATEGORIES,
-      ...customClientCategories,
-      ...activeClients
-        .filter((c) => c.category)
-        .map((c) => c.category!.trim()),
-    ])
-  );
+  const allClientCategories = (() => {
+    const merged = Array.from(
+      new Set([
+        ...STANDARD_CLIENT_CATEGORIES,
+        ...customClientCategories,
+        ...activeClients
+          .filter((c) => c.category)
+          .map((c) => c.category!.trim()),
+      ])
+    );
+    const hasTelecomFiber = merged.some(
+      (c) => c.toLowerCase() === 'telecommunications & fiber network'
+    );
+    return hasTelecomFiber
+      ? merged.filter((c) => c.toLowerCase() !== 'telecom operator & network owner')
+      : merged;
+  })();
 
   const handleAddCustomClientCategory = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1830,7 +1845,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       clientCode: clientCodeInput.trim() || undefined,
       name: clientNameInput.trim(),
       clientPreset: resolvedPreset,
-      category: clientCategoryInput.trim(),
+      category: lockedClientIndustryCategory,
       contactPerson: clientContactPersonInput.trim() || undefined,
       email: clientEmailInput.trim() || undefined,
       phone: clientPhoneInput.trim() || undefined,
@@ -5978,94 +5993,22 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     />
                   </div>
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">Industry Category *</label>
-                      {isCentralAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAddClientCategoryModal(!showAddClientCategoryModal)}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800/80 px-2 py-0.5 rounded-lg transition-all cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                          <span>Add Category</span>
-                        </button>
-                      )}
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Industry Category *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        readOnly
+                        value={lockedClientIndustryCategory}
+                        className="w-full pl-3.5 pr-16 py-2.5 border border-slate-200/90 dark:border-slate-700 rounded-xl text-xs font-semibold bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 cursor-not-allowed select-none focus:outline-none truncate"
+                        title="Automatically locked to your workspace industry"
+                      />
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold pointer-events-none">
+                        <Lock className="w-2.5 h-2.5" />
+                        <span>Auto</span>
+                      </span>
                     </div>
-
-                    {/* Add Custom Category Inline Sub-Form */}
-                    {isCentralAdmin && showAddClientCategoryModal && (
-                      <div className="mb-2 p-2.5 bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/80 rounded-xl space-y-2 animate-in fade-in slide-in-from-top-1">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-emerald-900 dark:text-emerald-300">
-                          <span>Add New Industry Category</span>
-                          <button
-                            type="button"
-                            onClick={() => setShowAddClientCategoryModal(false)}
-                            className="text-emerald-700 hover:text-emerald-950 dark:hover:text-white p-0.5 cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <div className="flex gap-1.5">
-                          <input
-                            type="text"
-                            placeholder="e.g. Solar & Renewable Energy"
-                            value={newCustomClientCategoryName}
-                            onChange={(e) => setNewCustomClientCategoryName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddCustomClientCategory(e);
-                              }
-                            }}
-                            className="flex-1 px-2.5 py-1.5 border border-emerald-300 dark:border-emerald-700 rounded-lg text-xs bg-white dark:bg-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            onClick={handleAddCustomClientCategory}
-                            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-xs shadow-2xs cursor-pointer active:scale-95"
-                          >
-                            Save
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <select
-                      value={clientCategoryInput}
-                      onChange={(e) => setClientCategoryInput(e.target.value)}
-                      className="w-full px-3 py-2.5 border border-slate-200/90 dark:border-slate-700 rounded-xl text-xs font-semibold bg-slate-50/70 dark:bg-slate-800 dark:text-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all"
-                    >
-                      {allClientCategories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat} {customClientCategories.includes(cat) ? '(Custom)' : ''}
-                        </option>
-                      ))}
-                    </select>
-
-                    {/* Manage Custom Category Tags */}
-                    {customClientCategories.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {customClientCategories.map((cat) => (
-                          <span
-                            key={cat}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                          >
-                            <span>{cat}</span>
-                            {isCentralAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveCustomClientCategory(cat)}
-                                className="text-emerald-500 hover:text-rose-600 cursor-pointer ml-0.5"
-                                title={`Delete custom category "${cat}"`}
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            )}
-                          </span>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -6082,6 +6025,9 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                             onClick={() => {
                               setClientNameInput(preset.label);
                               setClientPresetInput(preset.preset);
+                              if (allClientCategories.includes(preset.defaultCategory)) {
+                                setClientCategoryInput(preset.defaultCategory);
+                              }
                             }}
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                               isSelected
@@ -6109,22 +6055,50 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       </button>
                     </div>
                   )}
-                  <input
-                    type="text"
-                    required
-                    value={clientNameInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setClientNameInput(val);
-                      setClientPresetInput(detectClientPresetFromName(val));
-                    }}
-                    placeholder={
-                      isSriLankaTenant
-                        ? 'Select a Sri Lanka preset above or type custom client name...'
-                        : 'e.g. National Grid Corp / Infrastructure Principal'
-                    }
-                    className="w-full px-3.5 py-2.5 border border-slate-200/90 dark:border-slate-700 rounded-xl text-xs font-bold bg-slate-50/70 dark:bg-slate-800 dark:text-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all"
-                  />
+                  {(() => {
+                    const isNameLocked = isSriLankaTenant && clientPresetInput !== 'CUSTOM';
+                    return (
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          readOnly={isNameLocked}
+                          value={clientNameInput}
+                          onChange={(e) => {
+                            if (isNameLocked) return;
+                            const val = e.target.value;
+                            setClientNameInput(val);
+                            if (!isSriLankaTenant) {
+                              setClientPresetInput(detectClientPresetFromName(val));
+                            }
+                          }}
+                          placeholder={
+                            isSriLankaTenant
+                              ? clientPresetInput === 'CUSTOM'
+                                ? 'Type custom client name...'
+                                : 'Select a preset above or click "+ Add Custom Client Name"'
+                              : 'e.g. National Grid Corp / Infrastructure Principal'
+                          }
+                          className={`w-full px-3.5 py-2.5 border rounded-xl text-xs font-bold focus:outline-none transition-all ${
+                            isNameLocked
+                              ? 'pr-24 border-slate-200/90 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 cursor-not-allowed select-none'
+                              : 'border-emerald-300 dark:border-emerald-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500'
+                          }`}
+                        />
+                        {isNameLocked && (
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold pointer-events-none">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>{clientNameInput ? 'Locked' : 'Select'}</span>
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
+                  {isSriLankaTenant && clientPresetInput && clientPresetInput !== 'CUSTOM' && (
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                      Locked to selected preset. Click <span className="font-semibold text-emerald-700 dark:text-emerald-400">+ Add Custom Client Name</span> to enter a custom client.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

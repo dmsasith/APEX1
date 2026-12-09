@@ -30,27 +30,21 @@ export interface SriLankaClientPresetOption {
 export const SRI_LANKA_CLIENT_PRESETS: SriLankaClientPresetOption[] = [
   {
     preset: 'SLT',
-    label: 'Sri Lanka Telecom (SLT)',
-    shortName: 'SLT',
-    defaultCategory: 'Telecom Operator & Network Owner',
+    label: 'SLT-Mobitel',
+    shortName: 'SLT-Mobitel',
+    defaultCategory: 'Telecommunications & Fiber Network',
   },
   {
     preset: 'DIALOG',
     label: 'Dialog Axiata',
     shortName: 'Dialog',
-    defaultCategory: 'Telecom Operator & Network Owner',
+    defaultCategory: 'Telecommunications & Fiber Network',
   },
   {
     preset: 'HUTCH',
     label: 'Hutch',
     shortName: 'Hutch',
-    defaultCategory: 'Telecom Operator & Network Owner',
-  },
-  {
-    preset: 'SLT_MOBITEL',
-    label: 'SLT-Mobitel',
-    shortName: 'SLT-Mobitel',
-    defaultCategory: 'Telecom Operator & Network Owner',
+    defaultCategory: 'Telecommunications & Fiber Network',
   },
 ];
 
@@ -145,7 +139,7 @@ export function isSltClientSelection(
   explicitPreset?: ClientPresetType | null,
   clients?: Array<Pick<Client, 'name' | 'clientPreset' | 'isDeleted'>>
 ): boolean {
-  if (explicitPreset === 'SLT') return true;
+  if (explicitPreset === 'SLT' || explicitPreset === 'SLT_MOBITEL') return true;
   if (explicitPreset && explicitPreset !== 'CUSTOM') return false;
   const clean = (clientName || '').trim();
   if (!clean) return false;
@@ -154,10 +148,11 @@ export function isSltClientSelection(
       (c) => !c.isDeleted && c.name.trim().toLowerCase() === clean.toLowerCase()
     );
     if (matched?.clientPreset) {
-      return matched.clientPreset === 'SLT';
+      return matched.clientPreset === 'SLT' || matched.clientPreset === 'SLT_MOBITEL';
     }
   }
-  return detectClientPresetFromName(clean) === 'SLT';
+  const detected = detectClientPresetFromName(clean);
+  return detected === 'SLT' || detected === 'SLT_MOBITEL';
 }
 
 export function isBulkCableMeterUnit(unit?: string | null): boolean {

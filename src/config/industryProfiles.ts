@@ -205,7 +205,6 @@ export const INDUSTRY_PROFILES: Record<IndustryType, IndustryProfile> = {
     primaryItemCategories: ['Telecom, FTTH & Fiber', 'Telecom & Signal'],
     generalItemCategories: ['Safety & PPE', 'Hardware & Fasteners', 'Equipment & Tools'],
     allowedClientCategories: [
-      'Telecom Operator & Network Owner',
       'Telecommunications & Fiber Network',
       'Main EPC Contractor / Developer',
       'Commercial Project Owner',

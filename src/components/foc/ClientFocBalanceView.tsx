@@ -1060,7 +1060,7 @@ export const ClientFocBalanceView: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-600">
-                Automatically isolates Sri Lanka Telecom (SLT) FOC stock and projects (excluding Dialog, Hutch, Mobitel, and custom clients). Exported workbook includes exact Annex 1 headers, vertical SLT Reference merges, and live <span className="font-mono">SUMIF / SUMIFS</span> reconciliation formulas.
+                Automatically isolates SLT-Mobitel / Sri Lanka Telecom (SLT) FOC stock and projects (excluding Dialog, Hutch, and custom clients). Exported workbook includes exact Annex 1 headers, vertical SLT Reference merges, and live <span className="font-mono">SUMIF / SUMIFS</span> reconciliation formulas.
               </p>
             </div>
 
