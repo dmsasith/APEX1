@@ -58,6 +58,23 @@ export default defineConfig(() => {
           globIgnores: ['**/standalone*.html', '**/index-standalone.html'],
           runtimeCaching: [
             {
+              urlPattern: ({ url, request }) =>
+                url.origin === self.location.origin &&
+                url.pathname.startsWith('/assets/') &&
+                request.destination === 'image',
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'hashed-images-cache',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {

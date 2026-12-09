@@ -76,19 +76,19 @@ import {
   getCurrencyMeta,
   readCachedFxSnapshot,
 } from '../../utils/subscriptionCurrencyUtils';
-import indTelecomFtthFiberImg from '../../assets/images/ind_telecom_ftth_fiber_1796362926752.jpg';
-import heroWarehouseBlueprintImg from '../../assets/images/hero_warehouse_blueprint_planning_1796323471852.jpg';
-import heroCivilCraneImg from '../../assets/images/hero_civil_crane_construction_1796323472748.jpg';
-import builtForSapphireImg from '../../assets/images/built_for_sapphire_1796657983468.jpg';
-import indElectricalPowerMepImg from '../../assets/images/ind_electrical_power_mep_1796325895865.jpg';
-import indWaterPipelineUtilityImg from '../../assets/images/ind_water_pipeline_utility_1796325898254.jpg';
-import indSolarPvEnergyImg from '../../assets/images/ind_solar_pv_energy_1796325897935.jpg';
-import indInteriorJoineryCeilingImg from '../../assets/images/ind_interior_joinery_ceiling_1796325897623.jpg';
-import indCeilingGypsumGridImg from '../../assets/images/ind_ceiling_gypsum_grid_1796349675198.jpg';
-import indLandscapingIrrigationImg from '../../assets/images/ind_landscaping_irrigation_works_1796349674719.jpg';
-import indAluminumGlazingFacadeImg from '../../assets/images/ind_aluminum_glazing_facade_1796349677311.jpg';
-import indAluminumHvacMepImg from '../../assets/images/ind_aluminum_hvac_mep_1796325899060.jpg';
-import indLandscapingCctvSecurityImg from '../../assets/images/ind_landscaping_cctv_security_1796325901087.jpg';
+import indTelecomFtthFiberImg from '../../assets/images/ind_telecom_ftth_fiber_1796362926752.webp';
+import heroWarehouseBlueprintImg from '../../assets/images/hero_warehouse_blueprint_planning_1796323471852.webp';
+import heroCivilCraneImg from '../../assets/images/hero_civil_crane_construction_1796323472748.webp';
+import builtForSapphireImg from '../../assets/images/built_for_sapphire_1796657983468.webp';
+import indElectricalPowerMepImg from '../../assets/images/ind_electrical_power_mep_1796325895865.webp';
+import indWaterPipelineUtilityImg from '../../assets/images/ind_water_pipeline_utility_1796325898254.webp';
+import indSolarPvEnergyImg from '../../assets/images/ind_solar_pv_energy_1796325897935.webp';
+import indInteriorJoineryCeilingImg from '../../assets/images/ind_interior_joinery_ceiling_1796325897623.webp';
+import indCeilingGypsumGridImg from '../../assets/images/ind_ceiling_gypsum_grid_1796349675198.webp';
+import indLandscapingIrrigationImg from '../../assets/images/ind_landscaping_irrigation_works_1796349674719.webp';
+import indAluminumGlazingFacadeImg from '../../assets/images/ind_aluminum_glazing_facade_1796349677311.webp';
+import indAluminumHvacMepImg from '../../assets/images/ind_aluminum_hvac_mep_1796325899060.webp';
+import indLandscapingCctvSecurityImg from '../../assets/images/ind_landscaping_cctv_security_1796325901087.webp';
 
 interface LandingPageProps {
   onOpenLogin: () => void;
@@ -1500,6 +1500,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <img
                         src={builtForSapphireImg}
                         alt="Infrastructure operations director overseeing illuminated construction cranes and warehouse logistics at twilight with ApexStox"
+                        width={900}
+                        height={672}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover object-[72%_20%] brightness-[1.04] contrast-[1.04] saturate-[1.08]"
                       />
@@ -1546,6 +1551,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <img
                         src={indTelecomFtthFiberImg}
                         alt=""
+                        width={960}
+                        height={536}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover object-center opacity-[0.84] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
                       />
@@ -1564,6 +1574,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <img
                         src={heroWarehouseBlueprintImg}
                         alt=""
+                        width={960}
+                        height={536}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover object-center opacity-[0.78] brightness-[1.06] contrast-105 saturate-110 scale-[1.03]"
                       />
@@ -1582,6 +1597,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <img
                         src={heroCivilCraneImg}
                         alt=""
+                        width={960}
+                        height={536}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover object-center opacity-[0.86] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
                       />
@@ -1866,6 +1886,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                           ) : (
                             <img
                               src={activeYoutubeInfo.thumbnailUrl}
+                              loading="lazy"
+                              decoding="async"
+                              fetchPriority="low"
                               referrerPolicy="no-referrer"
                               onError={(e) => {
                                 const target = e.currentTarget;
@@ -2203,6 +2226,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                           <img
                             src={ind.image}
                             alt={ind.title}
+                            width={900}
+                            height={502}
+                            loading="lazy"
+                            decoding="async"
+                            fetchPriority="low"
                             className={`w-full h-full object-cover ${imgPosClass} brightness-[1.02] contrast-[1.04] saturate-[1.06] transition-transform duration-700 ${
                               isCenter ? 'scale-100' : 'scale-105'
                             }`}
