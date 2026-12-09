@@ -1551,8 +1551,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <img
                         src={indTelecomFtthFiberImg}
                         alt=""
-                        width={960}
-                        height={536}
+                        width={1376}
+                        height={768}
                         loading="eager"
                         decoding="async"
                         fetchPriority="high"
@@ -1574,8 +1574,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <img
                         src={heroWarehouseBlueprintImg}
                         alt=""
-                        width={960}
-                        height={536}
+                        width={1376}
+                        height={768}
                         loading="eager"
                         decoding="async"
                         fetchPriority="high"
@@ -1597,8 +1597,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <img
                         src={heroCivilCraneImg}
                         alt=""
-                        width={960}
-                        height={536}
+                        width={1376}
+                        height={768}
                         loading="eager"
                         decoding="async"
                         fetchPriority="high"

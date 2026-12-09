@@ -26,6 +26,7 @@ import {
   ChevronDown,
   Play,
   BookOpen,
+  Moon,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
 import { ConfirmModal } from './common/ConfirmModal';
@@ -187,6 +188,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
     if (typeof document !== 'undefined') {
       document.documentElement.style.setProperty('--theme-primary', currentTheme.accentHex);
       document.documentElement.setAttribute('data-theme', currentThemeId);
+      document.documentElement.classList.toggle('dark', Boolean(currentTheme.isDark));
     }
   }, [currentTheme, currentThemeId]);
 
@@ -769,17 +771,17 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                   surface="header"
                   size="sm"
                   tone="theme"
-                  icon={Palette}
+                  icon={currentTheme.isDark ? Moon : Palette}
                   active={false}
                   onClick={() => setShowToneMenu((prev) => !prev)}
                   aria-haspopup="listbox"
                   aria-expanded={showToneMenu}
-                  title="Switch Glass Tone Theme"
+                  title="Switch Glass Tone / Dark Mode Theme"
                 >
                   <span
                     className={`w-3 h-3 rounded-full bg-gradient-to-br ${currentTheme.swatchGradient} ring-1 ring-slate-400/60 shadow-xs shrink-0`}
                   />
-                  <span className="text-[11px] opacity-70 font-semibold hidden 2xl:inline">Tone:</span>
+                  <span className="text-[11px] opacity-70 font-semibold hidden 2xl:inline">Theme:</span>
                   <span className="font-bold max-w-[120px] truncate">{currentTheme.name}</span>
                   <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform duration-150 shrink-0 ${showToneMenu ? 'rotate-180' : ''}`} />
                 </RibbonButton>
@@ -793,7 +795,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                     <div className="px-2.5 py-1.5 mb-1 border-b border-white/10 flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-200">
                         <Palette className={`w-3.5 h-3.5 ${currentTheme.accentText}`} />
-                        <span>Select Glass Tone</span>
+                        <span>Select Workspace Theme</span>
                       </div>
                       <span className="text-[10px] font-semibold text-slate-400">Live Workspace</span>
                     </div>
@@ -818,14 +820,21 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`w-5 h-5 rounded-full bg-gradient-to-br ${t.swatchGradient} ring-1 ring-white/45 shrink-0 shadow-xs`}
-                              />
+                                className={`w-5 h-5 rounded-full bg-gradient-to-br ${t.swatchGradient} ring-1 ring-white/45 shrink-0 shadow-xs flex items-center justify-center`}
+                              >
+                                {t.isDark && <Moon className="w-3 h-3 text-purple-200" />}
+                              </span>
                               <div className="min-w-0">
                                 <div className="text-xs font-bold leading-tight truncate flex items-center gap-1.5">
                                   <span>{t.name}</span>
                                   {t.id === 'sapphire' && (
                                     <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">
                                       Default
+                                    </span>
+                                  )}
+                                  {t.isDark && (
+                                    <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-purple-400/40">
+                                      Full Dark
                                     </span>
                                   )}
                                 </div>

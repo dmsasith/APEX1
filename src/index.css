@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html {
@@ -280,6 +281,30 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
     --theme-ribbon-inactive-border: rgba(148, 163, 184, 0.42);
     --theme-ribbon-inactive-text: #1e293b;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --theme-canvas-bg:
+      radial-gradient(at 8% 10%, rgba(171, 71, 188, 0.11) 0px, transparent 42%),
+      radial-gradient(at 92% 14%, rgba(38, 198, 218, 0.08) 0px, transparent 42%),
+      radial-gradient(at 50% 92%, rgba(99, 102, 241, 0.08) 0px, transparent 48%),
+      linear-gradient(155deg, #1a2035 0%, #161c2f 52%, #131828 100%);
+    --theme-hero-bg: linear-gradient(115deg, rgba(36, 46, 74, 0.98) 0%, rgba(32, 41, 64, 0.98) 54%, rgba(22, 28, 46, 0.99) 100%);
+    --theme-hero-border: rgba(148, 163, 184, 0.20);
+    --theme-table-hover: rgba(44, 57, 89, 0.85);
+    --theme-focus-border: #ab47bc;
+    --theme-focus-ring: rgba(171, 71, 188, 0.28);
+    --theme-ribbon-bg: linear-gradient(135deg, #242e4a 0%, #171e31 100%);
+    --theme-ribbon-border: rgba(171, 71, 188, 0.36);
+    --theme-ribbon-shadow: rgba(2, 6, 18, 0.55);
+    --theme-ribbon-accent-from: #ab47bc;
+    --theme-ribbon-accent-to: #8e24aa;
+    --theme-ribbon-accent-fold: #4a148c;
+    --theme-ribbon-inactive-bg: linear-gradient(180deg, #25304d 0%, #1d263e 100%);
+    --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #2c395c 0%, #242f4b 100%);
+    --theme-ribbon-inactive-border: rgba(148, 163, 184, 0.24);
+    --theme-ribbon-inactive-text: #e2e8f0;
   }
 
   .liquid-glass-canvas {
@@ -2361,7 +2386,533 @@
       transform: none !important;
     }
   }
+
+  /* ==========================================================================
+     FULL DARK MODE EDITION (Midnight Slate #1a2035 · Elevated #202940 Cards)
+     Strictly screen-only & print-paper isolated so vouchers/PDFs remain white
+     ========================================================================== */
+  html[data-theme="dark"] body {
+    background-color: #1a2035;
+    background-image: var(--theme-canvas-bg);
+    color: #e2e8f0;
+  }
+
+  /* Dark Mode Chrome: Panels, Docks, Ribbons, Waterfall Shell & Scrollbars */
+  html[data-theme="dark"] .liquid-glass-panel {
+    background: linear-gradient(145deg, rgba(32, 41, 64, 0.96) 0%, rgba(26, 33, 53, 0.94) 100%);
+    border-color: rgba(148, 163, 184, 0.18);
+    box-shadow:
+      0 14px 32px -12px rgba(2, 6, 18, 0.65),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  }
+
+  html[data-theme="dark"] .liquid-glass-dock {
+    background: rgba(23, 29, 48, 0.95);
+    border-color: rgba(148, 163, 184, 0.22);
+    box-shadow:
+      0 14px 34px -8px rgba(2, 6, 18, 0.78),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  }
+
+  html[data-theme="dark"] .ribbon-inactive .ribbon-tag-badge {
+    background: rgba(255, 255, 255, 0.10);
+    color: #e2e8f0;
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+
+  html[data-theme="dark"] .glass-waterfall-shell {
+    box-shadow:
+      0 22px 48px -14px rgba(2, 6, 18, 0.72),
+      0 6px 18px -6px rgba(2, 6, 18, 0.48),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+  }
+
+  html[data-theme="dark"] .glass-waterfall-header {
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  }
+
+  html[data-theme="dark"] .glass-waterfall-band {
+    box-shadow:
+      inset 0 10px 18px -13px rgba(2, 6, 18, 0.65),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell main > div > div[class*="from-slate-900"],
+  html[data-theme="dark"] .liquid-glass-shell main > div > div[class*="from-emerald-950"],
+  html[data-theme="dark"] .liquid-glass-shell main > div > div[class*="from-teal-950"],
+  html[data-theme="dark"] .liquid-glass-shell main > div > div[class*="bg-slate-900"] {
+    background:
+      linear-gradient(120deg, rgba(171, 71, 188, 0.22) 0%, rgba(38, 198, 218, 0.06) 44%, rgba(255, 255, 255, 0) 70%),
+      var(--theme-hero-bg) !important;
+    border-color: rgba(148, 163, 184, 0.20) !important;
+    box-shadow:
+      0 18px 40px -14px rgba(2, 6, 18, 0.72),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.10) !important;
+  }
+
+  /* Primary Elevated Dark Card Containers inside Main Workspace */
+  html[data-theme="dark"] .liquid-glass-shell main > div > div.bg-white,
+  html[data-theme="dark"] .liquid-glass-shell main > div > div > div.bg-white {
+    background-color: #202940;
+    border-color: #2b3553;
+    box-shadow:
+      0 12px 28px -10px rgba(2, 6, 18, 0.58),
+      0 2px 8px -2px rgba(2, 6, 18, 0.35),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* Neutral Light Surfaces -> Elevated Material Midnight Slate */
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .bg-white,
+    [class~="bg-white/95"],
+    [class~="bg-white/90"],
+    [class~="bg-white/85"],
+    [class~="bg-white/80"],
+    [class~="bg-white/75"],
+    [class~="bg-white/70"]
+  ):not(aside *):not(.split-pill-cap) {
+    background-color: #202940;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .bg-slate-50,
+    .bg-gray-50,
+    .bg-zinc-50,
+    .bg-neutral-50,
+    [class*="bg-slate-50/"],
+    [class*="bg-gray-50/"]
+  ):not(aside *) {
+    background-color: #1a2238;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .bg-slate-100,
+    .bg-gray-100,
+    .bg-zinc-100,
+    .bg-neutral-100,
+    [class*="bg-slate-100/"]
+  ):not(aside *) {
+    background-color: #25304d;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .bg-slate-200,
+    .bg-gray-200,
+    [class*="bg-slate-200/"]
+  ):not(aside *) {
+    background-color: #2f3c5e;
+  }
+
+  /* Hover States for Neutral & Tinted Surfaces */
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .hover\:bg-white:hover,
+    .hover\:bg-slate-50:hover,
+    .hover\:bg-slate-100:hover,
+    .hover\:bg-slate-200:hover,
+    .hover\:bg-gray-50:hover,
+    .hover\:bg-gray-100:hover,
+    [class*="hover:bg-slate-50/"]:hover,
+    [class*="hover:bg-slate-100/"]:hover
+  ):not(aside *) {
+    background-color: #2a3656;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(.hover\:bg-emerald-50:hover, .hover\:bg-emerald-100:hover, .hover\:bg-green-50:hover, [class*="hover:bg-emerald-50/"]:hover):not(aside *) {
+    background-color: rgba(16, 185, 129, 0.24);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.hover\:bg-teal-50:hover, .hover\:bg-teal-100:hover, [class*="hover:bg-teal-50/"]:hover):not(aside *) {
+    background-color: rgba(20, 184, 166, 0.24);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.hover\:bg-cyan-50:hover, .hover\:bg-sky-50:hover, .hover\:bg-blue-50:hover, .hover\:bg-sky-100:hover, .hover\:bg-blue-100:hover, [class*="hover:bg-cyan-50/"]:hover, [class*="hover:bg-sky-50/"]:hover):not(aside *) {
+    background-color: rgba(14, 165, 233, 0.24);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.hover\:bg-indigo-50:hover, .hover\:bg-indigo-100:hover, [class*="hover:bg-indigo-50/"]:hover):not(aside *) {
+    background-color: rgba(99, 102, 241, 0.26);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.hover\:bg-purple-50:hover, .hover\:bg-violet-50:hover, .hover\:bg-purple-100:hover, [class*="hover:bg-purple-50/"]:hover):not(aside *) {
+    background-color: rgba(168, 85, 247, 0.26);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.hover\:bg-amber-50:hover, .hover\:bg-amber-100:hover, .hover\:bg-orange-50:hover, [class*="hover:bg-amber-50/"]:hover):not(aside *) {
+    background-color: rgba(245, 158, 11, 0.24);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.hover\:bg-rose-50:hover, .hover\:bg-rose-100:hover, .hover\:bg-red-50:hover, .hover\:bg-red-100:hover, [class*="hover:bg-rose-50/"]:hover):not(aside *) {
+    background-color: rgba(244, 63, 94, 0.24);
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .hover\:text-slate-950:hover,
+    .hover\:text-slate-900:hover,
+    .hover\:text-slate-800:hover,
+    .hover\:text-slate-700:hover,
+    .hover\:text-gray-900:hover,
+    .hover\:text-black:hover
+  ):not(aside *):not([class*="bg-amber-3"]):not([class*="bg-amber-4"]) {
+    color: #ffffff;
+  }
+
+  /* Tailwind v4 Light Gradient Cards -> Smooth Dark Material Gradients */
+  html[data-theme="dark"] .liquid-glass-shell :where(.from-white, .from-slate-50, .from-gray-50):not(aside *) {
+    --tw-gradient-from: #222c46;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.from-slate-100, .from-gray-100):not(aside *) {
+    --tw-gradient-from: #26314e;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.via-white, .via-slate-50, .via-gray-50):not(aside *) {
+    --tw-gradient-via: #1d263d;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.to-white, .to-slate-50, .to-slate-100, .to-gray-50):not(aside *) {
+    --tw-gradient-to: #192136;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.from-emerald-50, .from-green-50, .from-teal-50):not(aside *) {
+    --tw-gradient-from: rgba(16, 185, 129, 0.16);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.to-emerald-50, .to-teal-50, .to-green-50):not(aside *) {
+    --tw-gradient-to: rgba(20, 184, 166, 0.08);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.from-sky-50, .from-cyan-50, .from-blue-50):not(aside *) {
+    --tw-gradient-from: rgba(14, 165, 233, 0.16);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.to-sky-50, .to-cyan-50, .to-blue-50):not(aside *) {
+    --tw-gradient-to: rgba(56, 189, 248, 0.08);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.from-indigo-50, .from-violet-50, .from-purple-50):not(aside *) {
+    --tw-gradient-from: rgba(139, 92, 246, 0.18);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.to-indigo-50, .to-violet-50, .to-purple-50):not(aside *) {
+    --tw-gradient-to: rgba(99, 102, 241, 0.09);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.from-amber-50, .from-orange-50, .from-yellow-50):not(aside *) {
+    --tw-gradient-from: rgba(245, 158, 11, 0.17);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.to-amber-50, .to-orange-50, .to-yellow-50):not(aside *) {
+    --tw-gradient-to: rgba(234, 88, 12, 0.08);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.from-rose-50, .from-red-50):not(aside *) {
+    --tw-gradient-from: rgba(244, 63, 94, 0.17);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.to-rose-50, .to-red-50):not(aside *) {
+    --tw-gradient-to: rgba(225, 29, 72, 0.08);
+  }
+
+  /* Neutral Hairline Borders & Dividers */
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .border-slate-100,
+    .border-slate-200,
+    .border-gray-100,
+    .border-gray-200,
+    .border-neutral-200,
+    [class*="border-slate-200/"]
+  ):not(aside *) {
+    border-color: #2b3553;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .border-slate-300,
+    .border-gray-300,
+    [class*="border-slate-300/"]
+  ):not(aside *) {
+    border-color: #364469;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .divide-slate-100,
+    .divide-slate-200,
+    .divide-gray-100,
+    .divide-gray-200,
+    [class*="divide-slate-200/"]
+  ) > :not(:last-child) {
+    border-color: rgba(148, 163, 184, 0.14);
+  }
+
+  /* Crisp Light Typography Hierarchy (Preserves Dark Ink on Bright Accent Pills/Buttons) */
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .text-slate-950,
+    .text-slate-900,
+    .text-gray-900,
+    .text-black
+  ):not(aside *):not([class*="bg-amber-3"]):not([class*="bg-amber-4"]):not([class*="bg-yellow-3"]):not([class*="bg-yellow-4"]):not([class*="bg-cyan-3"]):not([class*="bg-cyan-4"]):not([class*="bg-emerald-3"]):not([class*="bg-emerald-4"]):not([class*="bg-sky-3"]):not([class*="bg-sky-4"]):not([class*="bg-lime-"]) {
+    color: #f1f5f9;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .text-slate-800,
+    .text-gray-800
+  ):not(aside *):not([class*="bg-amber-3"]):not([class*="bg-amber-4"]):not([class*="bg-cyan-4"]):not([class*="bg-emerald-4"]) {
+    color: #e2e8f0;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .text-slate-700,
+    .text-gray-700
+  ):not(aside *):not([class*="bg-amber-3"]):not([class*="bg-amber-4"]) {
+    color: #cbd5e1;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .text-slate-600,
+    .text-gray-600
+  ):not(aside *) {
+    color: #9fb0cc;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(
+    .text-slate-500,
+    .text-gray-500
+  ):not(aside *) {
+    color: #8b9cb8;
+  }
+
+  /* Soft Pastel Semantic Surfaces -> Luminous Material Dark Tinted Surfaces */
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-emerald-50, .bg-green-50, [class*="bg-emerald-50/"], [class*="bg-green-50/"]):not(aside *) {
+    background-color: rgba(16, 185, 129, 0.14);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-emerald-100, .bg-green-100):not(aside *) {
+    background-color: rgba(16, 185, 129, 0.22);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.border-emerald-100, .border-emerald-200, .border-emerald-300, .border-green-200):not(aside *) {
+    border-color: rgba(52, 211, 153, 0.30);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-emerald-950, .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-green-900, .text-green-800, .text-green-700):not(aside *) {
+    color: #6ee7b7;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-teal-50, [class*="bg-teal-50/"]):not(aside *) {
+    background-color: rgba(20, 184, 166, 0.14);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-teal-100):not(aside *) {
+    background-color: rgba(20, 184, 166, 0.22);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.border-teal-100, .border-teal-200, .border-teal-300):not(aside *) {
+    border-color: rgba(45, 212, 191, 0.30);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-teal-950, .text-teal-900, .text-teal-800, .text-teal-700):not(aside *) {
+    color: #5eead4;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-cyan-50, .bg-sky-50, .bg-blue-50, [class*="bg-cyan-50/"], [class*="bg-sky-50/"], [class*="bg-blue-50/"]):not(aside *) {
+    background-color: rgba(14, 165, 233, 0.14);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-cyan-100, .bg-sky-100, .bg-blue-100):not(aside *) {
+    background-color: rgba(14, 165, 233, 0.22);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.border-cyan-100, .border-cyan-200, .border-cyan-300, .border-sky-100, .border-sky-200, .border-sky-300, .border-blue-100, .border-blue-200, .border-blue-300):not(aside *) {
+    border-color: rgba(56, 189, 248, 0.30);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-cyan-950, .text-cyan-900, .text-cyan-800, .text-cyan-700):not(aside *) {
+    color: #67e8f9;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-sky-950, .text-sky-900, .text-sky-800, .text-sky-700, .text-blue-950, .text-blue-900, .text-blue-800, .text-blue-700):not(aside *) {
+    color: #7dd3fc;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-indigo-50, [class*="bg-indigo-50/"]):not(aside *) {
+    background-color: rgba(99, 102, 241, 0.16);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-indigo-100):not(aside *) {
+    background-color: rgba(99, 102, 241, 0.24);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.border-indigo-100, .border-indigo-200, .border-indigo-300):not(aside *) {
+    border-color: rgba(129, 140, 248, 0.32);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-indigo-950, .text-indigo-900, .text-indigo-800, .text-indigo-700):not(aside *) {
+    color: #a5b4fc;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-purple-50, .bg-violet-50, .bg-fuchsia-50, [class*="bg-purple-50/"], [class*="bg-violet-50/"]):not(aside *) {
+    background-color: rgba(168, 85, 247, 0.16);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-purple-100, .bg-violet-100, .bg-fuchsia-100):not(aside *) {
+    background-color: rgba(168, 85, 247, 0.24);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.border-purple-100, .border-purple-200, .border-purple-300, .border-violet-200, .border-violet-300):not(aside *) {
+    border-color: rgba(192, 132, 252, 0.34);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-purple-950, .text-purple-900, .text-purple-800, .text-purple-700, .text-violet-900, .text-violet-800, .text-violet-700):not(aside *) {
+    color: #d8b4fe;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-amber-50, .bg-yellow-50, .bg-orange-50, [class*="bg-amber-50/"], [class*="bg-orange-50/"]):not(aside *) {
+    background-color: rgba(245, 158, 11, 0.15);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-amber-100, .bg-yellow-100, .bg-orange-100):not(aside *) {
+    background-color: rgba(245, 158, 11, 0.23);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.border-amber-100, .border-amber-200, .border-amber-300, .border-yellow-200, .border-yellow-300, .border-orange-200, .border-orange-300):not(aside *) {
+    border-color: rgba(251, 191, 36, 0.32);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-amber-950, .text-amber-900, .text-amber-800, .text-amber-700, .text-yellow-900, .text-yellow-800, .text-yellow-700, .text-orange-900, .text-orange-800, .text-orange-700):not(aside *) {
+    color: #fcd34d;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-rose-50, .bg-red-50, [class*="bg-rose-50/"], [class*="bg-red-50/"]):not(aside *) {
+    background-color: rgba(244, 63, 94, 0.15);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.bg-rose-100, .bg-red-100):not(aside *) {
+    background-color: rgba(244, 63, 94, 0.23);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.border-rose-100, .border-rose-200, .border-rose-300, .border-red-100, .border-red-200, .border-red-300):not(aside *) {
+    border-color: rgba(251, 113, 133, 0.32);
+  }
+  html[data-theme="dark"] .liquid-glass-shell :where(.text-rose-950, .text-rose-900, .text-rose-800, .text-rose-700, .text-red-950, .text-red-900, .text-red-800, .text-red-700):not(aside *) {
+    color: #fda4af;
+  }
+
+  /* Dark Mode Enterprise Ledger Tables */
+  html[data-theme="dark"] .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
+    > :where(thead:not([class*="bg-slate-9"]):not([class*="bg-indigo-9"]):not([class*="bg-emerald-9"]):not([class*="bg-teal-9"]):not([class*="bg-violet-9"]):not([class*="bg-amber-9"]))
+    > tr > th {
+    color: #94a3b8;
+    background: linear-gradient(180deg, #1b2338 0%, #171e31 100%);
+    border-bottom-color: #2b3553;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
+    > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
+    > tr:nth-child(odd):where(:not([class^="bg-amber-"]):not([class*=" bg-amber-"]):not([class^="bg-emerald-"]):not([class*=" bg-emerald-"]):not([class^="bg-indigo-"]):not([class*=" bg-indigo-"]):not([class^="bg-sky-"]):not([class*=" bg-sky-"]):not([class^="bg-cyan-"]):not([class*=" bg-cyan-"]):not([class^="bg-teal-"]):not([class*=" bg-teal-"]):not([class^="bg-violet-"]):not([class*=" bg-violet-"]):not([class^="bg-rose-"]):not([class*=" bg-rose-"])) {
+    background-color: #202940;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
+    > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
+    > tr:nth-child(even):where(:not([class^="bg-amber-"]):not([class*=" bg-amber-"]):not([class^="bg-emerald-"]):not([class*=" bg-emerald-"]):not([class^="bg-indigo-"]):not([class*=" bg-indigo-"]):not([class^="bg-sky-"]):not([class*=" bg-sky-"]):not([class^="bg-cyan-"]):not([class*=" bg-cyan-"]):not([class^="bg-teal-"]):not([class*=" bg-teal-"]):not([class^="bg-violet-"]):not([class*=" bg-violet-"]):not([class^="bg-rose-"]):not([class*=" bg-rose-"])) {
+    background-color: #1c243a;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
+    > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
+    > tr:not(:last-child) > td {
+    border-bottom-color: rgba(148, 163, 184, 0.12);
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell
+    :where(table:not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-zebra-table))
+    > :where(tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="divide-black"]):not([class*="bg-slate-9"]))
+    > tr:hover {
+    background-color: #283452;
+  }
+
+  html[data-theme="dark"] :where(.liquid-glass-shell main table:not(.fixed table):not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-stripe-table) > tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="bg-slate-9"]) > tr:nth-child(odd) > td:first-child:not([colspan])) {
+    border-left-color: #51648f;
+  }
+
+  html[data-theme="dark"] :where(.liquid-glass-shell main table:not(.fixed table):not(.printable-voucher-sheet table):not(.printable-document table):not(.letterhead-preview-table):not(#letterhead-printable-area table):not(.project-ledger-print-table):not(.no-stripe-table) > tbody:not([class*="divide-slate-800"]):not([class*="divide-indigo-900"]):not([class*="bg-slate-9"]) > tr:nth-child(even) > td:first-child:not([colspan])) {
+    border-left-color: #3f7870;
+  }
+
+  /* Dark Mode Form Inputs, Selects & Textareas */
+  html[data-theme="dark"] .liquid-glass-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not(.bg-transparent),
+  html[data-theme="dark"] .liquid-glass-shell select:not(.bg-transparent),
+  html[data-theme="dark"] .liquid-glass-shell textarea:not(.bg-transparent) {
+    background-color: #151b2e;
+    border-color: #313d5e;
+    color: #f1f5f9;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell input::placeholder,
+  html[data-theme="dark"] .liquid-glass-shell textarea::placeholder {
+    color: #64748b;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell select option,
+  html[data-theme="dark"] .liquid-glass-shell select optgroup {
+    background-color: #1a2238;
+    color: #f1f5f9;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell input:disabled,
+  html[data-theme="dark"] .liquid-glass-shell select:disabled,
+  html[data-theme="dark"] .liquid-glass-shell textarea:disabled {
+    background-color: #121728;
+    border-color: #242e4a;
+    color: #64748b;
+  }
+
+  /* Dark Mode Scrollbars */
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+  }
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+    background: rgba(171, 71, 188, 0.58);
+  }
+
+  /* ==========================================================================
+     PRINTABLE WHITE PAPER ISOLATION (Always pure white paper & black ink)
+     Ensures Vouchers, Letterheads, Reports & PDF exports stay crisp white
+     ========================================================================== */
+  html[data-theme="dark"] .liquid-glass-shell :is(
+    .printable-voucher-sheet,
+    .printable-document,
+    #letterhead-printable-area,
+    .letterhead-preview-table,
+    .project-ledger-print-table
+  ) {
+    color-scheme: light;
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) .bg-white {
+    background-color: #ffffff;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) .bg-slate-50,
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) .bg-gray-50 {
+    background-color: #f8fafc;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) .bg-slate-100,
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) .bg-gray-100 {
+    background-color: #f1f5f9;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-slate-950, .text-slate-900, .text-gray-900, .text-black) {
+    color: #0f172a;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-slate-800, .text-gray-800) {
+    color: #1e293b;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-slate-700, .text-gray-700) {
+    color: #334155;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-slate-600, .text-gray-600) {
+    color: #475569;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-slate-500, .text-gray-500) {
+    color: #64748b;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.border-slate-100, .border-slate-200, .border-gray-200) {
+    border-color: #e2e8f0;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.border-slate-300, .border-gray-300) {
+    border-color: #cbd5e1;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.bg-emerald-50, .bg-green-50) {
+    background-color: #ecfdf5;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-emerald-900, .text-emerald-800, .text-emerald-700, .text-green-800) {
+    color: #065f46;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.bg-amber-50, .bg-yellow-50) {
+    background-color: #fffbeb;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-amber-900, .text-amber-800, .text-amber-700) {
+    color: #92400e;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.bg-rose-50, .bg-red-50) {
+    background-color: #fff1f2;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-rose-900, .text-rose-800, .text-rose-700, .text-red-800) {
+    color: #9f1239;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.bg-indigo-50, .bg-sky-50, .bg-blue-50, .bg-cyan-50) {
+    background-color: #f0f9ff;
+  }
+  html[data-theme="dark"] .liquid-glass-shell :is(.printable-voucher-sheet, .printable-document, #letterhead-printable-area, .letterhead-preview-table, .project-ledger-print-table) :is(.text-indigo-900, .text-indigo-800, .text-indigo-700, .text-sky-900, .text-sky-800, .text-blue-900, .text-blue-800) {
+    color: #1e3a8a;
+  }
 }
+
 
 
 

@@ -407,9 +407,15 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-theme', theme.id);
+      document.documentElement.classList.toggle('dark', Boolean(theme.isDark));
       document.documentElement.style.setProperty('--theme-primary', theme.accentHex);
     }
-  }, [theme.id, theme.accentHex]);
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.remove('dark');
+      }
+    };
+  }, [theme.id, theme.isDark, theme.accentHex]);
 
   // Handle Payments.lk redirect return (?payments_lk=success|cancel|portal_return)
   useEffect(() => {
@@ -857,7 +863,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
               className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
                 isActive
                   ? `${item.activeClass} scale-105`
-                  : 'text-slate-700 hover:bg-white/70'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -877,7 +883,7 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
           className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
             showMobileGlassMenu
               ? `${theme.waterfallMenuTop} text-white shadow-md scale-105`
-              : 'text-slate-700 hover:bg-white/70'
+              : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10'
           }`}
         >
           {showMobileGlassMenu ? <X className="w-4 h-4 shrink-0" /> : <LayoutGrid className="w-4 h-4 shrink-0" />}
@@ -930,7 +936,9 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
                           }}
                           className={`px-2.5 py-2 rounded-xl text-left flex items-center gap-2 border transition-colors duration-100 cursor-pointer ${
                             active
-                              ? 'bg-white/25 border-white/55 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                              ? theme.isDark
+                                ? 'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] border-purple-300/45 text-white font-semibold shadow-[0_6px_16px_-4px_rgba(156,39,176,0.6)]'
+                                : 'bg-white/25 border-white/55 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
                               : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/90 font-medium'
                           }`}
                         >

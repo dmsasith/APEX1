@@ -2,6 +2,7 @@ export interface ThemeConfig {
   id: string;
   name: string;
   tagline: string;
+  isDark?: boolean;
   accentHex: string;
   secondaryHex: string;
   swatchGradient: string;
@@ -613,6 +614,64 @@ export const APP_THEMES: Record<string, ThemeConfig> = {
       'bg-gradient-to-br from-[#121824]/98 via-[#0d121c]/98 to-[#070a12]/99',
     ],
     waterfallFooterBg: 'bg-gradient-to-br from-[#090d14]/98 via-[#06090e]/99 to-[#030508]/99',
+  },
+  dark: {
+    id: 'dark',
+    name: 'Dark Mode',
+    tagline: 'Midnight Slate Dark · Vivid Material Accents',
+    isDark: true,
+    accentHex: '#ab47bc',
+    secondaryHex: '#26c6da',
+    swatchGradient: 'from-[#ab47bc] via-[#202940] to-[#1a2035]',
+    headerBg: 'bg-gradient-to-r from-[#171d30]/98 via-[#1e263d]/96 to-[#171d30]/98 backdrop-blur-xs',
+    headerSubBarBg: 'bg-[#131829]/95',
+    headerBorder: 'border-[#2b3553]',
+    headerPillBg: 'bg-[#202940]/90 border-[#334063]',
+    headerInputBg: 'bg-[#141a2b]',
+    topRuleBg: 'bg-gradient-to-r from-transparent via-[#ab47bc]/85 to-transparent',
+    logoBadgeBg:
+      'bg-gradient-to-br from-[#ab47bc] via-[#9c27b0] to-[#7b1fa2] border-purple-300/40 shadow-[0_6px_18px_-4px_rgba(171,71,188,0.5),inset_0_1.5px_0_rgba(255,255,255,0.35)]',
+    logoBadgeText: 'text-white',
+    accentText: 'text-purple-300',
+    accentHoverText: 'hover:text-purple-200',
+    subAccentText: 'text-slate-300/80',
+    accentBadge: 'bg-purple-500/20 border-purple-400/40 text-purple-200 backdrop-blur-xs',
+    primaryCtaBg:
+      'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] hover:from-[#ba68c8] hover:to-[#9c27b0] text-white border-purple-300/40 shadow-[0_6px_16px_-4px_rgba(156,39,176,0.55)]',
+    navContainerBg: 'bg-gradient-to-b from-[#1a2035] via-[#171d30] to-[#121728]',
+    navGlowPrimary: 'bg-purple-500/15',
+    navGlowSecondary: 'bg-cyan-400/10',
+    navTitleBox: 'text-purple-200 bg-[#202940]/90 border-[#2f3b5c]',
+    navSectionLabel: 'text-slate-400',
+    navIconInactive:
+      'bg-white/[0.06] text-slate-300 border-white/10 group-hover:text-white group-hover:border-purple-400/35',
+    navActiveBg:
+      'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] text-white font-semibold border border-purple-300/40 shadow-[0_8px_20px_-6px_rgba(156,39,176,0.6),inset_0_1px_0_rgba(255,255,255,0.28)]',
+    navActiveText: 'text-white',
+    navActiveIcon: 'text-white',
+    navActiveIconWell: 'bg-white/15 text-white border-white/25',
+    navActiveBadge: 'bg-white text-[#1a2035]',
+    mobileStripBg: 'bg-[#171d30]/96',
+    mobileChipActive:
+      'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] text-white font-extrabold border-purple-300/50 shadow-xs',
+    mobileDockActive:
+      'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] text-white shadow-[0_6px_16px_-3px_rgba(156,39,176,0.6),inset_0_1px_0_rgba(255,255,255,0.35)] scale-105',
+    mobileDrawerIcon: 'text-purple-400',
+    primaryBtn:
+      'bg-gradient-to-r from-[#ab47bc] to-[#8e24aa] hover:from-[#ba68c8] hover:to-[#9c27b0] text-white border border-purple-300/35 shadow-[0_6px_20px_-4px_rgba(156,39,176,0.48)]',
+    pageBg: 'liquid-glass-canvas',
+    waterfallMenuTop: 'bg-gradient-to-br from-[#232d47]/98 via-[#1d253b]/98 to-[#181f33]/99',
+    waterfallHeaderRow: 'bg-gradient-to-r from-[#1b2236]/98 via-[#202940]/98 to-[#181f33]/98',
+    waterfallSubBarRow: 'bg-gradient-to-r from-[#151b2c]/98 via-[#1a2236]/98 to-[#141a2b]/98',
+    waterfallHeroBg: 'bg-gradient-to-r from-[#242e4a]/98 via-[#202940]/98 to-[#181f33]/99',
+    waterfallBands: [
+      'bg-gradient-to-br from-[#202940]/98 via-[#1c243a]/98 to-[#182034]/99',
+      'bg-gradient-to-br from-[#1d253b]/98 via-[#1a2136]/98 to-[#161c30]/99',
+      'bg-gradient-to-br from-[#1b2236]/98 via-[#181e31]/98 to-[#141a2b]/99',
+      'bg-gradient-to-br from-[#181e31]/98 via-[#151b2c]/98 to-[#121726]/99',
+      'bg-gradient-to-br from-[#151b2c]/98 via-[#121726]/98 to-[#0f1320]/99',
+    ],
+    waterfallFooterBg: 'bg-gradient-to-br from-[#121726]/99 via-[#0f1422]/99 to-[#0c101c]/99',
   },
 };
 
