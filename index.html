@@ -53,12 +53,132 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Lobster&family=Outfit:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
-
-  <!-- SheetJS for client-side Excel handling -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
-  <div id="root"></div>
+  <div id="root">
+    <div id="apex-boot-shell" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071128;color:#f8fafc;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;padding:24px;text-align:center;">
+      <div id="apex-boot-card" style="max-width:360px;width:100%;">
+        <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;margin-bottom:10px;">
+          <span style="color:#ffffff;">Apex</span><span style="color:#fbbf24;">Stox</span>
+        </div>
+        <div id="apex-boot-status" style="font-size:13px;color:#94a3b8;font-weight:500;">
+          Loading workspace…
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var RECOVERY_KEY = 'apexstox_boot_recovery_ts';
+      var COOLDOWN_MS = 30000;
+      var recovering = false;
+
+      function showRecoveryCard() {
+        if (window.__APEXSTOX_BOOTED__) return;
+        var card = document.getElementById('apex-boot-card');
+        if (!card) return;
+        if (document.getElementById('apex-boot-retry-btn')) return;
+
+        var status = document.getElementById('apex-boot-status');
+        if (status) {
+          status.textContent = 'App update or connection hiccup detected. Tap below to refresh cleanly.';
+          status.style.color = '#cbd5e1';
+          status.style.lineHeight = '1.5';
+          status.style.marginBottom = '18px';
+        }
+
+        var btn = document.createElement('button');
+        btn.id = 'apex-boot-retry-btn';
+        btn.type = 'button';
+        btn.textContent = 'Refresh App';
+        btn.style.cssText = 'padding:10px 22px;border-radius:12px;border:none;background:#fbbf24;color:#020617;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 24px rgba(251,191,36,0.25);';
+        btn.onclick = function () {
+          btn.disabled = true;
+          btn.textContent = 'Refreshing…';
+          window.__APEXSTOX_CLEAN_RELOAD__(true);
+        };
+        card.appendChild(btn);
+      }
+
+      function clearCachesAndUnregisterSW() {
+        var tasks = [];
+        try {
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+            tasks.push(
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister().catch(function () {}); }));
+              }).catch(function () {})
+            );
+          }
+        } catch (e) {}
+        try {
+          if ('caches' in window && window.caches && window.caches.keys) {
+            tasks.push(
+              window.caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (k) { return window.caches.delete(k).catch(function () {}); }));
+              }).catch(function () {})
+            );
+          }
+        } catch (e) {}
+        var timeout = new Promise(function (resolve) { setTimeout(resolve, 2500); });
+        return Promise.race([Promise.all(tasks), timeout]);
+      }
+
+      window.__APEXSTOX_CLEAN_RELOAD__ = function (forceManual) {
+        if (recovering) return true;
+        var now = Date.now();
+        if (!forceManual) {
+          try {
+            var last = Number(sessionStorage.getItem(RECOVERY_KEY) || '0');
+            if (last && (now - last) < COOLDOWN_MS) {
+              showRecoveryCard();
+              return false;
+            }
+          } catch (e) {}
+        }
+        recovering = true;
+        try {
+          sessionStorage.setItem(RECOVERY_KEY, String(now));
+        } catch (e) {}
+
+        clearCachesAndUnregisterSW().finally(function () {
+          try {
+            var url = new URL(window.location.href);
+            url.searchParams.set('_r', String(now));
+            window.location.replace(url.toString());
+          } catch (e) {
+            window.location.reload();
+          }
+        });
+        return true;
+      };
+
+      // Detect stale JS/CSS asset load failures immediately before React mounts
+      window.addEventListener('error', function (event) {
+        if (window.__APEXSTOX_BOOTED__) return;
+        var target = event && event.target;
+        if (!target || !target.tagName) return;
+        var tag = target.tagName.toUpperCase();
+        var src = tag === 'SCRIPT' ? (target.src || '') : (tag === 'LINK' ? (target.href || '') : '');
+        if (src && (src.indexOf('/assets/') !== -1 || src.indexOf('/src/') !== -1)) {
+          window.__APEXSTOX_CLEAN_RELOAD__(false);
+        }
+      }, true);
+
+      // Boot watchdog: if React has not mounted after 9 seconds, auto-heal once or show Refresh UI
+      window.setTimeout(function () {
+        if (window.__APEXSTOX_BOOTED__) return;
+        if (navigator.onLine === false) {
+          showRecoveryCard();
+          return;
+        }
+        var triggered = window.__APEXSTOX_CLEAN_RELOAD__(false);
+        if (!triggered) {
+          showRecoveryCard();
+        }
+      }, 9000);
+    })();
+  </script>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

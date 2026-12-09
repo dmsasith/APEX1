@@ -44,9 +44,12 @@ async function startServer() {
             normalized.endsWith('/index.html') ||
             normalized.endsWith('/sw.js') ||
             normalized.endsWith('/registerSW.js') ||
-            normalized.endsWith('/manifest.webmanifest')
+            normalized.endsWith('/manifest.webmanifest') ||
+            /\/workbox-[^/]+\.js$/.test(normalized)
           ) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+            res.setHeader('Expires', '0');
           } else if (normalized.includes('/assets/')) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
@@ -55,10 +58,17 @@ async function startServer() {
     );
   }
 
-  app.get('*', (_req, res) => {
+  app.get('*', (req, res) => {
+    if (req.path.startsWith('/assets/') || req.path.includes('.')) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(404).send('Asset not found.');
+      return;
+    }
     const indexPath = path.join(distPath, 'index.html');
     if (fs.existsSync(indexPath)) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       res.sendFile(indexPath);
     } else {
       res.status(404).send('Application build in progress or dist/index.html not found.');

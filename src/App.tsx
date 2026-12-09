@@ -48,6 +48,18 @@ import { isSuperAdmin, isCentralOrAllSiteAdmin, isReadOnlyViewer } from './types
 import { verifyPaymentsLkSubscription } from './utils/paymentsLkClient';
 import { LandingPage } from './components/landing/LandingPage';
 
+function isChunkLoadError(err: unknown): boolean {
+  const msg =
+    err instanceof Error
+      ? `${err.name} ${err.message}`
+      : typeof err === 'string'
+        ? err
+        : String(err ?? '');
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Loading chunk|MIME type/i.test(
+    msg
+  );
+}
+
 function lazyWithRetry<T extends React.ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
   retries = 2
@@ -62,6 +74,12 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
         if (attempt < retries) {
           await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
         }
+      }
+    }
+    if (isChunkLoadError(lastError) && typeof window !== 'undefined' && window.__APEXSTOX_CLEAN_RELOAD__) {
+      const triggered = window.__APEXSTOX_CLEAN_RELOAD__(false);
+      if (triggered) {
+        return new Promise<{ default: T }>(() => {});
       }
     }
     throw lastError;
@@ -1076,7 +1094,13 @@ class ModuleErrorBoundary extends React.Component<
             </p>
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={() => {
+                if (window.__APEXSTOX_CLEAN_RELOAD__) {
+                  window.__APEXSTOX_CLEAN_RELOAD__(true);
+                } else {
+                  window.location.reload();
+                }
+              }}
               className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm cursor-pointer transition"
             >
               Reload Application

@@ -36,10 +36,18 @@ export default {
         pathname === '/sw.js' ||
         pathname === '/registerSW.js' ||
         pathname === '/manifest.webmanifest' ||
+        pathname.startsWith('/workbox-') ||
         pathname.endsWith('.html');
 
-      if (isNoCacheEntry) {
+      if (resp.status >= 400) {
+        headers.set('Cache-Control', 'no-store');
+      } else if (isNoCacheEntry) {
         headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+        headers.set('Pragma', 'no-cache');
+        headers.set('Expires', '0');
+        if (pathname === '/sw.js') {
+          headers.set('Service-Worker-Allowed', '/');
+        }
       } else if (pathname.startsWith('/assets/')) {
         headers.set('Cache-Control', 'public, max-age=31536000, immutable');
       }
@@ -52,10 +60,11 @@ export default {
 
     const assetResponse = await env.ASSETS.fetch(request);
 
-    // 3. SPA fallback to /index.html for client-side navigation paths when asset is not found
+    // 3. SPA fallback to /index.html ONLY for extensionless client-side routes (never for /assets/* or file requests)
     if (
       assetResponse.status === 404 &&
       request.method.toUpperCase() === 'GET' &&
+      !url.pathname.startsWith('/assets/') &&
       !url.pathname.includes('.')
     ) {
       const indexUrl = new URL('/index.html', url.origin);
