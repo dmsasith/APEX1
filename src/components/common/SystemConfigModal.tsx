@@ -17,10 +17,16 @@ import {
   RefreshCw,
   Database,
   ChevronDown,
+  Briefcase,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { APP_THEMES } from '../../utils/themeUtils';
-import { isSuperAdmin } from '../../types';
+import { isSuperAdmin, IndustryType } from '../../types';
+import {
+  INDUSTRY_OPTION_GROUPS,
+  getIndustryProfile,
+  validateIndustrySelection,
+} from '../../config/industryProfiles';
 import { playScanBeep } from '../../utils/barcodeUtils';
 import { ALL_WORLD_COUNTRIES, WorldCountryEntry } from '../../utils/worldCountriesData';
 import { getDefaultCurrencyForCountry } from '../../utils/countryTimezoneUtils';
@@ -38,12 +44,25 @@ interface SystemConfigModalProps {
 }
 
 export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, onClose }) => {
-  const { config, updateConfig, currentUser, currentTenant, activeItems, activeSites, autoGenerateMissingBarcodes, firebaseConnected } = useStock();
+  const {
+    config,
+    updateConfig,
+    currentUser,
+    currentTenant,
+    activeIndustryType,
+    activeIndustryLabel,
+    activeItems,
+    activeSites,
+    autoGenerateMissingBarcodes,
+    firebaseConnected,
+  } = useStock();
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
   const mainWarehouseSite = activeSites.find((s) => s.isMainWarehouse && !s.isDeleted);
 
   const [companyName, setCompanyName] = useState(config.companyName || '');
   const [systemName, setSystemName] = useState(config.systemName || '');
+  const [industryType, setIndustryType] = useState<IndustryType>(activeIndustryType);
+  const [industryLabel, setIndustryLabel] = useState<string>(activeIndustryLabel);
   const [defaultLowStockThreshold, setDefaultLowStockThreshold] = useState<number | ''>(config.defaultLowStockThreshold || 10);
   const defaultTenantCurrency = getDefaultCurrencyForCountry(currentTenant?.country);
   const [currencySymbol, setCurrencySymbol] = useState(config.currencySymbol || defaultTenantCurrency);
@@ -98,6 +117,8 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
     if (isOpen) {
       setCompanyName(config.companyName || '');
       setSystemName(config.systemName || '');
+      setIndustryType(activeIndustryType);
+      setIndustryLabel(activeIndustryLabel);
       setDefaultLowStockThreshold(config.defaultLowStockThreshold || 10);
       setCurrencySymbol(config.currencySymbol || defaultTenantCurrency);
       setAddress(config.address || '');
@@ -123,7 +144,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       setBarcodeSyncNotice(null);
       setPhoneError(null);
     }
-  }, [isOpen, config, mainWarehouseSite?.latitude, mainWarehouseSite?.longitude, mainWarehouseSite?.mapUrl, mainWarehouseSite?.placeId]);
+  }, [isOpen, config, activeIndustryType, activeIndustryLabel, mainWarehouseSite?.latitude, mainWarehouseSite?.longitude, mainWarehouseSite?.mapUrl, mainWarehouseSite?.placeId]);
 
   if (!isOpen) return null;
 
@@ -139,6 +160,12 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
     if (!isCentralAdmin) return;
     setPhoneError(null);
 
+    const industryCheck = validateIndustrySelection(industryType, industryLabel);
+    if (!industryCheck.valid || !industryCheck.industryType || !industryCheck.industryLabel) {
+      setPhoneError(industryCheck.error || 'Please select a valid business industry.');
+      return;
+    }
+
     if (phone.trim()) {
       const check = analyzeCountryPhone(phone, {
         tenantCountry: currentTenant?.country,
@@ -153,6 +180,8 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
     updateConfig({
       companyName: companyName.trim(),
       systemName: systemName.trim(),
+      industryType: industryCheck.industryType,
+      industryLabel: industryCheck.industryLabel,
       defaultLowStockThreshold: Math.max(1, Number(defaultLowStockThreshold) || 10),
       currencySymbol: currencySymbol.trim() || defaultTenantCurrency,
       address: address.trim(),
@@ -265,6 +294,76 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                     placeholder="e.g. Stock & Site Management System"
                   />
                 </div>
+              </div>
+
+              {/* Workspace Industry Profile */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Workspace Industry Profile</span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${getIndustryProfile(industryType).badgeClasses}`}>
+                    {industryType === 'custom'
+                      ? industryLabel.trim() || 'Custom Industry'
+                      : getIndustryProfile(industryType).label}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className={industryType === 'custom' ? '' : 'sm:col-span-2'}>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Business Industry *
+                    </label>
+                    <select
+                      value={industryType}
+                      onChange={(e) => {
+                        const next = e.target.value as IndustryType;
+                        setIndustryType(next);
+                        setIndustryLabel(
+                          next === 'custom'
+                            ? industryType === 'custom'
+                              ? industryLabel
+                              : ''
+                            : getIndustryProfile(next).label
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    >
+                      {INDUSTRY_OPTION_GROUPS.map((group) => (
+                        <optgroup key={group.id} label={group.label}>
+                          {group.options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+
+                  {industryType === 'custom' && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Custom Industry Name * (2–60 chars)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={60}
+                        value={industryLabel}
+                        onChange={(e) => setIndustryLabel(e.target.value)}
+                        placeholder="e.g. Medical Supplies, Marine Engineering"
+                        className="w-full px-3 py-2 border border-emerald-400 rounded-lg text-xs font-semibold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  {getIndustryProfile(industryType).description} Existing saved projects, items, and stock records are always preserved safely.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -101,9 +101,26 @@ export function formatActorDisplayName(
   return 'System Super Admin';
 }
 
+export type IndustryType =
+  | 'telecom'
+  | 'electrical_mep'
+  | 'solar'
+  | 'water_pipeline'
+  | 'construction'
+  | 'ceiling_systems'
+  | 'landscaping_irrigation'
+  | 'aluminum_glazing'
+  | 'hvac_refrigeration'
+  | 'cctv_security'
+  | 'pantry_joinery'
+  | 'general_trading'
+  | 'custom';
+
 export interface SystemConfig {
   companyName: string;
   systemName: string;
+  industryType?: IndustryType;
+  industryLabel?: string;
   defaultLowStockThreshold: number;
   currencySymbol: string;
   locale?: string;
@@ -2411,6 +2428,8 @@ export interface Tenant {
   id: string; // e.g. "tenant-apex-main", "tenant-apex-telecom"
   companyName: string;
   slug: string; // "apex-developer", "apex-telecom"
+  industryType?: IndustryType;
+  industryLabel?: string;
   contactEmail: string;
   contactPhone?: string;
   currencySymbol: string; // "Rs.", "$", "€"
@@ -2427,6 +2446,8 @@ export interface Tenant {
 export interface TenantRegistrationForm {
   companyName: string;
   slug?: string;
+  industryType: IndustryType | '';
+  industryLabel?: string;
   adminFullName: string;
   adminEmail: string;
   adminPassword: string;

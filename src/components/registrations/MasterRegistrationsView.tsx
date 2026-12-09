@@ -83,12 +83,13 @@ import {
   isMachineryItem,
   isSerializedAssetItem,
   defaultIsSerializedForCategory,
-  INDUSTRY_ITEM_CATEGORIES,
-  GENERAL_MATERIAL_CATEGORIES,
-  STANDARD_MATERIAL_CATEGORIES,
   STANDARD_MACHINERY_CATEGORIES,
   STANDARD_MACHINERY_UNITS,
 } from '../../utils/itemTypeUtils';
+import {
+  getAllowedItemCategoriesForIndustry,
+  getAllowedClientCategoriesForIndustry,
+} from '../../config/industryProfiles';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { enforceCountryPhoneInput, detectActivePhoneCountry, analyzeCountryPhone } from '../../utils/phoneCountryUtils';
@@ -131,6 +132,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     config,
     currentUser,
     actorDisplayName,
+    activeIndustryType,
+    activeIndustryProfile,
     activeSites,
     activeUsers,
     activeItems,
@@ -290,8 +293,20 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       setItemCode(generateNextSequentialItemCode(activeItems, itemClassification));
     }
   }, [activeItems.length, itemClassification]);
+  const allowedItemCategories = React.useMemo(
+    () => getAllowedItemCategoriesForIndustry(activeIndustryType),
+    [activeIndustryType]
+  );
+  const defaultIndustryMaterialCategory =
+    allowedItemCategories.primary[0] || allowedItemCategories.general[0] || 'General Stock & Consumables';
+
   const [itemName, setItemName] = useState('');
-  const [itemCategory, setItemCategory] = useState('Electrical & Power');
+  const [itemCategory, setItemCategory] = useState(defaultIndustryMaterialCategory);
+  React.useEffect(() => {
+    if (itemClassification === 'Material' && !itemName.trim()) {
+      setItemCategory(defaultIndustryMaterialCategory);
+    }
+  }, [defaultIndustryMaterialCategory, itemClassification]);
   const [itemUnit, setItemUnit] = useState('pcs');
   const [customUnit, setCustomUnit] = useState('');
   const [itemPrice, setItemPrice] = useState<number | ''>(25.0);
@@ -457,12 +472,12 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   ).filter(
     (c) =>
       c &&
-      !STANDARD_MATERIAL_CATEGORIES.some((std) => std.toLowerCase() === c.toLowerCase()) &&
+      !allowedItemCategories.all.some((std) => std.toLowerCase() === c.toLowerCase()) &&
       !STANDARD_MACHINERY_CATEGORIES.some((m) => m.toLowerCase() === c.toLowerCase())
   );
 
   const allMaterialCategories = Array.from(
-    new Set([...STANDARD_MATERIAL_CATEGORIES, ...customAndCatalogMaterialCategories])
+    new Set([...allowedItemCategories.all, ...customAndCatalogMaterialCategories])
   );
 
   const handleAddCustomMaterialCategory = (e: React.FormEvent, targetMode: 'create' | 'edit' = 'create') => {
@@ -515,7 +530,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       console.error(err);
     }
     if (itemCategory === catToRemove) {
-      setItemCategory(INDUSTRY_ITEM_CATEGORIES[0] || 'Electrical & Power');
+      setItemCategory(defaultIndustryMaterialCategory);
     }
     showToast(`Custom Category "${catToRemove}" removed.`);
   };
@@ -1689,16 +1704,10 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   };
 
   // --- CLIENT REGISTRATION & DIRECTORY STATE ---
-  const STANDARD_CLIENT_CATEGORIES = [
-    'Telecom Operator & Network Owner',
-    'Power & Energy Utility Board',
-    'Civil Infrastructure Authority',
-    'Main EPC Contractor / Developer',
-    'Commercial Project Owner',
-    'Government & Municipal Body',
-    'Water & Sewage Utility',
-    'Transportation & Ports Authority',
-  ];
+  const STANDARD_CLIENT_CATEGORIES = React.useMemo(
+    () => getAllowedClientCategoriesForIndustry(activeIndustryType),
+    [activeIndustryType]
+  );
 
   const [customClientCategories, setCustomClientCategories] = useState<string[]>(() => {
     try {
@@ -1720,7 +1729,14 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     }
   }, [clients.length]);
   const [clientNameInput, setClientNameInput] = useState('');
-  const [clientCategoryInput, setClientCategoryInput] = useState('Telecom Operator & Network Owner');
+  const [clientCategoryInput, setClientCategoryInput] = useState(
+    STANDARD_CLIENT_CATEGORIES[0] || 'Corporate Account'
+  );
+  React.useEffect(() => {
+    if (!clientNameInput.trim() && STANDARD_CLIENT_CATEGORIES[0]) {
+      setClientCategoryInput(STANDARD_CLIENT_CATEGORIES[0]);
+    }
+  }, [STANDARD_CLIENT_CATEGORIES]);
   const [clientContactPersonInput, setClientContactPersonInput] = useState('');
   const [clientEmailInput, setClientEmailInput] = useState('');
   const [clientPhoneInput, setClientPhoneInput] = useState('');
@@ -2366,7 +2382,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 ) : (
                   <div className="space-y-2">
                     <select
-                      value={allMaterialCategories.includes(itemCategory) ? itemCategory : INDUSTRY_ITEM_CATEGORIES[0]}
+                      value={allMaterialCategories.includes(itemCategory) ? itemCategory : defaultIndustryMaterialCategory}
                       onChange={(e) => {
                         if (e.target.value === '__add_new__') {
                           setShowAddMaterialCategoryModal(true);
@@ -2377,22 +2393,22 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       }}
                       className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-white dark:bg-slate-800 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all font-medium"
                     >
-                      <optgroup label="11 Core Contracting Industries">
-                        {INDUSTRY_ITEM_CATEGORIES.map((cat) => (
+                      <optgroup label={`${activeIndustryProfile.shortLabel} Categories`}>
+                        {allowedItemCategories.primary.map((cat) => (
                           <option key={cat} value={cat}>
                             {cat}
                           </option>
                         ))}
                       </optgroup>
-                      <optgroup label="General Engineering & Materials">
-                        {GENERAL_MATERIAL_CATEGORIES.map((cat) => (
+                      <optgroup label="Universal Materials & Tools">
+                        {allowedItemCategories.general.map((cat) => (
                           <option key={cat} value={cat}>
                             {cat}
                           </option>
                         ))}
                       </optgroup>
                       {customAndCatalogMaterialCategories.length > 0 && (
-                        <optgroup label="Custom Added Categories">
+                        <optgroup label="Custom / Existing Categories">
                           {customAndCatalogMaterialCategories.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
@@ -5535,15 +5551,15 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                         }}
                         className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-white dark:bg-slate-800 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all font-medium"
                       >
-                        <optgroup label="11 Core Contracting Industries">
-                          {INDUSTRY_ITEM_CATEGORIES.map((cat) => (
+                        <optgroup label={`${activeIndustryProfile.shortLabel} Categories`}>
+                          {allowedItemCategories.primary.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="General Engineering & Materials">
-                          {GENERAL_MATERIAL_CATEGORIES.map((cat) => (
+                        <optgroup label="Universal Materials & Tools">
+                          {allowedItemCategories.general.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
                             </option>
@@ -5551,7 +5567,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                         </optgroup>
                         {(customAndCatalogMaterialCategories.length > 0 ||
                           (editingItem.category && !allMaterialCategories.includes(editingItem.category))) && (
-                          <optgroup label="Custom Added Categories">
+                          <optgroup label="Custom / Existing Categories">
                             {Array.from(
                               new Set([
                                 ...customAndCatalogMaterialCategories,

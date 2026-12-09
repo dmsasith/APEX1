@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, Mail, Phone, DollarSign, X, Check, Edit3 } from 'lucide-react';
-import { Tenant } from '../../types';
+import { Building2, Mail, Phone, DollarSign, X, Check, Edit3, Briefcase } from 'lucide-react';
+import { Tenant, IndustryType } from '../../types';
+import {
+  INDUSTRY_OPTION_GROUPS,
+  getIndustryProfile,
+  resolveTenantIndustry,
+  validateIndustrySelection,
+} from '../../config/industryProfiles';
 import {
   detectActivePhoneCountry,
   enforceCountryPhoneInput,
@@ -16,7 +22,19 @@ interface TenantWorkspaceEditModalProps {
   onClose: () => void;
   onSave: (
     tenantId: string,
-    updates: Partial<Pick<Tenant, 'companyName' | 'contactEmail' | 'contactPhone' | 'currencySymbol' | 'country' | 'slug'>>
+    updates: Partial<
+      Pick<
+        Tenant,
+        | 'companyName'
+        | 'contactEmail'
+        | 'contactPhone'
+        | 'currencySymbol'
+        | 'country'
+        | 'slug'
+        | 'industryType'
+        | 'industryLabel'
+      >
+    >
   ) => void;
 }
 
@@ -32,6 +50,8 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
   const [currencySymbol, setCurrencySymbol] = useState('$');
   const [country, setCountry] = useState('');
   const [slug, setSlug] = useState('');
+  const [industryType, setIndustryType] = useState<IndustryType>('general_trading');
+  const [industryLabel, setIndustryLabel] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -43,6 +63,9 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
       setCountry(nextCountry);
       setCurrencySymbol(tenant.currencySymbol || getDefaultCurrencyForCountry(nextCountry) || '$');
       setSlug(tenant.slug || '');
+      const resolved = resolveTenantIndustry(tenant);
+      setIndustryType(resolved.industryType);
+      setIndustryLabel(resolved.industryLabel);
       setErrorMsg('');
     }
   }, [tenant, isOpen]);
@@ -79,6 +102,12 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
       }
     }
 
+    const industryCheck = validateIndustrySelection(industryType, industryLabel);
+    if (!industryCheck.valid || !industryCheck.industryType || !industryCheck.industryLabel) {
+      setErrorMsg(industryCheck.error || 'Please select a valid business industry.');
+      return;
+    }
+
     const cleanSlug = (slug.trim() || cleanCompany.toLowerCase().replace(/[^a-z0-9]/g, '-')).replace(/-+/g, '-');
 
     onSave(tenant.id, {
@@ -88,6 +117,8 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
       currencySymbol: currencySymbol.trim() || getDefaultCurrencyForCountry(country) || '$',
       country: country.trim(),
       slug: cleanSlug,
+      industryType: industryCheck.industryType,
+      industryLabel: industryCheck.industryLabel,
     });
 
     onClose();
@@ -139,6 +170,60 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
                 className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={industryType === 'custom' ? '' : 'sm:col-span-2'}>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Business Industry *
+              </label>
+              <div className="relative">
+                <Briefcase className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  value={industryType}
+                  onChange={(e) => {
+                    const next = e.target.value as IndustryType;
+                    setIndustryType(next);
+                    setIndustryLabel(
+                      next === 'custom'
+                        ? industryType === 'custom'
+                          ? industryLabel
+                          : ''
+                        : getIndustryProfile(next).label
+                    );
+                  }}
+                  className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                >
+                  {INDUSTRY_OPTION_GROUPS.map((group) => (
+                    <optgroup key={group.id} label={group.label}>
+                      {group.options.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {industryType === 'custom' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Custom Industry Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={60}
+                  value={industryLabel}
+                  onChange={(e) => setIndustryLabel(e.target.value)}
+                  placeholder="e.g. Medical Supplies"
+                  className="w-full px-3 py-2 border border-emerald-400 rounded-xl text-xs font-semibold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            )}
           </div>
 
           <div>

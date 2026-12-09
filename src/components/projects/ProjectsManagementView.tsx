@@ -358,6 +358,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     activeClients,
     getProjectFreeStockList,
     config,
+    activeIndustryType,
+    activeIndustryLabel,
+    activeIndustryProfile,
     currentTenant,
     digitalSignatures,
   } = useStock();
@@ -1356,12 +1359,13 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
   // Section / Type Handlers (Main Admin Only)
   const handleOpenAddSectionModal = (
-    presetMode: SectionIndustryPreset | 'new_connection' = 'standard'
+    presetMode?: SectionIndustryPreset | 'new_connection'
   ) => {
     if (!isMainAdmin) return;
     setEditingSection(null);
+    const effectiveMode = presetMode ?? activeIndustryProfile.defaultSectionPreset;
     const resolvedPreset: SectionIndustryPreset =
-      presetMode === 'new_connection' ? 'telecom_nc' : presetMode;
+      effectiveMode === 'new_connection' ? 'telecom_nc' : effectiveMode;
     applySectionIndustryPreset(resolvedPreset, false);
     setNewCustomFieldLabel('');
     setNewCustomFieldPlaceholder('');
@@ -3340,14 +3344,19 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
               <div className="space-y-1.5">
-                <div className="text-xs font-bold tracking-wide text-emerald-700">
-                  Section Template Library · 11 International Industry Templates &amp; BOM Setup
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold tracking-wide text-emerald-700">
+                    Section Template Library · Tailored for {activeIndustryLabel}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${activeIndustryProfile.badgeClasses}`}>
+                    {activeIndustryLabel}
+                  </span>
                 </div>
                 <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 tracking-tight leading-snug">
-                  Select a Template Below to Set Up a New Section
+                  {activeIndustryProfile.terminology.sectionLibraryHeading}
                 </h2>
                 <p className="text-sm text-slate-700 leading-relaxed max-w-4xl">
-                  Click any glass template card below to pre-load that industry&apos;s standard workflow, fields, and BOM materials into a new section — you can rename it or add custom fields with <strong className="font-bold text-slate-900">+ Add Field</strong> before saving. Need a blank layout instead? Click <strong className="font-bold text-slate-900">Create Custom Section</strong> on the right.
+                  {activeIndustryProfile.terminology.sectionLibrarySubtitle} You can rename any template or add custom fields with <strong className="font-bold text-slate-900">+ Add Field</strong> before saving.
                 </p>
               </div>
               <SplitActionButton
@@ -3360,9 +3369,14 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
               </SplitActionButton>
             </div>
 
-            {/* 1-Click International Section Template Loaders — Translucent Crystal Glass Slabs */}
+            {/* 1-Click Industry-Scoped Section Template Loaders */}
             <div className="industry-glass-stage p-5 rounded-2xl space-y-5">
               {(() => {
+                const allowedSet = new Set(activeIndustryProfile.allowedSectionPresets);
+                const allowedUtilityPresets = CORE_UTILITY_PRESET_KEYS.filter((k) => allowedSet.has(k));
+                const allowedSpecialtyPresets = SPECIALTY_TRADE_PRESET_KEYS.filter((k) => allowedSet.has(k));
+                const totalIndustryPresets = allowedUtilityPresets.length + allowedSpecialtyPresets.length;
+
                 const GLASS_TONE_BY_PRESET: Record<SectionIndustryPreset, string> = {
                   telecom_nc: 'glass-tone-emerald',
                   water_project: 'glass-tone-sapphire',
@@ -3399,13 +3413,17 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                           <QuickIcon className="w-4 h-4" />
                         </span>
                         <span className="industry-glass-title text-[13.5px] font-extrabold leading-snug tracking-tight pt-0.5">
-                          {meta.defaultSectionName}
+                          {presetKey === 'standard'
+                            ? `${activeIndustryLabel} — Universal Section`
+                            : meta.defaultSectionName}
                         </span>
                       </div>
 
                       <div className="relative z-10 flex items-center justify-between gap-2 text-[11px] pt-2 border-t border-slate-900/10">
                         <span className="industry-glass-meta font-semibold tabular-nums tracking-tight">
-                          6 Core + {meta.defaultCustomFields.length} Fields
+                          {presetKey === 'standard'
+                            ? 'Flexible Custom Fields & BOM'
+                            : `6 Core + ${meta.defaultCustomFields.length} Fields`}
                         </span>
                         <span className="industry-glass-code px-1.5 py-0.5 rounded-md font-mono text-[10.5px] font-extrabold tracking-wider shrink-0">
                           {meta.defaultCode}
@@ -3417,30 +3435,68 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
                 return (
                   <>
-                    <div className="relative z-10 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                          Utility &amp; Energy Industries <span className="font-semibold text-slate-500 normal-case tracking-normal">(Click any to add)</span>
-                        </span>
-                        <span className="text-xs font-bold text-emerald-700 tabular-nums">
-                          All 11 industries available
-                        </span>
+                    {allowedUtilityPresets.length > 0 && (
+                      <div className="relative z-10 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                            {activeIndustryProfile.shortLabel} Core Templates{' '}
+                            <span className="font-semibold text-slate-500 normal-case tracking-normal">(Click to add)</span>
+                          </span>
+                          <span className="text-xs font-bold text-emerald-700 tabular-nums">
+                            {totalIndustryPresets} industry template{totalIndustryPresets === 1 ? '' : 's'} + Universal
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                          {allowedUtilityPresets.map((key, idx) => renderPresetQuickCard(key, idx))}
+                          {allowedSpecialtyPresets.length === 0 && renderPresetQuickCard('standard', allowedUtilityPresets.length)}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                        {CORE_UTILITY_PRESET_KEYS.map((key, idx) => renderPresetQuickCard(key, idx))}
-                      </div>
-                    </div>
+                    )}
 
-                    <div className="relative z-10 pt-4 border-t border-slate-300/75 space-y-3">
-                      <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                        Building, Interior &amp; Civil Industries <span className="font-semibold text-slate-500 normal-case tracking-normal">(Click any to add)</span>
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                        {SPECIALTY_TRADE_PRESET_KEYS.map((key, idx) =>
-                          renderPresetQuickCard(key, idx + CORE_UTILITY_PRESET_KEYS.length)
-                        )}
+                    {allowedSpecialtyPresets.length > 0 && (
+                      <div
+                        className={`relative z-10 space-y-3 ${
+                          allowedUtilityPresets.length > 0 ? 'pt-4 border-t border-slate-300/75' : ''
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                            {activeIndustryType === 'construction'
+                              ? 'Civil, Building & Site Trade Templates'
+                              : `${activeIndustryProfile.shortLabel} Specialty Templates`}{' '}
+                            <span className="font-semibold text-slate-500 normal-case tracking-normal">(Click any to add)</span>
+                          </span>
+                          {allowedUtilityPresets.length === 0 && (
+                            <span className="text-xs font-bold text-emerald-700 tabular-nums">
+                              {totalIndustryPresets} industry templates + Universal
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                          {allowedSpecialtyPresets.map((key, idx) =>
+                            renderPresetQuickCard(key, idx + allowedUtilityPresets.length)
+                          )}
+                          {renderPresetQuickCard('standard', allowedUtilityPresets.length + allowedSpecialtyPresets.length)}
+                        </div>
                       </div>
-                    </div>
+                    )}
+
+                    {totalIndustryPresets === 0 && (
+                      <div className="relative z-10 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                            Universal Templates for {activeIndustryLabel}{' '}
+                            <span className="font-semibold text-slate-500 normal-case tracking-normal">(Zero cross-industry clutter)</span>
+                          </span>
+                          <span className="text-xs font-bold text-emerald-700">
+                            Clean Universal Mode
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                          {renderPresetQuickCard('standard', 0)}
+                        </div>
+                      </div>
+                    )}
                   </>
                 );
               })()}
@@ -4304,11 +4360,17 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                     1. Load Industry Section Template (Auto-Loads Standard Fields) *
                   </label>
                   <span className="text-xs font-bold text-emerald-700">
-                    Open dropdown to choose from 11 industries + Custom
+                    Tailored for {activeIndustryLabel}
                   </span>
                 </div>
 
                 {(() => {
+                  const allowedSet = new Set(activeIndustryProfile.allowedSectionPresets);
+                  const allowedUtilityKeys = CORE_UTILITY_PRESET_KEYS.filter((k) => allowedSet.has(k));
+                  const allowedSpecialtyKeys = SPECIALTY_TRADE_PRESET_KEYS.filter((k) => allowedSet.has(k));
+                  const isLegacyExtraPreset =
+                    sectionIndustryPreset !== 'standard' && !allowedSet.has(sectionIndustryPreset);
+
                   const selectedMeta = INDUSTRY_SECTION_PRESETS[sectionIndustryPreset];
                   const selectedTheme = SECTION_PRESET_THEMES[sectionIndustryPreset];
                   const SelectedIcon = selectedTheme.icon;
@@ -4427,7 +4489,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         </div>
 
                         <div className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-extrabold text-white transition">
-                          <span>{isIndustryDropdownOpen ? 'Close List' : 'Choose Industry'}</span>
+                          <span>{isIndustryDropdownOpen ? 'Close List' : 'Choose Template'}</span>
                           {isIndustryDropdownOpen ? (
                             <ChevronUp className="w-4 h-4 shrink-0" />
                           ) : (
@@ -4436,38 +4498,69 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         </div>
                       </button>
 
-                      {/* Vertical Dropdown Card List */}
+                      {/* Vertical Dropdown Card List (Industry-Scoped) */}
                       {isIndustryDropdownOpen && (
                         <div className="absolute left-0 right-0 mt-2 z-30 bg-white rounded-2xl border border-slate-300 shadow-2xl p-3 sm:p-4 max-h-[420px] overflow-y-auto space-y-4">
-                          {/* Group 1: Main Utility & Energy Industries */}
-                          <div className="space-y-2">
-                            <div className="px-1 flex items-center justify-between">
-                              <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                                Main Utility &amp; Energy Industries (4)
-                              </span>
+                          {/* Group 1: Allowed Core Templates */}
+                          {allowedUtilityKeys.length > 0 && (
+                            <div className="space-y-2">
+                              <div className="px-1 flex items-center justify-between">
+                                <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+                                  {activeIndustryProfile.shortLabel} Core Templates ({allowedUtilityKeys.length})
+                                </span>
+                              </div>
+                              <div className="space-y-2.5">
+                                {allowedUtilityKeys.map((key) => renderDropdownCard(key))}
+                              </div>
                             </div>
-                            <div className="space-y-2.5">
-                              {CORE_UTILITY_PRESET_KEYS.map((key) => renderDropdownCard(key))}
-                            </div>
-                          </div>
+                          )}
 
-                          {/* Group 2: Interior, Finishing & Civil Industries */}
-                          <div className="space-y-2 pt-3 border-t border-slate-200">
-                            <div className="px-1 flex items-center justify-between">
-                              <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                                Interior, Finishing &amp; Civil Industries (7)
-                              </span>
+                          {/* Group 2: Allowed Specialty Templates */}
+                          {allowedSpecialtyKeys.length > 0 && (
+                            <div
+                              className={`space-y-2 ${
+                                allowedUtilityKeys.length > 0 ? 'pt-3 border-t border-slate-200' : ''
+                              }`}
+                            >
+                              <div className="px-1 flex items-center justify-between">
+                                <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+                                  {activeIndustryType === 'construction'
+                                    ? 'Civil, Interior & Site Trades'
+                                    : `${activeIndustryProfile.shortLabel} Specialty Templates`}{' '}
+                                  ({allowedSpecialtyKeys.length})
+                                </span>
+                              </div>
+                              <div className="space-y-2.5">
+                                {allowedSpecialtyKeys.map((key) => renderDropdownCard(key))}
+                              </div>
                             </div>
-                            <div className="space-y-2.5">
-                              {SPECIALTY_TRADE_PRESET_KEYS.map((key) => renderDropdownCard(key))}
-                            </div>
-                          </div>
+                          )}
 
-                          {/* Group 3: Custom / Blank Section */}
-                          <div className="space-y-2 pt-3 border-t border-slate-200">
+                          {/* Backward-compatibility entry if editing a legacy section outside current profile */}
+                          {isLegacyExtraPreset && (
+                            <div className="space-y-2 pt-3 border-t border-slate-200">
+                              <div className="px-1">
+                                <span className="text-xs font-black uppercase tracking-wider text-amber-700">
+                                  Current Section Template (Legacy)
+                                </span>
+                              </div>
+                              <div className="space-y-2.5">
+                                {renderDropdownCard(sectionIndustryPreset)}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Universal / Custom Blank Section */}
+                          <div
+                            className={`space-y-2 ${
+                              allowedUtilityKeys.length > 0 || allowedSpecialtyKeys.length > 0 || isLegacyExtraPreset
+                                ? 'pt-3 border-t border-slate-200'
+                                : ''
+                            }`}
+                          >
                             <div className="px-1">
                               <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                                Custom / Blank Section (1)
+                                Universal / Custom Blank Section (1)
                               </span>
                             </div>
                             <div className="space-y-2.5">

@@ -70,6 +70,10 @@ import {
   deleteImageAssetFromR2,
   uploadImageAssetToR2,
 } from '../../utils/r2AssetUploader';
+import {
+  resolveTenantIndustry,
+  getIndustryBadgeClasses,
+} from '../../config/industryProfiles';
 
 export const SaasMasterAdminView: React.FC = () => {
   const {
@@ -257,10 +261,12 @@ export const SaasMasterAdminView: React.FC = () => {
 
   const filteredTenants = tenants.filter((t) => {
     const query = searchQuery.toLowerCase();
+    const resolvedIndustry = resolveTenantIndustry(t);
     const matchesSearch =
       t.companyName.toLowerCase().includes(query) ||
       t.contactEmail.toLowerCase().includes(query) ||
-      t.slug.toLowerCase().includes(query);
+      t.slug.toLowerCase().includes(query) ||
+      resolvedIndustry.industryLabel.toLowerCase().includes(query);
 
     const subSummary = getSubscriptionStatusSummary(t.subscription);
 
@@ -2031,6 +2037,7 @@ export const SaasMasterAdminView: React.FC = () => {
                 tenantsPagination.paginatedItems.map((tenant) => {
                   const isCurrent = tenant.id === currentTenant.id;
                   const subSummary = getSubscriptionStatusSummary(tenant.subscription);
+                  const resolvedIndustry = resolveTenantIndustry(tenant);
 
                   return (
                     <tr
@@ -2046,8 +2053,20 @@ export const SaasMasterAdminView: React.FC = () => {
                             {tenant.companyName.slice(0, 2).toUpperCase()}
                           </div>
                           <div>
-                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                            <div className="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
                               <span>{tenant.companyName}</span>
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded-md border font-bold ${getIndustryBadgeClasses(
+                                  resolvedIndustry.industryType
+                                )}`}
+                                title={
+                                  resolvedIndustry.isLegacyInferred
+                                    ? `Auto-detected industry (${resolvedIndustry.industryLabel}) — click Edit to change`
+                                    : `Selected industry: ${resolvedIndustry.industryLabel}`
+                                }
+                              >
+                                {resolvedIndustry.industryLabel}
+                              </span>
                               {isCurrent && (
                                 <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-bold">
                                   Current Workspace

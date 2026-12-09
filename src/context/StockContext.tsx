@@ -49,6 +49,7 @@ import {
   TenantPlan,
   TenantSubscription,
   TenantRegistrationForm,
+  IndustryType,
   PlatformPricingConfig,
   DEFAULT_PLATFORM_PRICING,
   computePlatformPricingMetrics,
@@ -91,6 +92,12 @@ import {
   generateUniqueUsernameFromName,
 } from '../types';
 import { DEFAULT_SECTION_FORMATS, deriveCompanyMonogram } from '../utils/formatAnalyzerUtils';
+import {
+  IndustryProfile,
+  getIndustryProfile,
+  resolveTenantIndustry,
+  validateIndustrySelection,
+} from '../config/industryProfiles';
 import { generateUniqueBarcode, matchItemByScannedCode } from '../utils/barcodeUtils';
 import { defaultIsSerializedForCategory, isSerializedAssetItem } from '../utils/itemTypeUtils';
 import { roundCurrency, assertValidUnitQuantity } from '../utils/quantityUnitUtils';
@@ -887,6 +894,9 @@ interface StockContextType {
   tenants: Tenant[];
   currentTenant: Tenant;
   previewTenant: Tenant | null;
+  activeIndustryType: IndustryType;
+  activeIndustryLabel: string;
+  activeIndustryProfile: IndustryProfile;
   registerTenant: (form: TenantRegistrationForm) => Promise<{ success: boolean; message: string; tenant?: Tenant }>;
   switchTenant: (tenantId: string) => void;
   switchToMasterStock: () => void;
@@ -895,7 +905,20 @@ interface StockContextType {
   updateTenantSubscription: (tenantId: string, subscriptionUpdates: Partial<TenantSubscription>) => void;
   updateTenantDetails: (
     tenantId: string,
-    updates: Partial<Pick<Tenant, 'companyName' | 'contactEmail' | 'contactPhone' | 'currencySymbol' | 'country' | 'slug' | 'emailVerified'>>
+    updates: Partial<
+      Pick<
+        Tenant,
+        | 'companyName'
+        | 'contactEmail'
+        | 'contactPhone'
+        | 'currencySymbol'
+        | 'country'
+        | 'slug'
+        | 'emailVerified'
+        | 'industryType'
+        | 'industryLabel'
+      >
+    >
   ) => void;
   deleteTenant: (tenantId: string) => void;
   platformPricing: PlatformPricingConfig;
@@ -4385,6 +4408,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (!cleanName) {
         return { success: false, message: 'Company Name is required.' };
       }
+      const industryValidation = validateIndustrySelection(form.industryType, form.industryLabel);
+      if (
+        !industryValidation.valid ||
+        !industryValidation.industryType ||
+        !industryValidation.industryLabel
+      ) {
+        return {
+          success: false,
+          message: industryValidation.error || 'Please select your business industry.',
+        };
+      }
+      const resolvedIndustryType = industryValidation.industryType;
+      const resolvedIndustryLabel = industryValidation.industryLabel;
+      const resolvedIndustryProfile = getIndustryProfile(resolvedIndustryType);
+
       if (!cleanAdminFullName || cleanAdminFullName.length < 2 || isGenericSuperAdminName(cleanAdminFullName)) {
         return {
           success: false,
@@ -4428,6 +4466,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         id: tenantId,
         companyName: cleanName,
         slug,
+        industryType: resolvedIndustryType,
+        industryLabel: resolvedIndustryLabel,
         contactEmail: form.adminEmail.trim(),
         contactPhone: form.contactPhone?.trim() || '',
         currencySymbol: resolvedCurrencySymbol,
@@ -4480,6 +4520,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         address: 'Central Logistics Yard & Operations Hub',
         phone: form.contactPhone?.trim() || '',
         email: form.adminEmail.trim(),
+        industryType: resolvedIndustryType,
+        industryLabel: resolvedIndustryLabel,
       };
 
       const initialAuditLog: AuditLogEntry = {
@@ -4489,7 +4531,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         referenceNo: tenantId,
         siteName: newInitialSite.name,
         performedBy: newAdminUser.fullName,
-        details: `Workspace registered for ${cleanName}. ${pricingMetrics.trialDays}-Day Free Trial activated ($${pricingMetrics.monthlyPriceFormatted}/mo).`,
+        details: `Workspace registered for ${cleanName} (Industry: ${resolvedIndustryLabel}). ${pricingMetrics.trialDays}-Day Free Trial activated ($${pricingMetrics.monthlyPriceFormatted}/mo).`,
       };
 
       const tenantInitialTemplate: LetterheadTemplate = {
@@ -4497,7 +4539,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         id: 'tpl-iso-9001-standard',
         templateName: 'ISO 9001:2015 Standard Controlled Format',
         companyName: cleanName.toUpperCase(),
-        subtitle: 'ISO 9001:2015 Quality Management System — Official Inventory, Warehouse & Site Operations Controlled Document',
+        subtitle: resolvedIndustryProfile.terminology.letterheadSubtitle,
         tel: form.contactPhone?.trim() || '',
         fax: '',
         email: form.adminEmail.trim(),
@@ -4865,7 +4907,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const updateTenantDetails = (
     tenantId: string,
-    updates: Partial<Pick<Tenant, 'companyName' | 'contactEmail' | 'contactPhone' | 'currencySymbol' | 'country' | 'slug' | 'emailVerified'>>
+    updates: Partial<
+      Pick<
+        Tenant,
+        | 'companyName'
+        | 'contactEmail'
+        | 'contactPhone'
+        | 'currencySymbol'
+        | 'country'
+        | 'slug'
+        | 'emailVerified'
+        | 'industryType'
+        | 'industryLabel'
+      >
+    >
   ) => {
     const isSelfWorkspace = tenantId === currentTenantIdRef.current;
     if (!isMasterOwner) {
@@ -4897,7 +4952,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return updated;
     });
 
-    // If updating current active tenant, also sync config companyName/email/phone
+    // Keep tenantsData/{tenantId}/config synced with updated company & industry metadata
     if (tenantId === currentTenantIdRef.current) {
       setConfig((prev) => {
         const merged: SystemConfig = {
@@ -4906,10 +4961,39 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           ...(updates.contactEmail ? { email: updates.contactEmail } : {}),
           ...(updates.contactPhone !== undefined ? { phone: updates.contactPhone } : {}),
           ...(updates.currencySymbol ? { currencySymbol: updates.currencySymbol } : {}),
+          ...(updates.industryType ? { industryType: updates.industryType } : {}),
+          ...(updates.industryLabel !== undefined ? { industryLabel: updates.industryLabel } : {}),
         };
         saveTenantData(tenantId, 'config', merged);
         return merged;
       });
+    } else if (
+      updates.companyName ||
+      updates.contactEmail ||
+      updates.contactPhone !== undefined ||
+      updates.currencySymbol ||
+      updates.industryType ||
+      updates.industryLabel !== undefined
+    ) {
+      const existingRemoteConfig = loadTenantData<SystemConfig>(tenantId, 'config', {
+        companyName: updates.companyName || targetTenantBefore?.companyName || 'Company Workspace',
+        systemName: 'ApexStox Stock & Site Management System',
+        defaultLowStockThreshold: 15,
+        currencySymbol: updates.currencySymbol || targetTenantBefore?.currencySymbol || '$',
+        address: 'Central Logistics Yard & Operations Hub',
+        phone: updates.contactPhone ?? targetTenantBefore?.contactPhone ?? '',
+        email: updates.contactEmail || targetTenantBefore?.contactEmail || '',
+      });
+      const mergedOtherConfig: SystemConfig = {
+        ...existingRemoteConfig,
+        ...(updates.companyName ? { companyName: updates.companyName } : {}),
+        ...(updates.contactEmail ? { email: updates.contactEmail } : {}),
+        ...(updates.contactPhone !== undefined ? { phone: updates.contactPhone } : {}),
+        ...(updates.currencySymbol ? { currencySymbol: updates.currencySymbol } : {}),
+        ...(updates.industryType ? { industryType: updates.industryType } : {}),
+        ...(updates.industryLabel !== undefined ? { industryLabel: updates.industryLabel } : {}),
+      };
+      saveTenantData(tenantId, 'config', mergedOtherConfig);
     }
 
     addAuditLog(
@@ -5165,6 +5249,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const activeTeams = useMemo(() => teams.filter((t) => !t.isDeleted), [teams]);
   const activeProjects = useMemo(() => projects.filter((p) => !p.isDeleted), [projects]);
   const activeProjectTypes = useMemo(() => projectTypes.filter((pt) => !pt.isDeleted), [projectTypes]);
+  const resolvedIndustry = useMemo(
+    () => resolveTenantIndustry(currentTenant, config, activeProjectTypes),
+    [currentTenant, config, activeProjectTypes]
+  );
+  const activeIndustryType = resolvedIndustry.industryType;
+  const activeIndustryLabel = resolvedIndustry.industryLabel;
+  const activeIndustryProfile = resolvedIndustry.profile;
   const activeSuppliers = useMemo(() => suppliers.filter((s) => !s.isDeleted), [suppliers]);
   const activeClients = useMemo(() => clients.filter((c) => !c.isDeleted), [clients]);
   const activePurchaseOrders = useMemo(() => purchaseOrders.filter((po) => !po.isDeleted), [purchaseOrders]);
@@ -6711,8 +6802,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       void deleteImageAssetFromR2(prevBankQrImage, 'master');
     }
 
-    // Automatically sync updated company details to tenant record
-    if (newConfig.email || newConfig.companyName || newConfig.phone || newConfig.currencySymbol) {
+    // Automatically sync updated company & industry details to tenant record
+    if (
+      newConfig.email ||
+      newConfig.companyName ||
+      newConfig.phone ||
+      newConfig.currencySymbol ||
+      newConfig.industryType ||
+      newConfig.industryLabel !== undefined
+    ) {
       setTenants((prev) => {
         const updated = prev.map((t) => {
           if (t.id === currentTenantIdRef.current) {
@@ -6722,6 +6820,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               contactEmail: newConfig.email ? newConfig.email.trim() : t.contactEmail,
               contactPhone: newConfig.phone !== undefined ? newConfig.phone.trim() : t.contactPhone,
               currencySymbol: newConfig.currencySymbol ? newConfig.currencySymbol.trim() : t.currencySymbol,
+              ...(newConfig.industryType ? { industryType: newConfig.industryType } : {}),
+              ...(newConfig.industryLabel !== undefined
+                ? { industryLabel: newConfig.industryLabel.trim() }
+                : {}),
             };
           }
           return t;
@@ -19170,6 +19272,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       tenants,
       currentTenant,
       previewTenant,
+      activeIndustryType,
+      activeIndustryLabel,
+      activeIndustryProfile,
       registerTenant,
       switchTenant,
       switchToMasterStock,
@@ -19194,6 +19299,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       isAuthenticated,
       currentTenant,
       previewTenant,
+      activeIndustryType,
+      activeIndustryLabel,
+      activeIndustryProfile,
       isMasterOwner,
       config,
       sites,

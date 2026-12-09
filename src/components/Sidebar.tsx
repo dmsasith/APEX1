@@ -64,10 +64,16 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
     totalLowStockAlertsCount,
     recycleBinCount,
     activeServiceRepairs,
+    clientFreeIssues,
+    activeIndustryProfile,
     currentUser,
     logout,
     config,
   } = useStock();
+  const showClientFocNav = useMemo(
+    () => activeIndustryProfile.featureFlags.enableClientFoc || clientFreeIssues.some((e) => !e.isDeleted),
+    [activeIndustryProfile.featureFlags.enableClientFoc, clientFreeIssues]
+  );
   const activeRepairsCount = useMemo(
     () => activeServiceRepairs.filter((r) => r.status !== 'Completed / Returned').length,
     [activeServiceRepairs]
@@ -112,7 +118,9 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
       {
         id: 'procurement',
         title: 'Procurement & Stock',
-        subtitle: 'Central Store, Client FOC, POs & Catalog',
+        subtitle: showClientFocNav
+          ? 'Central Store, Client FOC, POs & Catalog'
+          : 'Central Store, Supplier POs & Catalog',
         icon: Boxes,
         bandBg: theme.waterfallBands[1],
         items: [
@@ -121,11 +129,15 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
             label: 'Main Central Stock',
             icon: Boxes,
           },
-          {
-            id: 'client-free-stock',
-            label: 'Client Free Stock (FOC)',
-            icon: Gift,
-          },
+          ...(showClientFocNav
+            ? [
+                {
+                  id: 'client-free-stock',
+                  label: 'Client Free Stock (FOC)',
+                  icon: Gift,
+                },
+              ]
+            : []),
           ...(canAccessProcurement
             ? [
                 {
@@ -278,6 +290,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
     [
       canAccessProcurement,
       isCentralAdmin,
+      showClientFocNav,
       pendingRequestsCount,
       recycleBinCount,
       totalLowStockAlertsCount,

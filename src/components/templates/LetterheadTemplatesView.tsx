@@ -53,10 +53,17 @@ import {
   deleteImageAssetFromR2,
   uploadImageAssetToR2,
 } from '../../utils/r2AssetUploader';
+import {
+  getAllowedLetterheadStarterPresetsForIndustry,
+  type IndustryLetterheadStarterPreset,
+} from '../../config/industryProfiles';
 
 export const LetterheadTemplatesView: React.FC = () => {
   const {
     currentTenant,
+    activeIndustryType,
+    activeIndustryLabel,
+    activeIndustryProfile,
     config,
     updateConfig,
     currentUser,
@@ -75,6 +82,23 @@ export const LetterheadTemplatesView: React.FC = () => {
     resetSectionFormat,
     getEffectiveSectionFormat,
   } = useStock();
+
+  const industryLetterheadStarters = React.useMemo(
+    () => getAllowedLetterheadStarterPresetsForIndustry(activeIndustryType),
+    [activeIndustryType]
+  );
+
+  const handleApplyIndustryLetterheadPreset = (preset: IndustryLetterheadStarterPreset) => {
+    setTemplateName(preset.templateName);
+    setSubtitle(preset.subtitle);
+    setDesigneePrepared(preset.designeePrepared);
+    setDesigneeApproved(preset.designeeApproved);
+    setDepartmentPrepared(preset.departmentPrepared);
+    setDepartmentApproved(preset.departmentApproved);
+    showFeedback(
+      `Loaded "${preset.templateName}" starter for ${activeIndustryLabel}. Click Save Changes below to apply it.`
+    );
+  };
 
   const autoTenantCompanyName =
     currentTenant?.companyName ||
@@ -800,9 +824,14 @@ export const LetterheadTemplatesView: React.FC = () => {
 
         <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase">
-              <Award className="w-3.5 h-3.5 text-emerald-400" />
-              <span>ISO 9001:2015 Controlled Document Formats • Auto Tenant Header</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold tracking-wider uppercase">
+                <Award className="w-3.5 h-3.5 text-emerald-400" />
+                <span>ISO 9001:2015 Controlled Document Formats • Auto Tenant Header</span>
+              </div>
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/10 text-emerald-200 border border-white/20 text-[11px] font-bold">
+                Industry: {activeIndustryLabel}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               ISO Standard Document Formats & PDF / Image Uploader
@@ -927,13 +956,17 @@ export const LetterheadTemplatesView: React.FC = () => {
               const isUploadingThis = uploadingGroupId === group.groupId;
 
               // If Format 01 is unified with Format 02, show combined affected sections on Format 01
-              const displayedAffectedSections =
+              const rawDisplayedAffectedSections =
                 group.groupId === 'REQUISITION_ISSUE_USAGE' && isFormat02LinkedTo01
                   ? [
                       ...group.affectedSections,
                       ...COMPANY_FORMAT_GROUPS[1].affectedSections,
                     ]
                   : group.affectedSections;
+
+              const displayedAffectedSections = activeIndustryProfile.featureFlags.enableClientFoc
+                ? rawDisplayedAffectedSections
+                : rawDisplayedAffectedSections.filter((s) => s.tabId !== 'client-free-stock');
 
               return (
                 <div
@@ -1839,6 +1872,42 @@ export const LetterheadTemplatesView: React.FC = () => {
                 <RefreshCw className="w-4 h-4" />
                 <span>Reload / Auto-Fill Header from Tenant Account</span>
               </button>
+            </div>
+
+            {/* Industry-Scoped Letterhead Starter Presets */}
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                    Industry Letterhead Presets
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Tailored for {activeIndustryLabel}
+                  </p>
+                </div>
+                <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${activeIndustryProfile.badgeClasses}`}>
+                  {industryLetterheadStarters.length} Preset{industryLetterheadStarters.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {industryLetterheadStarters.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyIndustryLetterheadPreset(preset)}
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all cursor-pointer space-y-1"
+                  >
+                    <div className="text-xs font-bold text-slate-900 flex items-center justify-between gap-2">
+                      <span>{preset.templateName}</span>
+                      <span className="text-[10px] font-bold text-emerald-700 shrink-0">Apply</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-snug line-clamp-2">
+                      {preset.subtitle}
+                    </p>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Quick Explanation Box */}

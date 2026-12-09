@@ -69,6 +69,7 @@ import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { getAllowedClientCategoriesForIndustry } from '../../config/industryProfiles';
 
 interface NewItemRow {
   itemId: string;
@@ -85,6 +86,7 @@ export const ClientFreeIssueView: React.FC = () => {
   const {
     config,
     currentTenant,
+    activeIndustryType,
     currentUser,
     actorDisplayName,
     activeItems,
@@ -296,19 +298,11 @@ export const ClientFreeIssueView: React.FC = () => {
     { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '' },
   ]);
 
-  // Standard industry categories synced with Master Registry
-  const STANDARD_CLIENT_CATEGORIES = [
-    'Telecom Operator & Network Owner',
-    'Power & Energy Utility Board',
-    'Civil Infrastructure Authority',
-    'Main EPC Contractor / Developer',
-    'Commercial Project Owner',
-    'Government & Municipal Body',
-    'Water & Sewage Utility',
-    'Transportation & Ports Authority',
-    'Telecommunications & Fiber Network',
-    'Renewable Energy & Solar EPC',
-  ];
+  // Industry-scoped client categories synced with active tenant profile
+  const STANDARD_CLIENT_CATEGORIES = useMemo(
+    () => getAllowedClientCategoriesForIndustry(activeIndustryType),
+    [activeIndustryType]
+  );
 
   const [customClientCategories, setCustomClientCategories] = useState<string[]>(() => {
     try {
@@ -330,7 +324,7 @@ export const ClientFreeIssueView: React.FC = () => {
         ...activeClients.filter((c) => c.category).map((c) => c.category!.trim()),
       ])
     );
-  }, [customClientCategories, activeClients]);
+  }, [STANDARD_CLIENT_CATEGORIES, customClientCategories, activeClients]);
 
   const triggerToast = (msg: string) => {
     setClientToast(msg);

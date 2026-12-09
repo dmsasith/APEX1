@@ -31,13 +31,11 @@ import {
   isSerializedAssetItem,
   defaultIsSerializedForCategory,
   getItemClassification,
-  INDUSTRY_ITEM_CATEGORIES,
-  GENERAL_MATERIAL_CATEGORIES,
-  STANDARD_MATERIAL_CATEGORIES,
   STANDARD_MACHINERY_CATEGORIES,
   STANDARD_MACHINERY_UNITS,
   STANDARD_MATERIAL_UNITS,
 } from '../../utils/itemTypeUtils';
+import { getAllowedItemCategoriesForIndustry } from '../../config/industryProfiles';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { BarcodeLabelModal } from '../common/BarcodeLabelModal';
@@ -71,9 +69,18 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     config,
     currentUser,
     currentTenant,
+    activeIndustryType,
+    activeIndustryProfile,
     activeTemplate,
     digitalSignatures,
   } = useStock();
+
+  const allowedItemCategories = React.useMemo(
+    () => getAllowedItemCategoriesForIndustry(activeIndustryType),
+    [activeIndustryType]
+  );
+  const defaultIndustryMaterialCategory =
+    allowedItemCategories.primary[0] || allowedItemCategories.general[0] || 'General Stock & Consumables';
 
   const [offDigitalSignature, setOffDigitalSignature] = useState<boolean>(
     Boolean(config?.offDigitalSignature)
@@ -133,7 +140,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   const [newItemCode, setNewItemCode] = useState(() => generateNextSequentialItemCode(items, 'Material'));
   const [newItemBarcode, setNewItemBarcode] = useState('');
   const [newItemName, setNewItemName] = useState('');
-  const [newItemCategory, setNewItemCategory] = useState<string>(INDUSTRY_ITEM_CATEGORIES[0]);
+  const [newItemCategory, setNewItemCategory] = useState<string>(defaultIndustryMaterialCategory);
   const [newItemUnit, setNewItemUnit] = useState('Pcs');
   const [newItemPrice, setNewItemPrice] = useState<number | ''>(150);
   const [newItemThreshold, setNewItemThreshold] = useState<number | ''>(config.defaultLowStockThreshold);
@@ -142,6 +149,13 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   const [newItemImageSizeKb, setNewItemImageSizeKb] = useState<number | undefined>(undefined);
   const [newItemOpeningQty, setNewItemOpeningQty] = useState<number | ''>('');
   const [newItemIsSerialized, setNewItemIsSerialized] = useState<boolean>(false);
+
+  // Sync default category when active tenant industry changes while modal is closed
+  React.useEffect(() => {
+    if (!showCreateModal && newItemType === 'Material') {
+      setNewItemCategory(defaultIndustryMaterialCategory);
+    }
+  }, [defaultIndustryMaterialCategory, showCreateModal, newItemType]);
 
   // Custom Material Categories (+ Add New)
   const [customMaterialCategories, setCustomMaterialCategories] = useState<string[]>(() => {
@@ -167,12 +181,12 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   ).filter(
     (c) =>
       c &&
-      !STANDARD_MATERIAL_CATEGORIES.some((std) => std.toLowerCase() === c.toLowerCase()) &&
+      !allowedItemCategories.all.some((std) => std.toLowerCase() === c.toLowerCase()) &&
       !STANDARD_MACHINERY_CATEGORIES.some((m) => m.toLowerCase() === c.toLowerCase())
   );
 
   const allMaterialCategories = Array.from(
-    new Set([...STANDARD_MATERIAL_CATEGORIES, ...customAndCatalogMaterialCategories])
+    new Set([...allowedItemCategories.all, ...customAndCatalogMaterialCategories])
   );
 
   // Edit Item Modal
@@ -281,7 +295,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   );
 
   const resetCreateModalState = (nextType: 'Material' | 'Machinery' = newItemType) => {
-    const nextCat = nextType === 'Machinery' ? 'Machinery' : INDUSTRY_ITEM_CATEGORIES[0];
+    const nextCat = nextType === 'Machinery' ? 'Machinery' : defaultIndustryMaterialCategory;
     setNewItemCode(generateNextSequentialItemCode(items, nextType));
     setNewItemBarcode('');
     setNewItemName('');
@@ -535,7 +549,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                     setNewItemCategory('Machinery');
                     setNewItemUnit('Nos');
                   } else {
-                    setNewItemCategory(INDUSTRY_ITEM_CATEGORIES[0]);
+                    setNewItemCategory(defaultIndustryMaterialCategory);
                     setNewItemUnit('Pcs');
                   }
                   resetCreateModalState(defaultType);
@@ -957,7 +971,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                       type="button"
                       onClick={() => {
                         const nextCat = STANDARD_MACHINERY_CATEGORIES.includes(newItemCategory as any)
-                          ? INDUSTRY_ITEM_CATEGORIES[0]
+                          ? defaultIndustryMaterialCategory
                           : newItemCategory;
                         setNewItemType('Material');
                         if (!newItemCode.trim() || newItemCode.startsWith('MCH-') || newItemCode.startsWith('ITM-')) {
@@ -1137,7 +1151,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                   ) : (
                     <div className="space-y-2">
                       <select
-                        value={allMaterialCategories.includes(newItemCategory) ? newItemCategory : INDUSTRY_ITEM_CATEGORIES[0]}
+                        value={allMaterialCategories.includes(newItemCategory) ? newItemCategory : defaultIndustryMaterialCategory}
                         onChange={(e) => {
                           if (e.target.value === '__add_new__') {
                             setShowCreateAddCategory(true);
@@ -1148,22 +1162,22 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                         }}
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-medium"
                       >
-                        <optgroup label="11 Core Contracting Industries">
-                          {INDUSTRY_ITEM_CATEGORIES.map((cat) => (
+                        <optgroup label={`${activeIndustryProfile.shortLabel} Categories`}>
+                          {allowedItemCategories.primary.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="General Engineering & Materials">
-                          {GENERAL_MATERIAL_CATEGORIES.map((cat) => (
+                        <optgroup label="Universal Materials & Tools">
+                          {allowedItemCategories.general.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
                             </option>
                           ))}
                         </optgroup>
                         {customAndCatalogMaterialCategories.length > 0 && (
-                          <optgroup label="Custom Added Categories">
+                          <optgroup label="Custom / Existing Categories">
                             {customAndCatalogMaterialCategories.map((cat) => (
                               <option key={cat} value={cat}>
                                 {cat}
@@ -1551,15 +1565,15 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                         }}
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none font-medium"
                       >
-                        <optgroup label="11 Core Contracting Industries">
-                          {INDUSTRY_ITEM_CATEGORIES.map((cat) => (
+                        <optgroup label={`${activeIndustryProfile.shortLabel} Categories`}>
+                          {allowedItemCategories.primary.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="General Engineering & Materials">
-                          {GENERAL_MATERIAL_CATEGORIES.map((cat) => (
+                        <optgroup label="Universal Materials & Tools">
+                          {allowedItemCategories.general.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
                             </option>
@@ -1567,7 +1581,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                         </optgroup>
                         {(customAndCatalogMaterialCategories.length > 0 ||
                           (editingItem.category && !allMaterialCategories.includes(editingItem.category))) && (
-                          <optgroup label="Custom Added Categories">
+                          <optgroup label="Custom / Existing Categories">
                             {Array.from(
                               new Set([
                                 ...customAndCatalogMaterialCategories,

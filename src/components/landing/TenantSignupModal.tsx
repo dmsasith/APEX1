@@ -14,15 +14,22 @@ import {
   AlertCircle,
   AlertTriangle,
   Crown,
+  Briefcase,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
   TenantRegistrationForm,
   SubscriptionPaymentCurrency,
+  IndustryType,
   computePlatformPricingMetrics,
   isGenericSuperAdminName,
   stripSuperAdminSuffix,
 } from '../../types';
+import {
+  INDUSTRY_OPTION_GROUPS,
+  getIndustryProfile,
+  validateIndustrySelection,
+} from '../../config/industryProfiles';
 import { TermsConditionsModal } from './TermsConditionsModal';
 import { LegalDocId } from './legalPoliciesData';
 import {
@@ -68,6 +75,8 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
   const [formData, setFormData] = useState<TenantRegistrationForm>({
     companyName: '',
     slug: '',
+    industryType: '',
+    industryLabel: '',
     adminFullName: '',
     adminEmail: '',
     adminPassword: '',
@@ -143,6 +152,11 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
       setErrorMsg('Please enter your company or business name.');
       return;
     }
+    const industryCheck = validateIndustrySelection(formData.industryType, formData.industryLabel);
+    if (!industryCheck.valid || !industryCheck.industryType || !industryCheck.industryLabel) {
+      setErrorMsg(industryCheck.error || 'Please select your business industry before continuing.');
+      return;
+    }
     const cleanAdminName = stripSuperAdminSuffix(formData.adminFullName);
     if (!cleanAdminName || cleanAdminName.length < 2 || isGenericSuperAdminName(cleanAdminName)) {
       setErrorMsg(
@@ -173,6 +187,8 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
     try {
       const submissionPayload: TenantRegistrationForm = {
         ...formData,
+        industryType: industryCheck.industryType,
+        industryLabel: industryCheck.industryLabel,
         slug: generateWorkspaceSlug(formData.companyName),
       };
       const res = await registerTenant(submissionPayload);
@@ -316,6 +332,99 @@ export const TenantSignupModal: React.FC<TenantSignupModalProps> = ({
                   <Lock className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
+            </div>
+
+            {/* Mandatory Industry Selection */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+                <div className={`flex flex-col ${formData.industryType === 'custom' ? '' : 'sm:col-span-2'}`}>
+                  <div className="min-h-[22px] flex items-center justify-between gap-2 mb-1.5">
+                    <label htmlFor="signup-industry-select" className="text-xs font-bold text-slate-300 leading-none">
+                      Business Industry <span className="text-emerald-400">(Mandatory) *</span>
+                    </label>
+                    <span className="text-[10px] font-medium text-slate-400">
+                      Tailors templates &amp; workflows
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <Briefcase className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      id="signup-industry-select"
+                      required
+                      value={formData.industryType}
+                      onChange={(e) => {
+                        const nextVal = e.target.value as IndustryType | '';
+                        setFormData((prev) => ({
+                          ...prev,
+                          industryType: nextVal,
+                          industryLabel:
+                            nextVal === 'custom'
+                              ? prev.industryType === 'custom'
+                                ? prev.industryLabel || ''
+                                : ''
+                              : nextVal
+                              ? getIndustryProfile(nextVal).label
+                              : '',
+                        }));
+                      }}
+                      className="w-full h-10 pl-9 pr-3 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500"
+                    >
+                      <option value="">-- Select Your Business Industry * --</option>
+                      {INDUSTRY_OPTION_GROUPS.map((group) => (
+                        <optgroup key={group.id} label={group.label}>
+                          {group.options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {formData.industryType === 'custom' && (
+                  <div className="flex flex-col">
+                    <div className="min-h-[22px] flex items-center justify-between gap-2 mb-1.5">
+                      <label htmlFor="signup-custom-industry" className="text-xs font-bold text-slate-300 leading-none">
+                        Enter Your Industry Name <span className="text-emerald-400">*</span>
+                      </label>
+                      <span className="text-[10px] text-slate-400">2–60 chars</span>
+                    </div>
+                    <input
+                      id="signup-custom-industry"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={60}
+                      placeholder="e.g. Medical Equipment, Marine Engineering"
+                      value={formData.industryLabel || ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          industryLabel: e.target.value,
+                        }))
+                      }
+                      className="w-full h-10 px-3 bg-slate-950/80 border border-emerald-500/60 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {formData.industryType && (
+                <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-200 leading-relaxed flex items-start gap-2">
+                  <Briefcase className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-emerald-300">
+                      {formData.industryType === 'custom'
+                        ? (formData.industryLabel || '').trim() || 'Custom Industry'
+                        : getIndustryProfile(formData.industryType).label}
+                      :
+                    </strong>{' '}
+                    {getIndustryProfile(formData.industryType).description}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Administrator Account */}

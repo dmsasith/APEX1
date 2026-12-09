@@ -35,6 +35,7 @@ import {
   verifyAndSyncTenantSubscription,
 } from './paymentsLkService';
 import type { Tenant, User } from '../src/types';
+import { validateIndustrySelection } from '../src/config/industryProfiles';
 
 interface SessionTokenPayload {
   sub: string;
@@ -1228,6 +1229,22 @@ export async function handleApiRequest(
       );
     }
 
+    const industryValidation = validateIndustrySelection(
+      tenant.industryType || '',
+      tenant.industryLabel
+    );
+    if (!industryValidation.valid || !industryValidation.industryType || !industryValidation.industryLabel) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message: industryValidation.error || 'Please select a valid business industry.',
+        },
+        400
+      );
+    }
+
     // Ensure stored password is ALWAYS stretched PBKDF2 (never plaintext)
     const strongPasswordHash = isStrongPbkdf2Hash(adminUser.password)
       ? adminUser.password
@@ -1315,6 +1332,8 @@ export async function handleApiRequest(
       id: tenant.id,
       companyName: tenant.companyName.trim().slice(0, 190),
       slug: normalizedSlug,
+      industryType: industryValidation.industryType,
+      industryLabel: industryValidation.industryLabel.slice(0, 60),
       contactEmail: String(tenant.contactEmail || securedAdminUser.email || '').trim().slice(0, 160),
       ...(tenant.contactPhone ? { contactPhone: String(tenant.contactPhone).trim().slice(0, 40) } : {}),
       ...(tenant.country ? { country: String(tenant.country).trim().slice(0, 100) } : {}),
@@ -1342,10 +1361,15 @@ export async function handleApiRequest(
       }),
     ];
     if (tenantConfig) {
+      const sanitizedConfig: Record<string, unknown> = {
+        ...tenantConfig,
+        industryType: sanitizedTenant.industryType,
+        industryLabel: sanitizedTenant.industryLabel,
+      };
       writes.push(
         firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/config`, {
           method: 'PUT',
-          body: tenantConfig,
+          body: sanitizedConfig,
           timeoutMs: 5000,
         })
       );
