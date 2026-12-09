@@ -36,8 +36,14 @@ import {
   ScanLine,
   MapPin,
   PenTool,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
+import {
+  FocReconciliationClosureModal,
+  MandatoryFocReconciliationBanner,
+  FocReconciliationModalMode,
+} from './FocReconciliationClosureModal';
 import {
   ProjectMaterialUsage,
   ProjectUsageItemRow,
@@ -133,6 +139,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     clientFreeIssues,
     getClientFreeStockBalance,
     getProjectFreeStockList,
+    getProjectFocReconciliationState,
     activeClients,
     config,
     currentTenant,
@@ -142,6 +149,10 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
   const [adminCrossProjectOverride, setAdminCrossProjectOverride] = useState(false);
+  const [focReconciliationModalTarget, setFocReconciliationModalTarget] = useState<{
+    projectId: string;
+    mode?: FocReconciliationModalMode;
+  } | null>(null);
 
   const [activeTab, setActiveTab] = useState<'log' | 'history' | 'reconciliation'>('log');
   const [selectedUsageForPrint, setSelectedUsageForPrint] = useState<ProjectMaterialUsage | null>(null);
@@ -2884,6 +2895,42 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                     </div>
                   );
                 })()}
+                {(() => {
+                  const activeProjLock = getProjectFocReconciliationState(
+                    effectiveFocLookupProjectId || selectedProjectId
+                  );
+                  if (!activeProjLock.isLocked) return null;
+                  return (
+                    <div className="p-3.5 rounded-xl bg-rose-950/90 border-2 border-rose-400 text-rose-100 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="flex items-start gap-2">
+                        <Lock className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                        <div>
+                          <div className="font-extrabold text-white">
+                            FOC Reconciliation Locked — Materials Cannot Be Used
+                          </div>
+                          <div className="text-[11px] text-rose-200 mt-0.5">
+                            {activeProjLock.lockReason}
+                          </div>
+                        </div>
+                      </div>
+                      {activeProjLock.isStageCompletionPending && activeProjLock.rootProject && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFocReconciliationModalTarget({
+                              projectId: activeProjLock.rootProject!.id,
+                              mode: 'complete-stage',
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] shrink-0 cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <ClipboardCheck className="w-3.5 h-3.5" />
+                          <span>Complete Reconciliation Stage</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* ============================================================================
@@ -4757,6 +4804,12 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
           {reconcileProject ? (
             <div className="space-y-6">
+              <MandatoryFocReconciliationBanner
+                compact
+                onOpenProjectTask={(pid) =>
+                  setFocReconciliationModalTarget({ projectId: pid, mode: 'complete-stage' })
+                }
+              />
               {/* Project Card Header */}
               <div className="bg-slate-900 text-white p-5 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
@@ -4855,6 +4908,60 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                           </p>
                         </div>
                       </div>
+
+                      {(() => {
+                        const recState = getProjectFocReconciliationState(reconcileProject.id);
+                        const targetRootId = recState.rootProject?.id || reconcileProject.id;
+                        if (recState.isReconciliationCompleted) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFocReconciliationModalTarget({
+                                  projectId: targetRootId,
+                                  mode: 'summary',
+                                })
+                              }
+                              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                            >
+                              <Lock className="w-3.5 h-3.5" />
+                              <span>Reconciliation Completed ✓ (Locked)</span>
+                            </button>
+                          );
+                        }
+                        if (recState.isStageCompletionPending) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFocReconciliationModalTarget({
+                                  projectId: targetRootId,
+                                  mode: 'complete-stage',
+                                })
+                              }
+                              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-md inline-flex items-center gap-1.5 cursor-pointer shrink-0 animate-pulse"
+                            >
+                              <ClipboardCheck className="w-4 h-4" />
+                              <span>Complete Reconciliation Stage (Mandatory Task)</span>
+                            </button>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFocReconciliationModalTarget({
+                                projectId: targetRootId,
+                                mode: 'handover',
+                              })
+                            }
+                            className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-md inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Handover Reconciliation &amp; Return Balance</span>
+                          </button>
+                        );
+                      })()}
                     </div>
 
                     <div className="overflow-x-auto">
@@ -4926,7 +5033,14 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                   {formatNumber(foc.remainingBalance)} <span className="text-xs text-indigo-300">{foc.unit}</span>
                                 </td>
                                 <td className="py-2.5 px-3 text-center">
-                                  {isDepleted ? (
+                                  {foc.isReconciliationLocked ? (
+                                    <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-rose-200 bg-rose-600/35 border border-rose-400/50 px-2 py-0.5 rounded-md">
+                                      <Lock className="w-3 h-3" />
+                                      <span>
+                                        Locked · Returned ({formatNumber(foc.returnedToClientQty || 0)} {foc.unit})
+                                      </span>
+                                    </span>
+                                  ) : isDepleted ? (
                                     <span className="text-[11.5px] font-bold text-rose-300 bg-rose-500/20 border border-rose-500/30 px-2 py-0.5 rounded-md">
                                       100% Consumed
                                     </span>
@@ -6156,6 +6270,12 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         onSelectItem={(item) => {
           handleBarcodeScannedUsageItem(item);
         }}
+      />
+
+      <FocReconciliationClosureModal
+        projectId={focReconciliationModalTarget?.projectId || null}
+        initialMode={focReconciliationModalTarget?.mode}
+        onClose={() => setFocReconciliationModalTarget(null)}
       />
     </div>
   );

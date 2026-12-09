@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, Mail, Phone, DollarSign, X, Check, Edit3, Briefcase } from 'lucide-react';
+import { Building2, Mail, Phone, DollarSign, X, Check, Edit3, Briefcase, AlertTriangle } from 'lucide-react';
 import { Tenant, IndustryType } from '../../types';
 import {
   INDUSTRY_OPTION_GROUPS,
@@ -52,6 +52,9 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
   const [slug, setSlug] = useState('');
   const [industryType, setIndustryType] = useState<IndustryType>('general_trading');
   const [industryLabel, setIndustryLabel] = useState('');
+  const [initialIndustryType, setInitialIndustryType] = useState<IndustryType>('general_trading');
+  const [initialIndustryLabel, setInitialIndustryLabel] = useState('');
+  const [confirmIndustrySwitch, setConfirmIndustrySwitch] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -66,6 +69,9 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
       const resolved = resolveTenantIndustry(tenant);
       setIndustryType(resolved.industryType);
       setIndustryLabel(resolved.industryLabel);
+      setInitialIndustryType(resolved.industryType);
+      setInitialIndustryLabel(resolved.industryLabel);
+      setConfirmIndustrySwitch(false);
       setErrorMsg('');
     }
   }, [tenant, isOpen]);
@@ -102,9 +108,21 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
       }
     }
 
+    const isIndustryChanging =
+      industryType !== initialIndustryType ||
+      (industryType === 'custom' &&
+        industryLabel.trim().toLowerCase() !== initialIndustryLabel.trim().toLowerCase());
+
     const industryCheck = validateIndustrySelection(industryType, industryLabel);
     if (!industryCheck.valid || !industryCheck.industryType || !industryCheck.industryLabel) {
       setErrorMsg(industryCheck.error || 'Please select a valid business industry.');
+      return;
+    }
+
+    if (isIndustryChanging && !confirmIndustrySwitch) {
+      setErrorMsg(
+        'Please confirm the Safe Industry Switch checkbox before updating this tenant’s industry.'
+      );
       return;
     }
 
@@ -184,6 +202,7 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
                   onChange={(e) => {
                     const next = e.target.value as IndustryType;
                     setIndustryType(next);
+                    setConfirmIndustrySwitch(false);
                     setIndustryLabel(
                       next === 'custom'
                         ? industryType === 'custom'
@@ -218,13 +237,47 @@ export const TenantWorkspaceEditModal: React.FC<TenantWorkspaceEditModalProps> =
                   minLength={2}
                   maxLength={60}
                   value={industryLabel}
-                  onChange={(e) => setIndustryLabel(e.target.value)}
+                  onChange={(e) => {
+                    setIndustryLabel(e.target.value);
+                    setConfirmIndustrySwitch(false);
+                  }}
                   placeholder="e.g. Medical Supplies"
                   className="w-full px-3 py-2 border border-emerald-400 rounded-xl text-xs font-semibold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
             )}
           </div>
+
+          {(industryType !== initialIndustryType ||
+            (industryType === 'custom' &&
+              industryLabel.trim().toLowerCase() !== initialIndustryLabel.trim().toLowerCase())) && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+              <div className="flex items-start gap-2 text-amber-900 text-[11px] leading-relaxed">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-extrabold">
+                    Safe Non-Destructive Industry Switch ({initialIndustryLabel} →{' '}
+                    {industryType === 'custom'
+                      ? industryLabel.trim() || 'Custom Industry'
+                      : getIndustryProfile(industryType).label}
+                    )
+                  </div>
+                  <p className="text-amber-800 mt-0.5">
+                    All existing items, projects, sections, clients, and FOC history in this tenant workspace will remain 100% preserved and accessible.
+                  </p>
+                </div>
+              </div>
+              <label className="flex items-start gap-2 cursor-pointer text-[11px] font-bold text-amber-950">
+                <input
+                  type="checkbox"
+                  checked={confirmIndustrySwitch}
+                  onChange={(e) => setConfirmIndustrySwitch(e.target.checked)}
+                  className="mt-0.5 rounded border-amber-400 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>Confirm industry switch for this workspace.</span>
+              </label>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">

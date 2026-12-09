@@ -825,16 +825,22 @@ export function resolveTenantIndustry(
   profile: IndustryProfile;
   isLegacyInferred: boolean;
 } {
-  // 1. Explicit industryType on tenant or config takes priority
-  const explicitType = isValidIndustryType(tenant?.industryType)
-    ? tenant!.industryType
-    : isValidIndustryType(config?.industryType)
-    ? config!.industryType
+  // 1. Explicit industryType on workspace config takes priority (always writable & synced by both
+  // Tenant Admin in System Settings and Master Owner in Master Portal), falling back to tenant record.
+  const hasValidConfigType = isValidIndustryType(config?.industryType);
+  const hasValidTenantType = isValidIndustryType(tenant?.industryType);
+  const explicitType = hasValidConfigType
+    ? config!.industryType!
+    : hasValidTenantType
+    ? tenant!.industryType!
     : null;
 
   if (explicitType) {
     const profile = INDUSTRY_PROFILES[explicitType];
-    const explicitLabel = (tenant?.industryLabel || config?.industryLabel || '').trim();
+    const explicitLabel = hasValidConfigType
+      ? (config?.industryLabel || '').trim() ||
+        (tenant?.industryType === explicitType ? (tenant?.industryLabel || '').trim() : '')
+      : (tenant?.industryLabel || config?.industryLabel || '').trim();
     const resolvedLabel =
       explicitType === 'custom'
         ? explicitLabel || profile.label

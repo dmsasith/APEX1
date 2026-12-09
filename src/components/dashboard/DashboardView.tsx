@@ -32,6 +32,10 @@ import { SplitActionButton } from '../common/SplitActionButton';
 import { RegionalApproveServiceModal } from '../maintenance/RegionalApproveServiceModal';
 import { SendToServiceModal } from '../maintenance/SendToServiceModal';
 import { CompleteServiceRepairModal } from '../maintenance/CompleteServiceRepairModal';
+import {
+  FocReconciliationClosureModal,
+  MandatoryFocReconciliationBanner,
+} from '../projects/FocReconciliationClosureModal';
 
 interface DashboardViewProps {
   onNavigate: (tabId: string) => void;
@@ -86,6 +90,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const [approveServiceRecord, setApproveServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
   const [completeServiceRecord, setCompleteServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
   const [showSendServiceModal, setShowSendServiceModal] = React.useState(false);
+  const [focReconciliationModalProjectId, setFocReconciliationModalProjectId] = React.useState<string | null>(null);
   const [repairQueueFilter, setRepairQueueFilter] = React.useState<
     'all' | 'pending' | 'ready' | 'in-service' | 'repair-done'
   >('all');
@@ -271,6 +276,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-5">
+      {/* Mandatory Project FOC Reconciliation Stage Completion Tasks Banner */}
+      <MandatoryFocReconciliationBanner
+        onOpenProjectTask={(pid) => setFocReconciliationModalProjectId(pid)}
+      />
+
       {/* Top Executive Hero Banner — Harmonized Frosted Glass Synced to Active Glass Tone */}
       <div className={`glass-waterfall-shell glass-waterfall-band relative ${theme.waterfallHeroBg} text-white rounded-[20px] p-5 sm:p-7 border border-white/45 overflow-hidden transition-colors duration-200`}>
         <div className="relative z-10 flex flex-col 2xl:flex-row items-start 2xl:items-center justify-between gap-5">
@@ -1214,6 +1224,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
       <SendToServiceModal
         isOpen={showSendServiceModal}
         onClose={() => setShowSendServiceModal(false)}
+      />
+
+      <FocReconciliationClosureModal
+        projectId={focReconciliationModalProjectId}
+        initialMode="complete-stage"
+        onClose={() => setFocReconciliationModalProjectId(null)}
       />
     </div>
   );

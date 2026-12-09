@@ -807,6 +807,8 @@ export type AuditAction =
   | 'RESERVED_ITEM_CROSS_PROJECT_OVERRIDE'
   | 'CLIENT_FREE_ISSUE_RECEIVED'
   | 'CLIENT_FREE_ISSUE_DELETED'
+  | 'FOC_RECONCILIATION_HANDOVER_LOCKED'
+  | 'PROJECT_RECONCILIATION_STAGE_COMPLETED'
   | 'BRANCH_RETURN_TO_MAIN'
   | 'DAMAGED_STOCK_RESTORED'
   | 'SUPPLIER_RETURN_CREATED'
@@ -959,6 +961,54 @@ export const PROJECT_APPROVAL_STAGES: ProjectApprovalStage[] = [
   'Ready to Implement',
 ];
 
+export type ProjectFocReconciliationStatus =
+  | 'Active'
+  | 'Reconciliation Submitted - Stage Task Pending'
+  | 'Reconciliation Completed';
+
+export interface ProjectFocReturnedItem {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  totalReceived: number;
+  totalUsed: number;
+  totalWastage: number;
+  totalDamaged: number;
+  hqReturnedQty: number;
+  siteReturnedQty: number;
+  siteReturnedBreakdown?: Array<{ siteId: string; siteName: string; qty: number }>;
+  returnedToClientQty: number;
+  returnedSerialNumbers?: string[];
+}
+
+export interface ProjectFocReconciliationRecord {
+  status: ProjectFocReconciliationStatus;
+  /** Hard lock flag: once reconciliation handover & balance return is recorded, all FOC materials for this project family are permanently locked & unusable everywhere */
+  isMaterialLocked: boolean;
+  /** Mandatory pending task flag: true after balance return until the officer completes the Reconciliation Stage task */
+  stageCompletionPending: boolean;
+  handoverRefNo: string;
+  clientName?: string;
+  handoverSubmittedAt: string;
+  handoverSubmittedBy: string;
+  balanceReturnedToClient: boolean;
+  balanceReturnedAt: string;
+  balanceReturnedBy: string;
+  returnedItems: ProjectFocReturnedItem[];
+  totalReturnedToClientUnits: number;
+  notes?: string;
+  stageCompletedAt?: string;
+  stageCompletedBy?: string;
+  clientSignoffName?: string;
+  completionChecklist?: {
+    handoverSubmittedVerified: boolean;
+    balanceReturnedVerified: boolean;
+    zeroFieldStockVerified: boolean;
+  };
+  completionRemarks?: string;
+}
+
 export interface Project {
   id: string;
   projectId: string; // e.g. PRJ-2026-001 or Site ID / Order No / NC Number
@@ -986,6 +1036,7 @@ export interface Project {
   district: string;
   subArea: string;
   status?: 'Active' | 'Completed' | 'On-Hold';
+  focReconciliation?: ProjectFocReconciliationRecord;
   createdAt: string;
   updatedAt?: string;
   description?: string;
@@ -1238,6 +1289,7 @@ export type SerializedUnitStatus =
   | 'In-Transit Discrepancy'
   | 'Scrapped'
   | 'Returned to Supplier'
+  | 'Returned to Client'
   | 'Consumed';
 
 export interface SerializedUnit {

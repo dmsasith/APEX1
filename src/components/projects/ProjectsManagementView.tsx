@@ -47,8 +47,14 @@ import {
   PenTool,
   ChevronRight,
   ShieldCheck,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
+import {
+  FocReconciliationClosureModal,
+  MandatoryFocReconciliationBanner,
+  FocReconciliationModalMode,
+} from './FocReconciliationClosureModal';
 import { exportToCsv } from '../../utils/exportUtils';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
@@ -357,6 +363,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     saveProjectTypeTemplate,
     activeClients,
     getProjectFreeStockList,
+    getProjectFocReconciliationState,
     config,
     activeIndustryType,
     activeIndustryLabel,
@@ -364,6 +371,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     currentTenant,
     digitalSignatures,
   } = useStock();
+
+  const [focReconciliationModalTarget, setFocReconciliationModalTarget] = useState<{
+    projectId: string;
+    mode?: FocReconciliationModalMode;
+  } | null>(null);
 
   const isMainAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
   const isAllSitesAdmin =
@@ -2357,6 +2369,13 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             </div>
           </div>
 
+          <MandatoryFocReconciliationBanner
+            compact
+            onOpenProjectTask={(pid) =>
+              setFocReconciliationModalTarget({ projectId: pid, mode: 'complete-stage' })
+            }
+          />
+
           {/* Section Directory & Quick Registration Hub */}
           <div className="bg-white/95 p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.1)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100">
@@ -3265,6 +3284,66 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                   {poolClients}
                                 </div>
                               )}
+
+                              {freeStockPool.length > 0 && (() => {
+                                const recState = getProjectFocReconciliationState(p.id);
+                                const targetRootId = recState.rootProject?.id || p.id;
+                                if (recState.isReconciliationCompleted) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFocReconciliationModalTarget({
+                                          projectId: targetRootId,
+                                          mode: 'summary',
+                                        })
+                                      }
+                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10.5px] font-bold cursor-pointer"
+                                      title="FOC Reconciliation Completed — Materials Permanently Locked"
+                                    >
+                                      <Lock className="w-3 h-3 text-emerald-700" />
+                                      <span>FOC Reconciled &amp; Locked</span>
+                                    </button>
+                                  );
+                                }
+                                if (recState.isStageCompletionPending) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFocReconciliationModalTarget({
+                                          projectId: targetRootId,
+                                          mode: 'complete-stage',
+                                        })
+                                      }
+                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10.5px] font-extrabold shadow-xs cursor-pointer animate-pulse"
+                                      title="Mandatory Task Pending: Click to Complete Reconciliation Stage"
+                                    >
+                                      <ClipboardCheck className="w-3 h-3" />
+                                      <span>Complete Stage (Required)</span>
+                                    </button>
+                                  );
+                                }
+                                if (effScope !== 'sub') {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFocReconciliationModalTarget({
+                                          projectId: targetRootId,
+                                          mode: 'handover',
+                                        })
+                                      }
+                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold cursor-pointer"
+                                      title="Submit Client FOC Reconciliation & Return Balance to Lock Materials"
+                                    >
+                                      <Lock className="w-3 h-3" />
+                                      <span>Reconcile &amp; Return FOC</span>
+                                    </button>
+                                  );
+                                }
+                                return null;
+                              })()}
                             </div>
                           </td>
 
@@ -6028,6 +6107,12 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
           onClose={() => setDeleteConfirmSection(null)}
         />
       )}
+
+      <FocReconciliationClosureModal
+        projectId={focReconciliationModalTarget?.projectId || null}
+        initialMode={focReconciliationModalTarget?.mode}
+        onClose={() => setFocReconciliationModalTarget(null)}
+      />
     </div>
   );
 };

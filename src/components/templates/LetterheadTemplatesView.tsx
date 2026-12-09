@@ -64,6 +64,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     activeIndustryType,
     activeIndustryLabel,
     activeIndustryProfile,
+    clientFreeIssues,
     config,
     updateConfig,
     currentUser,
@@ -964,9 +965,11 @@ export const LetterheadTemplatesView: React.FC = () => {
                     ]
                   : group.affectedSections;
 
-              const displayedAffectedSections = activeIndustryProfile.featureFlags.enableClientFoc
-                ? rawDisplayedAffectedSections
-                : rawDisplayedAffectedSections.filter((s) => s.tabId !== 'client-free-stock');
+              const hasExistingClientFocData = clientFreeIssues.some((e) => !e.isDeleted);
+              const displayedAffectedSections =
+                activeIndustryProfile.featureFlags.enableClientFoc || hasExistingClientFocData
+                  ? rawDisplayedAffectedSections
+                  : rawDisplayedAffectedSections.filter((s) => s.tabId !== 'client-free-stock');
 
               return (
                 <div

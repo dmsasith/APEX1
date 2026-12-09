@@ -80,6 +80,7 @@ export const StockRequestsView: React.FC = () => {
     clientFreeIssues,
     getClientFreeStockBalance,
     getProjectFreeStockList,
+    getProjectFocReconciliationState,
     serializedUnits,
   } = useStock();
 
@@ -375,6 +376,7 @@ export const StockRequestsView: React.FC = () => {
     const rootProjs = activeProjects.filter((p) => {
       if (p.parentProjectId || p.projectScope === 'sub') return false;
       if (isNewConnectionProject(p) && !isTrueMainProject(p)) return false;
+      if (getProjectFocReconciliationState(p.id).isLocked) return false;
       return true;
     });
     return rootProjs
@@ -416,7 +418,7 @@ export const StockRequestsView: React.FC = () => {
         if (b.totalHqAvail !== a.totalHqAvail) return b.totalHqAvail - a.totalHqAvail;
         return b.totalFocReceived - a.totalFocReceived;
       });
-  }, [activeProjects, activeProjectTypes, projectTypes, getProjectFreeStockList, clientFreeIssues, sites, projects, stockRequests]);
+  }, [activeProjects, activeProjectTypes, projectTypes, getProjectFreeStockList, getProjectFocReconciliationState, clientFreeIssues, sites, projects, stockRequests]);
 
   // Filter FOC Root Projects to those allocated to the currently selected Requesting Site Branch (or its Parent Regional Branch) OR ALL AREAS ('ALL_AREAS')
   const focRootProjectsWithMeta = useMemo(() => {

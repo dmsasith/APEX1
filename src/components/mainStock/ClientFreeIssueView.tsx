@@ -38,8 +38,14 @@ import {
   RefreshCw,
   Package,
   PenTool,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
+import {
+  FocReconciliationClosureModal,
+  MandatoryFocReconciliationBanner,
+  FocReconciliationModalMode,
+} from '../projects/FocReconciliationClosureModal';
 import {
   Item,
   Project,
@@ -101,6 +107,7 @@ export const ClientFreeIssueView: React.FC = () => {
     updateClientFreeIssue,
     getClientFreeStockBalance,
     getProjectFreeStockList,
+    getProjectFocReconciliationState,
     getSiteItemStock,
     sites,
     activeSites,
@@ -120,6 +127,10 @@ export const ClientFreeIssueView: React.FC = () => {
   } = useStock();
 
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
+  const [reconciliationModalTarget, setReconciliationModalTarget] = useState<{
+    projectId: string;
+    mode?: FocReconciliationModalMode;
+  } | null>(null);
 
   // Navigation / Tabs
   const [activeTab, setActiveTab] = useState<'project-balances' | 'inbound-vouchers' | 'client-register'>('project-balances');
@@ -891,13 +902,14 @@ export const ClientFreeIssueView: React.FC = () => {
           stage3TeamIssued - stage3TeamReturnedGood - rawSiteTeamReturnedDamaged - stage4TotalConsumed
         );
 
-        // Stage 5: Balance / Returnable Stock on Project Completion
+        // Stage 5: Balance / Returnable Stock on Project Completion (zeroed once reconciliation handover & balance return locks the project)
         const effectiveSiteFocPool = stage2SiteIssue > 0 ? stage2SiteIssue : stage4TotalConsumed;
-        const stage5SiteReturnableBalance = Math.max(0, effectiveSiteFocPool - stage4TotalConsumed);
-        const stage5TotalClientReturnableBalance = Math.max(
-          0,
-          stage1CentralFocReceipt - stage4TotalConsumed
-        );
+        const stage5SiteReturnableBalance = it.isReconciliationLocked
+          ? 0
+          : Math.max(0, effectiveSiteFocPool - stage4TotalConsumed);
+        const stage5TotalClientReturnableBalance = it.isReconciliationLocked
+          ? 0
+          : Math.max(0, stage1CentralFocReceipt - stage4TotalConsumed);
 
         const itemClientNames = Array.from(
           new Set([
@@ -1837,6 +1849,12 @@ export const ClientFreeIssueView: React.FC = () => {
         {/* Tab 1: Live Project Free Stock Allocation & Consumption Balances */}
         {activeTab === 'project-balances' && (
           <div className="space-y-4 pt-2">
+            <MandatoryFocReconciliationBanner
+              compact
+              onOpenProjectTask={(pid) =>
+                setReconciliationModalTarget({ projectId: pid, mode: 'complete-stage' })
+              }
+            />
             {projectSummaries.filter((p) => p.items.length > 0).length === 0 ? (
               <div className="p-12 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
                 <Gift className="w-10 h-10 text-slate-300 mx-auto mb-3" />
@@ -2049,6 +2067,62 @@ export const ClientFreeIssueView: React.FC = () => {
                                   <div className="font-mono font-black text-emerald-300 text-sm">{formatNumber(totalClientReturnable)}</div>
                                 </div>
                               </div>
+
+                              {(() => {
+                                const recState = getProjectFocReconciliationState(project.id);
+                                if (recState.isReconciliationCompleted) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setReconciliationModalTarget({
+                                          projectId: project.id,
+                                          mode: 'summary',
+                                        })
+                                      }
+                                      className="px-3.5 py-2.5 rounded-xl bg-emerald-900/90 hover:bg-emerald-800 text-emerald-100 border border-emerald-400/50 text-xs font-extrabold shadow-md transition-all inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                                      title="Reconciliation Completed — Materials Permanently Locked. Click to view summary."
+                                    >
+                                      <Lock className="w-3.5 h-3.5 text-emerald-300" />
+                                      <span>Reconciliation Closed ✓</span>
+                                    </button>
+                                  );
+                                }
+                                if (recState.isStageCompletionPending) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setReconciliationModalTarget({
+                                          projectId: project.id,
+                                          mode: 'complete-stage',
+                                        })
+                                      }
+                                      className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-md transition-all inline-flex items-center gap-1.5 cursor-pointer shrink-0 animate-pulse"
+                                      title="FOC Materials Locked — Click to complete the Mandatory Reconciliation Stage Task"
+                                    >
+                                      <ClipboardCheck className="w-4 h-4" />
+                                      <span>Complete Reconciliation Stage (Required)</span>
+                                    </button>
+                                  );
+                                }
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReconciliationModalTarget({
+                                        projectId: project.id,
+                                        mode: 'handover',
+                                      })
+                                    }
+                                    className="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-md transition-all inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                                    title="Submit Client FOC Reconciliation, Return Remaining Balance & Permanently Lock Project FOC Materials"
+                                  >
+                                    <Lock className="w-3.5 h-3.5" />
+                                    <span>Reconcile &amp; Return Balance</span>
+                                  </button>
+                                );
+                              })()}
 
                               <button
                                 type="button"
@@ -2300,15 +2374,29 @@ export const ClientFreeIssueView: React.FC = () => {
 
                                             {/* 5. Returnable Balance */}
                                             <td className="py-3 px-3 text-right font-mono bg-emerald-50/40 whitespace-nowrap">
-                                              <div className="text-sm font-black text-emerald-800">
-                                                {formatNumber(it.stage5TotalClientReturnableBalance)}{' '}
-                                                <span className="text-[11px] font-normal text-emerald-700">
-                                                  {it.unit}
-                                                </span>
-                                              </div>
-                                              <div className="text-[10px] font-sans font-semibold text-indigo-700">
-                                                Site Bal: {formatNumber(it.stage5SiteReturnableBalance)} {it.unit}
-                                              </div>
+                                              {it.isReconciliationLocked ? (
+                                                <div>
+                                                  <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-extrabold font-sans">
+                                                    <Lock className="w-3 h-3" />
+                                                    <span>Locked · 0 Bal</span>
+                                                  </div>
+                                                  <div className="text-[10px] font-sans font-bold text-rose-700 mt-0.5">
+                                                    Returned to Client: {formatNumber(it.returnedToClientQty || 0)} {it.unit}
+                                                  </div>
+                                                </div>
+                                              ) : (
+                                                <>
+                                                  <div className="text-sm font-black text-emerald-800">
+                                                    {formatNumber(it.stage5TotalClientReturnableBalance)}{' '}
+                                                    <span className="text-[11px] font-normal text-emerald-700">
+                                                      {it.unit}
+                                                    </span>
+                                                  </div>
+                                                  <div className="text-[10px] font-sans font-semibold text-indigo-700">
+                                                    Site Bal: {formatNumber(it.stage5SiteReturnableBalance)} {it.unit}
+                                                  </div>
+                                                </>
+                                              )}
                                             </td>
 
                                             {/* Actions */}
@@ -3685,14 +3773,15 @@ export const ClientFreeIssueView: React.FC = () => {
                         return candidateProjects.map((p) => {
                           const subCount = activeProjects.filter((sp) => sp.parentProjectId === p.id).length;
                           const resolvedBranch = resolveProjectBranch(p);
+                          const isLockedProj = getProjectFocReconciliationState(p.id).isLocked;
                           const prefix =
                             isTrueMainProject(p)
                               ? `🏢 [Main Project] `
                               : `📄 `;
                           const secBadge = p.projectTypeName ? ` — [${p.projectTypeName}]` : '';
                           return (
-                            <option key={p.id} value={p.id}>
-                              {prefix}{p.projectName} ({p.projectId}){secBadge}{resolvedBranch.siteName ? ` — Branch: ${resolvedBranch.siteName}` : ''}{subCount > 0 ? ` (${subCount} Sub-Projects)` : ''}
+                            <option key={p.id} value={p.id} disabled={isLockedProj}>
+                              {isLockedProj ? '🔒 [FOC LOCKED - RECONCILED] ' : ''}{prefix}{p.projectName} ({p.projectId}){secBadge}{resolvedBranch.siteName ? ` — Branch: ${resolvedBranch.siteName}` : ''}{subCount > 0 ? ` (${subCount} Sub-Projects)` : ''}
                             </option>
                           );
                         });
@@ -5691,6 +5780,13 @@ export const ClientFreeIssueView: React.FC = () => {
         message={confirmModal.message}
         onConfirm={confirmModal.onConfirm}
         onClose={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+      />
+
+      {/* ------------------ FOC RECONCILIATION HANDOVER & MANDATORY STAGE COMPLETION MODAL ------------------ */}
+      <FocReconciliationClosureModal
+        projectId={reconciliationModalTarget?.projectId || null}
+        initialMode={reconciliationModalTarget?.mode}
+        onClose={() => setReconciliationModalTarget(null)}
       />
     </div>
   );

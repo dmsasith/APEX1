@@ -52,6 +52,10 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
     activeIndustryType,
     activeIndustryLabel,
     activeItems,
+    activeProjects,
+    activeProjectTypes,
+    activeClients,
+    clientFreeIssues,
     activeSites,
     autoGenerateMissingBarcodes,
     firebaseConnected,
@@ -97,6 +101,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
 
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [barcodeSyncNotice, setBarcodeSyncNotice] = useState<string | null>(null);
+  const [confirmIndustrySwitch, setConfirmIndustrySwitch] = useState(false);
 
   const [isCurrencyDropdownOpen, setIsCurrencyDropdownOpen] = useState(false);
   const [currencySearchQuery, setCurrencySearchQuery] = useState('');
@@ -143,6 +148,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       setSavedSuccess(false);
       setBarcodeSyncNotice(null);
       setPhoneError(null);
+      setConfirmIndustrySwitch(false);
     }
   }, [isOpen, config, activeIndustryType, activeIndustryLabel, mainWarehouseSite?.latitude, mainWarehouseSite?.longitude, mainWarehouseSite?.mapUrl, mainWarehouseSite?.placeId]);
 
@@ -155,6 +161,19 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
     currencySymbol,
   });
 
+  const activeFocCount = clientFreeIssues.filter((e) => !e.isDeleted).length;
+  const existingDataCount =
+    activeItems.length +
+    activeProjects.length +
+    activeProjectTypes.length +
+    activeClients.length +
+    activeFocCount;
+  const isIndustryChanging =
+    industryType !== activeIndustryType ||
+    (industryType === 'custom' &&
+      industryLabel.trim().toLowerCase() !== activeIndustryLabel.trim().toLowerCase());
+  const requiresIndustrySwitchConfirm = isIndustryChanging && existingDataCount > 0;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isCentralAdmin) return;
@@ -163,6 +182,13 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
     const industryCheck = validateIndustrySelection(industryType, industryLabel);
     if (!industryCheck.valid || !industryCheck.industryType || !industryCheck.industryLabel) {
       setPhoneError(industryCheck.error || 'Please select a valid business industry.');
+      return;
+    }
+
+    if (requiresIndustrySwitchConfirm && !confirmIndustrySwitch) {
+      setPhoneError(
+        'Please confirm the Safe Industry Switch checkbox to verify you want to change the workspace industry while keeping all existing records intact.'
+      );
       return;
     }
 
@@ -320,6 +346,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                       onChange={(e) => {
                         const next = e.target.value as IndustryType;
                         setIndustryType(next);
+                        setConfirmIndustrySwitch(false);
                         setIndustryLabel(
                           next === 'custom'
                             ? industryType === 'custom'
@@ -353,7 +380,10 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                         minLength={2}
                         maxLength={60}
                         value={industryLabel}
-                        onChange={(e) => setIndustryLabel(e.target.value)}
+                        onChange={(e) => {
+                          setIndustryLabel(e.target.value);
+                          setConfirmIndustrySwitch(false);
+                        }}
                         placeholder="e.g. Medical Supplies, Marine Engineering"
                         className="w-full px-3 py-2 border border-emerald-400 rounded-lg text-xs font-semibold bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
@@ -364,6 +394,43 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                 <p className="text-[11px] text-slate-500 leading-relaxed">
                   {getIndustryProfile(industryType).description} Existing saved projects, items, and stock records are always preserved safely.
                 </p>
+
+                {requiresIndustrySwitchConfirm && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+                    <div className="flex items-start gap-2 text-amber-900">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="text-[11px] leading-relaxed">
+                        <div className="font-extrabold">
+                          Safe Post-Data Industry Switch ({activeIndustryLabel} →{' '}
+                          {industryType === 'custom'
+                            ? industryLabel.trim() || 'Custom Industry'
+                            : getIndustryProfile(industryType).label}
+                          )
+                        </div>
+                        <p className="mt-0.5 text-amber-800">
+                          Your workspace already has{' '}
+                          <strong>
+                            {activeProjects.length} project(s), {activeProjectTypes.length} section(s),{' '}
+                            {activeItems.length} item(s), {activeClients.length} client(s)
+                            {activeFocCount > 0 ? `, and ${activeFocCount} FOC voucher(s)` : ''}
+                          </strong>
+                          . Switching industry is <strong>100% non-destructive</strong> — all existing records, categories, custom sections, and FOC history stay intact and accessible. Only new template libraries &amp; default presets will update.
+                        </p>
+                      </div>
+                    </div>
+                    <label className="flex items-start gap-2 pt-1 cursor-pointer text-[11px] font-bold text-amber-950">
+                      <input
+                        type="checkbox"
+                        checked={confirmIndustrySwitch}
+                        onChange={(e) => setConfirmIndustrySwitch(e.target.checked)}
+                        className="mt-0.5 rounded border-amber-400 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span>
+                        Confirm safe industry switch (preserve all existing data &amp; update templates for the new industry).
+                      </span>
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

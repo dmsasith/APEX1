@@ -19,6 +19,9 @@ import {
   ExcelItemRow,
   ImportResult,
   Project,
+  ProjectFocReconciliationRecord,
+  ProjectFocReconciliationStatus,
+  ProjectFocReturnedItem,
   PROJECT_APPROVAL_STAGES,
   ProjectMaterialUsage,
   ProjectUsageItemRow,
@@ -633,6 +636,10 @@ interface StockContextType {
     directWastage?: number;
     remainingBalance: number;
     uninstalledProjectBalance: number;
+    returnedToClientQty?: number;
+    isReconciliationLocked?: boolean;
+    reconciliationStatus?: ProjectFocReconciliationStatus;
+    handoverRefNo?: string;
     rootProjectId: string;
     rootProjectName: string;
     isSubProjectPool: boolean;
@@ -653,6 +660,10 @@ interface StockContextType {
     directWastage?: number;
     remainingBalance: number;
     uninstalledProjectBalance: number;
+    returnedToClientQty?: number;
+    isReconciliationLocked?: boolean;
+    reconciliationStatus?: ProjectFocReconciliationStatus;
+    handoverRefNo?: string;
     rootProjectId: string;
     rootProjectName: string;
     isSubProjectPool: boolean;
@@ -668,6 +679,43 @@ interface StockContextType {
       wastageQty?: number;
     }>;
   }>;
+  getProjectFocReconciliationState: (projectId?: string) => {
+    rootProject?: Project;
+    reconciliation?: ProjectFocReconciliationRecord;
+    status: ProjectFocReconciliationStatus;
+    isLocked: boolean;
+    isStageCompletionPending: boolean;
+    isReconciliationCompleted: boolean;
+    lockReason: string;
+  };
+  pendingFocReconciliationTasks: Project[];
+  getProjectFocClosurePreview: (projectId: string) => {
+    rootProject?: Project;
+    clientName: string;
+    childSubProjects: Project[];
+    blockingRequests: StockTransferRequest[];
+    items: ProjectFocReturnedItem[];
+    totalReturnedToClientUnits: number;
+  };
+  submitProjectFocReconciliationAndReturnBalance: (
+    projectId: string,
+    payload: {
+      handoverRefNo: string;
+      notes?: string;
+    }
+  ) => ProjectFocReconciliationRecord;
+  completeProjectReconciliationStage: (
+    projectId: string,
+    payload: {
+      clientSignoffName: string;
+      completionChecklist: {
+        handoverSubmittedVerified: boolean;
+        balanceReturnedVerified: boolean;
+        zeroFieldStockVerified: boolean;
+      };
+      completionRemarks?: string;
+    }
+  ) => ProjectFocReconciliationRecord;
 
   // Branch Stock Return (To Main Yard or Parent Site Branch)
   returnStockFromBranchToMain: (
@@ -6838,11 +6886,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       });
     }
 
+    const industryChangedNote =
+      newConfig.industryType &&
+      (newConfig.industryType !== activeIndustryType ||
+        (newConfig.industryType === 'custom' &&
+          (newConfig.industryLabel || '').trim().toLowerCase() !== activeIndustryLabel.trim().toLowerCase()))
+        ? ` | Industry switched safely: "${activeIndustryLabel}" → "${newConfig.industryLabel || newConfig.industryType}" (all existing records preserved)`
+        : '';
+
     addAuditLog(
       'CONFIG_CHANGED',
       'SYS-CONFIG',
       'System Configuration',
-      `Updated workspace system configuration. Changed fields: ${changedKeys.join(', ') || 'none'}${newConfig.companyName ? ` (Company: ${newConfig.companyName})` : ''}${newConfig.currencySymbol ? ` (Currency: ${newConfig.currencySymbol})` : ''}.`
+      `Updated workspace system configuration. Changed fields: ${changedKeys.join(', ') || 'none'}${newConfig.companyName ? ` (Company: ${newConfig.companyName})` : ''}${newConfig.currencySymbol ? ` (Currency: ${newConfig.currencySymbol})` : ''}${industryChangedNote}.`
     );
   };
 
@@ -12350,11 +12406,78 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return newEntry;
   };
 
+  // Client FOC Reconciliation Lock & Mandatory Stage Completion State Resolver (applies to root project + all child sub-projects)
+  const getProjectFocReconciliationState = useCallback(
+    (projectId?: string) => {
+      if (!projectId) {
+        return {
+          rootProject: undefined,
+          reconciliation: undefined,
+          status: 'Active' as ProjectFocReconciliationStatus,
+          isLocked: false,
+          isStageCompletionPending: false,
+          isReconciliationCompleted: false,
+          lockReason: '',
+        };
+      }
+      const directProj = projects.find((p) => p.id === projectId);
+      const parentProj =
+        directProj?.parentProjectId
+          ? projects.find((p) => p.id === directProj.parentProjectId && !p.isDeleted)
+          : undefined;
+      const rootProject = parentProj || directProj;
+      const rec = rootProject?.focReconciliation || directProj?.focReconciliation;
+      const status: ProjectFocReconciliationStatus = rec?.status || 'Active';
+      const isLocked = Boolean(
+        rec?.isMaterialLocked ||
+          status === 'Reconciliation Submitted - Stage Task Pending' ||
+          status === 'Reconciliation Completed'
+      );
+      const isReconciliationCompleted = status === 'Reconciliation Completed';
+      const isStageCompletionPending = Boolean(
+        isLocked && (rec?.stageCompletionPending || status === 'Reconciliation Submitted - Stage Task Pending') && !isReconciliationCompleted
+      );
+      const projLabel = rootProject ? `[${rootProject.projectId}] ${rootProject.projectName}` : 'this project';
+      const lockReason = isLocked
+        ? `FOC Reconciliation Locked: Materials received for ${projLabel} cannot be used, requested, transferred, or added because Client FOC Reconciliation (${rec?.handoverRefNo || 'Submitted'}) has been handed over and the remaining balance has been returned to the client.`
+        : '';
+
+      return {
+        rootProject,
+        reconciliation: rec,
+        status,
+        isLocked,
+        isStageCompletionPending,
+        isReconciliationCompleted,
+        lockReason,
+      };
+    },
+    [projects]
+  );
+
+  const pendingFocReconciliationTasks = useMemo(
+    () =>
+      activeProjects.filter(
+        (p) =>
+          !p.parentProjectId &&
+          p.focReconciliation?.isMaterialLocked &&
+          p.focReconciliation?.stageCompletionPending &&
+          p.focReconciliation?.status !== 'Reconciliation Completed'
+      ),
+    [activeProjects]
+  );
+
   // Operational Workflows: Site Stock Requests & Request Note
   const createStockRequest = (
     data: Omit<StockTransferRequest, 'id' | 'requestNoteNumber' | 'status' | 'requestedDate' | 'requestedBy'>
   ): StockTransferRequest => {
     assertPermission('site-operation', data.siteId);
+    if ((data.requestCategory === 'foc' || Boolean(data.focProjectId)) && data.focProjectId) {
+      const recLock = getProjectFocReconciliationState(data.focProjectId);
+      if (recLock.isLocked) {
+        throw new Error(recLock.lockReason);
+      }
+    }
     // Consolidate duplicate itemId lines and reject invalid/non-positive quantities
     const consolidatedMap = new Map<string, number>();
     for (const row of data.items || []) {
@@ -12488,6 +12611,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       throw new Error('Selected destination is not an active Sub-Site of this Regional Site Branch.');
     }
     assertPermission('site-operation', sourceSite.id);
+    if ((data.requestCategory === 'foc' || Boolean(data.focProjectId)) && data.focProjectId) {
+      const recLock = getProjectFocReconciliationState(data.focProjectId);
+      if (recLock.isLocked) {
+        throw new Error(recLock.lockReason);
+      }
+    }
     if (data.autoAccept) {
       const isCentralOrAll =
         isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
@@ -12676,6 +12805,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       throw new Error(
         `Request ${targetReq.requestNoteNumber} is already "${targetReq.status}" and cannot be approved again.`
       );
+    }
+    if ((targetReq.requestCategory === 'foc' || Boolean(targetReq.focProjectId)) && targetReq.focProjectId) {
+      const recLock = getProjectFocReconciliationState(targetReq.focProjectId);
+      if (recLock.isLocked) {
+        throw new Error(recLock.lockReason);
+      }
     }
     assertNotDuplicateSubmission(`req-approve:${requestId}`, 2500);
 
@@ -13866,6 +14001,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const site = sites.find((s) => s.id === data.siteId);
     const team = teams.find((t) => t.id === data.teamId);
     const proj = projects.find((p) => p.id === data.projectId);
+    const recLock = getProjectFocReconciliationState(data.projectId || data.parentProjectId);
+    if (recLock.isLocked) {
+      throw new Error(recLock.lockReason);
+    }
     const teamName = data.teamName || team?.teamName || 'Field Team';
     const projName = data.projectName || proj?.projectName || 'Project';
     const leaderName = data.supervisorOrLeaderName || data.supervisorOrLeader || team?.teamLeaderName || 'Supervisor';
@@ -14056,6 +14195,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     data: Omit<CrossProjectOverrideRequest, 'id' | 'requestNumber' | 'status' | 'requestedDate' | 'requestedBy'>
   ): CrossProjectOverrideRequest => {
     assertPermission('site-operation', data.siteId);
+    const targetRecLock = getProjectFocReconciliationState(data.projectId);
+    if (targetRecLock.isLocked) {
+      throw new Error(targetRecLock.lockReason);
+    }
     const nextNum = getNextSequenceNumber(crossProjectRequests.map((r) => r.requestNumber));
     const requestNumber = `OVR-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
     const newReq: CrossProjectOverrideRequest = {
@@ -14086,6 +14229,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     assertPermission('central-admin');
     const req = crossProjectRequests.find((r) => r.id === requestId);
     if (!req || req.status !== 'Pending Admin Review') return;
+    const reqRecLock = getProjectFocReconciliationState(req.usagePayload?.projectId || req.projectId);
+    if (reqRecLock.isLocked) {
+      throw new Error(reqRecLock.lockReason);
+    }
     assertNotDuplicateSubmission(`ovr-accept:${requestId}`, 2500);
 
     if (req.usagePayload) {
@@ -14138,6 +14285,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     data: Omit<ClientFreeIssueEntry, 'id' | 'voucherNumber' | 'createdAt' | 'isDeleted'>
   ): ClientFreeIssueEntry => {
     assertPermission('procurement-admin');
+    const recLock = getProjectFocReconciliationState(data.projectId || data.parentProjectId);
+    if (recLock.isLocked) {
+      throw new Error(recLock.lockReason);
+    }
     // Validate positive quantities, batch exact serial numbers for serialized items, and consolidate non-serialized rows
     const itemMap = new Map<string, ClientFreeIssueItemRow>();
     const voucherSerials = new Set<string>();
@@ -14319,6 +14470,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const updateClientFreeIssue = (id: string, updates: Partial<ClientFreeIssueEntry>) => {
     assertPermission('procurement-admin');
     const existing = clientFreeIssues.find((e) => e.id === id);
+    if (existing) {
+      const existingLock = getProjectFocReconciliationState(existing.projectId || existing.parentProjectId);
+      if (existingLock.isLocked) {
+        throw new Error(existingLock.lockReason);
+      }
+    }
+    if (updates.projectId || updates.parentProjectId) {
+      const targetLock = getProjectFocReconciliationState(updates.projectId || updates.parentProjectId);
+      if (targetLock.isLocked) {
+        throw new Error(targetLock.lockReason);
+      }
+    }
     // Prevent reducing FOC voucher quantities below already dispatched or consumed quantities
     if (existing && updates.items) {
       const newQtyByItem = new Map<string, number>();
@@ -14645,14 +14808,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         );
       }, 0);
 
-    // Zero-variance conservation:
-    // centralWarehouseAvailable + siteBalances + totalUsed + totalDamaged === totalReceived
+    // Zero-variance conservation + Hard Lock enforcement when Client FOC Reconciliation is handed over & balance returned:
     const totalDamaged = branchReturnsDamagedToMain + focTransitWriteOffs;
-    const centralWarehouseAvailable = Math.max(
+    const rawCentralWarehouseAvailable = Math.max(
       0,
       hqDirectReceived + branchReturnsGoodToMain - dispatchedToSites - hqDirectUsed
     );
-    const siteBalances = Math.max(
+    const rawSiteBalances = Math.max(
       0,
       siteDirectReceived +
         dispatchedToSites -
@@ -14661,7 +14823,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         branchReturnsDamagedToMain -
         siteUsed
     );
-    const uninstalledProjectBalance = Math.max(0, totalReceived - totalUsed - totalDamaged);
+    const rawUninstalledProjectBalance = Math.max(0, totalReceived - totalUsed - totalDamaged);
+
+    const focRec = rootProjObj?.focReconciliation || targetProj?.focReconciliation;
+    const isReconciliationLocked = Boolean(
+      focRec?.isMaterialLocked ||
+        focRec?.status === 'Reconciliation Submitted - Stage Task Pending' ||
+        focRec?.status === 'Reconciliation Completed'
+    );
+    const returnedItemSnap = focRec?.returnedItems?.find((r) => r.itemId === itemId);
+    const returnedToClientQty = isReconciliationLocked
+      ? Math.max(0, Number(returnedItemSnap?.returnedToClientQty ?? rawUninstalledProjectBalance) || 0)
+      : 0;
+
+    const centralWarehouseAvailable = isReconciliationLocked ? 0 : rawCentralWarehouseAvailable;
+    const siteBalances = isReconciliationLocked ? 0 : rawSiteBalances;
+    const uninstalledProjectBalance = isReconciliationLocked ? 0 : rawUninstalledProjectBalance;
     const remainingBalance = centralWarehouseAvailable;
 
     return {
@@ -14679,6 +14856,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       directWastage,
       remainingBalance,
       uninstalledProjectBalance,
+      returnedToClientQty,
+      isReconciliationLocked,
+      reconciliationStatus: focRec?.status || 'Active',
+      handoverRefNo: focRec?.handoverRefNo,
       rootProjectId,
       rootProjectName,
       isSubProjectPool,
@@ -14852,6 +15033,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         directWastage: balance.directWastage,
         remainingBalance: balance.remainingBalance,
         uninstalledProjectBalance: balance.uninstalledProjectBalance,
+        returnedToClientQty: balance.returnedToClientQty,
+        isReconciliationLocked: balance.isReconciliationLocked,
+        reconciliationStatus: balance.reconciliationStatus,
+        handoverRefNo: balance.handoverRefNo,
         rootProjectId: balance.rootProjectId,
         rootProjectName: balance.rootProjectName,
         isSubProjectPool: balance.isSubProjectPool,
@@ -14862,12 +15047,416 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
   };
 
+  // Preview exact HQ & per-site FOC balances to be returned to client and permanently locked upon Reconciliation Handover
+  const getProjectFocClosurePreview = useCallback(
+    (projectId: string) => {
+      const targetProj = projects.find((p) => p.id === projectId);
+      const parentProj =
+        targetProj?.parentProjectId
+          ? projects.find((p) => p.id === targetProj.parentProjectId && !p.isDeleted)
+          : undefined;
+      const rootProject = parentProj || targetProj;
+      if (!rootProject) {
+        return {
+          rootProject: undefined,
+          clientName: '',
+          childSubProjects: [] as Project[],
+          blockingRequests: [] as StockTransferRequest[],
+          items: [] as ProjectFocReturnedItem[],
+          totalReturnedToClientUnits: 0,
+        };
+      }
+
+      const childSubProjects = projects.filter(
+        (p) => !p.isDeleted && p.id !== rootProject.id && p.parentProjectId === rootProject.id
+      );
+      const familyIds = new Set<string>([rootProject.id, ...childSubProjects.map((sp) => sp.id)]);
+      const blockingRequests = stockRequests.filter(
+        (req) =>
+          (req.status === 'Pending Approval' || req.status === 'Approved / In-Transit') &&
+          (req.requestCategory === 'foc' || Boolean(req.focProjectId)) &&
+          Boolean(req.focProjectId && familyIds.has(req.focProjectId))
+      );
+
+      const nonMainSites = sites.filter((s) => !s.isMainWarehouse && !s.isDeleted);
+      const nonMainById = new Map(nonMainSites.map((s) => [s.id, s]));
+      const nonMainByNameLower = new Map(
+        nonMainSites.filter((s) => s.name).map((s) => [s.name.trim().toLowerCase(), s])
+      );
+
+      const projectVouchers = clientFreeIssues.filter(
+        (e) =>
+          !e.isDeleted &&
+          (familyIds.has(e.projectId) || (e.parentProjectId && e.parentProjectId === rootProject.id))
+      );
+      const voucherNumbersSet = new Set(
+        projectVouchers.map((v) => (v.voucherNumber || '').trim().toUpperCase()).filter(Boolean)
+      );
+
+      const rawFreeList = getProjectFreeStockList(rootProject.id);
+      const clientNamesSet = new Set<string>();
+      if (rootProject.customerName?.trim()) clientNamesSet.add(rootProject.customerName.trim());
+      projectVouchers.forEach((v) => {
+        if (v.clientName?.trim()) clientNamesSet.add(v.clientName.trim());
+      });
+
+      const returnedItems: ProjectFocReturnedItem[] = rawFreeList.map((info) => {
+        const bal = computeClientFreeStockBalance(rootProject.id, info.itemId);
+        // If already locked, return stored snapshot cleanly
+        if (rootProject.focReconciliation?.isMaterialLocked) {
+          const snap = rootProject.focReconciliation.returnedItems.find((r) => r.itemId === info.itemId);
+          if (snap) return snap;
+        }
+
+        // Compute per-site FOC net balance for exact site-level ledger zeroing upon return
+        const siteNetMap = new Map<string, number>();
+        const addSiteQty = (sid: string, delta: number) => {
+          if (!sid || !nonMainById.has(sid)) return;
+          siteNetMap.set(sid, (siteNetMap.get(sid) || 0) + delta);
+        };
+
+        // 1. Direct site FOC deliveries
+        projectVouchers.forEach((v) => {
+          const rawLoc = (v.storageLocation || '').trim();
+          const matchedSite = nonMainById.get(rawLoc) || nonMainByNameLower.get(rawLoc.toLowerCase());
+          if (!matchedSite) return;
+          (v.items || [])
+            .filter((row) => row.itemId === info.itemId)
+            .forEach((row) => addSiteQty(matchedSite.id, Number(row.quantity) || 0));
+        });
+
+        // 2. Accepted FOC stock transfers to sites (and regional->sub-site moves)
+        stockRequests
+          .filter(
+            (req) =>
+              req.status === 'Accepted' &&
+              (req.requestCategory === 'foc' || Boolean(req.focProjectId)) &&
+              Boolean(req.focProjectId && familyIds.has(req.focProjectId))
+          )
+          .forEach((req) => {
+            (req.items || [])
+              .filter((row) => row.itemId === info.itemId && !row.willNotIssue)
+              .forEach((row) => {
+                const qty = Math.max(0, Number(row.receivedQty ?? row.approvedQty ?? row.requestedQty) || 0);
+                if (qty <= 0) return;
+                if (req.siteId && nonMainById.has(req.siteId)) addSiteQty(req.siteId, qty);
+                if (req.sourceSiteId && nonMainById.has(req.sourceSiteId)) addSiteQty(req.sourceSiteId, -qty);
+              });
+          });
+
+        // 3. Subtract project usages at each site
+        projectUsages
+          .filter(
+            (u) =>
+              !u.isDeleted &&
+              (familyIds.has(u.projectId) || (u.parentProjectId && u.parentProjectId === rootProject.id))
+          )
+          .forEach((u) => {
+            if (!u.siteId || !nonMainById.has(u.siteId)) return;
+            (u.items || [])
+              .filter((row) => row.itemId === info.itemId)
+              .forEach((row) =>
+                addSiteQty(u.siteId, -((Number(row.quantity) || 0) + (Number(row.wastageQuantity) || 0)))
+              );
+          });
+
+        // 4. Subtract branch returns from sites
+        branchReturns
+          .filter(
+            (br) =>
+              !br.isDeleted &&
+              br.itemId === info.itemId &&
+              Boolean(br.focProjectId && familyIds.has(br.focProjectId))
+          )
+          .forEach((br) => {
+            const qty = Math.max(0, Number(br.quantity || 0));
+            const fromSid = br.fromSiteId || br.siteId;
+            if (fromSid && nonMainById.has(fromSid)) addSiteQty(fromSid, -qty);
+            if (br.toSiteId && nonMainById.has(br.toSiteId) && br.condition === 'Good / Restock') {
+              addSiteQty(br.toSiteId, qty);
+            }
+          });
+
+        const siteReturnedQty = Math.max(0, bal.siteBalances || 0);
+        const siteReturnedBreakdown: Array<{ siteId: string; siteName: string; qty: number }> = [];
+        let remainingToAllocate = siteReturnedQty;
+
+        for (const [sid, rawVal] of siteNetMap.entries()) {
+          if (remainingToAllocate <= 0) break;
+          const posVal = Math.max(0, rawVal);
+          if (posVal <= 0) continue;
+          const alloc = Math.min(posVal, remainingToAllocate);
+          const sObj = nonMainById.get(sid);
+          if (alloc > 0 && sObj) {
+            siteReturnedBreakdown.push({ siteId: sid, siteName: sObj.name, qty: alloc });
+            remainingToAllocate = Math.max(0, Number((remainingToAllocate - alloc).toFixed(4)));
+          }
+        }
+        if (remainingToAllocate > 0 && rootProject.siteId && nonMainById.has(rootProject.siteId)) {
+          const fallbackSite = nonMainById.get(rootProject.siteId)!;
+          const existingIdx = siteReturnedBreakdown.findIndex((b) => b.siteId === fallbackSite.id);
+          if (existingIdx >= 0) {
+            siteReturnedBreakdown[existingIdx].qty += remainingToAllocate;
+          } else {
+            siteReturnedBreakdown.push({
+              siteId: fallbackSite.id,
+              siteName: fallbackSite.name,
+              qty: remainingToAllocate,
+            });
+          }
+          remainingToAllocate = 0;
+        }
+
+        const activeFocSerials = serializedUnits
+          .filter(
+            (u) =>
+              !u.isDeleted &&
+              u.itemId === info.itemId &&
+              u.status === 'Active' &&
+              Boolean(u.grnRef && voucherNumbersSet.has(u.grnRef.trim().toUpperCase()))
+          )
+          .map((u) => u.serialNumber);
+
+        const hqReturnedQty = Math.max(0, bal.centralWarehouseAvailable || 0);
+        const returnedToClientQty = Math.max(0, bal.uninstalledProjectBalance || hqReturnedQty + siteReturnedQty);
+
+        return {
+          itemId: info.itemId,
+          itemCode: info.itemCode,
+          itemName: info.itemName,
+          unit: info.unit,
+          totalReceived: bal.totalReceived,
+          totalUsed: bal.totalUsed,
+          totalWastage: bal.totalWastage || 0,
+          totalDamaged: bal.totalDamaged || 0,
+          hqReturnedQty,
+          siteReturnedQty,
+          siteReturnedBreakdown,
+          returnedToClientQty,
+          ...(activeFocSerials.length > 0 ? { returnedSerialNumbers: activeFocSerials } : {}),
+        };
+      });
+
+      const totalReturnedToClientUnits = returnedItems.reduce((sum, r) => sum + r.returnedToClientQty, 0);
+
+      return {
+        rootProject,
+        clientName: Array.from(clientNamesSet).join(', '),
+        childSubProjects,
+        blockingRequests,
+        items: returnedItems,
+        totalReturnedToClientUnits,
+      };
+    },
+    [projects, stockRequests, sites, clientFreeIssues, projectUsages, branchReturns, serializedUnits, getProjectFreeStockList]
+  );
+
+  // Step 1: Submit FOC Reconciliation Handover & Return Remaining Balance to Client -> IMMEDIATELY LOCKS ALL PROJECT FOC MATERIALS EVERYWHERE
+  // & creates the Mandatory Reconciliation Stage Completion Task!
+  const submitProjectFocReconciliationAndReturnBalance = (
+    projectId: string,
+    payload: {
+      handoverRefNo: string;
+      notes?: string;
+    }
+  ): ProjectFocReconciliationRecord => {
+    assertPermission('write');
+    const recState = getProjectFocReconciliationState(projectId);
+    if (!recState.rootProject) {
+      throw new Error('Project not found for FOC reconciliation handover.');
+    }
+    if (recState.isLocked) {
+      throw new Error(recState.lockReason);
+    }
+
+    const cleanRefNo = (payload.handoverRefNo || '').trim();
+    if (!cleanRefNo) {
+      throw new Error('Official Client Reconciliation / Balance Return Reference Number is required.');
+    }
+
+    const preview = getProjectFocClosurePreview(recState.rootProject.id);
+    if (preview.blockingRequests.length > 0) {
+      const rnList = preview.blockingRequests.map((r) => `${r.requestNoteNumber} (${r.status})`).join(', ');
+      throw new Error(
+        `Cannot lock FOC reconciliation while FOC stock request(s) are still Pending or In-Transit: ${rnList}. Approve/accept or reject them first.`
+      );
+    }
+    if (preview.items.length === 0) {
+      throw new Error('No Client FOC materials are recorded under this project.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const newRecord: ProjectFocReconciliationRecord = {
+      status: 'Reconciliation Submitted - Stage Task Pending',
+      isMaterialLocked: true,
+      stageCompletionPending: true,
+      handoverRefNo: cleanRefNo,
+      clientName: preview.clientName || recState.rootProject.customerName || undefined,
+      handoverSubmittedAt: nowIso,
+      handoverSubmittedBy: actorDisplayName,
+      balanceReturnedToClient: true,
+      balanceReturnedAt: nowIso,
+      balanceReturnedBy: actorDisplayName,
+      returnedItems: preview.items,
+      totalReturnedToClientUnits: preview.totalReturnedToClientUnits,
+      notes: payload.notes?.trim() || undefined,
+    };
+
+    const rootId = recState.rootProject.id;
+    const activeTenantId = currentTenantIdRef.current;
+    setProjects((prev) => {
+      const next = prev.map((p) =>
+        p.id === rootId
+          ? {
+              ...p,
+              focReconciliation: newRecord,
+              updatedAt: nowIso,
+            }
+          : p
+      );
+      saveTenantData(activeTenantId, 'projects', next);
+      if (isMasterWorkspaceActive()) {
+        writeProjectsToFirebase(next).catch((err) => console.warn('Failed direct Firebase projects write:', err));
+      }
+      return next;
+    });
+
+    // Permanently mark remaining Active FOC serialized units from this project's vouchers as 'Returned to Client'
+    const returnedSerialsUpper = new Set(
+      preview.items.flatMap((it) => it.returnedSerialNumbers || []).map((s) => s.trim().toUpperCase())
+    );
+    if (returnedSerialsUpper.size > 0) {
+      setSerializedUnits((prev) => {
+        let changed = false;
+        const next = prev.map((u) => {
+          if (!u.isDeleted && u.status === 'Active' && returnedSerialsUpper.has(u.serialNumber.trim().toUpperCase())) {
+            changed = true;
+            return {
+              ...u,
+              status: 'Returned to Client' as SerializedUnitStatus,
+              assignedTeamId: null,
+              inTransitRequestId: undefined,
+              inTransitToLocationType: undefined,
+              inTransitToLocationId: undefined,
+              inTransitToLocationName: undefined,
+              notes: `${u.notes ? `${u.notes} | ` : ''}Returned to Client on FOC Reconciliation ${cleanRefNo}`,
+              updatedAt: nowIso,
+            };
+          }
+          return u;
+        });
+        if (changed) {
+          persistSerializedUnits(next);
+        }
+        return changed ? next : prev;
+      });
+    }
+
+    addAuditLog(
+      'FOC_RECONCILIATION_HANDOVER_LOCKED',
+      cleanRefNo,
+      recState.rootProject.siteName || 'Central HQ',
+      `Submitted Client FOC Reconciliation & Returned Balance (${preview.totalReturnedToClientUnits} total remaining unit(s) across ${preview.items.length} item(s)) for Project [${recState.rootProject.projectId}] "${recState.rootProject.projectName}". All project FOC materials are now PERMANENTLY LOCKED everywhere. Mandatory Reconciliation Stage Completion Task is now pending.`
+    );
+
+    return newRecord;
+  };
+
+  // Step 2: Mandatory Task — Complete Project Reconciliation Stage (closes project + child sub-projects & clears mandatory task alert)
+  const completeProjectReconciliationStage = (
+    projectId: string,
+    payload: {
+      clientSignoffName: string;
+      completionChecklist: {
+        handoverSubmittedVerified: boolean;
+        balanceReturnedVerified: boolean;
+        zeroFieldStockVerified: boolean;
+      };
+      completionRemarks?: string;
+    }
+  ): ProjectFocReconciliationRecord => {
+    assertPermission('write');
+    const recState = getProjectFocReconciliationState(projectId);
+    if (!recState.rootProject || !recState.reconciliation || !recState.isLocked) {
+      throw new Error(
+        'Please submit FOC Reconciliation Handover & Return Balance to Client before completing the Reconciliation Stage.'
+      );
+    }
+    const cleanSignoff = (payload.clientSignoffName || '').trim();
+    if (!cleanSignoff) {
+      throw new Error('Client / Principal Sign-off Officer Name is required to complete the Reconciliation Stage.');
+    }
+    if (
+      !payload.completionChecklist.handoverSubmittedVerified ||
+      !payload.completionChecklist.balanceReturnedVerified ||
+      !payload.completionChecklist.zeroFieldStockVerified
+    ) {
+      throw new Error('All mandatory reconciliation verification checklist items must be confirmed.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const completedRecord: ProjectFocReconciliationRecord = {
+      ...recState.reconciliation,
+      status: 'Reconciliation Completed',
+      isMaterialLocked: true,
+      stageCompletionPending: false,
+      stageCompletedAt: nowIso,
+      stageCompletedBy: actorDisplayName,
+      clientSignoffName: cleanSignoff,
+      completionChecklist: payload.completionChecklist,
+      completionRemarks: payload.completionRemarks?.trim() || undefined,
+    };
+
+    const rootId = recState.rootProject.id;
+    const activeTenantId = currentTenantIdRef.current;
+    setProjects((prev) => {
+      const next = prev.map((p) => {
+        if (p.id === rootId) {
+          return {
+            ...p,
+            status: 'Completed' as const,
+            focReconciliation: completedRecord,
+            updatedAt: nowIso,
+          };
+        }
+        if (!p.isDeleted && p.parentProjectId === rootId) {
+          return {
+            ...p,
+            status: 'Completed' as const,
+            updatedAt: nowIso,
+          };
+        }
+        return p;
+      });
+      saveTenantData(activeTenantId, 'projects', next);
+      if (isMasterWorkspaceActive()) {
+        writeProjectsToFirebase(next).catch((err) => console.warn('Failed direct Firebase projects write:', err));
+      }
+      return next;
+    });
+
+    addAuditLog(
+      'PROJECT_RECONCILIATION_STAGE_COMPLETED',
+      completedRecord.handoverRefNo,
+      recState.rootProject.siteName || 'Central HQ',
+      `Completed Mandatory Reconciliation Stage for Project [${recState.rootProject.projectId}] "${recState.rootProject.projectName}". Client Sign-off: ${cleanSignoff}. Project & linked Sub-Projects marked Completed with permanent FOC material lock.`
+    );
+
+    return completedRecord;
+  };
+
   const updateProjectUsage = (
     id: string,
     updates: Partial<ProjectMaterialUsage>,
     editReason?: string
   ) => {
     const existingUsage = projectUsages.find((u) => u.id === id);
+    const usageProjectLock = getProjectFocReconciliationState(
+      updates.projectId || existingUsage?.projectId || updates.parentProjectId || existingUsage?.parentProjectId
+    );
+    if (usageProjectLock.isLocked) {
+      throw new Error(usageProjectLock.lockReason);
+    }
     if (existingUsage?.siteId) {
       assertPermission('site-operation', existingUsage.siteId);
     }
@@ -17723,6 +18312,32 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
+    // Client FOC Balance Returned to Client (Reconciliation Handover Locked Projects):
+    // Permanently deducts returned FOC balance from Main HQ & Site Branch stock so locked FOC items can NEVER be reused anywhere.
+    const hqFocReturnedToClientByItem = new Map<string, number>();
+    const siteFocReturnedToClientByKey = new Map<string, number>();
+    for (let i = 0; i < projects.length; i++) {
+      const proj = projects[i];
+      if (proj.isDeleted) continue;
+      const rec = proj.focReconciliation;
+      if (!rec?.isMaterialLocked || !Array.isArray(rec.returnedItems)) continue;
+      for (let j = 0; j < rec.returnedItems.length; j++) {
+        const ri = rec.returnedItems[j];
+        if (!ri.itemId) continue;
+        if (Number(ri.hqReturnedQty) > 0) {
+          addNum(hqFocReturnedToClientByItem, ri.itemId, Number(ri.hqReturnedQty));
+        }
+        if (Array.isArray(ri.siteReturnedBreakdown)) {
+          for (let k = 0; k < ri.siteReturnedBreakdown.length; k++) {
+            const sb = ri.siteReturnedBreakdown[k];
+            if (sb.siteId && Number(sb.qty) > 0) {
+              addNum(siteFocReturnedToClientByKey, `${sb.siteId}::${ri.itemId}`, Number(sb.qty));
+            }
+          }
+        }
+      }
+    }
+
     // Branch Returns (HQ inbound, Regional inbound from Sub-Sites, and Good outbound upstream)
     const hqGoodBranchReturnsByItem = new Map<string, number>();
     const hqExplicitFocGoodBranchReturnsByItem = new Map<string, number>();
@@ -17992,7 +18607,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       hqUnloggedPoReceivedByItem,
       hqFocReceivedByItem,
       hqFocClientsByItem,
+      hqFocReturnedToClientByItem,
       siteFocDirectByKey,
+      siteFocReturnedToClientByKey,
       hqGoodBranchReturnsByItem,
       hqExplicitFocGoodBranchReturnsByItem,
       siteReturnedFromSubSitesGoodByKey,
@@ -18030,6 +18647,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, [
     items,
     sites,
+    projects,
     mainWarehouseSiteIdsSet,
     mainStockEntries,
     purchaseOrders,
@@ -18093,6 +18711,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const serviceTransferredOut = stockLedgerIndex.hqServiceTransferredOutByItem.get(itemId) || 0;
       const serviceTransferredIn = stockLedgerIndex.hqServiceTransferredInByItem.get(itemId) || 0;
 
+      const focReturnedToClient = stockLedgerIndex.hqFocReturnedToClientByItem.get(itemId) || 0;
+
       const availableBalance = Math.max(
         0,
         totalReceived +
@@ -18103,6 +18723,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           needsRepairRestoredIn -
           dispatched -
           returnedToSuppliers -
+          focReturnedToClient -
           inServiceOutFromActive -
           serviceTransferredOut
       );
@@ -18110,7 +18731,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       // Audit H2: Separate $0 Client FOC stock from Company-Owned stock for accurate warehouse valuation
       const focAvailableBalance = Math.min(
         availableBalance,
-        Math.max(0, focReceived + focGoodBranchReturnsToMain - focDispatched)
+        Math.max(0, focReceived + focGoodBranchReturnsToMain - focDispatched - focReturnedToClient)
       );
       const companyAvailableBalance = Math.max(0, availableBalance - focAvailableBalance);
 
@@ -18226,6 +18847,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const serviceTransferredOut = stockLedgerIndex.siteServiceTransferredOutByKey.get(key) || 0;
       const serviceTransferredIn = stockLedgerIndex.siteServiceTransferredInByKey.get(key) || 0;
 
+      const siteFocReturnedToClient = stockLedgerIndex.siteFocReturnedToClientByKey.get(key) || 0;
+
       const availableBalance = Math.max(
         0,
         received +
@@ -18237,6 +18860,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           issuedToSubSites -
           returnedToMain -
           returnedToSuppliersFromSite -
+          siteFocReturnedToClient -
           inServiceOutFromActive -
           serviceTransferredOut
       );
@@ -19165,6 +19789,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       updateClientFreeIssue,
       getClientFreeStockBalance,
       getProjectFreeStockList,
+      getProjectFocReconciliationState,
+      pendingFocReconciliationTasks,
+      getProjectFocClosurePreview,
+      submitProjectFocReconciliationAndReturnBalance,
+      completeProjectReconciliationStage,
       returnStockFromBranchToMain,
       returnMultipleStockFromBranchToMain,
       damagedRestorations,
@@ -19361,6 +19990,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       getSiteItemStock,
       getSiteDamagedStock,
       getClientFreeStockBalance,
+      getProjectFocReconciliationState,
+      pendingFocReconciliationTasks,
+      getProjectFocClosurePreview,
       getRequestSourceAvailableStock,
       getPendingReservedStock,
       getTeamInHandStock,
