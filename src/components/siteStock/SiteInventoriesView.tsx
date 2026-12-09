@@ -73,6 +73,8 @@ import {
 } from '../../utils/serviceRepairUtils';
 import { SerializedUnitsSubTable } from '../common/SerializedUnitsSubTable';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
+import { BranchMapViewerModal } from '../common/BranchMapViewerModal';
+import { hasSiteMapCoordinates } from '../../utils/googleMapsUtils';
 
 interface SiteInventoriesViewProps {
   onNavigateToIssueSubSites?: (sourceSiteId: string) => void;
@@ -143,6 +145,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
   const [completingServiceRepair, setCompletingServiceRepair] = useState<ServiceRepairRecord | null>(null);
   const [expandedSiteTraceItemId, setExpandedSiteTraceItemId] = useState<string | null>(null);
   const [expandedFocTabTraceItemId, setExpandedFocTabTraceItemId] = useState<string | null>(null);
+  const [showSelectedSiteMapModal, setShowSelectedSiteMapModal] = useState<boolean>(false);
 
   const selectedSite = activeSites.find((s) => s.id === selectedSiteId) || sites.find((s) => s.id === selectedSiteId);
   const selectedSiteParent =
@@ -1659,8 +1662,20 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                 </span>
               )}
             </div>
-            <div className="mt-1 text-slate-600">
-              Location: {selectedSite.location} · Supervisor: <strong className="text-slate-800">{selectedSite.supervisorName}</strong>
+            <div className="mt-1 text-slate-600 flex flex-wrap items-center gap-2">
+              <span>
+                Location: {selectedSite.location} · Supervisor: <strong className="text-slate-800">{selectedSite.supervisorName}</strong>
+              </span>
+              {hasSiteMapCoordinates(selectedSite) && (
+                <button
+                  type="button"
+                  onClick={() => setShowSelectedSiteMapModal(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer"
+                >
+                  <MapPin className="w-3 h-3" />
+                  <span>View on Map</span>
+                </button>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -4472,6 +4487,15 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
           setTimeout(() => setToastMessage(null), 5000);
         }}
       />
+
+      {selectedSite && (
+        <BranchMapViewerModal
+          isOpen={showSelectedSiteMapModal}
+          onClose={() => setShowSelectedSiteMapModal(false)}
+          sites={[selectedSite]}
+          focusSite={selectedSite}
+        />
+      )}
     </div>
   );
 };

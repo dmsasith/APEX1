@@ -30,6 +30,7 @@ import {
   analyzeCountryPhone,
 } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from './PhoneCountryBadge';
+import { SiteMapLocationPickerField } from './GoogleMapLocationPicker';
 
 interface SystemConfigModalProps {
   isOpen: boolean;
@@ -37,8 +38,9 @@ interface SystemConfigModalProps {
 }
 
 export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, onClose }) => {
-  const { config, updateConfig, currentUser, currentTenant, activeItems, autoGenerateMissingBarcodes, firebaseConnected } = useStock();
+  const { config, updateConfig, currentUser, currentTenant, activeItems, activeSites, autoGenerateMissingBarcodes, firebaseConnected } = useStock();
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
+  const mainWarehouseSite = activeSites.find((s) => s.isMainWarehouse && !s.isDeleted);
 
   const [companyName, setCompanyName] = useState(config.companyName || '');
   const [systemName, setSystemName] = useState(config.systemName || '');
@@ -46,6 +48,18 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
   const defaultTenantCurrency = getDefaultCurrencyForCountry(currentTenant?.country);
   const [currencySymbol, setCurrencySymbol] = useState(config.currencySymbol || defaultTenantCurrency);
   const [address, setAddress] = useState(config.address || '');
+  const [hqLatitude, setHqLatitude] = useState<number | undefined>(
+    config.hqLatitude ?? mainWarehouseSite?.latitude
+  );
+  const [hqLongitude, setHqLongitude] = useState<number | undefined>(
+    config.hqLongitude ?? mainWarehouseSite?.longitude
+  );
+  const [hqMapUrl, setHqMapUrl] = useState<string>(
+    config.hqMapUrl || mainWarehouseSite?.mapUrl || ''
+  );
+  const [hqPlaceId, setHqPlaceId] = useState<string | undefined>(
+    config.hqPlaceId || mainWarehouseSite?.placeId
+  );
   const [phone, setPhone] = useState(config.phone || '');
   const [email, setEmail] = useState(config.email || '');
   const [themeId, setThemeId] = useState(config.glassTone || 'sapphire');
@@ -87,6 +101,10 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       setDefaultLowStockThreshold(config.defaultLowStockThreshold || 10);
       setCurrencySymbol(config.currencySymbol || defaultTenantCurrency);
       setAddress(config.address || '');
+      setHqLatitude(config.hqLatitude ?? mainWarehouseSite?.latitude);
+      setHqLongitude(config.hqLongitude ?? mainWarehouseSite?.longitude);
+      setHqMapUrl(config.hqMapUrl || mainWarehouseSite?.mapUrl || '');
+      setHqPlaceId(config.hqPlaceId || mainWarehouseSite?.placeId);
       setPhone(config.phone || '');
       setEmail(config.email || '');
       setThemeId(config.glassTone || 'sapphire');
@@ -105,7 +123,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       setBarcodeSyncNotice(null);
       setPhoneError(null);
     }
-  }, [isOpen, config]);
+  }, [isOpen, config, mainWarehouseSite?.latitude, mainWarehouseSite?.longitude, mainWarehouseSite?.mapUrl, mainWarehouseSite?.placeId]);
 
   if (!isOpen) return null;
 
@@ -138,6 +156,10 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       defaultLowStockThreshold: Math.max(1, Number(defaultLowStockThreshold) || 10),
       currencySymbol: currencySymbol.trim() || defaultTenantCurrency,
       address: address.trim(),
+      hqLatitude,
+      hqLongitude,
+      hqMapUrl: hqMapUrl.trim() || undefined,
+      hqPlaceId,
       phone: phone.trim(),
       email: email.trim(),
       glassTone: themeId,
@@ -295,6 +317,28 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                   />
                 </div>
               </div>
+
+              <SiteMapLocationPickerField
+                compact
+                required={false}
+                label="Central Head Office / Main Warehouse Google Maps Location (Printed on Reports)"
+                modalTitle="Pin Central Head Office Location on Google Maps"
+                value={{
+                  latitude: hqLatitude,
+                  longitude: hqLongitude,
+                  mapUrl: hqMapUrl,
+                  placeId: hqPlaceId,
+                }}
+                onChange={(loc) => {
+                  setHqLatitude(loc.latitude);
+                  setHqLongitude(loc.longitude);
+                  setHqMapUrl(loc.mapUrl);
+                  setHqPlaceId(loc.placeId);
+                  if (!address.trim() && loc.formattedAddress) {
+                    setAddress(loc.formattedAddress);
+                  }
+                }}
+              />
             </div>
 
             {/* Section 2: Barcode & Scanner Control (USB HID + Mobile Camera + Firebase Sync) */}

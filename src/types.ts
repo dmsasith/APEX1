@@ -108,6 +108,10 @@ export interface SystemConfig {
   currencySymbol: string;
   locale?: string;
   address?: string;
+  hqLatitude?: number;
+  hqLongitude?: number;
+  hqMapUrl?: string;
+  hqPlaceId?: string;
   phone?: string;
   email?: string;
   logoType?: 'icon' | 'image' | 'monogram';
@@ -167,6 +171,10 @@ export interface Site {
   supervisorUserId?: string; // Linked registered User ID when assigned to a system user ('' when custom/unassigned)
   supervisorHistory?: SiteSupervisorHistoryRecord[];
   location: string;
+  latitude?: number;
+  longitude?: number;
+  mapUrl?: string;
+  placeId?: string;
   contactNumber: string;
   createdAt: string;
   updatedAt?: string;

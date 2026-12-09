@@ -60,6 +60,12 @@ import {
 } from '../../utils/teamAssignmentUtils';
 import { getUserCompleteSiteAssignmentHistory } from '../../utils/userAssignmentUtils';
 import { formatDate } from '../../utils/exportUtils';
+import { BranchMapViewerModal } from '../common/BranchMapViewerModal';
+import {
+  hasSiteMapCoordinates,
+  resolveHqMapUrl,
+  resolveSiteMapUrl,
+} from '../../utils/googleMapsUtils';
 
 interface BranchDirectoryViewProps {
   onNavigate?: (tabId: string) => void;
@@ -94,6 +100,8 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showHierarchyFlow, setShowHierarchyFlow] = useState<boolean>(true);
   const [inspectedSiteId, setInspectedSiteId] = useState<string | null>(null);
+  const [mapViewerSite, setMapViewerSite] = useState<Site | null>(null);
+  const [showAllBranchesMapModal, setShowAllBranchesMapModal] = useState<boolean>(false);
   const [historyModalState, setHistoryModalState] = useState<
     | { mode: 'user'; userId: string }
     | { mode: 'site'; siteId: string }
@@ -209,10 +217,13 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
         ? 'Central HQ'
         : parentSiteObj?.name || site.parentSiteName || 'Main Warehouse';
 
+      const branchMapLink = resolveSiteMapUrl(site) || '—';
+
       if (teams.length === 0) {
         rows.push({
           'Branch Name': site.name,
           'Branch Location': site.location,
+          'Branch Map Link': branchMapLink,
           'Branch Type': branchTypeLabel,
           'Parent Branch': parentBranchLabel,
           'Supervisor / Manager': displaySupervisorName,
@@ -231,6 +242,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
           rows.push({
             'Branch Name': site.name,
             'Branch Location': site.location,
+            'Branch Map Link': branchMapLink,
             'Branch Type': branchTypeLabel,
             'Parent Branch': parentBranchLabel,
             'Supervisor / Manager': displaySupervisorName,
@@ -250,6 +262,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
               rows.push({
                 'Branch Name': site.name,
                 'Branch Location': site.location,
+                'Branch Map Link': branchMapLink,
                 'Branch Type': branchTypeLabel,
                 'Parent Branch': parentBranchLabel,
                 'Supervisor / Manager': displaySupervisorName,
@@ -326,6 +339,15 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
               <PenTool className="w-3.5 h-3.5 shrink-0" />
               <span>Off Digital Signature</span>
             </label>
+            {activeSites.some((s) => hasSiteMapCoordinates(s)) && (
+              <SplitActionButton
+                tone="sky"
+                icon={MapPin}
+                onClick={() => setShowAllBranchesMapModal(true)}
+              >
+                View All on Map
+              </SplitActionButton>
+            )}
             <SplitActionButton
               tone="ice"
               icon={FileSpreadsheet}
@@ -823,6 +845,11 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
               {config.phone && <span>Tel: {config.phone} · </span>}
               {config.email && <span>Email: {config.email}</span>}
             </div>
+            {resolveHqMapUrl(config, activeSites) && (
+              <div className="text-[10px] text-blue-700 mt-0.5 break-all">
+                HQ Map: <a href={resolveHqMapUrl(config, activeSites)} target="_blank" rel="noopener noreferrer" className="underline">{resolveHqMapUrl(config, activeSites)}</a>
+              </div>
+            )}
           </div>
           <div className="text-right text-xs text-slate-600 font-mono">
             <div>Report Date: {formatDateTime(new Date().toISOString())}</div>
@@ -929,12 +956,35 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
                       <MapPin className="w-3.5 h-3.5 text-slate-400" />
                       <span>{site.location || 'Central Facility'}</span>
                     </span>
+                    {hasSiteMapCoordinates(site) && (
+                      <button
+                        type="button"
+                        onClick={() => setMapViewerSite(site)}
+                        className="no-print inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        <MapPin className="w-3 h-3" />
+                        <span>View on Map</span>
+                      </button>
+                    )}
                     <span className="text-slate-300">·</span>
                     <span className="flex items-center gap-1">
                       <Phone className="w-3.5 h-3.5 text-slate-400" />
                       <span className="font-mono">{site.contactNumber || 'No Direct Phone'}</span>
                     </span>
                   </div>
+                  {resolveSiteMapUrl(site) && (
+                    <div className="hidden print:block text-[10px] text-blue-700 break-all">
+                      Map Location:{' '}
+                      <a
+                        href={resolveSiteMapUrl(site)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline"
+                      >
+                        {resolveSiteMapUrl(site)}
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 {/* Supervisor & Personnel Summary Pill */}
@@ -1658,9 +1708,23 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
                 }
               }, 80);
             }}
+            onViewOnMap={(targetSite) => {
+              setInspectedSiteId(null);
+              setMapViewerSite(targetSite);
+            }}
           />
         );
       })()}
+
+      <BranchMapViewerModal
+        isOpen={Boolean(mapViewerSite) || showAllBranchesMapModal}
+        onClose={() => {
+          setMapViewerSite(null);
+          setShowAllBranchesMapModal(false);
+        }}
+        sites={activeSites}
+        focusSite={mapViewerSite}
+      />
 
       {/* User / Supervisor / Branch Site Assignment History Modal */}
       {historyModalState && (() => {

@@ -6662,6 +6662,38 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return merged;
     });
 
+    // Keep Main Central Warehouse site map coordinates synced when HQ location is updated in System Config
+    if (
+      newConfig.hqLatitude !== undefined ||
+      newConfig.hqLongitude !== undefined ||
+      newConfig.hqMapUrl !== undefined ||
+      newConfig.hqPlaceId !== undefined
+    ) {
+      const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+      const nowIso = new Date().toISOString();
+      setSites((prevSites) => {
+        let changed = false;
+        const updated = prevSites.map((s) => {
+          if (!s.isMainWarehouse || s.isDeleted) return s;
+          changed = true;
+          return {
+            ...s,
+            latitude: newConfig.hqLatitude !== undefined ? newConfig.hqLatitude : s.latitude,
+            longitude: newConfig.hqLongitude !== undefined ? newConfig.hqLongitude : s.longitude,
+            mapUrl: newConfig.hqMapUrl !== undefined ? newConfig.hqMapUrl : s.mapUrl,
+            placeId: newConfig.hqPlaceId !== undefined ? newConfig.hqPlaceId : s.placeId,
+            updatedAt: nowIso,
+          };
+        });
+        if (!changed) return prevSites;
+        saveTenantData(activeTenantId, 'sites', updated);
+        if (isMaster) {
+          writeSitesToFirebase(updated).catch(console.warn);
+        }
+        return updated;
+      });
+    }
+
     if (
       newConfig.logoImage !== undefined &&
       prevLogoImage &&
@@ -9176,6 +9208,29 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return updated;
     });
+
+    // Keep SystemConfig HQ map coordinates synced when Central Main Warehouse site is edited
+    if (
+      (oldSite?.isMainWarehouse || updates.isMainWarehouse) &&
+      (updates.latitude !== undefined ||
+        updates.longitude !== undefined ||
+        updates.mapUrl !== undefined ||
+        updates.placeId !== undefined)
+    ) {
+      setConfig((prev) => {
+        const merged: SystemConfig = {
+          ...prev,
+          hqLatitude: updates.latitude !== undefined ? updates.latitude : prev.hqLatitude,
+          hqLongitude: updates.longitude !== undefined ? updates.longitude : prev.hqLongitude,
+          hqMapUrl: updates.mapUrl !== undefined ? updates.mapUrl : prev.hqMapUrl,
+          hqPlaceId: updates.placeId !== undefined ? updates.placeId : prev.hqPlaceId,
+          updatedAt: nowIso,
+        };
+        saveToStorage('config', merged);
+        saveTenantData(activeTenantId, 'config', merged);
+        return merged;
+      });
+    }
 
     const finalizedAutoSupUser: User | undefined = autoCreatedSupUser
       ? {

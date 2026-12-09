@@ -24,6 +24,7 @@ import {
 } from '../../types';
 import { formatDate } from '../../utils/exportUtils';
 import { extractBaseTeamName } from '../../utils/teamAssignmentUtils';
+import { hasSiteMapCoordinates, resolveSiteMapUrl } from '../../utils/googleMapsUtils';
 
 interface SiteDetailsModalProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ interface SiteDetailsModalProps {
   onInspectSiteHistory: (siteId: string) => void;
   onInspectTeam: (teamId: string) => void;
   onFocusSiteInDirectory: (siteId: string) => void;
+  onViewOnMap?: (site: Site) => void;
 }
 
 export const SiteDetailsModal: React.FC<SiteDetailsModalProps> = ({
@@ -55,6 +57,7 @@ export const SiteDetailsModal: React.FC<SiteDetailsModalProps> = ({
   onInspectSiteHistory,
   onInspectTeam,
   onFocusSiteInDirectory,
+  onViewOnMap,
 }) => {
   if (!isOpen || !site) return null;
 
@@ -142,6 +145,27 @@ export const SiteDetailsModal: React.FC<SiteDetailsModalProps> = ({
                   <MapPin className="w-3.5 h-3.5 text-slate-400" />
                   <span>{site.location || 'Standard Location'}</span>
                 </span>
+                {hasSiteMapCoordinates(site) && onViewOnMap && (
+                  <button
+                    type="button"
+                    onClick={() => onViewOnMap(site)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    <MapPin className="w-3 h-3" />
+                    <span>View on Map</span>
+                  </button>
+                )}
+                {!onViewOnMap && resolveSiteMapUrl(site) && (
+                  <a
+                    href={resolveSiteMapUrl(site)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors"
+                  >
+                    <MapPin className="w-3 h-3" />
+                    <span>View on Map</span>
+                  </a>
+                )}
                 <span className="text-slate-300">·</span>
                 <span className="inline-flex items-center gap-1 font-mono">
                   <Phone className="w-3.5 h-3.5 text-slate-400" />

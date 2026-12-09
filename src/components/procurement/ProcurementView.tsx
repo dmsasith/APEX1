@@ -72,6 +72,7 @@ import { isMachineryItem, isSerializedAssetItem } from '../../utils/itemTypeUtil
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
+import { resolveHqMapUrl } from '../../utils/googleMapsUtils';
 
 export const ProcurementView: React.FC = () => {
   const {
@@ -80,6 +81,7 @@ export const ProcurementView: React.FC = () => {
     currentUser,
     actorDisplayName,
     activeItems,
+    activeSites,
     suppliers,
     activeSuppliers,
     addSupplier,
@@ -114,6 +116,7 @@ export const ProcurementView: React.FC = () => {
     config.address ||
     activeTemplate?.address ||
     'Head Office & Central Warehouse Operations';
+  const tenantMapUrl = resolveHqMapUrl(config, activeSites);
   const theme = getThemeConfig(config?.glassTone);
   const isCentralAdmin = isCentralOrAllSiteAdmin(currentUser?.role) || currentUser?.username === 'admin';
 
@@ -3843,6 +3846,14 @@ Email: ${tenantEmail}`;
                     <p className="text-[13px] text-slate-700 font-semibold mt-1">
                       {tenantAddress}
                     </p>
+                    {tenantMapUrl && (
+                      <p className="text-[10px] text-blue-700 font-medium mt-0.5 break-all">
+                        Map:{' '}
+                        <a href={tenantMapUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                          {tenantMapUrl}
+                        </a>
+                      </p>
+                    )}
                     <p className="text-xs text-slate-700 mt-0.5">
                       {tenantPhone ? `Tel: ${tenantPhone}` : ''}
                       {tenantPhone && tenantEmail ? ' • ' : ''}

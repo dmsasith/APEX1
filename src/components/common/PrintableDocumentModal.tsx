@@ -16,6 +16,7 @@ import { StockTransferRequest, TeamIssue, TeamReturn, TeamInHandSummary, Letterh
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { COMPANY_FORMAT_GROUPS, deriveCompanyMonogram } from '../../utils/formatAnalyzerUtils';
+import { resolveHqMapUrl, resolveSiteMapUrl } from '../../utils/googleMapsUtils';
 
 type DocType =
   | { type: 'REQUEST_NOTE'; data: StockTransferRequest }
@@ -103,6 +104,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
     config?.address ||
     activeTemplate?.address ||
     (currentTenant?.country ? `${currentTenant.country} — Head Office & Central Warehouse Operations` : 'Head Office & Central Warehouse Operations');
+  const tenantHeaderMapUrl = resolveHqMapUrl(config, sites);
   const tenantHeaderMonogram =
     activeTemplate?.logoText || deriveCompanyMonogram(tenantHeaderCompanyName);
 
@@ -551,6 +553,19 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               <div>
                 <div className="font-bold text-slate-900">SOURCE WAREHOUSE / SUPPLYING BRANCH:</div>
                 <div>{resolvedSourceLabel}</div>
+                {(() => {
+                  const effectiveSourceSite = sourceSite || parentSite || sites.find((s) => s.isMainWarehouse && !s.isDeleted);
+                  const sourceMapUrl = resolveSiteMapUrl(effectiveSourceSite) || (!sourceSite && !parentSite ? tenantHeaderMapUrl : '');
+                  if (!sourceMapUrl) return null;
+                  return (
+                    <div className="text-[11px] text-blue-700 break-all mt-0.5">
+                      Map:{' '}
+                      <a href={sourceMapUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                        {sourceMapUrl}
+                      </a>
+                    </div>
+                  );
+                })()}
                 <div className="mt-1 font-bold text-slate-900">REQUISITION PURPOSE:</div>
                 <div className="italic text-xs">{req.purpose || 'Site maintenance & installation project'}</div>
               </div>
@@ -567,6 +582,19 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                   )}
                 </div>
                 <div>Location: {site?.location} | Supervisor: {site?.supervisorName}</div>
+                {resolveSiteMapUrl(site) && (
+                  <div className="text-[11px] text-blue-700 break-all mt-0.5">
+                    Map:{' '}
+                    <a
+                      href={resolveSiteMapUrl(site)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {resolveSiteMapUrl(site)}
+                    </a>
+                  </div>
+                )}
                 <div className="mt-1 font-mono text-xs">
                   Priority: <strong className="text-slate-900">{req.priority}</strong> | Status: <strong>{req.status}</strong>
                 </div>
@@ -735,6 +763,20 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               <div>
                 <div className="font-bold text-slate-900">ISSUING BRANCH & PROJECT:</div>
                 <div>Branch Yard: <strong className="text-slate-900">{site?.name}</strong></div>
+                {site?.location && <div>Location: {site.location}</div>}
+                {resolveSiteMapUrl(site) && (
+                  <div className="text-[11px] text-blue-700 break-all">
+                    Map:{' '}
+                    <a
+                      href={resolveSiteMapUrl(site)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {resolveSiteMapUrl(site)}
+                    </a>
+                  </div>
+                )}
                 <div>Work Order / Ref: <span className="font-mono font-semibold">{iss.workOrderRef}</span></div>
                 <div>Issued By: <span className="font-medium">{iss.issuedBy}</span></div>
               </div>
@@ -828,6 +870,19 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                 <div className="font-bold text-slate-900">RECEIVING BRANCH SITE:</div>
                 <div className="font-semibold text-slate-900">{site?.name}</div>
                 <div>Location: {site?.location} | Supervisor: {site?.supervisorName}</div>
+                {resolveSiteMapUrl(site) && (
+                  <div className="text-[11px] text-blue-700 break-all mt-0.5">
+                    Map:{' '}
+                    <a
+                      href={resolveSiteMapUrl(site)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {resolveSiteMapUrl(site)}
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -928,6 +983,20 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
               <div>
                 <div className="font-bold text-slate-900">CURRENT ASSIGNED SITE:</div>
                 <div className="font-semibold text-slate-900">{rep.site.name}</div>
+                {rep.site.location && <div className="text-xs text-slate-700">Location: {rep.site.location}</div>}
+                {resolveSiteMapUrl(rep.site) && (
+                  <div className="text-[11px] text-blue-700 break-all">
+                    Map:{' '}
+                    <a
+                      href={resolveSiteMapUrl(rep.site)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {resolveSiteMapUrl(rep.site)}
+                    </a>
+                  </div>
+                )}
                 <div>
                   {rep.site.name} Active Stock: <strong className="font-mono">{formatNumber(rep.totalUnitsHeld)} units</strong>
                 </div>
@@ -1451,6 +1520,19 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                           </span>
                         )}
                       </div>
+                      {tenantHeaderMapUrl && (
+                        <div className="text-[10px] text-blue-700 font-medium mt-0.5 break-all">
+                          Google Map:{' '}
+                          <a
+                            href={tenantHeaderMapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline"
+                          >
+                            {tenantHeaderMapUrl}
+                          </a>
+                        </div>
+                      )}
                     </div>
 
                     {/* Right: ISO 9001:2015 Document Control Matrix */}

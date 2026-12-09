@@ -22,6 +22,7 @@ import { useStock } from '../../context/StockContext';
 import { formatNumber, formatDate, formatDateTime } from '../../utils/exportUtils';
 import { exportElementToPdf, printHtmlElement } from '../../utils/printUtils';
 import { resolveSignerInfo } from '../../utils/signatureUtils';
+import { resolveHqMapUrl } from '../../utils/googleMapsUtils';
 
 interface DebitNoteModalProps {
   supplierReturn: SupplierReturn | null;
@@ -34,7 +35,7 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { currentTenant, config, activeTemplate, digitalSignatures, getEffectiveSectionFormat } = useStock();
+  const { currentTenant, config, activeSites, activeTemplate, digitalSignatures, getEffectiveSectionFormat } = useStock();
   const printAreaRef = useRef<HTMLDivElement>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [offDigitalSignature, setOffDigitalSignature] = useState<boolean>(
@@ -55,6 +56,7 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
     config.address ||
     activeTemplate?.address ||
     'Head Office & Central Warehouse Operations';
+  const tenantMapUrl = resolveHqMapUrl(config, activeSites);
 
   const handlePrint = () => {
     if (!printAreaRef.current) return;
@@ -254,6 +256,14 @@ export const DebitNoteModal: React.FC<DebitNoteModalProps> = ({
                     <p className="text-xs text-slate-800 font-semibold mt-1.5">
                       {tenantAddress}
                     </p>
+                    {tenantMapUrl && (
+                      <p className="text-[10px] text-blue-700 font-medium mt-0.5 break-all">
+                        Map:{' '}
+                        <a href={tenantMapUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                          {tenantMapUrl}
+                        </a>
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center gap-3 text-xs text-slate-800 mt-0.5">
                       {tenantPhone && <span><strong>Tel:</strong> {tenantPhone}</span>}
                       {tenantEmail && <span><strong>Email:</strong> {tenantEmail}</span>}

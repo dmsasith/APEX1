@@ -118,6 +118,9 @@ import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
 import { deleteImageAssetFromR2 } from '../../utils/r2AssetUploader';
+import { SiteMapLocationPickerField } from '../common/GoogleMapLocationPicker';
+import { BranchMapViewerModal } from '../common/BranchMapViewerModal';
+import { hasSiteMapCoordinates, isValidCoordinatePair } from '../../utils/googleMapsUtils';
 
 interface MasterRegistrationsViewProps {
   initialTab?: 'items' | 'sites' | 'users' | 'teams' | 'clients';
@@ -572,8 +575,14 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const [isCustomAddSupervisor, setIsCustomAddSupervisor] = useState(false);
   const [isCustomEditSupervisor, setIsCustomEditSupervisor] = useState(false);
   const [siteLocation, setSiteLocation] = useState('');
+  const [siteLatitude, setSiteLatitude] = useState<number | undefined>(undefined);
+  const [siteLongitude, setSiteLongitude] = useState<number | undefined>(undefined);
+  const [siteMapUrl, setSiteMapUrl] = useState('');
+  const [sitePlaceId, setSitePlaceId] = useState<string | undefined>(undefined);
   const [sitePhone, setSitePhone] = useState('');
   const [siteQuotaError, setSiteQuotaError] = useState<string | null>(null);
+  const [mapViewerSite, setMapViewerSite] = useState<Site | null>(null);
+  const [showAllSitesMapModal, setShowAllSitesMapModal] = useState(false);
 
   const regionalBranches = activeSites.filter((s) => isRegionalSiteBranch(s));
   const hierarchicalSites = sortSitesHierarchically(activeSites);
@@ -597,6 +606,19 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       return;
     }
 
+    if (!siteLocation.trim()) {
+      showToast('Please enter the Geographic Location / Address for this branch.', 'warning');
+      return;
+    }
+
+    if (!isValidCoordinatePair(siteLatitude, siteLongitude) || !siteMapUrl.trim()) {
+      showToast(
+        'Google Maps location pin is mandatory! GPS හරහා හරියටම ස්ථානය නොමැති නම් ආසන්නතම ස්ථානය Google Map මත Pin කරන්න.',
+        'warning'
+      );
+      return;
+    }
+
     const parentBranchObj =
       siteTier === 'subsite' ? regionalBranches.find((r) => r.id === parentSiteId) : undefined;
 
@@ -612,7 +634,11 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           name: siteName.trim(),
           supervisorName: siteSupervisor.trim() || 'Assigned Supervisor',
           supervisorUserId: isCustomAddSupervisor ? '' : siteSupervisorUserId,
-          location: siteLocation.trim() || 'On-site details pending',
+          location: siteLocation.trim(),
+          latitude: siteLatitude,
+          longitude: siteLongitude,
+          mapUrl: siteMapUrl.trim(),
+          placeId: sitePlaceId,
           contactNumber: sitePhone.trim() || '+1 (555) 000-0000',
           isMainWarehouse: false,
           parentSiteId: siteTier === 'subsite' ? parentSiteId : undefined,
@@ -636,6 +662,10 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       setNewSiteAssignedUserIds([]);
       setIsCustomAddSupervisor(false);
       setSiteLocation('');
+      setSiteLatitude(undefined);
+      setSiteLongitude(undefined);
+      setSiteMapUrl('');
+      setSitePlaceId(undefined);
       setSitePhone('');
     } catch (err: any) {
       const msg = String(err?.message || '');
@@ -1009,6 +1039,10 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     setNewSiteAssignedUserIds([]);
     setIsCustomAddSupervisor(false);
     setSiteLocation('');
+    setSiteLatitude(undefined);
+    setSiteLongitude(undefined);
+    setSiteMapUrl('');
+    setSitePlaceId(undefined);
     setSitePhone('');
   };
 
@@ -1081,6 +1115,17 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const handleSaveSiteEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingSite) return;
+    if (!editingSite.location?.trim()) {
+      showToast('Geographic Location / Address is mandatory.', 'warning');
+      return;
+    }
+    if (!isValidCoordinatePair(editingSite.latitude, editingSite.longitude)) {
+      showToast(
+        'Google Maps location pin is mandatory before saving! GPS නොමැති නම් ආසන්නතම ස්ථානය Pin කරන්න.',
+        'warning'
+      );
+      return;
+    }
     try {
       const effectiveIso = resolveEffectiveAssignmentIso(editSiteEffectiveDate);
       updateSite(editingSite.id, editingSite, editingSiteUserIds, effectiveIso);
@@ -3216,6 +3261,27 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   />
                 </div>
 
+                <SiteMapLocationPickerField
+                  required
+                  label="Google Maps Location Pin"
+                  modalTitle="Pin New Site Branch Location on Google Maps"
+                  value={{
+                    latitude: siteLatitude,
+                    longitude: siteLongitude,
+                    mapUrl: siteMapUrl,
+                    placeId: sitePlaceId,
+                  }}
+                  onChange={(loc) => {
+                    setSiteLatitude(loc.latitude);
+                    setSiteLongitude(loc.longitude);
+                    setSiteMapUrl(loc.mapUrl);
+                    setSitePlaceId(loc.placeId);
+                    if (!siteLocation.trim() && loc.formattedAddress) {
+                      setSiteLocation(loc.formattedAddress);
+                    }
+                  }}
+                />
+
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1.5">
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -3280,29 +3346,41 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   · {activeSites.length} Registered
                 </span>
               </div>
-              {isCentralAdmin && (
-                <div className="flex items-center gap-2">
-                  {selectedSiteIds.length > 0 && (
-                    <button
-                      onClick={handleBulkDeleteSites}
-                      className="px-3 py-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Selected ({selectedSiteIds.length})</span>
-                    </button>
-                  )}
-                  {activeSites.filter((s) => !s.isMainWarehouse).length > 0 && (
-                    <button
-                      onClick={handleClearAllSites}
-                      className="px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30 border border-slate-200/90 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-                      title="Move branch sites to Recycle Bin"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Clear All Sites</span>
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                {activeSites.some((s) => hasSiteMapCoordinates(s)) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSitesMapModal(true)}
+                    className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>View All on Map</span>
+                  </button>
+                )}
+                {isCentralAdmin && (
+                  <>
+                    {selectedSiteIds.length > 0 && (
+                      <button
+                        onClick={handleBulkDeleteSites}
+                        className="px-3 py-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Selected ({selectedSiteIds.length})</span>
+                      </button>
+                    )}
+                    {activeSites.filter((s) => !s.isMainWarehouse).length > 0 && (
+                      <button
+                        onClick={handleClearAllSites}
+                        className="px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30 border border-slate-200/90 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                        title="Move branch sites to Recycle Bin"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Clear All Sites</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
 
             {/* Interactive Visual Branch Hierarchy Flow Chart */}
@@ -3659,6 +3737,22 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                                 </div>
                                 <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 leading-snug break-words mt-0.5">
                                   {s.location || 'Not specified'}
+                                </div>
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                  {hasSiteMapCoordinates(s) ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setMapViewerSite(s)}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[10px] font-bold transition-colors cursor-pointer"
+                                    >
+                                      <MapPin className="w-3 h-3" />
+                                      View on Map
+                                    </button>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                      Map pin not set yet
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -6482,6 +6576,39 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 </div>
               </div>
 
+              <SiteMapLocationPickerField
+                required
+                compact
+                label={
+                  editingSite.isMainWarehouse
+                    ? 'Central HQ Google Maps Pin Location'
+                    : 'Branch Google Maps Pin Location'
+                }
+                modalTitle={`Pin "${editingSite.name}" on Google Maps`}
+                value={{
+                  latitude: editingSite.latitude,
+                  longitude: editingSite.longitude,
+                  mapUrl: editingSite.mapUrl,
+                  placeId: editingSite.placeId,
+                }}
+                onChange={(loc) =>
+                  setEditingSite((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          latitude: loc.latitude,
+                          longitude: loc.longitude,
+                          mapUrl: loc.mapUrl,
+                          placeId: loc.placeId,
+                          location: prev.location?.trim()
+                            ? prev.location
+                            : loc.formattedAddress || prev.location,
+                        }
+                      : prev
+                  )
+                }
+              />
+
               {/* Synced Site Users Checklist */}
               {activeUsers.some((u) => !isUserAllSites(u)) && (
                 <div>
@@ -7940,6 +8067,16 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           </div>
         );
       })()}
+
+      <BranchMapViewerModal
+        isOpen={Boolean(mapViewerSite) || showAllSitesMapModal}
+        onClose={() => {
+          setMapViewerSite(null);
+          setShowAllSitesMapModal(false);
+        }}
+        sites={activeSites}
+        focusSite={mapViewerSite}
+      />
     </div>
   );
 };

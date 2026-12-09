@@ -82,6 +82,7 @@ import {
   matchCountryByDialPrefix,
 } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
+import { resolveHqMapUrl, resolveSiteMapUrl } from '../../utils/googleMapsUtils';
 import {
   INDUSTRY_SECTION_PRESETS,
   inferSectionIndustryPreset,
@@ -5079,6 +5080,19 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         {[config.address, config.phone, config.email].filter(Boolean).join(' · ') ||
                           'Official Project Material Usage & FOC Reconciliation Statement'}
                       </div>
+                      {resolveHqMapUrl(config, activeSites) && (
+                        <div className="text-[10px] text-blue-700 font-medium mt-0.5 break-all">
+                          HQ Map:{' '}
+                          <a
+                            href={resolveHqMapUrl(config, activeSites)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline"
+                          >
+                            {resolveHqMapUrl(config, activeSites)}
+                          </a>
+                        </div>
+                      )}
                       <div className="mt-2.5 flex flex-wrap items-center gap-2">
                         <span className="project-code-font text-[11px] font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
                           {viewingProjectUsages.projectId}
@@ -5098,6 +5112,20 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                           </>
                         )}
                       </div>
+                      {(() => {
+                        const resolvedProjSiteId = resolveProjectSite(viewingProjectUsages).siteId;
+                        const projSiteObj = activeSites.find((s) => s.id === resolvedProjSiteId);
+                        const projSiteMapUrl = resolveSiteMapUrl(projSiteObj);
+                        if (!projSiteMapUrl) return null;
+                        return (
+                          <div className="text-[10px] text-blue-700 font-medium mt-0.5 break-all">
+                            Branch Map:{' '}
+                            <a href={projSiteMapUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                              {projSiteMapUrl}
+                            </a>
+                          </div>
+                        );
+                      })()}
                       {viewingProjectUsages.parentProjectId && (
                         <button
                           type="button"
@@ -5616,6 +5644,19 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                             .filter(Boolean)
                             .join(' · ') || 'Enterprise Multi-Site Inventory & Project Operations Registry'}
                         </div>
+                        {resolveHqMapUrl(config, activeSites) && (
+                          <div className="text-[10px] text-blue-700 font-medium mt-0.5 break-all">
+                            HQ Map:{' '}
+                            <a
+                              href={resolveHqMapUrl(config, activeSites)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline"
+                            >
+                              {resolveHqMapUrl(config, activeSites)}
+                            </a>
+                          </div>
+                        )}
                         <div className="mt-2 inline-block px-2.5 py-0.5 rounded bg-slate-900 text-white text-[10.5px] font-bold uppercase tracking-wider">
                           Master Projects &amp; Sub-Projects Hierarchy Register
                         </div>
