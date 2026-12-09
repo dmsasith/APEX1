@@ -54,6 +54,7 @@ import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
+import { computeAvailableFocDrums } from '../../utils/focReconciliationUtils';
 
 export const StockRequestsView: React.FC = () => {
   const {
@@ -82,6 +83,8 @@ export const StockRequestsView: React.FC = () => {
     getProjectFreeStockList,
     getProjectFocReconciliationState,
     serializedUnits,
+    projectUsages,
+    branchReturns,
   } = useStock();
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -341,7 +344,7 @@ export const StockRequestsView: React.FC = () => {
     });
   }, [activeItems, formSiteId, getSiteItemStock, getMainWarehouseStock]);
 
-  const [rows, setRows] = useState<Array<{ itemId: string; requestedQty: number }>>([
+  const [rows, setRows] = useState<Array<{ itemId: string; requestedQty: number; drumNumber?: string }>>([
     { itemId: sortedMaterialItemsForSite[0]?.id || activeMaterialItems[0]?.id || activeItems[0]?.id || '', requestedQty: 50 },
   ]);
   const [formError, setFormError] = useState('');
@@ -600,13 +603,14 @@ export const StockRequestsView: React.FC = () => {
     setRows((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleRowChange = (index: number, field: 'itemId' | 'requestedQty', value: unknown) => {
+  const handleRowChange = (index: number, field: 'itemId' | 'requestedQty' | 'drumNumber', value: unknown) => {
     setRows((prev) =>
       prev.map((r, i) => {
         if (i !== index) return r;
         return {
           ...r,
           [field]: field === 'requestedQty' ? Number(value) : value,
+          ...(field === 'itemId' ? { drumNumber: '' } : {}),
         };
       })
     );
@@ -699,6 +703,7 @@ export const StockRequestsView: React.FC = () => {
         items: rows.map((r) => ({
           itemId: r.itemId,
           requestedQty: r.requestedQty,
+          ...(r.drumNumber?.trim() ? { drumNumber: r.drumNumber.trim() } : {}),
         })),
       });
 
@@ -3052,6 +3057,38 @@ export const StockRequestsView: React.FC = () => {
                                       : 'Search & select material item...'
                                   }
                                 />
+                                {formRequestCategory === 'foc' &&
+                                  selectedFocProjectMeta &&
+                                  item &&
+                                  (() => {
+                                    const availDrums = computeAvailableFocDrums({
+                                      projectId: selectedFocProjectMeta.project.id,
+                                      itemId: item.id,
+                                      projects,
+                                      clientFreeIssues,
+                                      projectUsages,
+                                      branchReturns,
+                                      sites,
+                                      items,
+                                    });
+                                    if (availDrums.length === 0) return null;
+                                    return (
+                                      <div className="mt-1.5">
+                                        <select
+                                          value={row.drumNumber || ''}
+                                          onChange={(e) => handleRowChange(originalIndex, 'drumNumber', e.target.value)}
+                                          className="w-full h-8 px-2 text-[11px] font-mono border border-indigo-200 rounded-md bg-indigo-50/40 text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                        >
+                                          <option value="">Drum / Batch (Optional — All Drums)</option>
+                                          {availDrums.map((d) => (
+                                            <option key={d.drumNumber} value={d.drumNumber}>
+                                              Drum: {d.drumNumber} ({formatNumber(d.availableQty)} {d.unit} rem.)
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+                                    );
+                                  })()}
                               </td>
 
                               <td className="py-3 px-2.5 text-center text-slate-600 font-semibold whitespace-nowrap text-xs align-middle">

@@ -96,12 +96,19 @@ import {
 } from '../../utils/sectionTemplates';
 import { isSerializedAssetItem } from '../../utils/itemTypeUtils';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
+import {
+  computeAvailableFocDrums,
+  isBulkCableMeterUnit,
+  isSltClientSelection,
+  getDrumFieldLabel,
+} from '../../utils/focReconciliationUtils';
 
 interface ItemEntryRow {
   itemId: string;
   quantity: number | '';
   wastageQuantity?: number | '';
   remark?: string;
+  drumNumber?: string;
   serialNumbers?: string[];
 }
 
@@ -145,6 +152,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     currentTenant,
     digitalSignatures,
     activeTemplate,
+    branchReturns,
   } = useStock();
 
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
@@ -1149,6 +1157,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       const updatedRow: ItemEntryRow = { ...next[idx], [field]: value };
       if (field === 'itemId') {
         updatedRow.serialNumbers = [];
+        updatedRow.drumNumber = '';
       } else if (field === 'quantity' || field === 'wastageQuantity') {
         const nextTotal =
           (Number(field === 'quantity' ? value : updatedRow.quantity) || 0) +
@@ -1367,11 +1376,41 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         }
       }
 
+      const cleanDrumNumber = (row.drumNumber || '').trim();
+      const rowFocBalance =
+        row.itemId && effectiveFocLookupProjectId
+          ? getClientFreeStockBalance(effectiveFocLookupProjectId, row.itemId)
+          : null;
+      const isRowSltFoc = Boolean(
+        rowFocBalance &&
+          rowFocBalance.totalReceived > 0 &&
+          isSltClientSelection(rowFocBalance.clientName)
+      );
+      if (isRowSltFoc && isBulkCableMeterUnit(itemInfo?.unit) && !cleanDrumNumber) {
+        const availableDrums = computeAvailableFocDrums({
+          projectId: effectiveFocLookupProjectId || '',
+          itemId: row.itemId,
+          projects,
+          clientFreeIssues,
+          projectUsages,
+          branchReturns,
+          sites,
+          items,
+        });
+        if (availableDrums.length > 0) {
+          setErrorMsg(
+            `Drum Number Required: Select or enter the Drum Number for SLT cable item "${itemInfo?.itemName || row.itemId}" so remaining drum meters stay accurate.`
+          );
+          return;
+        }
+      }
+
       const cleanRemark = (row.remark || '').trim();
       validRows.push({
         itemId: row.itemId,
         quantity: qty,
         ...(wastageQty > 0 ? { wastageQuantity: wastageQty } : {}),
+        ...(cleanDrumNumber ? { drumNumber: cleanDrumNumber } : {}),
         ...(cleanRemark ? { remark: cleanRemark } : {}),
         ...(isRowSerialized && cleanSerials.length > 0 ? { serialNumbers: cleanSerials } : {}),
       });
@@ -4104,6 +4143,89 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                                 />
                               </div>
                             )}
+
+                            {/* FOC Drum Number Selector (shows remaining meters per drum for FOC cable/batch items) */}
+                            {row.itemId && isRowClientFoc && (() => {
+                              const availableDrums = computeAvailableFocDrums({
+                                projectId: effectiveFocLookupProjectId || '',
+                                itemId: row.itemId,
+                                projects,
+                                clientFreeIssues,
+                                projectUsages,
+                                branchReturns,
+                                sites,
+                                items,
+                              });
+                              const isSltFocRow = isSltClientSelection(rowFocInfo?.clientName);
+                              const showDrumPicker =
+                                availableDrums.length > 0 || isBulkCableMeterUnit(itemObj?.unit);
+                              if (!showDrumPicker) return null;
+                              const isDrumRequired =
+                                isSltFocRow &&
+                                isBulkCableMeterUnit(itemObj?.unit) &&
+                                availableDrums.length > 0;
+                              return (
+                                <div className="pt-2 border-t border-slate-100">
+                                  <div className="flex items-center justify-between gap-2 mb-1">
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                                      {getDrumFieldLabel(isSltFocRow)}{' '}
+                                      {isDrumRequired ? (
+                                        <span className="text-rose-500">*</span>
+                                      ) : (
+                                        <span className="text-slate-400 font-normal normal-case">(Optional)</span>
+                                      )}
+                                    </label>
+                                    {availableDrums.length > 0 && (
+                                      <span className="text-[10px] font-medium text-slate-500 tabular-nums">
+                                        {availableDrums.length} FOC drum{availableDrums.length === 1 ? '' : 's'} tracked
+                                      </span>
+                                    )}
+                                  </div>
+                                  {availableDrums.length > 0 ? (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                      <select
+                                        value={
+                                          availableDrums.some((d) => d.drumNumber === (row.drumNumber || ''))
+                                            ? row.drumNumber || ''
+                                            : '__custom__'
+                                        }
+                                        disabled={isProjectSiteLocked}
+                                        onChange={(e) => {
+                                          const v = e.target.value;
+                                          handleRowChange(idx, 'drumNumber', v === '__custom__' ? '' : v);
+                                        }}
+                                        className="w-full text-xs font-mono font-semibold px-2.5 py-2 border border-indigo-200 rounded-lg bg-indigo-50/40 focus:bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                      >
+                                        <option value="">-- Select Available FOC Drum --</option>
+                                        {availableDrums.map((d) => (
+                                          <option key={d.drumNumber} value={d.drumNumber}>
+                                            {d.drumNumber} — {formatNumber(d.availableQty)} {d.unit} remaining (of {formatNumber(d.receivedQty)})
+                                          </option>
+                                        ))}
+                                        <option value="__custom__">+ Enter Custom Drum / Batch No...</option>
+                                      </select>
+                                      <input
+                                        type="text"
+                                        disabled={isProjectSiteLocked}
+                                        value={row.drumNumber || ''}
+                                        onChange={(e) => handleRowChange(idx, 'drumNumber', e.target.value)}
+                                        placeholder="Drum / Batch Number (e.g. DRM-4021)"
+                                        className="w-full text-xs font-mono px-2.5 py-2 border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                      />
+                                    </div>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      disabled={isProjectSiteLocked}
+                                      value={row.drumNumber || ''}
+                                      onChange={(e) => handleRowChange(idx, 'drumNumber', e.target.value)}
+                                      placeholder="Enter Drum / Batch Number (e.g. DRM-4021)"
+                                      className="w-full text-xs font-mono px-2.5 py-2 border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    />
+                                  )}
+                                </div>
+                              );
+                            })()}
 
                             {/* Row 3: Per-Item Remark / Pole Number / Span / Serial */}
                             <div className="pt-2 border-t border-slate-100">

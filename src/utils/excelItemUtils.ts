@@ -394,6 +394,7 @@ export const exportItemsToExcel = (
   const data = items.map((item, index) => ({
     'Item No': index + 1,
     'Unit Designation (Code)': item.itemCode,
+    'Client / SLT Item Code': item.clientItemCode || '',
     'Item Type': isMachineryItem(item) ? 'Machinery' : 'Material',
     'Barcode / EAN': item.barcode || item.itemCode,
     'Item Name / Assembly Unit': item.itemName,
@@ -410,6 +411,7 @@ export const exportItemsToExcel = (
   const worksheet = XLSX.utils.json_to_sheet(data);
   worksheet['!cols'] = [
     { wch: 10 },
+    { wch: 24 },
     { wch: 24 },
     { wch: 14 },
     { wch: 22 },
@@ -537,6 +539,7 @@ export const parseExcelItemsFile = async (
           const rowNumber = index + 2; // +2 for 1-based index and header row
 
           let itemCode = '';
+          let clientItemCode = '';
           let barcode = '';
           let itemName = '';
           let unit = '';
@@ -552,8 +555,19 @@ export const parseExcelItemsFile = async (
             const normKey = normalizeKey(rawKey);
             const valStr = String(rawVal ?? '').trim();
 
-            // Match Barcode / EAN / UPC
+            // Match Client ERP / SLT Stores Item Code (optional, never falls back to itemCode)
             if (
+              normKey.includes('sltstoresitemcode') ||
+              normKey.includes('sltitemcode') ||
+              normKey.includes('clientitemcode') ||
+              normKey.includes('clienterpcode') ||
+              normKey.includes('clientsltitemcode') ||
+              normKey === 'sltcode'
+            ) {
+              clientItemCode = valStr;
+            }
+            // Match Barcode / EAN / UPC
+            else if (
               normKey.includes('barcode') ||
               normKey === 'ean' ||
               normKey === 'ean13' ||
@@ -712,6 +726,7 @@ export const parseExcelItemsFile = async (
           parsedRows.push({
             itemNo,
             itemCode: upperCode,
+            clientItemCode: clientItemCode ? clientItemCode.trim().toUpperCase() : undefined,
             barcode: barcode ? barcode.trim().toUpperCase() : undefined,
             itemName,
             itemType: resolvedItemType,

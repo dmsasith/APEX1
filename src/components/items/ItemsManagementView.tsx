@@ -36,6 +36,7 @@ import {
   STANDARD_MATERIAL_UNITS,
 } from '../../utils/itemTypeUtils';
 import { getAllowedItemCategoriesForIndustry } from '../../config/industryProfiles';
+import { getClientItemCodeLabel } from '../../utils/focReconciliationUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { BarcodeLabelModal } from '../common/BarcodeLabelModal';
@@ -73,6 +74,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     activeIndustryProfile,
     activeTemplate,
     digitalSignatures,
+    isSriLankaTenant,
   } = useStock();
 
   const allowedItemCategories = React.useMemo(
@@ -138,6 +140,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newItemType, setNewItemType] = useState<'Material' | 'Machinery'>('Material');
   const [newItemCode, setNewItemCode] = useState(() => generateNextSequentialItemCode(items, 'Material'));
+  const [newClientItemCode, setNewClientItemCode] = useState('');
   const [newItemBarcode, setNewItemBarcode] = useState('');
   const [newItemName, setNewItemName] = useState('');
   const [newItemCategory, setNewItemCategory] = useState<string>(defaultIndustryMaterialCategory);
@@ -297,6 +300,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
   const resetCreateModalState = (nextType: 'Material' | 'Machinery' = newItemType) => {
     const nextCat = nextType === 'Machinery' ? 'Machinery' : defaultIndustryMaterialCategory;
     setNewItemCode(generateNextSequentialItemCode(items, nextType));
+    setNewClientItemCode('');
     setNewItemBarcode('');
     setNewItemName('');
     setNewItemCategory(nextCat);
@@ -323,6 +327,7 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     addItem(
       {
         itemCode: codeUpper,
+        clientItemCode: newClientItemCode.trim() ? newClientItemCode.trim().toUpperCase() : undefined,
         barcode: newItemBarcode.trim() || undefined,
         itemName: newItemName.trim(),
         category: newItemCategory.trim(),
@@ -370,6 +375,9 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
     try {
       updateItem(editingItem.id, {
         ...editingItem,
+        clientItemCode: editingItem.clientItemCode?.trim()
+          ? editingItem.clientItemCode.trim().toUpperCase()
+          : undefined,
         itemName:
           flowLock.isLocked && originalItem
             ? originalItem.itemName
@@ -1083,6 +1091,24 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                 </div>
 
                 <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      {getClientItemCodeLabel(isSriLankaTenant)} (Optional)
+                    </label>
+                    <span className="text-[10px] text-slate-400">
+                      Leave blank if unmapped / OFFLINE
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={isSriLankaTenant ? 'e.g. FO002499 (leave blank if OFFLINE)' : 'e.g. ERP-MAT-0412'}
+                    value={newClientItemCode}
+                    onChange={(e) => setNewClientItemCode(e.target.value.toUpperCase())}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono uppercase focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Description / Item Name *
                   </label>
@@ -1477,6 +1503,29 @@ export const ItemsManagementView: React.FC<ItemsManagementViewProps> = ({ initia
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono uppercase focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      {getClientItemCodeLabel(isSriLankaTenant)} (Optional)
+                    </label>
+                    <span className="text-[10px] text-slate-400">
+                      Leave blank if unmapped / OFFLINE
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={isSriLankaTenant ? 'e.g. FO002499 (leave blank if OFFLINE)' : 'e.g. ERP-MAT-0412'}
+                    value={editingItem.clientItemCode || ''}
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        clientItemCode: e.target.value.toUpperCase(),
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono uppercase focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  />
                 </div>
 
                 <div>

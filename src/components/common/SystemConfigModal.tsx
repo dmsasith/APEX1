@@ -37,6 +37,7 @@ import {
 } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from './PhoneCountryBadge';
 import { SiteMapLocationPickerField } from './GoogleMapLocationPicker';
+import { resolveTenantCountry } from '../../utils/focReconciliationUtils';
 
 interface SystemConfigModalProps {
   isOpen: boolean;
@@ -85,6 +86,21 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
   );
   const [phone, setPhone] = useState(config.phone || '');
   const [email, setEmail] = useState(config.email || '');
+  const [country, setCountry] = useState<string>(() => resolveTenantCountry(config, currentTenant));
+  const [mainCoordinatorName, setMainCoordinatorName] = useState(config.mainCoordinatorName || '');
+  const [mainCoordinatorContact, setMainCoordinatorContact] = useState(
+    config.mainCoordinatorContact || config.phone || ''
+  );
+  const [mainCoordinatorEmail, setMainCoordinatorEmail] = useState(
+    config.mainCoordinatorEmail || config.email || ''
+  );
+  const [sltPresetMode, setSltPresetMode] = useState<'auto' | 'enabled' | 'disabled'>(() =>
+    config.enableSltAnnex1Preset === true
+      ? 'enabled'
+      : config.enableSltAnnex1Preset === false
+      ? 'disabled'
+      : 'auto'
+  );
   const [themeId, setThemeId] = useState(config.glassTone || 'sapphire');
   const [usdToLkrRate, setUsdToLkrRate] = useState<number | ''>(config.usdToLkrRate || 332.64);
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -133,6 +149,17 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       setHqPlaceId(config.hqPlaceId || mainWarehouseSite?.placeId);
       setPhone(config.phone || '');
       setEmail(config.email || '');
+      setCountry(resolveTenantCountry(config, currentTenant));
+      setMainCoordinatorName(config.mainCoordinatorName || '');
+      setMainCoordinatorContact(config.mainCoordinatorContact || config.phone || '');
+      setMainCoordinatorEmail(config.mainCoordinatorEmail || config.email || '');
+      setSltPresetMode(
+        config.enableSltAnnex1Preset === true
+          ? 'enabled'
+          : config.enableSltAnnex1Preset === false
+          ? 'disabled'
+          : 'auto'
+      );
       setThemeId(config.glassTone || 'sapphire');
       setUsdToLkrRate(config.usdToLkrRate || 332.64);
 
@@ -206,6 +233,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
     updateConfig({
       companyName: companyName.trim(),
       systemName: systemName.trim(),
+      country: country.trim() || undefined,
       industryType: industryCheck.industryType,
       industryLabel: industryCheck.industryLabel,
       defaultLowStockThreshold: Math.max(1, Number(defaultLowStockThreshold) || 10),
@@ -217,6 +245,11 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
       hqPlaceId,
       phone: phone.trim(),
       email: email.trim(),
+      mainCoordinatorName: mainCoordinatorName.trim() || undefined,
+      mainCoordinatorContact: mainCoordinatorContact.trim() || undefined,
+      mainCoordinatorEmail: mainCoordinatorEmail.trim() || undefined,
+      enableSltAnnex1Preset:
+        sltPresetMode === 'enabled' ? true : sltPresetMode === 'disabled' ? false : undefined,
       glassTone: themeId,
       themeId,
       logoColor: themeId,
@@ -505,6 +538,94 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
                   }
                 }}
               />
+
+              {/* Country, Main Coordinator & Regional Reconciliation Preset */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    Operating Country, Main Coordinator &amp; Client FOC Presets
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Used on Client FOC Balance &amp; Regional Reconciliation Workbooks
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Operating Country
+                    </label>
+                    <select
+                      value={country}
+                      onChange={(e) => setCountry(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white text-slate-900"
+                    >
+                      <option value="">Select Operating Country...</option>
+                      {ALL_WORLD_COUNTRIES.map((c: WorldCountryEntry) => (
+                        <option key={c.code} value={c.name}>
+                          {c.flag} {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      SLT Annex 1 Reconciliation Tab Visibility
+                    </label>
+                    <select
+                      value={sltPresetMode}
+                      onChange={(e) =>
+                        setSltPresetMode(e.target.value as 'auto' | 'enabled' | 'disabled')
+                      }
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white text-slate-900"
+                    >
+                      <option value="auto">Auto (Enabled for Sri Lanka · Hidden elsewhere)</option>
+                      <option value="enabled">Force Enable SLT Annex 1 Tab</option>
+                      <option value="disabled">Hide SLT Annex 1 Tab (Standard Global Only)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Main Coordinator Name
+                    </label>
+                    <input
+                      type="text"
+                      value={mainCoordinatorName}
+                      onChange={(e) => setMainCoordinatorName(e.target.value)}
+                      placeholder="e.g. Eng. Kamal Perera"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Main Coordinator Contact
+                    </label>
+                    <input
+                      type="tel"
+                      value={mainCoordinatorContact}
+                      onChange={(e) => setMainCoordinatorContact(e.target.value)}
+                      placeholder={activeCountryRule.localPlaceholder}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Main Coordinator Email
+                    </label>
+                    <input
+                      type="email"
+                      value={mainCoordinatorEmail}
+                      onChange={(e) => setMainCoordinatorEmail(e.target.value)}
+                      placeholder="coordinator@company.com"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white text-slate-900"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Section 2: Barcode & Scanner Control (USB HID + Mobile Camera + Firebase Sync) */}

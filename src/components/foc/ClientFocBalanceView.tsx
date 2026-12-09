@@ -1,0 +1,1778 @@
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import {
+  AlertTriangle,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  FileSpreadsheet,
+  Filter,
+  FolderKanban,
+  Gift,
+  Globe2,
+  Loader2,
+  Lock,
+  MapPin,
+  RotateCcw,
+  Search,
+  Settings,
+  Table2,
+  X,
+} from 'lucide-react';
+import { useStock } from '../../context/StockContext';
+import { isReadOnlyViewer, isSuperAdmin } from '../../types';
+import {
+  buildFocReconciliationDataset,
+  FocReconciliationFilterState,
+  FocScopeMode,
+  FocStageFilter,
+  getClientItemCodeLabel,
+  getProjectManagerLabel,
+  getStageDisplayLabel,
+  SltStageJobRow,
+} from '../../utils/focReconciliationUtils';
+import {
+  exportSltAnnex1Workbook,
+  exportStandardFocBalanceCsv,
+  exportStandardFocBalanceExcel,
+} from '../../utils/focExcelExporter';
+import { SystemConfigModal } from '../common/SystemConfigModal';
+
+type BalanceModeTab = 'standard' | 'slt_annex1';
+type SltSheetSubTab = 'stores' | 'physical' | 'wip_pat' | 'pat_completed' | 'summary';
+
+function formatQty(val: number): string {
+  if (!Number.isFinite(val)) return '0';
+  return Number(val).toLocaleString(undefined, { maximumFractionDigits: 3 });
+}
+
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Computes consecutive SLT Reference vertical rowSpan counts to mirror the official
+ * Annex 1 Excel Sheet 3 & Sheet 4 column A vertical merge layout in the browser preview.
+ */
+function computeReferenceRowSpans(rows: SltStageJobRow[]): number[] {
+  const spans = new Array<number>(rows.length).fill(1);
+  let i = 0;
+  while (i < rows.length) {
+    const ref = (rows[i].sltReference || '').trim();
+    let j = i + 1;
+    while (j < rows.length && ref && (rows[j].sltReference || '').trim() === ref) {
+      spans[j] = 0;
+      j++;
+    }
+    spans[i] = j - i;
+    i = j;
+  }
+  return spans;
+}
+
+export const ClientFocBalanceView: React.FC = () => {
+  const {
+    config,
+    sites,
+    items,
+    projects,
+    clients,
+    clientFreeIssues,
+    stockRequests,
+    projectUsages,
+    branchReturns,
+    currentUser,
+    activeCountry,
+    isSriLankaTenant,
+    showSltAnnex1Tab,
+    updateSltReconciliationMeta,
+    updateStandardFocReconciliationMeta,
+  } = useStock();
+
+  const isViewer = isReadOnlyViewer(currentUser?.role);
+  const isCentralAdmin = !isViewer && (isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin');
+
+  const [activeMode, setActiveMode] = useState<BalanceModeTab>(() =>
+    showSltAnnex1Tab ? 'slt_annex1' : 'standard'
+  );
+  const [hasUserPickedMode, setHasUserPickedMode] = useState(false);
+  const [activeSltSheet, setActiveSltSheet] = useState<SltSheetSubTab>('summary');
+  const [reportDate, setReportDate] = useState<string>(getTodayIso);
+  const [showConfigModal, setShowConfigModal] = useState(false);
+
+  const [filters, setFilters] = useState<FocReconciliationFilterState>({
+    scopeMode: 'all',
+    storeId: '',
+    projectId: '',
+    clientName: '',
+    projectManager: '',
+    stageFilter: 'all_incl_completed',
+    search: '',
+  });
+
+  // Inline editing drafts so typing never jitters on every keystroke while still auto-saving on blur / Enter
+  const [stdQtyDrafts, setStdQtyDrafts] = useState<Record<string, string>>({});
+  const [stdRemarksDrafts, setStdRemarksDrafts] = useState<Record<string, string>>({});
+  const [sltQtyDrafts, setSltQtyDrafts] = useState<Record<string, string>>({});
+  const [sltRemarksDrafts, setSltRemarksDrafts] = useState<Record<string, string>>({});
+
+  const [exportingType, setExportingType] = useState<'none' | 'std_xlsx' | 'std_csv' | 'slt_xlsx'>('none');
+  const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+
+  // Keep default synced with showSltAnnex1Tab and auto-reset to Standard if disabled
+  useEffect(() => {
+    if (!showSltAnnex1Tab && activeMode === 'slt_annex1') {
+      setActiveMode('standard');
+    } else if (showSltAnnex1Tab && !hasUserPickedMode && activeMode !== 'slt_annex1') {
+      setActiveMode('slt_annex1');
+    }
+  }, [showSltAnnex1Tab, activeMode, hasUserPickedMode]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const dataset = useMemo(
+    () =>
+      buildFocReconciliationDataset({
+        config,
+        sites,
+        items,
+        projects,
+        clients,
+        clientFreeIssues,
+        stockRequests,
+        projectUsages,
+        branchReturns,
+        filters,
+      }),
+    [
+      config,
+      sites,
+      items,
+      projects,
+      clients,
+      clientFreeIssues,
+      stockRequests,
+      projectUsages,
+      branchReturns,
+      filters,
+    ]
+  );
+
+  const hasActiveFilters = Boolean(
+    filters.scopeMode !== 'all' ||
+      filters.storeId ||
+      filters.projectId ||
+      filters.clientName ||
+      filters.projectManager ||
+      filters.stageFilter !== 'all_incl_completed' ||
+      filters.search.trim()
+  );
+
+  const handleResetFilters = useCallback(() => {
+    setFilters({
+      scopeMode: 'all',
+      storeId: '',
+      projectId: '',
+      clientName: '',
+      projectManager: '',
+      stageFilter: 'all_incl_completed',
+      search: '',
+    });
+  }, []);
+
+  const handleScopeModeChange = useCallback((mode: FocScopeMode) => {
+    setFilters((prev) => ({
+      ...prev,
+      scopeMode: mode,
+      storeId: mode === 'all' ? '' : prev.storeId,
+      projectId: mode === 'all' ? '' : prev.projectId,
+    }));
+  }, []);
+
+  const navigateTo = useCallback((tab: string) => {
+    window.dispatchEvent(new CustomEvent('app-navigate', { detail: tab }));
+  }, []);
+
+  // Commit inline Standard Client Statement Qty
+  const commitStandardQty = useCallback(
+    (metaKey: string, raw: string) => {
+      if (isViewer) return;
+      const trimmed = raw.trim();
+      if (trimmed === '') {
+        updateStandardFocReconciliationMeta(metaKey, { clientStatementQty: undefined });
+      } else {
+        const parsed = Number(trimmed);
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          updateStandardFocReconciliationMeta(metaKey, { clientStatementQty: parsed });
+        }
+      }
+      setStdQtyDrafts((prev) => {
+        const next = { ...prev };
+        delete next[metaKey];
+        return next;
+      });
+    },
+    [isViewer, updateStandardFocReconciliationMeta]
+  );
+
+  const commitStandardRemarks = useCallback(
+    (metaKey: string, raw: string) => {
+      if (isViewer) return;
+      updateStandardFocReconciliationMeta(metaKey, { remarks: raw.trim() });
+      setStdRemarksDrafts((prev) => {
+        const next = { ...prev };
+        delete next[metaKey];
+        return next;
+      });
+    },
+    [isViewer, updateStandardFocReconciliationMeta]
+  );
+
+  // Commit inline SLT Summary Qty [a] & Remarks
+  const commitSltQty = useCallback(
+    (metaKey: string, raw: string) => {
+      if (isViewer) return;
+      const trimmed = raw.trim();
+      const parsed = trimmed === '' ? 0 : Number(trimmed);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        updateSltReconciliationMeta(metaKey, { sltSystemQty: parsed });
+      }
+      setSltQtyDrafts((prev) => {
+        const next = { ...prev };
+        delete next[metaKey];
+        return next;
+      });
+    },
+    [isViewer, updateSltReconciliationMeta]
+  );
+
+  const commitSltRemarks = useCallback(
+    (metaKey: string, raw: string) => {
+      if (isViewer) return;
+      updateSltReconciliationMeta(metaKey, { remarks: raw.trim() });
+      setSltRemarksDrafts((prev) => {
+        const next = { ...prev };
+        delete next[metaKey];
+        return next;
+      });
+    },
+    [isViewer, updateSltReconciliationMeta]
+  );
+
+  // Exports
+  const handleExportStandardCsv = () => {
+    setExportingType('std_csv');
+    try {
+      exportStandardFocBalanceCsv({ dataset, config, reportDate });
+      setToast({
+        type: 'success',
+        message: `Exported ${dataset.standardRows.length} filtered FOC balance row(s) to CSV.`,
+      });
+    } catch (err) {
+      setToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to export CSV report.',
+      });
+    } finally {
+      setExportingType('none');
+    }
+  };
+
+  const handleExportStandardExcel = async () => {
+    setExportingType('std_xlsx');
+    try {
+      await exportStandardFocBalanceExcel({
+        dataset,
+        config,
+        reportDate,
+        filters,
+        isSriLanka: isSriLankaTenant,
+      });
+      setToast({
+        type: 'success',
+        message: `Exported Standard Client FOC Balance (.xlsx) for ${dataset.standardRows.length} row(s).`,
+      });
+    } catch (err) {
+      setToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to generate Excel workbook.',
+      });
+    } finally {
+      setExportingType('none');
+    }
+  };
+
+  const handleExportSltAnnex1 = async () => {
+    setExportingType('slt_xlsx');
+    try {
+      await exportSltAnnex1Workbook({ dataset, config, reportDate });
+      setToast({
+        type: 'success',
+        message: `Generated Official 5-Sheet SLT Annex 1 Workbook (${dataset.sltSummaryRows.length} summary item(s)).`,
+      });
+    } catch (err) {
+      setToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to generate SLT Annex 1 workbook.',
+      });
+    } finally {
+      setExportingType('none');
+    }
+  };
+
+  const wipSpans = useMemo(
+    () => computeReferenceRowSpans(dataset.sltWipPatRows),
+    [dataset.sltWipPatRows]
+  );
+  const patSpans = useMemo(
+    () => computeReferenceRowSpans(dataset.sltPatCompletedRows),
+    [dataset.sltPatCompletedRows]
+  );
+
+  const clientCodeLabel = getClientItemCodeLabel(isSriLankaTenant);
+  const projectManagerLabel = getProjectManagerLabel(isSriLankaTenant);
+
+  const sltSubTabs: Array<{ id: SltSheetSubTab; label: string; count: number }> = [
+    { id: 'stores', label: '1. Store Location Details', count: dataset.sltStoreRows.length },
+    { id: 'physical', label: '2. Physical Stock details', count: dataset.sltPhysicalRows.length },
+    { id: 'wip_pat', label: '3. WIP-PAT pending', count: dataset.sltWipPatRows.length },
+    { id: 'pat_completed', label: '4. PAT Completed Inv sub Pending', count: dataset.sltPatCompletedRows.length },
+    { id: 'summary', label: '5. Summary', count: dataset.sltSummaryRows.length },
+  ];
+
+  const renderStageLabel = (stage: Parameters<typeof getStageDisplayLabel>[0], isLocked: boolean) => {
+    const label = getStageDisplayLabel(stage);
+    const toneClass =
+      stage === 'INVOICED_CLOSED'
+        ? 'text-slate-600 bg-slate-100 border-slate-200'
+        : stage === 'PAT_COMPLETED_INV_PENDING'
+        ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+        : stage === 'WIP_PAT_PENDING'
+        ? 'text-amber-800 bg-amber-50 border-amber-200'
+        : 'text-emerald-700 bg-emerald-50 border-emerald-200';
+    return (
+      <span
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${toneClass}`}
+      >
+        {isLocked && <Lock className="w-2.5 h-2.5 shrink-0" />}
+        <span>{label}</span>
+      </span>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Inline Feedback Toast */}
+      {toast && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg border text-xs font-semibold ${
+            toast.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : toast.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-900'
+              : 'bg-slate-50 border-slate-200 text-slate-800'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {toast.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{toast.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-0.5 rounded hover:bg-black/5 cursor-pointer"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Top Module Header Surface */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-4 h-4" />
+              </div>
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                Client FOC Balance &amp; Reconciliation
+              </h1>
+              {activeCountry && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700">
+                  <Globe2 className="w-3 h-3 text-slate-500" />
+                  <span>{activeCountry}</span>
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-600">
+              Dedicated client-supplied Free-Of-Charge (FOC) inventory ledger strictly isolated from contractor-purchased stock — tracking all active and historical invoiced projects per drum, serial, and store.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200/90 bg-gradient-to-b from-sky-50/90 to-blue-100/55 backdrop-blur-md text-xs text-sky-900 shadow-[0_2px_10px_-4px_rgba(14,165,233,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]">
+              <Calendar className="w-3.5 h-3.5 text-sky-600" />
+              <span className="font-semibold text-sky-700">Report Date</span>
+              <input
+                type="date"
+                value={reportDate}
+                onChange={(e) => setReportDate(e.target.value || getTodayIso())}
+                className="bg-transparent text-sky-950 font-bold font-mono text-xs focus:outline-none"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => navigateTo('client-free-stock')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-emerald-300/80 bg-gradient-to-b from-emerald-50/95 to-teal-100/65 hover:from-emerald-100/95 hover:to-teal-100/85 backdrop-blur-md text-xs font-bold text-emerald-900 shadow-[0_3px_12px_-4px_rgba(16,185,129,0.32),inset_0_1px_0_rgba(255,255,255,0.92)] transition-all cursor-pointer"
+            >
+              <Gift className="w-3.5 h-3.5 text-emerald-600" />
+              <span>FOC Stock-In Registry</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mode Switcher Bar (SLT Reconciliation Format shown first & selected by default when enabled) */}
+        <div className="mt-4 pt-3.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-slate-100/70 backdrop-blur-md border border-slate-200/80 w-fit">
+            {showSltAnnex1Tab && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHasUserPickedMode(true);
+                  setActiveMode('slt_annex1');
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 backdrop-blur-md border ${
+                  activeMode === 'slt_annex1'
+                    ? 'bg-gradient-to-b from-indigo-100/95 to-violet-200/75 border-indigo-300/90 text-indigo-950 shadow-[0_4px_14px_-4px_rgba(99,102,241,0.4),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-indigo-300/50'
+                    : 'bg-indigo-50/55 hover:bg-indigo-100/70 border-indigo-200/75 text-indigo-800/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
+                }`}
+              >
+                <FileSpreadsheet className={`w-3.5 h-3.5 ${activeMode === 'slt_annex1' ? 'text-indigo-700' : 'text-indigo-600/80'}`} />
+                <span>SLT Reconciliation Format</span>
+                <span
+                  className={`ml-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                    activeMode === 'slt_annex1'
+                      ? 'bg-white/80 text-indigo-900 border border-indigo-200/80'
+                      : 'bg-white/60 text-indigo-700'
+                  }`}
+                >
+                  5 Sheets
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setHasUserPickedMode(true);
+                setActiveMode('standard');
+              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 backdrop-blur-md border ${
+                activeMode === 'standard'
+                  ? 'bg-gradient-to-b from-sky-100/95 to-blue-200/75 border-sky-300/90 text-sky-950 shadow-[0_4px_14px_-4px_rgba(14,165,233,0.4),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-sky-300/50'
+                  : 'bg-sky-50/55 hover:bg-sky-100/70 border-sky-200/75 text-sky-800/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
+              }`}
+            >
+              <Table2 className={`w-3.5 h-3.5 ${activeMode === 'standard' ? 'text-sky-700' : 'text-sky-600/80'}`} />
+              <span>Standard FOC Balance</span>
+              <span
+                className={`ml-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                  activeMode === 'standard'
+                    ? 'bg-white/80 text-sky-900 border border-sky-200/80'
+                    : 'bg-white/60 text-sky-700'
+                }`}
+              >
+                {dataset.standardRows.length}
+              </span>
+            </button>
+          </div>
+
+          <div className="text-[11px] text-slate-500 flex items-center gap-2">
+            <span>All filters below apply identically to live tables and exported Excel / CSV files.</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Unified Multi-Axis Filter Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Scope Mode Segmented Control */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <Filter className="w-3 h-3" />
+              <span>Scope</span>
+            </span>
+            <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-100/70 backdrop-blur-md border border-slate-200/80">
+              {(
+                [
+                  {
+                    id: 'all',
+                    label: isSriLankaTenant ? 'All (Island-wide)' : 'All (Global)',
+                    activeCls:
+                      'bg-gradient-to-b from-sky-100/95 to-cyan-200/70 border-sky-300/90 text-sky-950 shadow-[0_3px_10px_-3px_rgba(14,165,233,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-sky-300/45',
+                    idleCls:
+                      'bg-sky-50/55 hover:bg-sky-100/70 border-sky-200/70 text-sky-800/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]',
+                  },
+                  {
+                    id: 'store',
+                    label: 'Area / Store-wise',
+                    activeCls:
+                      'bg-gradient-to-b from-emerald-100/95 to-teal-200/70 border-emerald-300/90 text-emerald-950 shadow-[0_3px_10px_-3px_rgba(16,185,129,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-emerald-300/45',
+                    idleCls:
+                      'bg-emerald-50/55 hover:bg-emerald-100/70 border-emerald-200/70 text-emerald-800/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]',
+                  },
+                  {
+                    id: 'project',
+                    label: 'Project-wise',
+                    activeCls:
+                      'bg-gradient-to-b from-amber-100/95 to-orange-200/65 border-amber-300/90 text-amber-950 shadow-[0_3px_10px_-3px_rgba(245,158,11,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-amber-300/45',
+                    idleCls:
+                      'bg-amber-50/55 hover:bg-amber-100/70 border-amber-200/70 text-amber-800/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]',
+                  },
+                ] as Array<{ id: FocScopeMode; label: string; activeCls: string; idleCls: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleScopeModeChange(opt.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold backdrop-blur-md border transition-all cursor-pointer ${
+                    filters.scopeMode === opt.id ? opt.activeCls : opt.idleCls
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-rose-200/90 bg-gradient-to-b from-rose-50/90 to-pink-100/60 hover:from-rose-100/90 hover:to-pink-100/85 backdrop-blur-md text-xs font-bold text-rose-800 shadow-[0_2px_8px_-3px_rgba(244,63,94,0.25),inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3 text-rose-600" />
+              <span>Reset Filters</span>
+            </button>
+          )}
+        </div>
+
+        {/* Multi-Axis Dropdowns + Search */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          {/* Store / Branch / Area */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+              Store / Branch / Area
+            </label>
+            <select
+              value={filters.storeId}
+              onChange={(e) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  storeId: e.target.value,
+                  scopeMode: e.target.value && prev.scopeMode === 'all' ? 'store' : prev.scopeMode,
+                }))
+              }
+              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
+            >
+              <option value="">All Stores ({dataset.filterOptions.stores.length})</option>
+              {dataset.filterOptions.stores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Project / Reference */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+              Project / Reference
+            </label>
+            <select
+              value={filters.projectId}
+              onChange={(e) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  projectId: e.target.value,
+                  scopeMode: e.target.value && prev.scopeMode === 'all' ? 'project' : prev.scopeMode,
+                }))
+              }
+              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
+            >
+              <option value="">All Projects ({dataset.filterOptions.projects.length})</option>
+              {dataset.filterOptions.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Client */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+              Client
+            </label>
+            {activeMode === 'slt_annex1' ? (
+              <div
+                title="SLT Annex 1 automatically filters strictly to Sri Lanka Telecom (SLT) records"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 truncate"
+              >
+                Sri Lanka Telecom (SLT) Only
+              </div>
+            ) : (
+              <select
+                value={filters.clientName}
+                onChange={(e) => setFilters((prev) => ({ ...prev, clientName: e.target.value }))}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
+              >
+                <option value="">All Clients ({dataset.filterOptions.clients.length})</option>
+                {dataset.filterOptions.clients.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Project Manager */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+              {projectManagerLabel}
+            </label>
+            <select
+              value={filters.projectManager}
+              onChange={(e) => setFilters((prev) => ({ ...prev, projectManager: e.target.value }))}
+              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
+            >
+              <option value="">
+                All Managers ({dataset.filterOptions.projectManagers.length})
+              </option>
+              {dataset.filterOptions.projectManagers.map((pm) => (
+                <option key={pm} value={pm}>
+                  {pm}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Stage / Status */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+              Stage / Status
+            </label>
+            <select
+              value={filters.stageFilter}
+              onChange={(e) =>
+                setFilters((prev) => ({ ...prev, stageFilter: e.target.value as FocStageFilter }))
+              }
+              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
+            >
+              <option value="all_incl_completed">All (Incl. Completed / Invoiced)</option>
+              <option value="active_only">Active Only (Excl. Invoiced)</option>
+              <option value="UNISSUED_STORE">In-Hand / Physical Stock</option>
+              <option value="WIP_PAT_PENDING">WIP — PAT Pending</option>
+              <option value="PAT_COMPLETED_INV_PENDING">PAT Done — Inv Pending</option>
+              <option value="INVOICED_CLOSED">Completed / Invoiced</option>
+            </select>
+          </div>
+
+          {/* Search */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+              Search Ledger
+            </label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={filters.search}
+                onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value }))}
+                placeholder="Code, Item, Drum, Ref..."
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* =================================================================== */}
+      {/* TAB 1: STANDARD CLIENT FOC BALANCE (UNIVERSAL)                      */}
+      {/* =================================================================== */}
+      {activeMode === 'standard' && (
+        <div className="space-y-4">
+          {/* 4-Column Flat KPI Summary Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white border border-slate-200 rounded-xl p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Total FOC Received
+              </div>
+              <div className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
+                {formatQty(dataset.standardTotals.focReceived)}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                Across {dataset.standardRows.length} tracked lot / drum row(s)
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Issued / Consumed on Jobs
+              </div>
+              <div className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
+                {formatQty(dataset.standardTotals.issuedConsumed)}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                Installed &amp; recorded usage (incl. wastage)
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Excess / Returned
+              </div>
+              <div className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
+                {formatQty(dataset.standardTotals.excessReturned)}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                Returned to main store or handed back to client
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Current Physical FOC Balance
+              </div>
+              <div className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-emerald-700">
+                {formatQty(dataset.standardTotals.physicalBalance)}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500 flex items-center justify-between gap-2">
+                <span>In-store unissued &amp; excess</span>
+                {dataset.standardTotals.clientStatementTotal > 0 && (
+                  <span
+                    className={`font-mono font-semibold tabular-nums ${
+                      dataset.standardTotals.netVariance === 0
+                        ? 'text-emerald-700'
+                        : dataset.standardTotals.netVariance < 0
+                        ? 'text-rose-600'
+                        : 'text-amber-700'
+                    }`}
+                  >
+                    Var: {dataset.standardTotals.netVariance > 0 ? '+' : ''}
+                    {formatQty(dataset.standardTotals.netVariance)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Standard FOC Ledger Table Surface */}
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Universal Client FOC Material Balance Ledger
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Enter optional Client Statement Qty inline to compute live reconciliation variance per drum, serial, or item lot.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={exportingType !== 'none'}
+                  onClick={handleExportStandardCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200/90 bg-gradient-to-b from-sky-50/95 to-blue-100/60 hover:from-sky-100/95 hover:to-blue-100/85 backdrop-blur-md text-xs font-bold text-sky-900 shadow-[0_2px_10px_-3px_rgba(14,165,233,0.28),inset_0_1px_0_rgba(255,255,255,0.92)] disabled:opacity-50 transition-all cursor-pointer"
+                >
+                  {exportingType === 'std_csv' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-sky-600" />
+                  )}
+                  <span>Export .csv</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={exportingType !== 'none'}
+                  onClick={handleExportStandardExcel}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-emerald-300/90 bg-gradient-to-b from-emerald-50/95 to-teal-100/75 hover:from-emerald-100/95 hover:to-teal-200/75 backdrop-blur-md text-xs font-bold text-emerald-950 shadow-[0_3px_12px_-4px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.92)] disabled:opacity-50 transition-all cursor-pointer"
+                >
+                  {exportingType === 'std_xlsx' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                  ) : (
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+                  )}
+                  <span>Export .xlsx</span>
+                </button>
+              </div>
+            </div>
+
+            {dataset.standardRows.length === 0 ? (
+              <div className="py-14 px-6 text-center space-y-2">
+                <p className="text-sm font-semibold text-slate-800">
+                  No Client FOC balance records match the current filters.
+                </p>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Record client-supplied materials under <span className="font-semibold text-slate-700">Client Free Stock (FOC)</span> or reset your active filters to view all historical and active FOC balances.
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Clear All Filters</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                      <th className="py-2.5 px-3 whitespace-nowrap">Client</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Store / Branch</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Project / Ref &amp; Stage</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Item Code</th>
+                      <th className="py-2.5 px-3 min-w-[180px]">Item Description</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Drum / Serial</th>
+                      <th className="py-2.5 px-2.5 text-center whitespace-nowrap">UOM</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">FOC Recv</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Issued / Used</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Returned</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Physical Bal</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Client Stmt Qty</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Variance</th>
+                      <th className="py-2.5 px-3 min-w-[140px]">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dataset.standardRows.map((row) => {
+                      const qtyInputVal =
+                        stdQtyDrafts[row.metaKey] !== undefined
+                          ? stdQtyDrafts[row.metaKey]
+                          : row.clientStatementQty !== null
+                          ? String(row.clientStatementQty)
+                          : '';
+                      const remarksInputVal =
+                        stdRemarksDrafts[row.metaKey] !== undefined
+                          ? stdRemarksDrafts[row.metaKey]
+                          : row.remarks;
+
+                      return (
+                        <tr
+                          key={row.rowKey}
+                          className="hover:bg-slate-50/80 transition-colors align-middle"
+                        >
+                          <td className="py-2 px-3 font-medium text-slate-900 whitespace-nowrap">
+                            {row.clientName}
+                          </td>
+                          <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                            {row.storeName}
+                          </td>
+                          <td className="py-2 px-3">
+                            <div className="font-semibold text-slate-900 font-mono text-[11px] whitespace-nowrap">
+                              {row.sltReference}
+                            </div>
+                            <div className="text-[10px] text-slate-500 truncate max-w-[180px]">
+                              {row.projectName}
+                            </div>
+                            <div className="mt-1">
+                              {renderStageLabel(row.stage, row.isLocked)}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            <div className="font-mono text-[11px] font-semibold text-slate-800">
+                              {row.contractorItemCode || '—'}
+                            </div>
+                            {row.clientItemCode && (
+                              <div className="font-mono text-[10px] text-slate-500">
+                                {clientCodeLabel.includes('SLT') ? 'SLT:' : 'ERP:'} {row.clientItemCode}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-slate-800 font-medium">
+                            {row.itemDescription}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                            {row.drumOrSerial || <span className="text-slate-400">—</span>}
+                          </td>
+                          <td className="py-2 px-2.5 text-center text-slate-600 whitespace-nowrap">
+                            {row.uom}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-800">
+                            {formatQty(row.focReceivedQty)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-700">
+                            {formatQty(row.issuedConsumedQty)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-700">
+                            {formatQty(row.excessReturnedQty)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                            {formatQty(row.physicalBalanceQty)}
+                          </td>
+                          <td className="py-2 px-3 text-right">
+                            {isViewer ? (
+                              <span className="font-mono tabular-nums text-slate-700">
+                                {row.clientStatementQty !== null
+                                  ? formatQty(row.clientStatementQty)
+                                  : '—'}
+                              </span>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={qtyInputVal}
+                                placeholder="—"
+                                onChange={(e) =>
+                                  setStdQtyDrafts((prev) => ({
+                                    ...prev,
+                                    [row.metaKey]: e.target.value,
+                                  }))
+                                }
+                                onBlur={(e) => commitStandardQty(row.metaKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                className="w-24 px-2 py-1 text-right font-mono tabular-nums text-xs rounded border border-slate-200 bg-white focus:outline-none focus:border-slate-500"
+                              />
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
+                            {row.variance === null ? (
+                              <span className="text-slate-400">—</span>
+                            ) : row.variance === 0 ? (
+                              <span className="text-emerald-700">0</span>
+                            ) : row.variance < 0 ? (
+                              <span className="text-rose-600">{formatQty(row.variance)}</span>
+                            ) : (
+                              <span className="text-amber-700">+{formatQty(row.variance)}</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3">
+                            {isViewer ? (
+                              <span className="text-slate-600">{row.remarks || '—'}</span>
+                            ) : (
+                              <input
+                                type="text"
+                                value={remarksInputVal}
+                                placeholder="Add remark..."
+                                onChange={(e) =>
+                                  setStdRemarksDrafts((prev) => ({
+                                    ...prev,
+                                    [row.metaKey]: e.target.value,
+                                  }))
+                                }
+                                onBlur={(e) => commitStandardRemarks(row.metaKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                className="w-full min-w-[120px] px-2 py-1 text-xs rounded border border-slate-200 bg-white focus:outline-none focus:border-slate-500"
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-100 border-t-2 border-slate-200 font-bold text-slate-900">
+                      <td colSpan={7} className="py-2.5 px-3 text-xs uppercase tracking-wider">
+                        Filtered Totals ({dataset.standardRows.length} rows)
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.standardTotals.focReceived)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.standardTotals.issuedConsumed)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.standardTotals.excessReturned)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-800">
+                        {formatQty(dataset.standardTotals.physicalBalance)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.standardTotals.clientStatementTotal)}
+                      </td>
+                      <td
+                        className={`py-2.5 px-3 text-right font-mono tabular-nums ${
+                          dataset.standardTotals.netVariance < 0
+                            ? 'text-rose-700'
+                            : dataset.standardTotals.netVariance > 0
+                            ? 'text-amber-700'
+                            : 'text-emerald-700'
+                        }`}
+                      >
+                        {dataset.standardTotals.netVariance > 0 ? '+' : ''}
+                        {formatQty(dataset.standardTotals.netVariance)}
+                      </td>
+                      <td className="py-2.5 px-3" />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 2: SLT ANNEX 1 FORMAT (SRI LANKA / OVERRIDE ONLY)               */}
+      {/* =================================================================== */}
+      {showSltAnnex1Tab && activeMode === 'slt_annex1' && (
+        <div className="space-y-4">
+          {/* Official SLT Annex 1 Header & Export Action Strip */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Sri Lanka Telecom (SLT) — Official 5-Sheet Annex 1 Verification Workbook
+                </h2>
+                <span className="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                  SLT FOC Only
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">
+                Automatically isolates Sri Lanka Telecom (SLT) FOC stock and projects (excluding Dialog, Hutch, Mobitel, and custom clients). Exported workbook includes exact Annex 1 headers, vertical SLT Reference merges, and live <span className="font-mono">SUMIF / SUMIFS</span> reconciliation formulas.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={exportingType !== 'none'}
+              onClick={handleExportSltAnnex1}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-300/90 bg-gradient-to-b from-indigo-50/95 to-violet-100/80 hover:from-indigo-100/95 hover:to-violet-200/80 backdrop-blur-md text-xs font-bold text-indigo-950 shadow-[0_4px_14px_-4px_rgba(99,102,241,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] disabled:opacity-50 shrink-0 transition-all cursor-pointer"
+            >
+              {exportingType === 'slt_xlsx' ? (
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-700" />
+              ) : (
+                <FileSpreadsheet className="w-4 h-4 text-indigo-700" />
+              )}
+              <span>Export Official SLT Annex 1 (.xlsx)</span>
+            </button>
+          </div>
+
+          {/* Readiness Checklist Bar */}
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                {dataset.readiness.isFullyReady ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                )}
+                <span>Annex 1 Pre-Submission Readiness Check</span>
+              </div>
+              <span className="text-[11px] font-medium text-slate-500">
+                {dataset.readiness.isFullyReady
+                  ? 'All required coordinator, GPS, item code, and project stage fields are populated.'
+                  : 'Review highlighted items before submitting to SLT verification.'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
+              {/* 1. Coordinator Details */}
+              <div
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                  dataset.readiness.missingCoordinatorFields.length === 0
+                    ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold">Main Coordinator</div>
+                  <div className="text-[11px] opacity-80 truncate">
+                    {dataset.readiness.missingCoordinatorFields.length === 0
+                      ? config.mainCoordinatorName || 'Configured'
+                      : `Missing: ${dataset.readiness.missingCoordinatorFields.length} field(s)`}
+                  </div>
+                </div>
+                {isCentralAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setShowConfigModal(true)}
+                    className="px-2 py-1 rounded border border-current/25 bg-white/70 hover:bg-white text-[10px] font-semibold shrink-0 cursor-pointer flex items-center gap-1"
+                  >
+                    <Settings className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
+              </div>
+
+              {/* 2. Store GPS Pins */}
+              <div
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                  dataset.readiness.storesMissingGps.length === 0
+                    ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold">Store GPS Pins</div>
+                  <div className="text-[11px] opacity-80 truncate">
+                    {dataset.readiness.storesMissingGps.length === 0
+                      ? `All ${dataset.sltStoreRows.length} store(s) pinned`
+                      : `${dataset.readiness.storesMissingGps.length} store(s) missing GPS`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('sites')}
+                  className="px-2 py-1 rounded border border-current/25 bg-white/70 hover:bg-white text-[10px] font-semibold shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <MapPin className="w-3 h-3" />
+                  <span>Stores</span>
+                </button>
+              </div>
+
+              {/* 3. Unmapped OFFLINE Items */}
+              <div
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                  dataset.readiness.unmappedOfflineItemsCount === 0
+                    ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold">SLT Item Codes</div>
+                  <div className="text-[11px] opacity-80 truncate">
+                    {dataset.readiness.unmappedOfflineItemsCount === 0
+                      ? 'All active items mapped'
+                      : `${dataset.readiness.unmappedOfflineItemsCount} unmapped (OFFLINE)`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('items')}
+                  className="px-2 py-1 rounded border border-current/25 bg-white/70 hover:bg-white text-[10px] font-semibold shrink-0 cursor-pointer"
+                >
+                  Catalog
+                </button>
+              </div>
+
+              {/* 4. Project Stages */}
+              <div
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                  dataset.readiness.projectsWithoutExplicitStageCount === 0
+                    ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold">Project Stages</div>
+                  <div className="text-[11px] opacity-80 truncate">
+                    {dataset.readiness.projectsWithoutExplicitStageCount === 0
+                      ? 'All SLT projects staged'
+                      : `${dataset.readiness.projectsWithoutExplicitStageCount} using inferred stage`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('projects')}
+                  className="px-2 py-1 rounded border border-current/25 bg-white/70 hover:bg-white text-[10px] font-semibold shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <FolderKanban className="w-3 h-3" />
+                  <span>Projects</span>
+                </button>
+              </div>
+
+              {/* 5. Excluded Invoiced / Closed Projects */}
+              <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 text-xs flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold">Invoiced / Closed</div>
+                  <div className="text-[11px] text-slate-600 truncate">
+                    {dataset.readiness.excludedInvoicedProjectsCount} excluded from Annex 1
+                  </div>
+                </div>
+                <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </div>
+            </div>
+          </div>
+
+          {/* 5 Interactive Preview Sub-Tabs Surface */}
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            {/* Sheet Tab Bar */}
+            <div className="border-b border-slate-200 bg-slate-50/80 px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
+              {sltSubTabs.map((tab) => {
+                const isActive = activeSltSheet === tab.id;
+                const toneMap: Record<
+                  SltSheetSubTab,
+                  { active: string; idle: string; badgeActive: string; badgeIdle: string }
+                > = {
+                  stores: {
+                    active:
+                      'bg-gradient-to-b from-sky-100/95 to-blue-200/70 border-sky-300/90 text-sky-950 shadow-[0_3px_10px_-3px_rgba(14,165,233,0.35),inset_0_1px_0_rgba(255,255,255,0.95)]',
+                    idle: 'bg-sky-50/55 hover:bg-sky-100/70 border-sky-200/70 text-sky-800/85',
+                    badgeActive: 'bg-white/85 text-sky-900 border border-sky-200',
+                    badgeIdle: 'bg-white/65 text-sky-700',
+                  },
+                  physical: {
+                    active:
+                      'bg-gradient-to-b from-emerald-100/95 to-teal-200/70 border-emerald-300/90 text-emerald-950 shadow-[0_3px_10px_-3px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.95)]',
+                    idle: 'bg-emerald-50/55 hover:bg-emerald-100/70 border-emerald-200/70 text-emerald-800/85',
+                    badgeActive: 'bg-white/85 text-emerald-900 border border-emerald-200',
+                    badgeIdle: 'bg-white/65 text-emerald-700',
+                  },
+                  wip_pat: {
+                    active:
+                      'bg-gradient-to-b from-amber-100/95 to-orange-200/65 border-amber-300/90 text-amber-950 shadow-[0_3px_10px_-3px_rgba(245,158,11,0.35),inset_0_1px_0_rgba(255,255,255,0.95)]',
+                    idle: 'bg-amber-50/55 hover:bg-amber-100/70 border-amber-200/70 text-amber-800/85',
+                    badgeActive: 'bg-white/85 text-amber-900 border border-amber-200',
+                    badgeIdle: 'bg-white/65 text-amber-700',
+                  },
+                  pat_completed: {
+                    active:
+                      'bg-gradient-to-b from-violet-100/95 to-purple-200/70 border-violet-300/90 text-violet-950 shadow-[0_3px_10px_-3px_rgba(139,92,246,0.35),inset_0_1px_0_rgba(255,255,255,0.95)]',
+                    idle: 'bg-violet-50/55 hover:bg-violet-100/70 border-violet-200/70 text-violet-800/85',
+                    badgeActive: 'bg-white/85 text-violet-900 border border-violet-200',
+                    badgeIdle: 'bg-white/65 text-violet-700',
+                  },
+                  summary: {
+                    active:
+                      'bg-gradient-to-b from-indigo-100/95 to-blue-200/75 border-indigo-300/90 text-indigo-950 shadow-[0_3px_10px_-3px_rgba(99,102,241,0.35),inset_0_1px_0_rgba(255,255,255,0.95)]',
+                    idle: 'bg-indigo-50/55 hover:bg-indigo-100/70 border-indigo-200/70 text-indigo-800/85',
+                    badgeActive: 'bg-white/85 text-indigo-900 border border-indigo-200',
+                    badgeIdle: 'bg-white/65 text-indigo-700',
+                  },
+                };
+                const t = toneMap[tab.id];
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveSltSheet(tab.id)}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-lg border backdrop-blur-md transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                      isActive ? t.active : t.idle
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`text-[10px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                        isActive ? t.badgeActive : t.badgeIdle
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* SHEET 1: Store Location Details */}
+            {activeSltSheet === 'stores' && (
+              <div className="p-4 space-y-4">
+                {/* Coordinator Header Grid (Rows 1-4) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Contractor Name
+                    </div>
+                    <div className="mt-0.5 font-bold text-slate-900">
+                      {config.companyName || <span className="text-amber-700">Not configured</span>}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Main Cordinator Name
+                    </div>
+                    <div className="mt-0.5 font-semibold text-slate-900">
+                      {config.mainCoordinatorName || (
+                        <span className="text-amber-700">Missing — edit in System Settings</span>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Main Cordinator Contact
+                    </div>
+                    <div className="mt-0.5 font-mono text-slate-900">
+                      {config.mainCoordinatorContact || config.phone || (
+                        <span className="text-amber-700">Missing</span>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Main Cordinator Email
+                    </div>
+                    <div className="mt-0.5 text-slate-900 truncate">
+                      {config.mainCoordinatorEmail || config.email || (
+                        <span className="text-amber-700">Missing</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Store Directory Table (Row 6+) */}
+                <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider">
+                        <th className="py-2.5 px-3">Store Location Name</th>
+                        <th className="py-2.5 px-3">Store Address</th>
+                        <th className="py-2.5 px-3">GPS</th>
+                        <th className="py-2.5 px-3">Stores Contact Person</th>
+                        <th className="py-2.5 px-3">Contact Detail</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {dataset.sltStoreRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-8 text-center text-slate-500">
+                            No active stores found for the selected filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        dataset.sltStoreRows.map((store) => (
+                          <tr key={store.siteId} className="hover:bg-slate-50/80">
+                            <td className="py-2.5 px-3 font-semibold text-slate-900 flex items-center gap-1.5">
+                              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>{store.storeLocationName}</span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700">{store.storeAddress || '—'}</td>
+                            <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">
+                              {store.hasGps ? (
+                                <span className="text-emerald-700 font-medium">{store.gps}</span>
+                              ) : (
+                                <span className="text-amber-700 font-medium">GPS not pinned</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-800">
+                              {store.storesContactPerson || '—'}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">
+                              {store.contactDetail || '—'}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* SHEET 2: Physical Stock details */}
+            {activeSltSheet === 'physical' && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider">
+                      <th className="py-2.5 px-3 whitespace-nowrap">Store Location Name</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">SLT Stores Item Code</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Contractor ID Code</th>
+                      <th className="py-2.5 px-3 min-w-[200px]">Item Description</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Drum / Serial Number</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Quantity</th>
+                      <th className="py-2.5 px-2.5 text-center whitespace-nowrap">UOM</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Issued Job Reference</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">SLT Project Manager</th>
+                      <th className="py-2.5 px-3">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dataset.sltPhysicalRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="py-10 text-center text-slate-500">
+                          No SLT physical FOC stock balance rows found for the active filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      dataset.sltPhysicalRows.map((r) => (
+                        <tr
+                          key={r.rowKey}
+                          className={`hover:bg-slate-50/80 ${!r.sltItemCode ? 'bg-amber-50/40' : ''}`}
+                        >
+                          <td className="py-2 px-3 font-medium text-slate-900 whitespace-nowrap">
+                            {r.storeLocationName}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-[11px] font-semibold text-slate-900 whitespace-nowrap">
+                            {r.sltItemCode || (
+                              <span className="text-amber-700 font-sans text-[10px] italic">
+                                (Blank — OFFLINE)
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                            {r.contractorItemCode}
+                          </td>
+                          <td className="py-2 px-3 text-slate-900">{r.itemDescription}</td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                            {r.drumOrSerial || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                            {formatQty(r.quantity)}
+                          </td>
+                          <td className="py-2 px-2.5 text-center text-slate-600">{r.uom}</td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-800 whitespace-nowrap">
+                            {r.issuedJobReference}
+                          </td>
+                          <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                            {r.sltProjectManager || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600">{r.remarks || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* SHEET 3: WIP-PAT pending */}
+            {activeSltSheet === 'wip_pat' && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider">
+                      <th className="py-2.5 px-3 whitespace-nowrap">SLT Reference</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Item Code</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Contractor ID Code</th>
+                      <th className="py-2.5 px-3 min-w-[200px]">Item Description</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Drum / Serial Number</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Quantity</th>
+                      <th className="py-2.5 px-2.5 text-center whitespace-nowrap">UOM</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">SLT Project Manager</th>
+                      <th className="py-2.5 px-3">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dataset.sltWipPatRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-10 text-center text-slate-500">
+                          No SLT WIP — PAT Pending material usage rows found for the active filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      dataset.sltWipPatRows.map((r, idx) => (
+                        <tr
+                          key={r.rowKey}
+                          className={`hover:bg-slate-50/80 ${!r.sltItemCode ? 'bg-amber-50/40' : ''}`}
+                        >
+                          {wipSpans[idx] > 0 && (
+                            <td
+                              rowSpan={wipSpans[idx]}
+                              className="py-2 px-3 font-mono text-[11px] font-bold text-slate-900 bg-slate-50/70 border-r border-slate-200 align-middle whitespace-nowrap"
+                            >
+                              {r.sltReference}
+                            </td>
+                          )}
+                          <td className="py-2 px-3 font-mono text-[11px] font-semibold text-slate-900 whitespace-nowrap">
+                            {r.sltItemCode || (
+                              <span className="text-amber-700 font-sans text-[10px] italic">
+                                (Blank — OFFLINE)
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                            {r.contractorItemCode}
+                          </td>
+                          <td className="py-2 px-3 text-slate-900">{r.itemDescription}</td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                            {r.drumOrSerial || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                            {formatQty(r.quantity)}
+                          </td>
+                          <td className="py-2 px-2.5 text-center text-slate-600">{r.uom}</td>
+                          <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                            {r.sltProjectManager || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600">{r.remarks || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* SHEET 4: PAT Completed Inv sub Pending (Exact column order: Remarks BEFORE SLT Project Manager) */}
+            {activeSltSheet === 'pat_completed' && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider">
+                      <th className="py-2.5 px-3 whitespace-nowrap">SLT Reference</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Item Code</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Contractor ID Code</th>
+                      <th className="py-2.5 px-3 min-w-[200px]">Item Description</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Drum / Serial Number</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Quantity</th>
+                      <th className="py-2.5 px-2.5 text-center whitespace-nowrap">UOM</th>
+                      <th className="py-2.5 px-3">Remarks</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">SLT Project Manager</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dataset.sltPatCompletedRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-10 text-center text-slate-500">
+                          No SLT PAT Completed — Invoice Submission Pending rows found for the active filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      dataset.sltPatCompletedRows.map((r, idx) => (
+                        <tr
+                          key={r.rowKey}
+                          className={`hover:bg-slate-50/80 ${!r.sltItemCode ? 'bg-amber-50/40' : ''}`}
+                        >
+                          {patSpans[idx] > 0 && (
+                            <td
+                              rowSpan={patSpans[idx]}
+                              className="py-2 px-3 font-mono text-[11px] font-bold text-slate-900 bg-slate-50/70 border-r border-slate-200 align-middle whitespace-nowrap"
+                            >
+                              {r.sltReference}
+                            </td>
+                          )}
+                          <td className="py-2 px-3 font-mono text-[11px] font-semibold text-slate-900 whitespace-nowrap">
+                            {r.sltItemCode || (
+                              <span className="text-amber-700 font-sans text-[10px] italic">
+                                (Blank — OFFLINE)
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                            {r.contractorItemCode}
+                          </td>
+                          <td className="py-2 px-3 text-slate-900">{r.itemDescription}</td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                            {r.drumOrSerial || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                            {formatQty(r.quantity)}
+                          </td>
+                          <td className="py-2 px-2.5 text-center text-slate-600">{r.uom}</td>
+                          <td className="py-2 px-3 text-slate-600">{r.remarks || '—'}</td>
+                          <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                            {r.sltProjectManager || '—'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* SHEET 5: Summary (Interactive SLT System Qty [a] + Remarks auto-saving to config.sltReconciliationMeta) */}
+            {activeSltSheet === 'summary' && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider">
+                      <th className="py-2.5 px-3 whitespace-nowrap">SLT Stores Item Code</th>
+                      <th className="py-2.5 px-3 min-w-[200px]">Item Description</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        Quantity (SLT system Qty) [a]
+                      </th>
+                      <th className="py-2.5 px-2.5 text-center whitespace-nowrap">UOM</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        Physical Stock Qty (x)
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        WIP-PAT pending Qty (x)
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        PAT completed Inv sub pending Qty (y)
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        Total Contractor Inventory Qty [b=(x+y+z)]
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Deviation [a-b]</th>
+                      <th className="py-2.5 px-3 min-w-[140px]">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dataset.sltSummaryRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="py-10 text-center text-slate-500">
+                          No active SLT FOC summary items found. Record FOC receipts under Client &ldquo;Sri Lanka Telecom (SLT)&rdquo; to populate Annex 1.
+                        </td>
+                      </tr>
+                    ) : (
+                      dataset.sltSummaryRows.map((row) => {
+                        const sltQtyVal =
+                          sltQtyDrafts[row.metaKey] !== undefined
+                            ? sltQtyDrafts[row.metaKey]
+                            : String(row.sltSystemQty);
+                        const sltRemarksVal =
+                          sltRemarksDrafts[row.metaKey] !== undefined
+                            ? sltRemarksDrafts[row.metaKey]
+                            : row.remarks;
+
+                        return (
+                          <tr
+                            key={row.metaKey}
+                            className={`hover:bg-slate-50/80 transition-colors ${
+                              row.isOffline ? 'bg-amber-50/50' : ''
+                            }`}
+                          >
+                            <td className="py-2 px-3 font-mono text-[11px] font-semibold text-slate-900 whitespace-nowrap">
+                              {row.sltItemCode || (
+                                <span className="text-amber-800 font-sans text-[10px] font-semibold">
+                                  (Blank — OFFLINE)
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 text-slate-900 font-medium">
+                              {row.itemDescription}
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              {isViewer ? (
+                                <span className="font-mono tabular-nums font-semibold text-slate-900">
+                                  {formatQty(row.sltSystemQty)}
+                                </span>
+                              ) : (
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={sltQtyVal}
+                                  onChange={(e) =>
+                                    setSltQtyDrafts((prev) => ({
+                                      ...prev,
+                                      [row.metaKey]: e.target.value,
+                                    }))
+                                  }
+                                  onBlur={(e) => commitSltQty(row.metaKey, e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  className="w-24 px-2 py-1 text-right font-mono tabular-nums text-xs rounded border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+                                />
+                              )}
+                            </td>
+                            <td className="py-2 px-2.5 text-center text-slate-600">{row.uom}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-800">
+                              {formatQty(row.physicalStockQty)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-800">
+                              {formatQty(row.wipPatPendingQty)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-800">
+                              {formatQty(row.patCompletedInvPendingQty)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900 bg-slate-50/70">
+                              {formatQty(row.totalContractorInventoryQty)}
+                            </td>
+                            <td
+                              className={`py-2 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
+                                row.deviation === 0
+                                  ? 'text-emerald-700'
+                                  : row.deviation < 0
+                                  ? 'text-rose-600'
+                                  : 'text-amber-700'
+                              }`}
+                            >
+                              {row.deviation > 0 ? '+' : ''}
+                              {formatQty(row.deviation)}
+                            </td>
+                            <td className="py-2 px-3">
+                              {isViewer ? (
+                                <span className="text-slate-700">{row.remarks || '—'}</span>
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={sltRemarksVal}
+                                  placeholder={row.isOffline ? 'OFFLINE' : 'Remarks...'}
+                                  onChange={(e) =>
+                                    setSltRemarksDrafts((prev) => ({
+                                      ...prev,
+                                      [row.metaKey]: e.target.value,
+                                    }))
+                                  }
+                                  onBlur={(e) => commitSltRemarks(row.metaKey, e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  className="w-full min-w-[120px] px-2 py-1 text-xs rounded border border-slate-200 bg-white focus:outline-none focus:border-slate-500"
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-100 border-t-2 border-slate-200 font-bold text-slate-900">
+                      <td className="py-2.5 px-3 uppercase tracking-wider">TOTAL</td>
+                      <td className="py-2.5 px-3 text-slate-600">
+                        {dataset.sltSummaryRows.length} Item(s)
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.sltSummaryTotals.sltSystemQty)}
+                      </td>
+                      <td className="py-2.5 px-2.5" />
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.sltSummaryTotals.physicalStockQty)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.sltSummaryTotals.wipPatPendingQty)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.sltSummaryTotals.patCompletedInvPendingQty)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {formatQty(dataset.sltSummaryTotals.totalContractorInventoryQty)}
+                      </td>
+                      <td
+                        className={`py-2.5 px-3 text-right font-mono tabular-nums ${
+                          dataset.sltSummaryTotals.deviation === 0
+                            ? 'text-emerald-700'
+                            : dataset.sltSummaryTotals.deviation < 0
+                            ? 'text-rose-700'
+                            : 'text-amber-700'
+                        }`}
+                      >
+                        {dataset.sltSummaryTotals.deviation > 0 ? '+' : ''}
+                        {formatQty(dataset.sltSummaryTotals.deviation)}
+                      </td>
+                      <td className="py-2.5 px-3" />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showConfigModal && (
+        <SystemConfigModal isOpen={showConfigModal} onClose={() => setShowConfigModal(false)} />
+      )}
+    </div>
+  );
+};

@@ -90,6 +90,11 @@ import {
   getAllowedItemCategoriesForIndustry,
   getAllowedClientCategoriesForIndustry,
 } from '../../config/industryProfiles';
+import {
+  SRI_LANKA_CLIENT_PRESETS,
+  detectClientPresetFromName,
+  getClientItemCodeLabel,
+} from '../../utils/focReconciliationUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { BarcodeScannerModal } from '../common/BarcodeScannerModal';
 import { enforceCountryPhoneInput, detectActivePhoneCountry, analyzeCountryPhone } from '../../utils/phoneCountryUtils';
@@ -187,6 +192,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     currentTenant,
     platformPricing,
     getWorkspaceLoginUrl,
+    isSriLankaTenant,
   } = useStock();
 
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
@@ -285,6 +291,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   // --- ITEM FORM STATE ---
   const [itemClassification, setItemClassification] = useState<'Material' | 'Machinery'>('Material');
   const [itemCode, setItemCode] = useState(() => generateNextSequentialItemCode(activeItems, 'Material'));
+  const [itemClientCode, setItemClientCode] = useState('');
   const [itemBarcode, setItemBarcode] = useState('');
 
   // Keep itemCode auto-populated if empty or when items list updates
@@ -551,6 +558,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     addItem(
       {
         itemCode: upperCode,
+        clientItemCode: itemClientCode.trim() ? itemClientCode.trim().toUpperCase() : undefined,
         barcode: itemBarcode.trim() || undefined,
         itemName: itemName.trim(),
         category: itemCategory.trim(),
@@ -572,6 +580,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
         : `Master Item ${upperCode} registered successfully!`
     );
     setItemCode(generateNextSequentialItemCode([...activeItems, { itemCode: upperCode, itemType: itemClassification }], itemClassification));
+    setItemClientCode('');
     setItemBarcode('');
     setItemName('');
     setInitialReceivedQty('');
@@ -595,6 +604,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const [siteMapUrl, setSiteMapUrl] = useState('');
   const [sitePlaceId, setSitePlaceId] = useState<string | undefined>(undefined);
   const [sitePhone, setSitePhone] = useState('');
+  const [siteStoresContactPerson, setSiteStoresContactPerson] = useState('');
+  const [siteStoresContactPhone, setSiteStoresContactPhone] = useState('');
   const [siteQuotaError, setSiteQuotaError] = useState<string | null>(null);
   const [mapViewerSite, setMapViewerSite] = useState<Site | null>(null);
   const [showAllSitesMapModal, setShowAllSitesMapModal] = useState(false);
@@ -655,6 +666,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           mapUrl: siteMapUrl.trim(),
           placeId: sitePlaceId,
           contactNumber: sitePhone.trim() || '+1 (555) 000-0000',
+          storesContactPerson: siteStoresContactPerson.trim() || undefined,
+          storesContactPhone: siteStoresContactPhone.trim() || undefined,
           isMainWarehouse: false,
           parentSiteId: siteTier === 'subsite' ? parentSiteId : undefined,
           parentSiteName: parentBranchObj?.name,
@@ -682,6 +695,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
       setSiteMapUrl('');
       setSitePlaceId(undefined);
       setSitePhone('');
+      setSiteStoresContactPerson('');
+      setSiteStoresContactPhone('');
     } catch (err: any) {
       const msg = String(err?.message || '');
       if (msg.startsWith('BRANCH_QUOTA_REACHED:')) {
@@ -1031,6 +1046,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const handleClearItemForm = () => {
     const nextCat = itemClassification === 'Machinery' ? 'Machinery' : 'Electrical & Power';
     setItemCode(generateNextSequentialItemCode(activeItems, itemClassification));
+    setItemClientCode('');
     setItemBarcode('');
     setItemName('');
     setItemCategory(nextCat);
@@ -1059,6 +1075,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     setSiteMapUrl('');
     setSitePlaceId(undefined);
     setSitePhone('');
+    setSiteStoresContactPerson('');
+    setSiteStoresContactPhone('');
   };
 
   const handleClearUserForm = () => {
@@ -1107,6 +1125,9 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     try {
       updateItem(editingItem.id, {
         ...editingItem,
+        clientItemCode: editingItem.clientItemCode?.trim()
+          ? editingItem.clientItemCode.trim().toUpperCase()
+          : undefined,
         itemName:
           flowLock.isLocked && originalItem
             ? originalItem.itemName
@@ -1729,6 +1750,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     }
   }, [clients.length]);
   const [clientNameInput, setClientNameInput] = useState('');
+  const [clientPresetInput, setClientPresetInput] = useState<Client['clientPreset']>(undefined);
   const [clientCategoryInput, setClientCategoryInput] = useState(
     STANDARD_CLIENT_CATEGORIES[0] || 'Corporate Account'
   );
@@ -1803,9 +1825,11 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     e.preventDefault();
     if (!clientNameInput.trim()) return;
 
+    const resolvedPreset = clientPresetInput || detectClientPresetFromName(clientNameInput);
     const newClt = addClient({
       clientCode: clientCodeInput.trim() || undefined,
       name: clientNameInput.trim(),
+      clientPreset: resolvedPreset,
       category: clientCategoryInput.trim(),
       contactPerson: clientContactPersonInput.trim() || undefined,
       email: clientEmailInput.trim() || undefined,
@@ -1818,6 +1842,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     showToast(`Master Client "${newClt.name}" (${newClt.clientCode}) registered successfully!`);
     setClientCodeInput(`CLT-${String(clients.length + 2).padStart(4, '0')}`);
     setClientNameInput('');
+    setClientPresetInput(undefined);
     setClientContactPersonInput('');
     setClientEmailInput('');
     setClientPhoneInput('');
@@ -1832,6 +1857,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
     updateClient(editingClient.id, {
       name: editingClient.name.trim(),
+      clientPreset: editingClient.clientPreset || detectClientPresetFromName(editingClient.name),
       category: editingClient.category?.trim(),
       contactPerson: editingClient.contactPerson?.trim(),
       email: editingClient.email?.trim(),
@@ -2239,6 +2265,22 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                   value={itemBarcode}
                   onChange={(e) => setItemBarcode(e.target.value.toUpperCase())}
                   className="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono uppercase bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 focus:outline-none transition-all"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {getClientItemCodeLabel(isSriLankaTenant)} (Optional)
+                  </label>
+                  <span className="text-[10px] text-slate-400">Blank = OFFLINE / Unmapped</span>
+                </div>
+                <input
+                  type="text"
+                  placeholder={isSriLankaTenant ? 'e.g. FO002499 (leave blank if OFFLINE)' : 'e.g. ERP-MAT-0412'}
+                  value={itemClientCode}
+                  onChange={(e) => setItemClientCode(e.target.value.toUpperCase())}
+                  className="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono uppercase bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 focus:outline-none transition-all"
                 />
               </div>
 
@@ -3312,6 +3354,34 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     onChange={(e) => setSitePhone(enforceCountryPhoneInput(e.target.value))}
                     className="w-full px-4 py-2.5 border border-slate-200/90 dark:border-slate-700 rounded-2xl text-xs font-mono tabular-nums bg-slate-50/70 dark:bg-slate-800/60 dark:text-white focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 focus:outline-none transition-all"
                   />
+                </div>
+
+                {/* Optional Stores Contact Override (used in FOC Store Location Directory) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-800/40">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Stores Contact Person <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Defaults to Site Supervisor"
+                      value={siteStoresContactPerson}
+                      onChange={(e) => setSiteStoresContactPerson(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-white dark:bg-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Stores Contact Phone <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="Defaults to Branch Phone"
+                      value={siteStoresContactPhone}
+                      onChange={(e) => setSiteStoresContactPhone(enforceCountryPhoneInput(e.target.value))}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2.5 pt-2">
@@ -5483,6 +5553,24 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
               </div>
 
               <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {getClientItemCodeLabel(isSriLankaTenant)} (Optional)
+                  </label>
+                  <span className="text-[10px] text-slate-400">Blank = OFFLINE / Unmapped</span>
+                </div>
+                <input
+                  type="text"
+                  placeholder={isSriLankaTenant ? 'e.g. FO002499 (leave blank if OFFLINE)' : 'e.g. ERP-MAT-0412'}
+                  value={editingItem.clientItemCode || ''}
+                  onChange={(e) =>
+                    setEditingItem({ ...editingItem, clientItemCode: e.target.value.toUpperCase() })
+                  }
+                  className="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono uppercase bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 focus:outline-none transition-all"
+                />
+              </div>
+
+              <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Item Name
@@ -5983,12 +6071,58 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Client / Principal Name *</label>
+                  {isSriLankaTenant && (
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      {SRI_LANKA_CLIENT_PRESETS.map((preset) => {
+                        const isSelected = clientPresetInput === preset.preset && clientNameInput === preset.label;
+                        return (
+                          <button
+                            key={preset.preset}
+                            type="button"
+                            onClick={() => {
+                              setClientNameInput(preset.label);
+                              setClientPresetInput(preset.preset);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-slate-900 text-white border-slate-900 dark:bg-emerald-600 dark:border-emerald-600'
+                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            {preset.shortName}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClientPresetInput('CUSTOM');
+                          setClientNameInput('');
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          clientPresetInput === 'CUSTOM'
+                            ? 'bg-emerald-700 text-white border-emerald-700'
+                            : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-dashed border-slate-300 dark:border-slate-600 hover:border-slate-500'
+                        }`}
+                      >
+                        + Add Custom Client Name
+                      </button>
+                    </div>
+                  )}
                   <input
                     type="text"
                     required
                     value={clientNameInput}
-                    onChange={(e) => setClientNameInput(e.target.value)}
-                    placeholder="e.g. Sri Lanka Telecom PLC / National Grid Corp"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setClientNameInput(val);
+                      setClientPresetInput(detectClientPresetFromName(val));
+                    }}
+                    placeholder={
+                      isSriLankaTenant
+                        ? 'Select a Sri Lanka preset above or type custom client name...'
+                        : 'e.g. National Grid Corp / Infrastructure Principal'
+                    }
                     className="w-full px-3.5 py-2.5 border border-slate-200/90 dark:border-slate-700 rounded-xl text-xs font-bold bg-slate-50/70 dark:bg-slate-800 dark:text-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all"
                   />
                 </div>
@@ -6588,6 +6722,43 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                       })
                     }
                     className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-slate-50/50 dark:bg-slate-800/50 dark:text-white focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 focus:outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Stores Contact Person <span className="text-slate-400 font-normal">(FOC Store Directory)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={`Defaults to ${editingSite.supervisorName || 'Site Supervisor'}`}
+                    value={editingSite.storesContactPerson || ''}
+                    onChange={(e) =>
+                      setEditingSite({
+                        ...editingSite,
+                        storesContactPerson: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-white dark:bg-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Stores Contact Detail / Phone <span className="text-slate-400 font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder={`Defaults to ${editingSite.contactNumber || 'Branch Phone'}`}
+                    value={editingSite.storesContactPhone || ''}
+                    onChange={(e) =>
+                      setEditingSite({
+                        ...editingSite,
+                        storesContactPhone: e.target.value ? enforceCountryPhoneInput(e.target.value) : undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                   />
                 </div>
               </div>

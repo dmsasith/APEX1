@@ -28,6 +28,7 @@ import {
   ChevronsUpDown,
   ShieldCheck,
   Wrench,
+  ClipboardCheck,
   LucideIcon,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
@@ -135,6 +136,11 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                   id: 'client-free-stock',
                   label: 'Client Free Stock (FOC)',
                   icon: Gift,
+                },
+                {
+                  id: 'client-foc-balance',
+                  label: 'Client FOC Balance',
+                  icon: ClipboardCheck,
                 },
               ]
             : []),

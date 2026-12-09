@@ -75,7 +75,12 @@ import {
   isCentralOrAllSiteAdmin,
   isReadOnlyViewer,
   userHasSiteAccess,
+  ProjectReconciliationStage,
 } from '../../types';
+import {
+  PROJECT_RECONCILIATION_STAGE_OPTIONS,
+  getProjectManagerLabel,
+} from '../../utils/focReconciliationUtils';
 import { Lock } from 'lucide-react';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
@@ -370,6 +375,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     activeIndustryProfile,
     currentTenant,
     digitalSignatures,
+    isSriLankaTenant,
   } = useStock();
 
   const [focReconciliationModalTarget, setFocReconciliationModalTarget] = useState<{
@@ -550,6 +556,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   const [referenceNo, setReferenceNo] = useState('');
   const [approvalStage, setApprovalStage] = useState<ProjectApprovalStage | ''>('');
   const [approvalConfirmed, setApprovalConfirmed] = useState(false);
+  const [reconciliationStage, setReconciliationStage] = useState<ProjectReconciliationStage>('WIP_PAT_PENDING');
+  const [clientProjectManager, setClientProjectManager] = useState('');
   const [district, setDistrict] = useState('');
   const [subArea, setSubArea] = useState('');
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
@@ -903,6 +911,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setReferenceNo(candidateMain?.referenceNo || '');
       setApprovalStage(candidateMain?.approvalStage || '');
       setApprovalConfirmed(false);
+      setReconciliationStage(candidateMain?.reconciliationStage || 'WIP_PAT_PENDING');
+      setClientProjectManager(candidateMain?.clientProjectManager || '');
       setDistrict('');
       setSubArea('');
       setNcNumber('');
@@ -927,6 +937,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setReferenceNo('');
       setApprovalStage('');
       setApprovalConfirmed(false);
+      setReconciliationStage('WIP_PAT_PENDING');
+      setClientProjectManager('');
       setDistrict('');
       setSubArea('');
     } else {
@@ -946,6 +958,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setReferenceNo('');
       setApprovalStage('');
       setApprovalConfirmed(false);
+      setReconciliationStage('WIP_PAT_PENDING');
+      setClientProjectManager('');
       setDistrict('');
       setSubArea('');
     }
@@ -1019,6 +1033,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setReferenceNo(p.referenceNo || '');
     setApprovalStage(p.approvalStage || '');
     setApprovalConfirmed(p.approvalConfirmed ?? Boolean(p.approvalStage && p.referenceNo?.trim()));
+    setReconciliationStage(p.reconciliationStage || 'WIP_PAT_PENDING');
+    setClientProjectManager(p.clientProjectManager || '');
     setDistrict(p.district || '');
     setSubArea(p.subArea || '');
     setCustomFieldValues(p.customFieldValues ? { ...p.customFieldValues } : {});
@@ -1241,6 +1257,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         referenceNo: cleanReferenceNo,
         approvalStage,
         approvalConfirmed: true,
+        reconciliationStage,
+        clientProjectManager: clientProjectManager.trim() || undefined,
         district: requiresDistrictAndSubArea
           ? district.trim()
           : district.trim() ||
@@ -1284,6 +1302,8 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         referenceNo: cleanReferenceNo,
         approvalStage,
         approvalConfirmed: true,
+        reconciliationStage,
+        clientProjectManager: clientProjectManager.trim() || undefined,
         district: requiresDistrictAndSubArea
           ? district.trim()
           : district.trim() ||
@@ -4237,20 +4257,52 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   />
                 </div>
 
-                {/* Registered Client / Principal Selector */}
+                {/* Registered Client / Principal Selector + FOC Reconciliation Stage & Client PM */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Registered Client / Free-Stock Principal (Optional)
+                    </label>
+                    <select
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                    >
+                      <option value="">Custom / Direct Project Owner</option>
+                      {activeClients.map((c) => (
+                        <option key={c.id} value={c.name}>
+                          {c.name} ({c.clientCode} — {c.category || 'Client'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {getProjectManagerLabel(isSriLankaTenant)} (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={clientProjectManager}
+                      onChange={(e) => setClientProjectManager(e.target.value)}
+                      placeholder={isSriLankaTenant ? 'e.g. Eng. S. Bandara' : 'e.g. Client Project Manager'}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Registered Client / Free-Stock Principal (Optional)
+                    FOC Reconciliation / PAT Stage (Optional)
                   </label>
                   <select
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
+                    value={reconciliationStage}
+                    onChange={(e) => setReconciliationStage(e.target.value as ProjectReconciliationStage)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
                   >
-                    <option value="">Custom / Direct Project Owner</option>
-                    {activeClients.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name} ({c.clientCode} — {c.category || 'Client'})
+                    {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
                     ))}
                   </select>

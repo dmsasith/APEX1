@@ -30,6 +30,7 @@ import {
   GitBranch,
   Wrench,
   ShieldAlert,
+  ClipboardCheck,
 } from 'lucide-react';
 import { StockProvider } from './context/StockContext';
 import { Header } from './components/Header';
@@ -91,6 +92,9 @@ const MainStockView = lazyWithRetry(() =>
 );
 const ClientFreeIssueView = lazyWithRetry(() =>
   import('./components/mainStock/ClientFreeIssueView').then((m) => ({ default: m.ClientFreeIssueView }))
+);
+const ClientFocBalanceView = lazyWithRetry(() =>
+  import('./components/foc/ClientFocBalanceView').then((m) => ({ default: m.ClientFocBalanceView }))
 );
 const MasterRegistrationsView = lazyWithRetry(() =>
   import('./components/registrations/MasterRegistrationsView').then((m) => ({ default: m.MasterRegistrationsView }))
@@ -227,6 +231,8 @@ const VALID_APP_TABS = new Set<string>([
   'client-free-stock',
   'client-free-issue',
   'foc-stock',
+  'client-foc-balance',
+  'foc-balance',
   'procurement',
   'purchase-orders',
   'projects',
@@ -355,7 +361,12 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
     isMasterOwner,
     updateTenantSubscription,
     pendingRequestsCount,
+    activeIndustryProfile,
+    clientFreeIssues,
   } = useStock();
+  const showClientFocNav =
+    activeIndustryProfile.featureFlags.enableClientFoc ||
+    clientFreeIssues.some((e) => !e.isDeleted);
   const theme = getThemeConfig(config?.glassTone);
   const isViewer = isReadOnlyViewer(currentUser?.role);
   const isCentralAdmin = !isViewer && (isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin');
@@ -534,7 +545,12 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       bandBg: theme.waterfallBands[1],
       items: [
         { id: 'main-stock', label: '1. Main Stock', icon: Boxes },
-        { id: 'client-free-stock', label: 'Client Free Stock', icon: Gift },
+        ...(showClientFocNav
+          ? [
+              { id: 'client-free-stock', label: 'Client Free Stock', icon: Gift },
+              { id: 'client-foc-balance', label: 'Client FOC Balance', icon: ClipboardCheck },
+            ]
+          : []),
         ...(canAccessProcurement ? [{ id: 'procurement', label: 'Supplier PO', icon: ShoppingCart }] : []),
         { id: 'items', label: 'Items & Catalog', icon: FileSpreadsheet },
       ],
@@ -660,6 +676,9 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
       case 'client-free-issue':
       case 'foc-stock':
         return <ClientFreeIssueView />;
+      case 'client-foc-balance':
+      case 'foc-balance':
+        return <ClientFocBalanceView />;
       case 'procurement':
       case 'purchase-orders':
         return canAccessProcurement ? (

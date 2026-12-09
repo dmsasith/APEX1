@@ -76,6 +76,14 @@ import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import { getAllowedClientCategoriesForIndustry } from '../../config/industryProfiles';
+import {
+  SRI_LANKA_CLIENT_PRESETS,
+  detectClientPresetFromName,
+  isSltClientSelection,
+  isBulkCableMeterUnit,
+  getDrumFieldLabel,
+} from '../../utils/focReconciliationUtils';
+import { ClientPresetType } from '../../types';
 
 interface NewItemRow {
   itemId: string;
@@ -84,6 +92,7 @@ interface NewItemRow {
   quantity: number | '';
   unit: string;
   remarks: string;
+  drumNumber?: string;
   serialNumber?: string;
   serialNumbers?: string[];
 }
@@ -124,6 +133,7 @@ export const ClientFreeIssueView: React.FC = () => {
     digitalSignatures,
     activeTemplate,
     isSerialNumberDuplicate,
+    isSriLankaTenant,
   } = useStock();
 
   const isCentralAdmin = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
@@ -201,6 +211,7 @@ export const ClientFreeIssueView: React.FC = () => {
   // New Client Register Form State (Synced with Master Registry -> Client Register)
   const [newClientCode, setNewClientCode] = useState('');
   const [newClientName, setNewClientName] = useState('');
+  const [newClientPreset, setNewClientPreset] = useState<ClientPresetType | undefined>(undefined);
   const [newClientCategory, setNewClientCategory] = useState('Telecommunications & Fiber Network');
   const [newClientContactPerson, setNewClientContactPerson] = useState('');
   const [newClientPhone, setNewClientPhone] = useState('');
@@ -294,6 +305,8 @@ export const ClientFreeIssueView: React.FC = () => {
 
   // Form State for Logging Client Free-Issue Shipment (DN)
   const [formClientName, setFormClientName] = useState(activeClients[0]?.name || '');
+  const [formClientPreset, setFormClientPreset] = useState<ClientPresetType | undefined>(undefined);
+  const [formCustomClientMode, setFormCustomClientMode] = useState(false);
   const [formProjectMode, setFormProjectMode] = useState<'main' | 'individual' | 'all'>('main');
   const [formProjectId, setFormProjectId] = useState(activeProjects[0]?.id || '');
   const [formAssignedSiteId, setFormAssignedSiteId] = useState('');
@@ -306,8 +319,15 @@ export const ClientFreeIssueView: React.FC = () => {
 
   // Line items in form
   const [formItems, setFormItems] = useState<NewItemRow[]>([
-    { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '' },
+    { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', drumNumber: '' },
   ]);
+
+  const isSelectedFormClientSlt = useMemo(() => {
+    const matchedClient = activeClients.find(
+      (c) => c.name.trim().toLowerCase() === formClientName.trim().toLowerCase()
+    );
+    return isSltClientSelection(formClientName, formClientPreset || matchedClient?.clientPreset);
+  }, [activeClients, formClientName, formClientPreset]);
 
   // Industry-scoped client categories synced with active tenant profile
   const STANDARD_CLIENT_CATEGORIES = useMemo(
@@ -395,6 +415,7 @@ export const ClientFreeIssueView: React.FC = () => {
   const handleOpenNewClientModal = () => {
     setNewClientCode(`CLT-${String(clients.length + 1).padStart(4, '0')}`);
     setNewClientName('');
+    setNewClientPreset(undefined);
     setNewClientCategory(STANDARD_CLIENT_CATEGORIES[0]);
     setNewClientContactPerson('');
     setNewClientPhone('');
@@ -414,10 +435,12 @@ export const ClientFreeIssueView: React.FC = () => {
 
     const finalCode = newClientCode.trim() || `CLT-${String(clients.length + 1).padStart(4, '0')}`;
     const trimmedName = newClientName.trim();
+    const resolvedPreset = newClientPreset || detectClientPresetFromName(trimmedName);
 
     addClient({
       clientCode: finalCode.toUpperCase(),
       name: trimmedName,
+      clientPreset: resolvedPreset,
       category: newClientCategory,
       contactPerson: newClientContactPerson.trim(),
       phone: newClientPhone.trim(),
@@ -429,6 +452,8 @@ export const ClientFreeIssueView: React.FC = () => {
 
     // Automatically select this newly registered client in the FOC shipment form
     setFormClientName(trimmedName);
+    setFormClientPreset(resolvedPreset);
+    setFormCustomClientMode(false);
     setShowNewClientModal(false);
     triggerToast(`Client "${trimmedName}" (${finalCode.toUpperCase()}) registered and synced with Master Client Register!`);
   };
@@ -1155,7 +1180,7 @@ export const ClientFreeIssueView: React.FC = () => {
   const handleAddRow = () => {
     setFormItems((prev) => [
       ...prev,
-      { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumbers: [] },
+      { itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', drumNumber: '', serialNumbers: [] },
     ]);
   };
 
@@ -1180,7 +1205,13 @@ export const ClientFreeIssueView: React.FC = () => {
 
   const handleOpenLogModal = (preselectedClientName?: string) => {
     setEditingVoucher(null);
-    setFormClientName(preselectedClientName || activeClients[0]?.name || '');
+    const initialClient = preselectedClientName || activeClients[0]?.name || '';
+    const matchedClient = activeClients.find(
+      (c) => c.name.trim().toLowerCase() === initialClient.trim().toLowerCase()
+    );
+    setFormClientName(initialClient);
+    setFormClientPreset(matchedClient?.clientPreset || detectClientPresetFromName(initialClient));
+    setFormCustomClientMode(false);
     const defaultMode: 'main' | 'individual' =
       focMainProjects.length > 0 ? 'main' : 'individual';
     setFormProjectMode(defaultMode);
@@ -1194,7 +1225,7 @@ export const ClientFreeIssueView: React.FC = () => {
     setFormReceivedBy(actorDisplayName || 'Logistics Coordinator');
     setFormStorageLocation(mainWarehouseName);
     setFormNotes('');
-    setFormItems([{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '' }]);
+    setFormItems([{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', drumNumber: '' }]);
     setFormError(null);
     setShowLogModal(true);
   };
@@ -1203,7 +1234,10 @@ export const ClientFreeIssueView: React.FC = () => {
   const handleOpenEditVoucherModal = (entry: ClientFreeIssueEntry) => {
     setEditingVoucher(entry);
     setViewingVoucher(null);
-    setFormClientName(entry.clientName || activeClients[0]?.name || '');
+    const entryClientName = entry.clientName || activeClients[0]?.name || '';
+    setFormClientName(entryClientName);
+    setFormClientPreset(entry.clientPreset || detectClientPresetFromName(entryClientName));
+    setFormCustomClientMode(false);
 
     const targetProj =
       activeProjects.find((p) => p.id === entry.projectId) ||
@@ -1234,6 +1268,7 @@ export const ClientFreeIssueView: React.FC = () => {
             quantity: it.quantity,
             unit: it.unit || 'units',
             remarks: it.remarks || '',
+            drumNumber: it.drumNumber || '',
             serialNumber: it.serialNumber || '',
             serialNumbers:
               it.serialNumbers && it.serialNumbers.length > 0
@@ -1242,7 +1277,7 @@ export const ClientFreeIssueView: React.FC = () => {
                 ? [it.serialNumber]
                 : [],
           }))
-        : [{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', serialNumbers: [] }]
+        : [{ itemId: '', itemCode: '', itemName: '', quantity: '', unit: 'm', remarks: '', drumNumber: '', serialNumbers: [] }]
     );
     setFormError(null);
     setShowLogModal(true);
@@ -1332,12 +1367,22 @@ export const ClientFreeIssueView: React.FC = () => {
         }
         cleanSerials = entered;
       }
+      const cleanDrumNo = (row.drumNumber || '').trim();
+      const requiresSltDrum = isSelectedFormClientSlt && isBulkCableMeterUnit(row.unit);
+      if (requiresSltDrum && !cleanDrumNo) {
+        setFormError(
+          `Row #${i + 1} (${row.itemName}): Drum Number is mandatory for Sri Lanka Telecom (SLT) bulk cable / meter items (enter one Drum Number for the entire ${qty} ${row.unit} drum).`
+        );
+        return;
+      }
+
       validRows.push({
         itemId: row.itemId,
         itemCode: row.itemCode,
         itemName: row.itemName,
         quantity: isSer ? Math.floor(qty) : qty,
         unit: row.unit,
+        drumNumber: cleanDrumNo || undefined,
         serialNumber: cleanSerials?.[0],
         serialNumbers: cleanSerials,
         remarks: row.remarks?.trim() || undefined,
@@ -1347,6 +1392,10 @@ export const ClientFreeIssueView: React.FC = () => {
     const targetProj = activeProjects.find((p) => p.id === formProjectId) || projects.find((p) => p.id === formProjectId);
     const resolvedProjBranch = resolveProjectBranch(targetProj);
     const finalBranchId = resolvedProjBranch.siteId || formAssignedSiteId;
+    if (isSelectedFormClientSlt && !finalBranchId) {
+      setFormError('Store / Branch Location is mandatory for Sri Lanka Telecom (SLT) FOC receipts.');
+      return;
+    }
     const isAllAreasAlloc = finalBranchId === 'ALL_AREAS';
     const allocatedBranch = isAllAreasAlloc ? undefined : sites.find((s) => s.id === finalBranchId);
     const resolvedAllocId = isAllAreasAlloc ? 'ALL_AREAS' : allocatedBranch?.id;
@@ -1379,8 +1428,17 @@ export const ClientFreeIssueView: React.FC = () => {
       }
     }
 
+    const matchedRegisteredClient = activeClients.find(
+      (c) => c.name.trim().toLowerCase() === formClientName.trim().toLowerCase()
+    );
+    const resolvedVoucherPreset =
+      formClientPreset ||
+      matchedRegisteredClient?.clientPreset ||
+      detectClientPresetFromName(formClientName);
+
     const payload = {
       clientName: formClientName.trim(),
+      clientPreset: resolvedVoucherPreset,
       projectId: formProjectId,
       projectName: targetProj?.projectName || 'Assigned Project',
       projectScope: (formProjectMode === 'main' ? 'main' : (targetProj?.projectScope || 'individual')) as 'individual' | 'main' | 'sub',
@@ -1473,6 +1531,15 @@ export const ClientFreeIssueView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full 2xl:w-auto justify-start 2xl:justify-end">
+            <SplitActionButton
+              tone="sky"
+              icon={ClipboardCheck}
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent('app-navigate', { detail: 'client-foc-balance' }))
+              }
+            >
+              Client FOC Balance
+            </SplitActionButton>
             <SplitActionButton
               tone="slate"
               icon={Download}
@@ -3284,12 +3351,58 @@ export const ClientFreeIssueView: React.FC = () => {
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Client / Principal Name <span className="text-rose-500">*</span>
                 </label>
+                {isSriLankaTenant && (
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    {SRI_LANKA_CLIENT_PRESETS.map((preset) => {
+                      const isSel = newClientPreset === preset.preset && newClientName === preset.label;
+                      return (
+                        <button
+                          key={preset.preset}
+                          type="button"
+                          onClick={() => {
+                            setNewClientName(preset.label);
+                            setNewClientPreset(preset.preset);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            isSel
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                          }`}
+                        >
+                          {preset.shortName}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewClientPreset('CUSTOM');
+                        setNewClientName('');
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        newClientPreset === 'CUSTOM'
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-slate-50 text-slate-600 border-dashed border-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      + Add Custom Client Name
+                    </button>
+                  </div>
+                )}
                 <input
                   type="text"
                   required
                   value={newClientName}
-                  onChange={(e) => setNewClientName(e.target.value)}
-                  placeholder="e.g. Sri Lanka Telecom PLC / National Grid"
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setNewClientName(v);
+                    setNewClientPreset(detectClientPresetFromName(v));
+                  }}
+                  placeholder={
+                    isSriLankaTenant
+                      ? 'Select a Sri Lanka preset above or type custom client...'
+                      : 'e.g. National Grid / Infrastructure Client'
+                  }
                   className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   autoFocus
                 />
@@ -3670,22 +3783,94 @@ export const ClientFreeIssueView: React.FC = () => {
                         <span>New Client Register</span>
                       </button>
                     </div>
-                    <select
-                      required
-                      value={formClientName}
-                      onChange={(e) => setFormClientName(e.target.value)}
-                      className="w-full h-10 px-3 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
-                    >
-                      <option value="">-- Select Registered Client / Principal --</option>
-                      {activeClients.map((clt) => (
-                        <option key={clt.id} value={clt.name}>
-                          [{clt.clientCode}] {clt.name} {clt.category ? `— ${clt.category}` : ''}
-                        </option>
-                      ))}
-                      {formClientName && !activeClients.some((c) => c.name === formClientName) && (
-                        <option value={formClientName}>{formClientName}</option>
-                      )}
-                    </select>
+                    {isSriLankaTenant && (
+                      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                        {SRI_LANKA_CLIENT_PRESETS.map((preset) => {
+                          const isSel =
+                            !formCustomClientMode &&
+                            (formClientPreset === preset.preset ||
+                              formClientName.trim().toLowerCase() === preset.label.toLowerCase());
+                          return (
+                            <button
+                              key={preset.preset}
+                              type="button"
+                              onClick={() => {
+                                const matchingExisting = activeClients.find(
+                                  (c) =>
+                                    c.clientPreset === preset.preset ||
+                                    c.name.trim().toLowerCase() === preset.label.toLowerCase()
+                                );
+                                setFormClientName(matchingExisting?.name || preset.label);
+                                setFormClientPreset(preset.preset);
+                                setFormCustomClientMode(false);
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                isSel
+                                  ? 'bg-indigo-600 text-white border-indigo-600'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:border-indigo-400'
+                              }`}
+                            >
+                              {preset.shortName}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormCustomClientMode(true);
+                            setFormClientPreset('CUSTOM');
+                            setFormClientName('');
+                          }}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            formCustomClientMode
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-600 border-dashed border-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          + Custom Client
+                        </button>
+                      </div>
+                    )}
+                    {formCustomClientMode ? (
+                      <input
+                        type="text"
+                        required
+                        value={formClientName}
+                        onChange={(e) => {
+                          setFormClientName(e.target.value);
+                          setFormClientPreset(detectClientPresetFromName(e.target.value));
+                        }}
+                        placeholder="Type custom client / principal name..."
+                        className="w-full h-10 px-3 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                      />
+                    ) : (
+                      <select
+                        required
+                        value={formClientName}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const matched = activeClients.find((c) => c.name === val);
+                          setFormClientName(val);
+                          setFormClientPreset(matched?.clientPreset || detectClientPresetFromName(val));
+                        }}
+                        className="w-full h-10 px-3 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                      >
+                        <option value="">-- Select Registered Client / Principal --</option>
+                        {activeClients.map((clt) => (
+                          <option key={clt.id} value={clt.name}>
+                            [{clt.clientCode}] {clt.name} {clt.category ? `— ${clt.category}` : ''}
+                          </option>
+                        ))}
+                        {formClientName && !activeClients.some((c) => c.name === formClientName) && (
+                          <option value={formClientName}>{formClientName}</option>
+                        )}
+                      </select>
+                    )}
+                    {isSelectedFormClientSlt && (
+                      <p className="mt-1.5 text-[11px] font-medium text-indigo-800 bg-indigo-50/80 border border-indigo-200/80 rounded-lg px-2.5 py-1.5">
+                        SLT Annex 1 validation active: Project Reference, Store Location, and Drum Number (for meter/cable items) are required. Non-serialized Ea items stay optional.
+                      </p>
+                    )}
                   </div>
 
                   {/* Column 2: Target Project Mode & Project Dropdown */}
@@ -4000,7 +4185,7 @@ export const ClientFreeIssueView: React.FC = () => {
                         }`}
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                          <div className="sm:col-span-5">
+                          <div className="sm:col-span-4">
                             <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1 flex items-center justify-between gap-1">
                               <span>
                                 {idx + 1}. Material / Asset Item <span className="text-rose-500">*</span>
@@ -4019,9 +4204,9 @@ export const ClientFreeIssueView: React.FC = () => {
                             />
                           </div>
 
-                          <div className="sm:col-span-3">
+                          <div className="sm:col-span-2">
                             <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1">
-                              Quantity ({row.unit || 'units'}) <span className="text-rose-500">*</span>
+                              Qty ({row.unit || 'units'}) <span className="text-rose-500">*</span>
                             </label>
                             <input
                               type="number"
@@ -4037,17 +4222,51 @@ export const ClientFreeIssueView: React.FC = () => {
                                   e.target.value === '' ? '' : Number(e.target.value)
                                 )
                               }
-                              className="w-full h-9 px-3 font-mono font-bold text-xs border rounded-lg focus:outline-none text-right bg-slate-50 focus:bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-indigo-500"
+                              className="w-full h-9 px-2.5 font-mono font-bold text-xs border rounded-lg focus:outline-none text-right bg-slate-50 focus:bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-indigo-500"
                             />
                           </div>
 
                           <div className="sm:col-span-3">
+                            {(() => {
+                              const isDrumMandatory = isSelectedFormClientSlt && isBulkCableMeterUnit(row.unit);
+                              return (
+                                <>
+                                  <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1 truncate" title={getDrumFieldLabel(isSelectedFormClientSlt)}>
+                                    {getDrumFieldLabel(isSelectedFormClientSlt)}{' '}
+                                    {isDrumMandatory ? (
+                                      <span className="text-rose-500">*</span>
+                                    ) : (
+                                      <span className="text-slate-400 font-normal normal-case">(Opt)</span>
+                                    )}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    required={isDrumMandatory}
+                                    placeholder={
+                                      isBulkCableMeterUnit(row.unit)
+                                        ? 'e.g. DRM-4021 (1 drum = full qty)'
+                                        : 'e.g. BATCH-04 / SN'
+                                    }
+                                    value={row.drumNumber || ''}
+                                    onChange={(e) => handleRowChange(idx, 'drumNumber', e.target.value)}
+                                    className={`w-full h-9 px-2.5 font-mono text-xs bg-slate-50 focus:bg-white border rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                      isDrumMandatory && !(row.drumNumber || '').trim()
+                                        ? 'border-amber-400 bg-amber-50/40'
+                                        : 'border-slate-300'
+                                    }`}
+                                  />
+                                </>
+                              );
+                            })()}
+                          </div>
+
+                          <div className="sm:col-span-2">
                             <label className="block text-[10px] font-extrabold text-slate-600 uppercase mb-1">
-                              Drum / Batch Remarks
+                              Remarks
                             </label>
                             <input
                               type="text"
-                              placeholder="e.g. Drum #DR-8821, Batch #B-04"
+                              placeholder="Notes / Ref"
                               value={row.remarks}
                               onChange={(e) => handleRowChange(idx, 'remarks', e.target.value)}
                               className="w-full h-9 px-2.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"

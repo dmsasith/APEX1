@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, ReactNode } from 'react';
 import {
   SystemConfig,
+  SltItemReconciliationMeta,
+  StandardFocReconciliationMeta,
   Site,
   User,
   UserRole,
@@ -158,6 +160,11 @@ import {
   DEFAULT_TENANT,
   INITIAL_TENANTS,
 } from '../data/initialData';
+import {
+  resolveTenantCountry,
+  isSriLankaWorkspace,
+  isSltAnnex1TabEnabled,
+} from '../utils/focReconciliationUtils';
 import {
   subscribeToFirebaseTenants,
   writeTenantsToFirebase,
@@ -945,6 +952,14 @@ interface StockContextType {
   activeIndustryType: IndustryType;
   activeIndustryLabel: string;
   activeIndustryProfile: IndustryProfile;
+  activeCountry: string;
+  isSriLankaTenant: boolean;
+  showSltAnnex1Tab: boolean;
+  updateSltReconciliationMeta: (metaKey: string, patch: Partial<SltItemReconciliationMeta>) => void;
+  updateStandardFocReconciliationMeta: (
+    metaKey: string,
+    patch: Partial<StandardFocReconciliationMeta>
+  ) => void;
   registerTenant: (form: TenantRegistrationForm) => Promise<{ success: boolean; message: string; tenant?: Tenant }>;
   switchTenant: (tenantId: string) => void;
   switchToMasterStock: () => void;
@@ -4568,6 +4583,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         address: 'Central Logistics Yard & Operations Hub',
         phone: form.contactPhone?.trim() || '',
         email: form.adminEmail.trim(),
+        country: resolvedCountry || undefined,
         industryType: resolvedIndustryType,
         industryLabel: resolvedIndustryLabel,
       };
@@ -6850,12 +6866,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       void deleteImageAssetFromR2(prevBankQrImage, 'master');
     }
 
-    // Automatically sync updated company & industry details to tenant record
+    // Automatically sync updated company, country & industry details to tenant record
     if (
       newConfig.email ||
       newConfig.companyName ||
       newConfig.phone ||
       newConfig.currencySymbol ||
+      newConfig.country !== undefined ||
       newConfig.industryType ||
       newConfig.industryLabel !== undefined
     ) {
@@ -6868,6 +6885,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               contactEmail: newConfig.email ? newConfig.email.trim() : t.contactEmail,
               contactPhone: newConfig.phone !== undefined ? newConfig.phone.trim() : t.contactPhone,
               currencySymbol: newConfig.currencySymbol ? newConfig.currencySymbol.trim() : t.currencySymbol,
+              ...(newConfig.country !== undefined ? { country: newConfig.country.trim() } : {}),
               ...(newConfig.industryType ? { industryType: newConfig.industryType } : {}),
               ...(newConfig.industryLabel !== undefined
                 ? { industryLabel: newConfig.industryLabel.trim() }
@@ -6901,6 +6919,79 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       `Updated workspace system configuration. Changed fields: ${changedKeys.join(', ') || 'none'}${newConfig.companyName ? ` (Company: ${newConfig.companyName})` : ''}${newConfig.currencySymbol ? ` (Currency: ${newConfig.currencySymbol})` : ''}${industryChangedNote}.`
     );
   };
+
+  const activeCountry = useMemo(
+    () => resolveTenantCountry(config, currentTenant),
+    [config, currentTenant]
+  );
+
+  const isSriLankaTenant = useMemo(
+    () => isSriLankaWorkspace(config, currentTenant),
+    [config, currentTenant]
+  );
+
+  const showSltAnnex1Tab = useMemo(
+    () => isSltAnnex1TabEnabled(config, currentTenant),
+    [config, currentTenant]
+  );
+
+  const updateSltReconciliationMeta = useCallback(
+    (metaKey: string, patch: Partial<SltItemReconciliationMeta>) => {
+      if (!metaKey || isReadOnlyViewer(currentUser?.role)) return;
+      const nowIso = new Date().toISOString();
+      const actor = actorDisplayName || currentUser?.fullName || 'User';
+      setConfig((prev) => {
+        const prevMap = prev.sltReconciliationMeta || {};
+        const nextEntry: SltItemReconciliationMeta = {
+          ...(prevMap[metaKey] || {}),
+          ...patch,
+          updatedAt: nowIso,
+          updatedBy: actor,
+        };
+        const merged: SystemConfig = {
+          ...prev,
+          sltReconciliationMeta: {
+            ...prevMap,
+            [metaKey]: nextEntry,
+          },
+          updatedAt: nowIso,
+        };
+        saveToStorage('config', merged);
+        saveTenantData(currentTenantIdRef.current, 'config', merged);
+        return merged;
+      });
+    },
+    [actorDisplayName, currentUser]
+  );
+
+  const updateStandardFocReconciliationMeta = useCallback(
+    (metaKey: string, patch: Partial<StandardFocReconciliationMeta>) => {
+      if (!metaKey || isReadOnlyViewer(currentUser?.role)) return;
+      const nowIso = new Date().toISOString();
+      const actor = actorDisplayName || currentUser?.fullName || 'User';
+      setConfig((prev) => {
+        const prevMap = prev.standardFocReconciliationMeta || {};
+        const nextEntry: StandardFocReconciliationMeta = {
+          ...(prevMap[metaKey] || {}),
+          ...patch,
+          updatedAt: nowIso,
+          updatedBy: actor,
+        };
+        const merged: SystemConfig = {
+          ...prev,
+          standardFocReconciliationMeta: {
+            ...prevMap,
+            [metaKey]: nextEntry,
+          },
+          updatedAt: nowIso,
+        };
+        saveToStorage('config', merged);
+        saveTenantData(currentTenantIdRef.current, 'config', merged);
+        return merged;
+      });
+    },
+    [actorDisplayName, currentUser]
+  );
 
   const addAuditLog = (
     action: AuditLogEntry['action'],
@@ -8732,6 +8823,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 row.barcode?.trim().toUpperCase() ||
                 prev.barcode ||
                 generateUniqueBarcode(code, config.barcodePrefix || 'APX-', currentItems),
+              clientItemCode:
+                row.clientItemCode !== undefined
+                  ? row.clientItemCode.trim() || undefined
+                  : prev.clientItemCode,
               itemName: preservedName,
               category: nextCategory,
               itemType: nextItemType,
@@ -8765,6 +8860,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             barcode:
               row.barcode?.trim().toUpperCase() ||
               generateUniqueBarcode(code, config.barcodePrefix || 'APX-', currentItems),
+            ...(row.clientItemCode?.trim() ? { clientItemCode: row.clientItemCode.trim() } : {}),
             itemName: name,
             category: newCategory,
             itemType: resolvedItemType,
@@ -19904,6 +20000,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       activeIndustryType,
       activeIndustryLabel,
       activeIndustryProfile,
+      activeCountry,
+      isSriLankaTenant,
+      showSltAnnex1Tab,
+      updateSltReconciliationMeta,
+      updateStandardFocReconciliationMeta,
       registerTenant,
       switchTenant,
       switchToMasterStock,
@@ -19931,6 +20032,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       activeIndustryType,
       activeIndustryLabel,
       activeIndustryProfile,
+      activeCountry,
+      isSriLankaTenant,
+      showSltAnnex1Tab,
+      updateSltReconciliationMeta,
+      updateStandardFocReconciliationMeta,
       isMasterOwner,
       config,
       sites,

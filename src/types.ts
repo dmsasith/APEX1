@@ -116,9 +116,32 @@ export type IndustryType =
   | 'general_trading'
   | 'custom';
 
+export type ClientPresetType = 'SLT' | 'DIALOG' | 'HUTCH' | 'SLT_MOBITEL' | 'CUSTOM';
+
+export type ProjectReconciliationStage =
+  | 'UNISSUED_STORE'
+  | 'WIP_PAT_PENDING'
+  | 'PAT_COMPLETED_INV_PENDING'
+  | 'INVOICED_CLOSED';
+
+export interface SltItemReconciliationMeta {
+  sltSystemQty?: number;
+  remarks?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface StandardFocReconciliationMeta {
+  clientStatementQty?: number;
+  remarks?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface SystemConfig {
   companyName: string;
   systemName: string;
+  country?: string;
   industryType?: IndustryType;
   industryLabel?: string;
   defaultLowStockThreshold: number;
@@ -131,6 +154,13 @@ export interface SystemConfig {
   hqPlaceId?: string;
   phone?: string;
   email?: string;
+  // Client FOC & SLT Annex 1 Main Coordinator & Reconciliation Metadata (stored in config for RTDB allowlist & backup parity)
+  mainCoordinatorName?: string;
+  mainCoordinatorContact?: string;
+  mainCoordinatorEmail?: string;
+  enableSltAnnex1Preset?: boolean;
+  sltReconciliationMeta?: Record<string, SltItemReconciliationMeta>;
+  standardFocReconciliationMeta?: Record<string, StandardFocReconciliationMeta>;
   logoType?: 'icon' | 'image' | 'monogram';
   logoIcon?: string;
   logoImage?: string;
@@ -193,6 +223,9 @@ export interface Site {
   mapUrl?: string;
   placeId?: string;
   contactNumber: string;
+  storesContactPerson?: string;
+  storesContactPhone?: string;
+  includeInFocStoreDirectory?: boolean;
   createdAt: string;
   updatedAt?: string;
   isDeleted?: boolean;
@@ -513,6 +546,7 @@ export function canUserApproveStockRequest(
 export interface Item {
   id: string;
   itemCode: string;
+  clientItemCode?: string; // Optional Client ERP / SLT Stores Item Code — strictly blank when unmapped
   barcode?: string; // Dedicated 1D/2D barcode (EAN-13, Code-128, UPC, QR, or custom SKU barcode)
   itemName: string;
   category: string;
@@ -537,6 +571,7 @@ export interface Item {
 export interface ExcelItemRow {
   itemNo?: number | string;
   itemCode: string;
+  clientItemCode?: string;
   barcode?: string;
   itemName: string;
   category?: string;
@@ -660,6 +695,7 @@ export interface RequestItemRow {
   receivedQty?: number;
   shortQty?: number; // Unreceived shortage qty (approvedQty - receivedQty) pending sender resolution
   serialNumbers?: string[]; // Exact Serial Numbers / Asset IDs selected during approval/dispatch
+  drumNumber?: string; // Optional Drum / Reel / Batch Number for bulk cable/meter materials
   receivedSerialNumbers?: string[]; // Exact Serial Numbers confirmed received at destination
   discrepancySerialNumbers?: string[]; // Dispatched serials not confirmed received at destination
   willNotIssue?: boolean;
@@ -1036,6 +1072,9 @@ export interface Project {
   district: string;
   subArea: string;
   status?: 'Active' | 'Completed' | 'On-Hold';
+  reconciliationStage?: ProjectReconciliationStage;
+  clientProjectManager?: string; // Assigned Client / SLT Project Manager
+  sltReferenceNo?: string; // Optional dedicated SLT reference override (falls back to referenceNo || projectId)
   focReconciliation?: ProjectFocReconciliationRecord;
   createdAt: string;
   updatedAt?: string;
@@ -1051,6 +1090,7 @@ export interface ProjectUsageItemRow {
   wastageQuantity?: number;
   remark?: string;
   serialNumbers?: string[];
+  drumNumber?: string; // Optional Drum / Reel / Batch Number deducted during usage
 }
 
 export interface UsageEditLogEntry {
@@ -1101,6 +1141,7 @@ export interface Client {
   id: string;
   clientCode: string; // e.g. CLT-001
   name: string;
+  clientPreset?: ClientPresetType;
   category?: string; // e.g. Telecom Operator, Power Utility, Civil Infrastructure, EPC Main Contractor
   contactPerson?: string;
   email?: string;
@@ -1121,6 +1162,7 @@ export interface ClientFreeIssueItemRow {
   itemName?: string;
   unit?: string;
   quantity: number;
+  drumNumber?: string; // Bulk cable/meter Drum Number or Batch/Lot ID (1 drum = full meter qty)
   serialNumber?: string;
   serialNumbers?: string[];
   remarks?: string;
@@ -1130,7 +1172,8 @@ export interface ClientFreeIssueItemRow {
 export interface ClientFreeIssueEntry {
   id: string;
   voucherNumber: string; // e.g. FOC-2026-0001
-  clientName: string; // e.g. Telecommunications Operator, Utility Owner, Main Contractor, etc.
+  clientName: string; // e.g. Sri Lanka Telecom (SLT), Utility Owner, Main Contractor, etc.
+  clientPreset?: ClientPresetType;
   projectId: string;
   projectName: string;
   projectScope?: ProjectScope;
