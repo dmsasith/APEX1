@@ -36,6 +36,11 @@ import {
   FocReconciliationClosureModal,
   MandatoryFocReconciliationBanner,
 } from '../projects/FocReconciliationClosureModal';
+import {
+  computeProjectStageAgeDays,
+  isProjectStageOverdue4Days,
+  resolveProjectReconciliationStage,
+} from '../../utils/focReconciliationUtils';
 
 interface DashboardViewProps {
   onNavigate: (tabId: string) => void;
@@ -71,6 +76,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     activeItems,
     activeSites,
     activeTeams,
+    projects,
+    clientFreeIssues,
+    projectUsages,
+    stockRequests,
     auditLogs,
     getMainWarehouseStock,
     allTeamsInHandStock,
@@ -274,12 +283,96 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     0
   );
 
+  // 4-Day Overdue FOC Stage Reminder calculation for Dashboard indicator
+  const overdueFocProjects = React.useMemo(() => {
+    const activeVouchers = clientFreeIssues.filter((v) => !v.isDeleted);
+    if (activeVouchers.length === 0) return [];
+    const projById = new Map(projects.filter((p) => !p.isDeleted).map((p) => [p.id, p]));
+    const getRootPid = (pid: string): string => {
+      const p = projById.get(pid);
+      if (p?.parentProjectId && projById.has(p.parentProjectId)) return p.parentProjectId;
+      return pid;
+    };
+    const focRootIds = new Set<string>();
+    activeVouchers.forEach((v) => {
+      if (v.projectId) focRootIds.add(getRootPid(v.projectId));
+    });
+    const usedRootIds = new Set<string>();
+    projectUsages.forEach((u) => {
+      if (!u.isDeleted && (u.projectId || u.parentProjectId)) {
+        usedRootIds.add(getRootPid(u.parentProjectId || u.projectId));
+      }
+    });
+    stockRequests.forEach((r) => {
+      if (
+        (r.status === 'Approved / In-Transit' || r.status === 'Accepted') &&
+        (r.requestCategory === 'foc' || Boolean(r.focProjectId)) &&
+        r.focProjectId
+      ) {
+        usedRootIds.add(getRootPid(r.focProjectId));
+      }
+    });
+
+    const overdue: Array<{ id: string; ref: string; name: string; ageDays: number }> = [];
+    focRootIds.forEach((rootId) => {
+      const p = projById.get(rootId);
+      if (!p) return;
+      const stage = resolveProjectReconciliationStage(p, usedRootIds.has(rootId));
+      if (isProjectStageOverdue4Days(p, stage)) {
+        overdue.push({
+          id: p.id,
+          ref: (p.sltReferenceNo || p.referenceNo || p.projectId).trim(),
+          name: p.projectName,
+          ageDays: computeProjectStageAgeDays(p),
+        });
+      }
+    });
+    return overdue.sort((a, b) => b.ageDays - a.ageDays);
+  }, [projects, clientFreeIssues, projectUsages, stockRequests]);
+
+  const handleOpenOverdueFocBalance = () => {
+    try {
+      sessionStorage.setItem('apexstox_foc_filter_overdue', '1');
+    } catch {
+      // ignore storage issues
+    }
+    onNavigate('client-foc-balance');
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('foc-filter-overdue'));
+    }, 50);
+  };
+
   return (
     <div className="space-y-5">
       {/* Mandatory Project FOC Reconciliation Stage Completion Tasks Banner */}
       <MandatoryFocReconciliationBanner
         onOpenProjectTask={(pid) => setFocReconciliationModalProjectId(pid)}
       />
+
+      {/* Subtle 4-Day Overdue Client FOC Stage Reminder Indicator */}
+      {overdueFocProjects.length > 0 && (
+        <div className="bg-amber-50/95 border border-amber-300 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0 text-xs text-amber-950">
+            <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+            <div className="truncate">
+              <span className="font-extrabold">
+                {overdueFocProjects.length} Client FOC Project{overdueFocProjects.length === 1 ? '' : 's'} Overdue 4+ Days
+              </span>{' '}
+              <span className="text-amber-900/90">
+                in WIP - PAT Pending or PAT Completed - Inv Pending ({overdueFocProjects.slice(0, 3).map((p) => `${p.ref} · ${p.ageDays}d`).join(', ')})
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenOverdueFocBalance}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+          >
+            <span>View &amp; Update Stages</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Top Executive Hero Banner — Harmonized Frosted Glass Synced to Active Glass Tone */}
       <div className={`glass-waterfall-shell glass-waterfall-band relative ${theme.waterfallHeroBg} text-white rounded-[20px] p-5 sm:p-7 border border-white/45 overflow-hidden transition-colors duration-200`}>

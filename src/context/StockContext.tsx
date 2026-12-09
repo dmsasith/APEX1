@@ -164,6 +164,7 @@ import {
   resolveTenantCountry,
   isSriLankaWorkspace,
   isSltAnnex1TabEnabled,
+  canAutoPromoteFocStage,
 } from '../utils/focReconciliationUtils';
 import {
   subscribeToFirebaseTenants,
@@ -9045,6 +9046,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const pId = (projectData.projectId || '').trim().toUpperCase();
+    const nowIso = new Date().toISOString();
     const newProject: Project = {
       ...projectData,
       projectId: pId,
@@ -9053,8 +9055,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       approvalStage: effectiveStage,
       referenceNo: effectiveRef,
       approvalConfirmed: true,
+      reconciliationStage: projectData.reconciliationStage || 'UNISSUED_STORE',
+      stageUpdatedAt: projectData.stageUpdatedAt || nowIso,
       id: `proj-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
       isDeleted: false,
     };
     setProjects((prev) => {
@@ -10876,7 +10880,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setProjects((prev) => {
       const updated = prev.map((p) => {
         if (p.id === id) {
-          return { ...p, ...updates, updatedAt: nowIso };
+          const didStageChange =
+            updates.reconciliationStage !== undefined &&
+            updates.reconciliationStage !== p.reconciliationStage;
+          return {
+            ...p,
+            ...updates,
+            ...(didStageChange
+              ? { stageUpdatedAt: updates.stageUpdatedAt || nowIso }
+              : {}),
+            updatedAt: nowIso,
+          };
         }
         if (p.parentProjectId === id) {
           return {
@@ -12673,6 +12687,47 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return nextRequests;
     });
 
+    // Automatic Forward Stage Progression (Strict No-Downgrade Rule)
+    const promoteProjectFocStageIfEligible = (
+      targetProjId: string | undefined,
+      targetStage: 'UNISSUED_STORE' | 'WIP_PAT_PENDING',
+      timestampIso: string
+    ) => {
+      if (!targetProjId) return;
+      const activeTenantId = currentTenantIdRef.current || currentTenantId;
+      setProjects((prev) => {
+        const directTarget = prev.find((p) => p.id === targetProjId);
+        const rootParentId = directTarget?.parentProjectId || undefined;
+        let changed = false;
+        const updated = prev.map((p) => {
+          if (p.id !== targetProjId && (!rootParentId || p.id !== rootParentId)) {
+            return p;
+          }
+          if (!canAutoPromoteFocStage(p.reconciliationStage, targetStage)) {
+            return p;
+          }
+          changed = true;
+          return {
+            ...p,
+            reconciliationStage: targetStage,
+            stageUpdatedAt: timestampIso,
+            updatedAt: timestampIso,
+          };
+        });
+        if (!changed) return prev;
+        saveTenantData(activeTenantId, 'projects', updated);
+        const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+        if (isMaster) {
+          writeProjectsToFirebase(updated).catch(console.warn);
+        }
+        return updated;
+      });
+    };
+
+    if ((data.requestCategory === 'foc' || Boolean(data.focProjectId)) && data.focProjectId) {
+      promoteProjectFocStageIfEligible(data.focProjectId, 'WIP_PAT_PENDING', nowIso);
+    }
+
     addAuditLog(
       'SITE_REQUEST_CREATED',
       requestNoteNumber,
@@ -12828,6 +12883,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
       return nextRequests;
     });
+
+    if ((data.requestCategory === 'foc' || Boolean(data.focProjectId)) && data.focProjectId) {
+      const activeTenantId = currentTenantIdRef.current || currentTenantId;
+      setProjects((prev) => {
+        const directTarget = prev.find((p) => p.id === data.focProjectId);
+        const rootParentId = directTarget?.parentProjectId || undefined;
+        let changed = false;
+        const updated = prev.map((p) => {
+          if (p.id !== data.focProjectId && (!rootParentId || p.id !== rootParentId)) {
+            return p;
+          }
+          if (!canAutoPromoteFocStage(p.reconciliationStage, 'WIP_PAT_PENDING')) {
+            return p;
+          }
+          changed = true;
+          return {
+            ...p,
+            reconciliationStage: 'WIP_PAT_PENDING' as const,
+            stageUpdatedAt: nowIso,
+            updatedAt: nowIso,
+          };
+        });
+        if (!changed) return prev;
+        saveTenantData(activeTenantId, 'projects', updated);
+        const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+        if (isMaster) {
+          writeProjectsToFirebase(updated).catch(console.warn);
+        }
+        return updated;
+      });
+    }
 
     if (batchSerials.size > 0) {
       setSerializedUnits((prev) => {
@@ -14251,6 +14337,46 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return next;
     });
 
+    // Automatic Forward Stage Progression: when consumption is logged on a project with FOC stock (or drum-tagged FOC items), promote from UNISSUED_STORE/unset to WIP_PAT_PENDING (strictly never downgrading PAT_COMPLETED_INV_PENDING or INVOICED_CLOSED)
+    const rootUsagePid = data.parentProjectId || proj?.parentProjectId || data.projectId;
+    const hasFocLinkedStock =
+      clientFreeIssues.some(
+        (v) =>
+          !v.isDeleted &&
+          (v.projectId === data.projectId ||
+            v.projectId === rootUsagePid ||
+            v.parentProjectId === rootUsagePid)
+      ) || normalizedUsageItems.some((r) => Boolean(r.drumNumber?.trim()));
+
+    if (hasFocLinkedStock && (data.projectId || rootUsagePid)) {
+      const activeTenantId = currentTenantIdRef.current || currentTenantId;
+      setProjects((prev) => {
+        let changed = false;
+        const updated = prev.map((p) => {
+          if (p.id !== data.projectId && p.id !== rootUsagePid) {
+            return p;
+          }
+          if (!canAutoPromoteFocStage(p.reconciliationStage, 'WIP_PAT_PENDING')) {
+            return p;
+          }
+          changed = true;
+          return {
+            ...p,
+            reconciliationStage: 'WIP_PAT_PENDING' as const,
+            stageUpdatedAt: submissionIso,
+            updatedAt: submissionIso,
+          };
+        });
+        if (!changed) return prev;
+        saveTenantData(activeTenantId, 'projects', updated);
+        const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+        if (isMaster) {
+          writeProjectsToFirebase(updated).catch(console.warn);
+        }
+        return updated;
+      });
+    }
+
     if (serialStatusTransitions.size > 0) {
       setSerializedUnits((prev) => {
         let changed = false;
@@ -14481,6 +14607,38 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       saveTenantData(currentTenantIdRef.current, 'clientFreeIssues', next);
       return next;
     });
+
+    // Auto Stage 1: When Client FOC Stock-In is logged against a project with no reconciliationStage set, automatically set it to 'UNISSUED_STORE' (strictly never downgrading existing stages)
+    if (newEntry.projectId || newEntry.parentProjectId) {
+      const activeTenantId = currentTenantIdRef.current || currentTenantId;
+      setProjects((prev) => {
+        const directTarget = prev.find((p) => p.id === newEntry.projectId);
+        const rootParentId = newEntry.parentProjectId || directTarget?.parentProjectId;
+        let changed = false;
+        const updated = prev.map((p) => {
+          if (p.id !== newEntry.projectId && (!rootParentId || p.id !== rootParentId)) {
+            return p;
+          }
+          if (!canAutoPromoteFocStage(p.reconciliationStage, 'UNISSUED_STORE')) {
+            return p;
+          }
+          changed = true;
+          return {
+            ...p,
+            reconciliationStage: 'UNISSUED_STORE' as const,
+            stageUpdatedAt: submissionIso,
+            updatedAt: submissionIso,
+          };
+        });
+        if (!changed) return prev;
+        saveTenantData(activeTenantId, 'projects', updated);
+        const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
+        if (isMaster) {
+          writeProjectsToFirebase(updated).catch(console.warn);
+        }
+        return updated;
+      });
+    }
 
     if (serializedRowsToRegister.length > 0) {
       // Resolve exact physical location for FOC serialized units (Audit C8: never hardcode HQ/MAIN when delivered directly to a site branch)

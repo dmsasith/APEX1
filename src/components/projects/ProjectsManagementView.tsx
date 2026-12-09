@@ -80,7 +80,12 @@ import {
 import {
   PROJECT_RECONCILIATION_STAGE_OPTIONS,
   getProjectManagerLabel,
+  getStageDisplayLabel,
+  resolveProjectReconciliationStage,
+  computeProjectStageAgeDays,
+  isProjectStageOverdue4Days,
 } from '../../utils/focReconciliationUtils';
+import { FocStageStepper } from '../foc/FocStageStepper';
 import { Lock } from 'lucide-react';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
@@ -556,7 +561,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   const [referenceNo, setReferenceNo] = useState('');
   const [approvalStage, setApprovalStage] = useState<ProjectApprovalStage | ''>('');
   const [approvalConfirmed, setApprovalConfirmed] = useState(false);
-  const [reconciliationStage, setReconciliationStage] = useState<ProjectReconciliationStage>('WIP_PAT_PENDING');
+  const [projectStatus, setProjectStatus] = useState<'Active' | 'Completed' | 'On-Hold'>('Active');
+  const [showStatusCompletionFocPrompt, setShowStatusCompletionFocPrompt] = useState(false);
+  const [reconciliationStage, setReconciliationStage] = useState<ProjectReconciliationStage>('UNISSUED_STORE');
   const [clientProjectManager, setClientProjectManager] = useState('');
   const [district, setDistrict] = useState('');
   const [subArea, setSubArea] = useState('');
@@ -911,7 +918,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setReferenceNo(candidateMain?.referenceNo || '');
       setApprovalStage(candidateMain?.approvalStage || '');
       setApprovalConfirmed(false);
-      setReconciliationStage(candidateMain?.reconciliationStage || 'WIP_PAT_PENDING');
+      setProjectStatus('Active');
+      setShowStatusCompletionFocPrompt(false);
+      setReconciliationStage(candidateMain?.reconciliationStage || 'UNISSUED_STORE');
       setClientProjectManager(candidateMain?.clientProjectManager || '');
       setDistrict('');
       setSubArea('');
@@ -937,7 +946,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setReferenceNo('');
       setApprovalStage('');
       setApprovalConfirmed(false);
-      setReconciliationStage('WIP_PAT_PENDING');
+      setProjectStatus('Active');
+      setShowStatusCompletionFocPrompt(false);
+      setReconciliationStage('UNISSUED_STORE');
       setClientProjectManager('');
       setDistrict('');
       setSubArea('');
@@ -958,7 +969,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setReferenceNo('');
       setApprovalStage('');
       setApprovalConfirmed(false);
-      setReconciliationStage('WIP_PAT_PENDING');
+      setProjectStatus('Active');
+      setShowStatusCompletionFocPrompt(false);
+      setReconciliationStage('UNISSUED_STORE');
       setClientProjectManager('');
       setDistrict('');
       setSubArea('');
@@ -1033,7 +1046,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setReferenceNo(p.referenceNo || '');
     setApprovalStage(p.approvalStage || '');
     setApprovalConfirmed(p.approvalConfirmed ?? Boolean(p.approvalStage && p.referenceNo?.trim()));
-    setReconciliationStage(p.reconciliationStage || 'WIP_PAT_PENDING');
+    setProjectStatus(p.status || 'Active');
+    setShowStatusCompletionFocPrompt(false);
+    setReconciliationStage(p.reconciliationStage || 'UNISSUED_STORE');
     setClientProjectManager(p.clientProjectManager || '');
     setDistrict(p.district || '');
     setSubArea(p.subArea || '');
@@ -1257,6 +1272,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         referenceNo: cleanReferenceNo,
         approvalStage,
         approvalConfirmed: true,
+        status: projectStatus,
         reconciliationStage,
         clientProjectManager: clientProjectManager.trim() || undefined,
         district: requiresDistrictAndSubArea
@@ -3307,62 +3323,92 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
                               {freeStockPool.length > 0 && (() => {
                                 const recState = getProjectFocReconciliationState(p.id);
-                                const targetRootId = recState.rootProject?.id || p.id;
-                                if (recState.isReconciliationCompleted) {
-                                  return (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setFocReconciliationModalTarget({
-                                          projectId: targetRootId,
-                                          mode: 'summary',
-                                        })
-                                      }
-                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10.5px] font-bold cursor-pointer"
-                                      title="FOC Reconciliation Completed — Materials Permanently Locked"
-                                    >
-                                      <Lock className="w-3 h-3 text-emerald-700" />
-                                      <span>FOC Reconciled &amp; Locked</span>
-                                    </button>
-                                  );
-                                }
-                                if (recState.isStageCompletionPending) {
-                                  return (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setFocReconciliationModalTarget({
-                                          projectId: targetRootId,
-                                          mode: 'complete-stage',
-                                        })
-                                      }
-                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10.5px] font-extrabold shadow-xs cursor-pointer animate-pulse"
-                                      title="Mandatory Task Pending: Click to Complete Reconciliation Stage"
-                                    >
-                                      <ClipboardCheck className="w-3 h-3" />
-                                      <span>Complete Stage (Required)</span>
-                                    </button>
-                                  );
-                                }
-                                if (effScope !== 'sub') {
-                                  return (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setFocReconciliationModalTarget({
-                                          projectId: targetRootId,
-                                          mode: 'handover',
-                                        })
-                                      }
-                                      className="no-glass-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold cursor-pointer"
-                                      title="Submit Client FOC Reconciliation & Return Balance to Lock Materials"
-                                    >
-                                      <Lock className="w-3 h-3" />
-                                      <span>Reconcile &amp; Return FOC</span>
-                                    </button>
-                                  );
-                                }
-                                return null;
+                                const targetRoot = recState.rootProject || p;
+                                const targetRootId = targetRoot.id;
+                                const hasUsedOrIssued =
+                                  familyUsagesCount > 0 ||
+                                  freeStockPool.some((f) => f.dispatchedToSites > 0 || f.totalUsed > 0);
+                                const resolvedStage = resolveProjectReconciliationStage(
+                                  targetRoot,
+                                  hasUsedOrIssued
+                                );
+                                const stageAgeDays = computeProjectStageAgeDays(targetRoot);
+                                const isStageOverdue = isProjectStageOverdue4Days(
+                                  targetRoot,
+                                  resolvedStage
+                                );
+
+                                return (
+                                  <div className="flex flex-col items-end gap-1.5 mt-1">
+                                    <FocStageStepper
+                                      stage={resolvedStage}
+                                      projectName={targetRoot.projectName}
+                                      projectRef={targetRoot.referenceNo || targetRoot.projectId}
+                                      ageDays={stageAgeDays}
+                                      isOverdue={isStageOverdue}
+                                      isLocked={recState.isReconciliationCompleted}
+                                      canEdit={!isViewerOnly && canUserManageProject(targetRoot)}
+                                      variant="compact"
+                                      showAdvanceButton={!isViewerOnly && canUserManageProject(targetRoot)}
+                                      onChangeStage={(nextStage) => {
+                                        updateProject(targetRootId, {
+                                          reconciliationStage: nextStage,
+                                          stageUpdatedAt: new Date().toISOString(),
+                                        });
+                                        showToast(
+                                          `Updated "${targetRoot.projectName}" FOC stage to ${getStageDisplayLabel(nextStage)}.`
+                                        );
+                                      }}
+                                    />
+
+                                    {recState.isReconciliationCompleted ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setFocReconciliationModalTarget({
+                                            projectId: targetRootId,
+                                            mode: 'summary',
+                                          })
+                                        }
+                                        className="no-glass-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10.5px] font-bold cursor-pointer"
+                                        title="FOC Reconciliation Completed — Materials Permanently Locked"
+                                      >
+                                        <Lock className="w-3 h-3 text-emerald-700" />
+                                        <span>FOC Reconciled &amp; Locked</span>
+                                      </button>
+                                    ) : recState.isStageCompletionPending ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setFocReconciliationModalTarget({
+                                            projectId: targetRootId,
+                                            mode: 'complete-stage',
+                                          })
+                                        }
+                                        className="no-glass-btn inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10.5px] font-extrabold shadow-xs cursor-pointer animate-pulse"
+                                        title="Mandatory Task Pending: Click to Complete Reconciliation Stage"
+                                      >
+                                        <ClipboardCheck className="w-3 h-3" />
+                                        <span>Complete Stage (Required)</span>
+                                      </button>
+                                    ) : effScope !== 'sub' ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setFocReconciliationModalTarget({
+                                            projectId: targetRootId,
+                                            mode: 'handover',
+                                          })
+                                        }
+                                        className="no-glass-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold cursor-pointer"
+                                        title="Submit Client FOC Reconciliation & Return Balance to Lock Materials"
+                                      >
+                                        <Lock className="w-3 h-3" />
+                                        <span>Reconcile &amp; Return FOC</span>
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                );
                               })()}
                             </div>
                           </td>
@@ -4291,22 +4337,97 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    FOC Reconciliation / PAT Stage (Optional)
-                  </label>
-                  <select
-                    value={reconciliationStage}
-                    onChange={(e) => setReconciliationStage(e.target.value as ProjectReconciliationStage)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                  >
-                    {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      General Project Status
+                    </label>
+                    <select
+                      value={projectStatus}
+                      onChange={(e) => {
+                        const nextStatus = e.target.value as 'Active' | 'Completed' | 'On-Hold';
+                        setProjectStatus(nextStatus);
+                        // Smart Prompt on Project Status Completion: if project has Client FOC materials and reconciliationStage is still UNISSUED_STORE or WIP_PAT_PENDING, prompt to advance to PAT_COMPLETED_INV_PENDING
+                        const editingFocList = editingProject ? getProjectFreeStockList(editingProject.id) : [];
+                        if (
+                          nextStatus === 'Completed' &&
+                          editingFocList.length > 0 &&
+                          (reconciliationStage === 'UNISSUED_STORE' ||
+                            reconciliationStage === 'WIP_PAT_PENDING')
+                        ) {
+                          setShowStatusCompletionFocPrompt(true);
+                        } else {
+                          setShowStatusCompletionFocPrompt(false);
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Completed">Completed</option>
+                      <option value="On-Hold">On-Hold</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      FOC Reconciliation / PAT Stage
+                    </label>
+                    <select
+                      value={reconciliationStage}
+                      onChange={(e) => {
+                        const nextStage = e.target.value as ProjectReconciliationStage;
+                        setReconciliationStage(nextStage);
+                        if (
+                          nextStage === 'PAT_COMPLETED_INV_PENDING' ||
+                          nextStage === 'INVOICED_CLOSED'
+                        ) {
+                          setShowStatusCompletionFocPrompt(false);
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                    >
+                      {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
+
+                {/* Smart Inline Prompt when project status is changed to 'Completed' while FOC stage is still In Stock or WIP */}
+                {showStatusCompletionFocPrompt && (
+                  <div className="p-3 rounded-xl border border-indigo-300 bg-indigo-50/90 text-indigo-950 text-xs space-y-2 shadow-2xs">
+                    <div className="flex items-start gap-2">
+                      <ClipboardCheck className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
+                      <div className="leading-snug">
+                        <span className="font-extrabold">Advance Client FOC Reconciliation Stage?</span>{' '}
+                        You marked this project as <strong>Completed</strong> while it has Client FOC materials and its FOC stage is currently{' '}
+                        <strong>{getStageDisplayLabel(reconciliationStage)}</strong>. Would you like to advance its FOC stage to{' '}
+                        <strong>PAT Completed (Invoice HQ Submission Pending)</strong> now?
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowStatusCompletionFocPrompt(false)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                      >
+                        Keep as {getStageDisplayLabel(reconciliationStage)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReconciliationStage('PAT_COMPLETED_INV_PENDING');
+                          setShowStatusCompletionFocPrompt(false);
+                        }}
+                        className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs"
+                      >
+                        Yes, Advance to PAT Completed →
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Only show extra standard fields (Phone, Site ID, District, Sub Area, Technical Fields) when NOT in a New Connection section and NOT creating a Main/Sub Project */}
                 {!isModalNewConnection && projectScope === 'individual' && (
@@ -5382,11 +5503,20 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   </div>
                 </div>
 
-                {/* 1. Free Stock Pool Reconciliation (Clean Print-Friendly Table) */}
+                {/* 1. Free Stock Pool Reconciliation (Clean Print-Friendly Table + 4-Step Visual Stage Stepper) */}
                 {modalFreeStockList.length > 0 && (() => {
                   const modalClients = Array.from(
                     new Set(modalFreeStockList.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : [])))
                   ).join(', ') || viewingProjectUsages.customerName || '';
+                  const modalRecState = getProjectFocReconciliationState(viewingProjectUsages.id);
+                  const modalRootProj = modalRecState.rootProject || viewingProjectUsages;
+                  const modalHasUsed =
+                    projectUsagesForModal.length > 0 ||
+                    modalFreeStockList.some((f) => f.dispatchedToSites > 0 || f.totalUsed > 0);
+                  const modalStage = resolveProjectReconciliationStage(modalRootProj, modalHasUsed);
+                  const modalStageAgeDays = computeProjectStageAgeDays(modalRootProj);
+                  const modalIsOverdue = isProjectStageOverdue4Days(modalRootProj, modalStage);
+
                   return (
                   <div className="rounded-xl border border-slate-200 overflow-hidden avoid-break">
                     <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
@@ -5406,6 +5536,40 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       <span className="text-[11px] text-slate-300 font-medium">
                         Auto-deducts across sub-projects
                       </span>
+                    </div>
+
+                    {/* Prominent 4-Step Visual Stage Stepper & 1-Click Advance inside Project Details */}
+                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 no-print">
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Client FOC 4-Step Reconciliation Stage ({modalRootProj.referenceNo || modalRootProj.projectId})
+                      </div>
+                      <FocStageStepper
+                        stage={modalStage}
+                        projectName={modalRootProj.projectName}
+                        projectRef={modalRootProj.referenceNo || modalRootProj.projectId}
+                        ageDays={modalStageAgeDays}
+                        isOverdue={modalIsOverdue}
+                        isLocked={modalRecState.isReconciliationCompleted}
+                        canEdit={!isViewerOnly && canUserManageProject(modalRootProj)}
+                        variant="full"
+                        showAdvanceButton={!isViewerOnly && canUserManageProject(modalRootProj)}
+                        onChangeStage={(nextStage) => {
+                          updateProject(modalRootProj.id, {
+                            reconciliationStage: nextStage,
+                            stageUpdatedAt: new Date().toISOString(),
+                          });
+                          if (viewingProjectUsages.id === modalRootProj.id) {
+                            setViewingProjectUsages({
+                              ...viewingProjectUsages,
+                              reconciliationStage: nextStage,
+                              stageUpdatedAt: new Date().toISOString(),
+                            });
+                          }
+                          showToast(
+                            `Updated "${modalRootProj.projectName}" FOC stage to ${getStageDisplayLabel(nextStage)}.`
+                          );
+                        }}
+                      />
                     </div>
 
                     <div className="overflow-x-auto">

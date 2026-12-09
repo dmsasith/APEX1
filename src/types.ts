@@ -1073,6 +1073,7 @@ export interface Project {
   subArea: string;
   status?: 'Active' | 'Completed' | 'On-Hold';
   reconciliationStage?: ProjectReconciliationStage;
+  stageUpdatedAt?: string;
   clientProjectManager?: string; // Assigned Client / SLT Project Manager
   sltReferenceNo?: string; // Optional dedicated SLT reference override (falls back to referenceNo || projectId)
   focReconciliation?: ProjectFocReconciliationRecord;

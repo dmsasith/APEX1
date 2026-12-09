@@ -52,33 +52,89 @@ export const PROJECT_RECONCILIATION_STAGE_OPTIONS: Array<{
   value: ProjectReconciliationStage;
   label: string;
   shortLabel: string;
+  stepperLabel: string;
   description: string;
 }> = [
   {
     value: 'UNISSUED_STORE',
-    label: 'Unissued / In-Store Physical Stock',
-    shortLabel: 'In-Store / Unissued',
+    label: 'In Stock / Store',
+    shortLabel: 'In Stock / Store',
+    stepperLabel: 'In Stock',
     description: 'Materials received into stores or excess physical balance awaiting job execution.',
   },
   {
     value: 'WIP_PAT_PENDING',
-    label: 'WIP — PAT Pending',
-    shortLabel: 'WIP-PAT Pending',
+    label: 'WIP - PAT Pending',
+    shortLabel: 'WIP - PAT Pending',
+    stepperLabel: 'WIP - PAT Pending',
     description: 'Work in progress; materials issued/installed on site awaiting PAT approval.',
   },
   {
     value: 'PAT_COMPLETED_INV_PENDING',
     label: 'PAT Completed (Invoice HQ Submission Pending)',
-    shortLabel: 'PAT Completed (Invoice HQ Submission Pending)',
+    shortLabel: 'PAT Completed - Inv Pending',
+    stepperLabel: 'PAT Completed - Inv Pending',
     description: 'PAT signed off and completed; invoice submission to client HQ is pending.',
   },
   {
     value: 'INVOICED_CLOSED',
-    label: 'Invoiced / Reconciliation Closed',
-    shortLabel: 'Completed / Invoiced',
+    label: 'Invoiced / Closed',
+    shortLabel: 'Invoiced / Closed',
+    stepperLabel: 'Invoiced / Closed',
     description: 'Invoiced and closed; preserved in historical FOC ledger and excluded from active SLT Annex 1 stock.',
   },
 ];
+
+export const FOC_STAGE_OVERDUE_THRESHOLD_DAYS = 4;
+
+/**
+ * Enforces the Strict No-Downgrade Rule for automatic stage progression:
+ * - Never overwrites or downgrades a project already in 'PAT_COMPLETED_INV_PENDING' or 'INVOICED_CLOSED'.
+ * - 'UNISSUED_STORE' only applies when currentStage is unset.
+ * - 'WIP_PAT_PENDING' promotes from unset or 'UNISSUED_STORE' only.
+ */
+export function canAutoPromoteFocStage(
+  currentStage: ProjectReconciliationStage | undefined | null,
+  targetStage: 'UNISSUED_STORE' | 'WIP_PAT_PENDING'
+): boolean {
+  if (
+    currentStage === 'PAT_COMPLETED_INV_PENDING' ||
+    currentStage === 'INVOICED_CLOSED'
+  ) {
+    return false;
+  }
+  if (targetStage === 'UNISSUED_STORE') {
+    return !currentStage;
+  }
+  if (targetStage === 'WIP_PAT_PENDING') {
+    return !currentStage || currentStage === 'UNISSUED_STORE';
+  }
+  return false;
+}
+
+export function computeProjectStageAgeDays(
+  project: Pick<Project, 'stageUpdatedAt' | 'createdAt'> | undefined | null,
+  nowMs: number = Date.now()
+): number {
+  const refIso = (project?.stageUpdatedAt || project?.createdAt || '').trim();
+  if (!refIso) return 0;
+  const ts = new Date(refIso).getTime();
+  if (!Number.isFinite(ts) || ts <= 0) return 0;
+  const elapsedMs = Math.max(0, nowMs - ts);
+  return Math.floor(elapsedMs / (24 * 60 * 60 * 1000));
+}
+
+export function isProjectStageOverdue4Days(
+  project: Pick<Project, 'reconciliationStage' | 'stageUpdatedAt' | 'createdAt'> | undefined | null,
+  resolvedStage?: ProjectReconciliationStage,
+  nowMs: number = Date.now()
+): boolean {
+  const stage = resolvedStage || project?.reconciliationStage;
+  if (stage !== 'WIP_PAT_PENDING' && stage !== 'PAT_COMPLETED_INV_PENDING') {
+    return false;
+  }
+  return computeProjectStageAgeDays(project, nowMs) >= FOC_STAGE_OVERDUE_THRESHOLD_DAYS;
+}
 
 export function resolveTenantCountry(
   config?: Pick<SystemConfig, 'country' | 'currencySymbol'> | null,
@@ -348,6 +404,7 @@ export type FocScopeMode = 'all' | 'store' | 'project';
 export type FocStageFilter =
   | 'all_incl_completed'
   | 'active_only'
+  | 'overdue_4_days'
   | 'UNISSUED_STORE'
   | 'WIP_PAT_PENDING'
   | 'PAT_COMPLETED_INV_PENDING'
@@ -375,6 +432,9 @@ export interface StandardFocLedgerRow {
   sltReference: string;
   projectManager: string;
   stage: ProjectReconciliationStage;
+  stageUpdatedAt: string;
+  stageAgeDays: number;
+  isStageOverdue: boolean;
   isLocked: boolean;
   storeId: string;
   storeName: string;
@@ -392,6 +452,25 @@ export interface StandardFocLedgerRow {
   clientStatementQty: number | null;
   variance: number | null;
   remarks: string;
+}
+
+export interface FocStageProjectSummary {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  sltReference: string;
+  clientName: string;
+  isSlt: boolean;
+  projectManager: string;
+  stage: ProjectReconciliationStage;
+  stageUpdatedAt: string;
+  stageAgeDays: number;
+  isStageOverdue: boolean;
+  isLocked: boolean;
+  itemLotsCount: number;
+  totalReceivedQty: number;
+  totalConsumedQty: number;
+  totalPhysicalBalQty: number;
 }
 
 export interface SltStoreLocationRow {
@@ -486,6 +565,8 @@ export interface FocReconciliationDataset {
     totalContractorInventoryQty: number;
     deviation: number;
   };
+  overdueProjects: FocStageProjectSummary[];
+  activeExportReviewProjects: FocStageProjectSummary[];
   readiness: FocReconciliationReadiness;
   filterOptions: {
     stores: Array<{ id: string; name: string }>;
@@ -991,6 +1072,9 @@ export function buildFocReconciliationDataset(params: {
     const item = itemById.get(b.itemId);
     const hasUsed = projectUsageFlag.has(b.rootProjectId) || b.usedQty > 0 || b.dispatchedOutQty > 0;
     const stage = resolveProjectReconciliationStage(proj, hasUsed);
+    const stageUpdatedAt = (proj?.stageUpdatedAt || proj?.createdAt || '').trim();
+    const stageAgeDays = computeProjectStageAgeDays(proj);
+    const isStageOverdue = isProjectStageOverdue4Days(proj, stage);
     const isLocked = Boolean(
       proj?.focReconciliation?.isMaterialLocked ||
         proj?.focReconciliation?.status === 'Reconciliation Submitted - Stage Task Pending' ||
@@ -1068,6 +1152,9 @@ export function buildFocReconciliationDataset(params: {
       sltReference: sltRef,
       projectManager,
       stage,
+      stageUpdatedAt,
+      stageAgeDays,
+      isStageOverdue,
       isLocked,
       storeId: b.storeId,
       storeName: b.storeName,
@@ -1114,9 +1201,13 @@ export function buildFocReconciliationDataset(params: {
     if (filters.stageFilter === 'active_only' && row.stage === 'INVOICED_CLOSED') {
       return false;
     }
+    if (filters.stageFilter === 'overdue_4_days' && !row.isStageOverdue) {
+      return false;
+    }
     if (
       filters.stageFilter !== 'all_incl_completed' &&
       filters.stageFilter !== 'active_only' &&
+      filters.stageFilter !== 'overdue_4_days' &&
       row.stage !== filters.stageFilter
     ) {
       return false;
@@ -1380,6 +1471,53 @@ export function buildFocReconciliationDataset(params: {
       projectsWithoutExplicitStageCount === 0,
   };
 
+  // Build project-level stage summaries for Overdue 4+ Days Reminders and Pre-Export Stage Review Gate
+  const summarizeProjects = (rowsToSummarize: StandardFocLedgerRow[]): FocStageProjectSummary[] => {
+    const byProj = new Map<string, FocStageProjectSummary>();
+    rowsToSummarize.forEach((r) => {
+      const existing = byProj.get(r.projectId);
+      if (existing) {
+        existing.itemLotsCount += 1;
+        existing.totalReceivedQty = round3(existing.totalReceivedQty + r.focReceivedQty);
+        existing.totalConsumedQty = round3(existing.totalConsumedQty + r.issuedConsumedQty);
+        existing.totalPhysicalBalQty = round3(existing.totalPhysicalBalQty + r.physicalBalanceQty);
+        return;
+      }
+      byProj.set(r.projectId, {
+        projectId: r.projectId,
+        projectCode: r.projectCode,
+        projectName: r.projectName,
+        sltReference: r.sltReference,
+        clientName: r.clientName,
+        isSlt: r.isSlt,
+        projectManager: r.projectManager,
+        stage: r.stage,
+        stageUpdatedAt: r.stageUpdatedAt,
+        stageAgeDays: r.stageAgeDays,
+        isStageOverdue: r.isStageOverdue,
+        isLocked: r.isLocked,
+        itemLotsCount: 1,
+        totalReceivedQty: r.focReceivedQty,
+        totalConsumedQty: r.issuedConsumedQty,
+        totalPhysicalBalQty: r.physicalBalanceQty,
+      });
+    });
+    return Array.from(byProj.values());
+  };
+
+  const overdueProjects = summarizeProjects(allStandardRows)
+    .filter((p) => p.isStageOverdue)
+    .sort((a, b) => b.stageAgeDays - a.stageAgeDays || a.sltReference.localeCompare(b.sltReference));
+
+  const activeExportReviewProjects = summarizeProjects(sltFilteredRows)
+    .filter((p) => p.stage === 'WIP_PAT_PENDING' || p.stage === 'PAT_COMPLETED_INV_PENDING')
+    .sort(
+      (a, b) =>
+        (a.stage === 'WIP_PAT_PENDING' ? -1 : 1) - (b.stage === 'WIP_PAT_PENDING' ? -1 : 1) ||
+        b.stageAgeDays - a.stageAgeDays ||
+        a.sltReference.localeCompare(b.sltReference)
+    );
+
   return {
     standardRows,
     standardTotals,
@@ -1389,6 +1527,8 @@ export function buildFocReconciliationDataset(params: {
     sltPatCompletedRows,
     sltSummaryRows,
     sltSummaryTotals,
+    overdueProjects,
+    activeExportReviewProjects,
     readiness,
     filterOptions: {
       stores: Array.from(storeOptionsMap.entries())

@@ -5,6 +5,7 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Download,
   FileSpreadsheet,
   Filter,
@@ -21,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
-import { isReadOnlyViewer, isSuperAdmin } from '../../types';
+import { isReadOnlyViewer, isSuperAdmin, ProjectReconciliationStage } from '../../types';
 import {
   buildFocReconciliationDataset,
   FocReconciliationFilterState,
@@ -38,6 +39,7 @@ import {
   exportStandardFocBalanceExcel,
 } from '../../utils/focExcelExporter';
 import { SystemConfigModal } from '../common/SystemConfigModal';
+import { FocStageStepper } from './FocStageStepper';
 
 type BalanceModeTab = 'standard' | 'slt_annex1';
 type SltSheetSubTab = 'stores' | 'physical' | 'wip_pat' | 'pat_completed' | 'summary';
@@ -90,6 +92,7 @@ export const ClientFocBalanceView: React.FC = () => {
     activeCountry,
     isSriLankaTenant,
     showSltAnnex1Tab,
+    updateProject,
     updateSltReconciliationMeta,
     updateStandardFocReconciliationMeta,
   } = useStock();
@@ -104,6 +107,7 @@ export const ClientFocBalanceView: React.FC = () => {
   const [activeSltSheet, setActiveSltSheet] = useState<SltSheetSubTab>('summary');
   const [reportDate, setReportDate] = useState<string>(getTodayIso);
   const [showConfigModal, setShowConfigModal] = useState(false);
+  const [showPreExportReviewModal, setShowPreExportReviewModal] = useState(false);
 
   const [filters, setFilters] = useState<FocReconciliationFilterState>({
     scopeMode: 'all',
@@ -201,6 +205,46 @@ export const ClientFocBalanceView: React.FC = () => {
   const navigateTo = useCallback((tab: string) => {
     window.dispatchEvent(new CustomEvent('app-navigate', { detail: tab }));
   }, []);
+
+  // Support deep-link event from Dashboard Overdue 4+ Days reminder banner
+  useEffect(() => {
+    const applyPendingOverdueFilter = () => {
+      try {
+        if (sessionStorage.getItem('apexstox_foc_filter_overdue') === '1') {
+          sessionStorage.removeItem('apexstox_foc_filter_overdue');
+          setFilters((prev) => ({ ...prev, stageFilter: 'overdue_4_days' }));
+        }
+      } catch {
+        // ignore storage access issues
+      }
+    };
+    applyPendingOverdueFilter();
+    const handler = () => applyPendingOverdueFilter();
+    window.addEventListener('foc-filter-overdue', handler);
+    return () => window.removeEventListener('foc-filter-overdue', handler);
+  }, []);
+
+  const handleProjectStageChange = useCallback(
+    (projectId: string, projectRefLabel: string, nextStage: ProjectReconciliationStage) => {
+      if (isViewer || !projectId) return;
+      try {
+        updateProject(projectId, {
+          reconciliationStage: nextStage,
+          stageUpdatedAt: new Date().toISOString(),
+        });
+        setToast({
+          type: 'success',
+          message: `Updated ${projectRefLabel} stage to "${getStageDisplayLabel(nextStage)}".`,
+        });
+      } catch (err) {
+        setToast({
+          type: 'error',
+          message: err instanceof Error ? err.message : 'Unable to update project stage.',
+        });
+      }
+    },
+    [isViewer, updateProject]
+  );
 
   // Commit inline Standard Client Statement Qty
   const commitStandardQty = useCallback(
@@ -311,7 +355,8 @@ export const ClientFocBalanceView: React.FC = () => {
     }
   };
 
-  const handleExportSltAnnex1 = async () => {
+  const executeExportSltAnnex1 = async () => {
+    setShowPreExportReviewModal(false);
     setExportingType('slt_xlsx');
     try {
       await exportSltAnnex1Workbook({ dataset, config, reportDate });
@@ -327,6 +372,10 @@ export const ClientFocBalanceView: React.FC = () => {
     } finally {
       setExportingType('none');
     }
+  };
+
+  const handleRequestExportSltAnnex1 = () => {
+    setShowPreExportReviewModal(true);
   };
 
   const wipSpans = useMemo(
@@ -510,6 +559,73 @@ export const ClientFocBalanceView: React.FC = () => {
         </div>
       </div>
 
+      {/* 4-Day Overdue Stage Reminder Banner */}
+      {dataset.overdueProjects.length > 0 && (
+        <div className="bg-gradient-to-r from-amber-50/95 via-orange-50/90 to-amber-50/95 border border-amber-300 rounded-xl p-3.5 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-extrabold text-amber-950">
+                  4+ Days Stage Aging Reminder: {dataset.overdueProjects.length} FOC Project{dataset.overdueProjects.length === 1 ? '' : 's'} Awaiting Stage Update
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-amber-200/80 border border-amber-300 text-[10px] font-bold text-amber-950">
+                  4+ Days in WIP / PAT Completed
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-900/90 leading-snug">
+                The following FOC projects have remained in <strong>WIP - PAT Pending</strong> or <strong>PAT Completed - Inv Pending</strong> for more than 4 days:{' '}
+                <span className="font-mono font-semibold text-amber-950">
+                  {dataset.overdueProjects
+                    .slice(0, 4)
+                    .map((p) => `${p.sltReference} (${p.stageAgeDays}d)`)
+                    .join(', ')}
+                  {dataset.overdueProjects.length > 4
+                    ? ` +${dataset.overdueProjects.length - 4} more`
+                    : ''}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setFilters((prev) => ({
+                  ...prev,
+                  stageFilter:
+                    prev.stageFilter === 'overdue_4_days' ? 'all_incl_completed' : 'overdue_4_days',
+                }))
+              }
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                filters.stageFilter === 'overdue_4_days'
+                  ? 'bg-amber-900 text-white border-amber-950 shadow-2xs'
+                  : 'bg-white hover:bg-amber-100/80 text-amber-950 border-amber-300 shadow-2xs'
+              }`}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>
+                {filters.stageFilter === 'overdue_4_days'
+                  ? 'Showing Overdue (Click to Show All)'
+                  : `Filter Overdue Projects (${dataset.overdueProjects.length})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowPreExportReviewModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50/90 hover:bg-indigo-100 text-indigo-950 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5 text-indigo-700" />
+              <span>Review &amp; Advance Stages</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Unified Multi-Axis Filter Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -687,12 +803,15 @@ export const ClientFocBalanceView: React.FC = () => {
               }
               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
             >
-              <option value="all_incl_completed">All (Incl. Completed / Invoiced)</option>
+              <option value="all_incl_completed">All (Incl. Invoiced / Closed)</option>
               <option value="active_only">Active Only (Excl. Invoiced)</option>
-              <option value="UNISSUED_STORE">In-Hand / Physical Stock</option>
-              <option value="WIP_PAT_PENDING">WIP — PAT Pending</option>
-              <option value="PAT_COMPLETED_INV_PENDING">PAT Completed (Invoice HQ Submission Pending)</option>
-              <option value="INVOICED_CLOSED">Completed / Invoiced</option>
+              <option value="overdue_4_days">
+                Overdue 4+ Days ({dataset.overdueProjects.length})
+              </option>
+              <option value="UNISSUED_STORE">1. In Stock / Store</option>
+              <option value="WIP_PAT_PENDING">2. WIP - PAT Pending</option>
+              <option value="PAT_COMPLETED_INV_PENDING">3. PAT Completed - Inv Pending</option>
+              <option value="INVOICED_CLOSED">4. Invoiced / Closed</option>
             </select>
           </div>
 
@@ -894,11 +1013,24 @@ export const ClientFocBalanceView: React.FC = () => {
                             <div className="font-semibold text-slate-900 font-mono text-[11px] whitespace-nowrap">
                               {row.sltReference}
                             </div>
-                            <div className="text-[10px] text-slate-500 truncate max-w-[180px]">
+                            <div className="text-[10px] text-slate-500 truncate max-w-[200px]">
                               {row.projectName}
                             </div>
-                            <div className="mt-1">
-                              {renderStageLabel(row.stage, row.isLocked)}
+                            <div className="mt-1.5">
+                              <FocStageStepper
+                                stage={row.stage}
+                                projectName={row.projectName}
+                                projectRef={row.sltReference}
+                                ageDays={row.stageAgeDays}
+                                isOverdue={row.isStageOverdue}
+                                isLocked={row.isLocked}
+                                canEdit={!isViewer}
+                                variant="compact"
+                                showAdvanceButton={!isViewer}
+                                onChangeStage={(nextStage) =>
+                                  handleProjectStageChange(row.projectId, row.sltReference, nextStage)
+                                }
+                              />
                             </div>
                           </td>
                           <td className="py-2 px-3 whitespace-nowrap">
@@ -1067,7 +1199,7 @@ export const ClientFocBalanceView: React.FC = () => {
             <button
               type="button"
               disabled={exportingType !== 'none'}
-              onClick={handleExportSltAnnex1}
+              onClick={handleRequestExportSltAnnex1}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-300/90 bg-gradient-to-b from-indigo-50/95 to-violet-100/80 hover:from-indigo-100/95 hover:to-violet-200/80 backdrop-blur-md text-xs font-bold text-indigo-950 shadow-[0_4px_14px_-4px_rgba(99,102,241,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] disabled:opacity-50 shrink-0 transition-all cursor-pointer"
             >
               {exportingType === 'slt_xlsx' ? (
@@ -1481,7 +1613,21 @@ export const ClientFocBalanceView: React.FC = () => {
                               rowSpan={wipSpans[idx]}
                               className="py-2 px-3 font-mono text-[11px] font-bold text-slate-900 bg-slate-50/70 border-r border-slate-200 align-middle whitespace-nowrap"
                             >
-                              {r.sltReference}
+                              <div>{r.sltReference}</div>
+                              {!isViewer && r.projectId && (
+                                <div className="mt-1 font-sans">
+                                  <FocStageStepper
+                                    stage="WIP_PAT_PENDING"
+                                    projectRef={r.sltReference}
+                                    canEdit={!isViewer}
+                                    variant="compact"
+                                    showAdvanceButton
+                                    onChangeStage={(nextStage) =>
+                                      handleProjectStageChange(r.projectId, r.sltReference, nextStage)
+                                    }
+                                  />
+                                </div>
+                              )}
                             </td>
                           )}
                           <td className="py-2 px-3 font-mono text-[11px] font-semibold text-slate-900 whitespace-nowrap">
@@ -1549,7 +1695,21 @@ export const ClientFocBalanceView: React.FC = () => {
                               rowSpan={patSpans[idx]}
                               className="py-2 px-3 font-mono text-[11px] font-bold text-slate-900 bg-slate-50/70 border-r border-slate-200 align-middle whitespace-nowrap"
                             >
-                              {r.sltReference}
+                              <div>{r.sltReference}</div>
+                              {!isViewer && r.projectId && (
+                                <div className="mt-1 font-sans">
+                                  <FocStageStepper
+                                    stage="PAT_COMPLETED_INV_PENDING"
+                                    projectRef={r.sltReference}
+                                    canEdit={!isViewer}
+                                    variant="compact"
+                                    showAdvanceButton
+                                    onChangeStage={(nextStage) =>
+                                      handleProjectStageChange(r.projectId, r.sltReference, nextStage)
+                                    }
+                                  />
+                                </div>
+                              )}
                             </td>
                           )}
                           <td className="py-2 px-3 font-mono text-[11px] font-semibold text-slate-900 whitespace-nowrap">
@@ -1766,6 +1926,145 @@ export const ClientFocBalanceView: React.FC = () => {
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* PRE-EXPORT REVIEW GATE MODAL: "Verify Project Stages Before Export" */}
+      {showPreExportReviewModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 flex items-center justify-center shrink-0">
+                  <ClipboardCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                    Verify Project Stages Before Export
+                  </h3>
+                  <p className="text-[11px] text-slate-300">
+                    Review active <span className="font-semibold text-amber-300">WIP - PAT Pending</span> and{' '}
+                    <span className="font-semibold text-indigo-200">PAT Completed - Inv Pending</span> projects included in this SLT Annex 1 export.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPreExportReviewModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                aria-label="Close review modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/70">
+              {dataset.activeExportReviewProjects.length === 0 ? (
+                <div className="p-6 rounded-xl border border-slate-200 bg-white text-center space-y-1.5">
+                  <CheckCircle2 className="w-7 h-7 text-emerald-600 mx-auto" />
+                  <div className="text-xs font-bold text-slate-900">
+                    No active WIP or PAT Completed projects pending stage review.
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    You can proceed directly to download the Official SLT Annex 1 Excel workbook.
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 px-1">
+                    <span>
+                      Showing <strong className="text-slate-900">{dataset.activeExportReviewProjects.length}</strong> active project(s) in Sheet 3 &amp; Sheet 4. Click any 1-click button below to advance recently completed PAT or Invoiced jobs before generating the Excel file:
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {dataset.activeExportReviewProjects.map((proj) => (
+                      <div
+                        key={proj.projectId}
+                        className={`p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col gap-2.5 ${
+                          proj.isStageOverdue ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200'
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-slate-900 px-2 py-0.5 rounded bg-slate-100 border border-slate-200">
+                                {proj.sltReference}
+                              </span>
+                              <span className="text-xs font-bold text-slate-900 truncate">
+                                {proj.projectName}
+                              </span>
+                              {proj.isStageOverdue && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-300 bg-amber-100 text-amber-950 text-[10px] font-bold">
+                                  <Clock className="w-2.5 h-2.5 text-amber-700" />
+                                  <span>{proj.stageAgeDays}d in stage (4+ days overdue)</span>
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                              <span>
+                                Client: <strong className="text-slate-700">{proj.clientName}</strong>
+                              </span>
+                              {proj.projectManager && (
+                                <span>
+                                  PM: <strong className="text-slate-700">{proj.projectManager}</strong>
+                                </span>
+                              )}
+                              <span>
+                                Consumed Qty: <strong className="font-mono text-slate-800">{formatQty(proj.totalConsumedQty)}</strong> ({proj.itemLotsCount} lot{proj.itemLotsCount === 1 ? '' : 's'})
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <FocStageStepper
+                          stage={proj.stage}
+                          projectName={proj.projectName}
+                          projectRef={proj.sltReference}
+                          ageDays={proj.stageAgeDays}
+                          isOverdue={proj.isStageOverdue}
+                          isLocked={proj.isLocked}
+                          canEdit={!isViewer}
+                          variant="full"
+                          showAdvanceButton={!isViewer}
+                          onChangeStage={(nextStage) =>
+                            handleProjectStageChange(proj.projectId, proj.sltReference, nextStage)
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Modal Footer with Prominent Primary Download Action */}
+            <div className="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <div className="text-[11px] text-slate-500">
+                Any stage updates made above immediately re-route items between Sheet 3, Sheet 4, and Invoiced/Closed.
+              </div>
+              <div className="flex items-center justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowPreExportReviewModal(false)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={exportingType !== 'none'}
+                  onClick={executeExportSltAnnex1}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Looks Good — Download Excel Now</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
