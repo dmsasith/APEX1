@@ -66,6 +66,7 @@ import {
   ClientFreeIssueEntry,
   ClientFreeIssueItemRow,
   Client,
+  ExcessResolutionType,
   AuditAction,
   DocumentFormatGroupId,
   SectionFormatConfig,
@@ -165,6 +166,7 @@ import {
   isSriLankaWorkspace,
   isSltAnnex1TabEnabled,
   canAutoPromoteFocStage,
+  computeProjectRemainingPhysicalFocLots,
 } from '../utils/focReconciliationUtils';
 import {
   subscribeToFirebaseTenants,
@@ -724,6 +726,22 @@ interface StockContextType {
       completionRemarks?: string;
     }
   ) => ProjectFocReconciliationRecord;
+  resolveProjectFocExcess: (
+    projectId: string,
+    payload: {
+      resolutionType: ExcessResolutionType;
+      returnRefNo?: string;
+      returnDate: string;
+      remarks?: string;
+      targetProjectId?: string;
+      approvalRefNo?: string;
+    }
+  ) => {
+    sourceProjectId: string;
+    resolutionType: ExcessResolutionType;
+    createdVouchers: ClientFreeIssueEntry[];
+    resolvedQty: number;
+  };
 
   // Branch Stock Return (To Main Yard or Parent Site Branch)
   returnStockFromBranchToMain: (
@@ -10877,6 +10895,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
+    // Hard Lock: Step 5 (INVOICED_CLOSED) is strictly locked for FOC-linked projects until Step 4 (EXCESS_RETURNED) is completed
+    if (updates.reconciliationStage === 'INVOICED_CLOSED') {
+      const targetProj = projects.find((p) => p.id === id);
+      const rootCheckId = targetProj?.parentProjectId || id;
+      const hasFocLinked = clientFreeIssues.some(
+        (v) => !v.isDeleted && (v.projectId === id || v.projectId === rootCheckId || v.parentProjectId === rootCheckId)
+      );
+      const alreadyResolvedOrClosed =
+        targetProj?.reconciliationStage === 'EXCESS_RETURNED' ||
+        targetProj?.reconciliationStage === 'INVOICED_CLOSED' ||
+        targetProj?.focReconciliation?.status === 'Reconciliation Completed';
+      if (hasFocLinked && !alreadyResolvedOrClosed) {
+        throw new Error(
+          'STEP_4_REQUIRED: Complete Step 4 (Excess Resolved) before marking this Client FOC project as Invoiced / Closed.'
+        );
+      }
+    }
+
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
     const nowIso = new Date().toISOString();
     setProjects((prev) => {
@@ -15700,6 +15736,372 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return completedRecord;
   };
 
+  // Step 4 (EXCESS_RETURNED — "Excess Resolved"): Atomic Two-Option Excess Resolution Workflow
+  const resolveProjectFocExcess = (
+    projectId: string,
+    payload: {
+      resolutionType: ExcessResolutionType;
+      returnRefNo?: string;
+      returnDate: string;
+      remarks?: string;
+      targetProjectId?: string;
+      approvalRefNo?: string;
+    }
+  ): {
+    sourceProjectId: string;
+    resolutionType: ExcessResolutionType;
+    createdVouchers: ClientFreeIssueEntry[];
+    resolvedQty: number;
+  } => {
+    assertPermission('write');
+
+    const computed = computeProjectRemainingPhysicalFocLots({
+      projectId,
+      config,
+      sites,
+      items,
+      projects,
+      clients,
+      clientFreeIssues,
+      stockRequests,
+      projectUsages,
+      branchReturns,
+    });
+
+    const sourceRoot = computed.rootProject;
+    if (!sourceRoot || sourceRoot.isDeleted) {
+      throw new Error('Source project not found for excess FOC resolution.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const cleanDate = (payload.returnDate || '').trim() || nowIso.slice(0, 10);
+    const cleanRemarks = (payload.remarks || '').trim() || undefined;
+    const sourceRef = (sourceRoot.sltReferenceNo || sourceRoot.referenceNo || sourceRoot.projectId).trim();
+
+    if (payload.resolutionType === 'ZERO_EXCESS') {
+      if (computed.totalPhysicalBalance > 0) {
+        throw new Error(
+          `Project "${sourceRef}" still has ${computed.totalPhysicalBalance} remaining physical FOC balance. Choose Option A (Return to Client) or Option B (Re-assign to Project).`
+        );
+      }
+
+      setProjects((prev) => {
+        const updated = prev.map((p) => {
+          if (p.id !== sourceRoot.id) return p;
+          return {
+            ...p,
+            reconciliationStage: 'EXCESS_RETURNED' as const,
+            stageUpdatedAt: nowIso,
+            excessResolutionType: 'ZERO_EXCESS' as const,
+            excessReturnDate: cleanDate,
+            excessReturnRemarks: cleanRemarks || 'Zero excess physical FOC balance confirmed',
+            excessReturnRefNo: undefined,
+            excessReassignedToProjectId: undefined,
+            excessReassignedToProjectRef: undefined,
+            excessApprovalRefNo: undefined,
+            updatedAt: nowIso,
+          };
+        });
+        saveTenantData(activeTenantId, 'projects', updated);
+        if (isMasterWorkspaceActive()) {
+          writeProjectsToFirebase(updated).catch((err) =>
+            console.warn('Failed direct Firebase projects write:', err)
+          );
+        }
+        return updated;
+      });
+
+      addAuditLog(
+        'PROJECT_FOC_EXCESS_RESOLVED',
+        sourceRef,
+        sourceRoot.projectName,
+        `Step 4 Excess Resolved (Zero Excess Confirmed) for Project "${sourceRoot.projectName}" (${sourceRef}) on ${cleanDate}. Ready for Step 5 (Invoiced / Closed).`
+      );
+
+      return {
+        sourceProjectId: sourceRoot.id,
+        resolutionType: 'ZERO_EXCESS',
+        createdVouchers: [],
+        resolvedQty: 0,
+      };
+    }
+
+    if (payload.resolutionType === 'RETURNED_TO_CLIENT') {
+      const cleanRefNo = (payload.returnRefNo || '').trim();
+      if (!cleanRefNo) {
+        throw new Error('Client Return Note / MRN Ref No. is mandatory to return excess FOC stock to the client.');
+      }
+      if (!cleanDate) {
+        throw new Error('Return Date is mandatory.');
+      }
+
+      setProjects((prev) => {
+        const updated = prev.map((p) => {
+          if (p.id !== sourceRoot.id) return p;
+          return {
+            ...p,
+            reconciliationStage: 'EXCESS_RETURNED' as const,
+            stageUpdatedAt: nowIso,
+            excessResolutionType: 'RETURNED_TO_CLIENT' as const,
+            excessReturnRefNo: cleanRefNo,
+            excessReturnDate: cleanDate,
+            excessReturnRemarks: cleanRemarks,
+            excessReassignedToProjectId: undefined,
+            excessReassignedToProjectRef: undefined,
+            excessApprovalRefNo: undefined,
+            updatedAt: nowIso,
+          };
+        });
+        saveTenantData(activeTenantId, 'projects', updated);
+        if (isMasterWorkspaceActive()) {
+          writeProjectsToFirebase(updated).catch((err) =>
+            console.warn('Failed direct Firebase projects write:', err)
+          );
+        }
+        return updated;
+      });
+
+      addAuditLog(
+        'PROJECT_FOC_EXCESS_RESOLVED',
+        cleanRefNo,
+        sourceRoot.projectName,
+        `Step 4 Excess Resolved (Option A — Returned to Client "${computed.clientName}"): ${computed.totalPhysicalBalance} units across ${computed.lots.length} lot(s) on Project "${sourceRoot.projectName}" (${sourceRef}) returned under MRN / Return Note "${cleanRefNo}" on ${cleanDate}.${cleanRemarks ? ` Remarks: ${cleanRemarks}` : ''}`
+      );
+
+      return {
+        sourceProjectId: sourceRoot.id,
+        resolutionType: 'RETURNED_TO_CLIENT',
+        createdVouchers: [],
+        resolvedQty: computed.totalPhysicalBalance,
+      };
+    }
+
+    // Option B — REASSIGNED_TO_PROJECT (With Mandatory Client Approval Ref)
+    const targetProjectId = (payload.targetProjectId || '').trim();
+    const cleanApprovalRef = (payload.approvalRefNo || '').trim();
+    if (!targetProjectId) {
+      throw new Error('Select an active Target Project to re-assign excess FOC stock.');
+    }
+    if (!cleanApprovalRef) {
+      throw new Error('Client Approval / Email Ref No. is strictly required before re-assigning excess FOC stock.');
+    }
+    if (computed.lots.length === 0 || computed.totalPhysicalBalance <= 0) {
+      throw new Error('No positive physical FOC balance remaining on this project to re-assign.');
+    }
+
+    const targetProject = projects.find((p) => p.id === targetProjectId && !p.isDeleted);
+    if (!targetProject) {
+      throw new Error('Selected Target Project could not be found.');
+    }
+    if (targetProject.id === sourceRoot.id || targetProject.parentProjectId === sourceRoot.id) {
+      throw new Error('Target Project must be a different active project.');
+    }
+    if (
+      targetProject.status === 'Completed' ||
+      targetProject.reconciliationStage === 'INVOICED_CLOSED' ||
+      targetProject.focReconciliation?.isMaterialLocked
+    ) {
+      throw new Error('Selected Target Project is closed or locked and cannot receive re-assigned FOC stock.');
+    }
+
+    const targetRef = (targetProject.sltReferenceNo || targetProject.referenceNo || targetProject.projectId).trim();
+    const targetRootId = targetProject.parentProjectId || targetProject.id;
+    const autoRemarks = `Excess transferred from ${sourceRef} with Client Approval (Ref: ${cleanApprovalRef})${
+      cleanRemarks ? ` — ${cleanRemarks}` : ''
+    }`;
+    const resolvedReceivedDate = resolveTimestampForDateInput(
+      cleanDate,
+      nowIso,
+      currentTenant?.country
+    );
+
+    const lotsByStore = new Map<string, typeof computed.lots>();
+    computed.lots.forEach((lot) => {
+      const list = lotsByStore.get(lot.storeId) || [];
+      list.push(lot);
+      lotsByStore.set(lot.storeId, list);
+    });
+
+    const activeSitesList = sites.filter((s) => !s.isDeleted);
+    let nextSeq = getNextSequenceNumber(clientFreeIssues.map((e) => e.voucherNumber));
+    const currentYear = new Date().getFullYear();
+    const createdVouchers: ClientFreeIssueEntry[] = [];
+    const reassignedSerialToVoucher = new Map<string, { voucherNumber: string; notes: string }>();
+
+    lotsByStore.forEach((storeLots, storeId) => {
+      const matchedSite = activeSitesList.find((s) => s.id === storeId);
+      const storeDisplayName = matchedSite?.name || storeLots[0]?.storeName || 'Main Central Warehouse';
+      const voucherNumber = `FOC-${currentYear}-${String(nextSeq).padStart(4, '0')}`;
+      nextSeq += 1;
+
+      const voucherRows: ClientFreeIssueItemRow[] = [];
+      const serialsByItem = new Map<
+        string,
+        {
+          itemId: string;
+          itemCode: string;
+          itemName: string;
+          unit: string;
+          serials: string[];
+        }
+      >();
+
+      storeLots.forEach((lot) => {
+        if (lot.isSerialized && lot.drumOrSerial) {
+          const existing = serialsByItem.get(lot.itemId) || {
+            itemId: lot.itemId,
+            itemCode: lot.contractorItemCode,
+            itemName: lot.itemDescription,
+            unit: lot.uom,
+            serials: [],
+          };
+          existing.serials.push(lot.drumOrSerial);
+          serialsByItem.set(lot.itemId, existing);
+          reassignedSerialToVoucher.set(lot.drumOrSerial.toUpperCase(), {
+            voucherNumber,
+            notes: autoRemarks,
+          });
+        } else {
+          voucherRows.push({
+            itemId: lot.itemId,
+            itemCode: lot.contractorItemCode,
+            itemName: lot.itemDescription,
+            unit: lot.uom,
+            quantity: lot.quantity,
+            ...(lot.drumOrSerial ? { drumNumber: lot.drumOrSerial } : {}),
+            remarks: autoRemarks,
+          });
+        }
+      });
+
+      serialsByItem.forEach((group) => {
+        voucherRows.push({
+          itemId: group.itemId,
+          itemCode: group.itemCode,
+          itemName: group.itemName,
+          unit: group.unit,
+          quantity: group.serials.length,
+          ...(group.serials.length === 1 ? { serialNumber: group.serials[0] } : {}),
+          serialNumbers: group.serials,
+          remarks: autoRemarks,
+        });
+      });
+
+      if (voucherRows.length === 0) return;
+
+      const newEntry: ClientFreeIssueEntry = {
+        id: `foc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}-${createdVouchers.length}`,
+        voucherNumber,
+        clientName: computed.clientName,
+        clientPreset: computed.clientPreset,
+        projectId: targetProject.id,
+        projectName: targetProject.projectName,
+        projectScope: targetProject.projectScope || 'individual',
+        ...(targetProject.parentProjectId
+          ? {
+              parentProjectId: targetProject.parentProjectId,
+              parentProjectName: targetProject.parentProjectName,
+            }
+          : {}),
+        assignedSiteId: matchedSite?.id || targetProject.siteId,
+        assignedSiteName: matchedSite?.name || targetProject.siteName || storeDisplayName,
+        siteIdentifier: targetProject.siteIdentifier,
+        dispatchNoteNo: cleanApprovalRef,
+        receivedDate: resolvedReceivedDate,
+        receivedBy: actorDisplayName,
+        storageLocation: storeDisplayName,
+        items: voucherRows,
+        notes: autoRemarks,
+        transferredFromProjectId: sourceRoot.id,
+        transferredFromProjectRef: sourceRef,
+        clientApprovalRef: cleanApprovalRef,
+        createdAt: nowIso,
+        isDeleted: false,
+      };
+      createdVouchers.push(newEntry);
+    });
+
+    if (createdVouchers.length > 0) {
+      setClientFreeIssues((prev) => {
+        const next = [...createdVouchers, ...prev];
+        saveToStorage('clientFreeIssues', next);
+        saveTenantData(activeTenantId, 'clientFreeIssues', next);
+        return next;
+      });
+    }
+
+    if (reassignedSerialToVoucher.size > 0) {
+      setSerializedUnits((prev) => {
+        const next = prev.map((u) => {
+          if (u.isDeleted) return u;
+          const match = reassignedSerialToVoucher.get(u.serialNumber.trim().toUpperCase());
+          if (!match) return u;
+          return {
+            ...u,
+            grnRef: match.voucherNumber,
+            notes: `${match.notes} (Target Project: ${targetProject.projectName})`,
+            updatedAt: nowIso,
+          };
+        });
+        persistSerializedUnits(next);
+        return next;
+      });
+    }
+
+    setProjects((prev) => {
+      const updated = prev.map((p) => {
+        if (p.id === sourceRoot.id) {
+          return {
+            ...p,
+            reconciliationStage: 'EXCESS_RETURNED' as const,
+            stageUpdatedAt: nowIso,
+            excessResolutionType: 'REASSIGNED_TO_PROJECT' as const,
+            excessReassignedToProjectId: targetProject.id,
+            excessReassignedToProjectRef: targetRef,
+            excessApprovalRefNo: cleanApprovalRef,
+            excessReturnDate: cleanDate,
+            excessReturnRemarks: cleanRemarks,
+            excessReturnRefNo: undefined,
+            updatedAt: nowIso,
+          };
+        }
+        if (p.id === targetProject.id || p.id === targetRootId) {
+          if (canAutoPromoteFocStage(p.reconciliationStage, 'UNISSUED_STORE')) {
+            return {
+              ...p,
+              reconciliationStage: 'UNISSUED_STORE' as const,
+              stageUpdatedAt: nowIso,
+              updatedAt: nowIso,
+            };
+          }
+        }
+        return p;
+      });
+      saveTenantData(activeTenantId, 'projects', updated);
+      if (isMasterWorkspaceActive()) {
+        writeProjectsToFirebase(updated).catch((err) =>
+          console.warn('Failed direct Firebase projects write:', err)
+        );
+      }
+      return updated;
+    });
+
+    addAuditLog(
+      'PROJECT_FOC_EXCESS_RESOLVED',
+      cleanApprovalRef,
+      sourceRoot.projectName,
+      `Step 4 Excess Resolved (Option B — Re-assigned to Project "${targetProject.projectName}" [${targetRef}]): ${computed.totalPhysicalBalance} units across ${computed.lots.length} lot(s) transferred from "${sourceRef}" with Client Approval Ref "${cleanApprovalRef}" on ${cleanDate}. Created ${createdVouchers.length} linked FOC Stock-In voucher(s): ${createdVouchers.map((v) => v.voucherNumber).join(', ')}.`
+    );
+
+    return {
+      sourceProjectId: sourceRoot.id,
+      resolutionType: 'REASSIGNED_TO_PROJECT',
+      createdVouchers,
+      resolvedQty: computed.totalPhysicalBalance,
+    };
+  };
+
   const updateProjectUsage = (
     id: string,
     updates: Partial<ProjectMaterialUsage>,
@@ -20049,6 +20451,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       getProjectFocClosurePreview,
       submitProjectFocReconciliationAndReturnBalance,
       completeProjectReconciliationStage,
+      resolveProjectFocExcess,
       returnStockFromBranchToMain,
       returnMultipleStockFromBranchToMain,
       damagedRestorations,

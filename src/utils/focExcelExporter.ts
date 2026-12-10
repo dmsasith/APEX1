@@ -140,7 +140,9 @@ export function exportStandardFocBalanceCsv(params: {
         r.physicalBalanceQty,
         r.clientStatementQty ?? '',
         r.variance ?? '',
-        r.remarks,
+        [r.excessOriginBadge, r.excessResolutionBadge, r.remarks]
+          .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+          .join(' | '),
       ]
         .map(escapeCsv)
         .join(',')
@@ -253,7 +255,9 @@ export async function exportStandardFocBalanceExcel(params: {
             result: r.variance ?? 0,
           }
         : '',
-      r.remarks,
+      [r.excessOriginBadge, r.excessResolutionBadge, r.remarks]
+        .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+        .join(' | '),
     ];
     row.height = 20;
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {

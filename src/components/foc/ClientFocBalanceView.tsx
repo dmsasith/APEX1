@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   AlertTriangle,
+  ArrowRightLeft,
   Building2,
   Calendar,
   CheckCircle2,
@@ -40,6 +41,7 @@ import {
 } from '../../utils/focExcelExporter';
 import { SystemConfigModal } from '../common/SystemConfigModal';
 import { FocStageStepper } from './FocStageStepper';
+import { FocExcessResolutionModal } from './FocExcessResolutionModal';
 
 type BalanceModeTab = 'standard' | 'slt_annex1';
 type SltSheetSubTab = 'stores' | 'physical' | 'wip_pat' | 'pat_completed' | 'summary';
@@ -108,6 +110,7 @@ export const ClientFocBalanceView: React.FC = () => {
   const [reportDate, setReportDate] = useState<string>(getTodayIso);
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [showPreExportReviewModal, setShowPreExportReviewModal] = useState(false);
+  const [excessModalProjectId, setExcessModalProjectId] = useState<string | null>(null);
 
   const [filters, setFilters] = useState<FocReconciliationFilterState>({
     scopeMode: 'all',
@@ -811,7 +814,8 @@ export const ClientFocBalanceView: React.FC = () => {
               <option value="UNISSUED_STORE">1. In Stock / Store</option>
               <option value="WIP_PAT_PENDING">2. WIP - PAT Pending</option>
               <option value="PAT_COMPLETED_INV_PENDING">3. PAT Completed - Inv Pending</option>
-              <option value="INVOICED_CLOSED">4. Invoiced / Closed</option>
+              <option value="EXCESS_RETURNED">4. Excess Resolved</option>
+              <option value="INVOICED_CLOSED">5. Invoiced / Closed</option>
             </select>
           </div>
 
@@ -1027,9 +1031,13 @@ export const ClientFocBalanceView: React.FC = () => {
                                 canEdit={!isViewer}
                                 variant="compact"
                                 showAdvanceButton={!isViewer}
+                                remainingPhysicalBalance={row.projectPhysicalBalanceQty}
+                                excessResolutionType={row.excessResolutionType}
+                                excessResolutionBadge={row.excessResolutionBadge}
                                 onChangeStage={(nextStage) =>
                                   handleProjectStageChange(row.projectId, row.sltReference, nextStage)
                                 }
+                                onRequestResolveExcess={() => setExcessModalProjectId(row.projectId)}
                               />
                             </div>
                           </td>
@@ -1044,7 +1052,18 @@ export const ClientFocBalanceView: React.FC = () => {
                             )}
                           </td>
                           <td className="py-2 px-3 text-slate-800 font-medium">
-                            {row.itemDescription}
+                            <div>{row.itemDescription}</div>
+                            {row.excessOriginBadge && (
+                              <div className="mt-1">
+                                <span
+                                  title={row.excessOriginBadge}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-900 text-[10px] font-bold font-mono"
+                                >
+                                  <ArrowRightLeft className="w-2.5 h-2.5 text-indigo-600 shrink-0" />
+                                  <span>{row.excessOriginBadge}</span>
+                                </span>
+                              </div>
+                            )}
                           </td>
                           <td className="py-2 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
                             {row.drumOrSerial || <span className="text-slate-400">—</span>}
@@ -1569,7 +1588,22 @@ export const ClientFocBalanceView: React.FC = () => {
                           <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
                             {r.sltProjectManager || '—'}
                           </td>
-                          <td className="py-2 px-3 text-slate-600">{r.remarks || '—'}</td>
+                          <td className="py-2 px-3 text-slate-600">
+                            {r.excessOriginBadge && (
+                              <div className="mb-1">
+                                <span
+                                  title={r.excessOriginBadge}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-900 text-[10px] font-bold font-mono"
+                                >
+                                  <ArrowRightLeft className="w-2.5 h-2.5 text-indigo-600 shrink-0" />
+                                  <span>{r.excessOriginBadge}</span>
+                                </span>
+                              </div>
+                            )}
+                            {(!r.excessOriginBadge || r.remarks !== r.excessOriginBadge) && (
+                              <span>{r.remarks || '—'}</span>
+                            )}
+                          </td>
                         </tr>
                       ))
                     )}
@@ -1699,14 +1733,18 @@ export const ClientFocBalanceView: React.FC = () => {
                               {!isViewer && r.projectId && (
                                 <div className="mt-1 font-sans">
                                   <FocStageStepper
-                                    stage="PAT_COMPLETED_INV_PENDING"
+                                    stage={r.stage}
                                     projectRef={r.sltReference}
                                     canEdit={!isViewer}
                                     variant="compact"
                                     showAdvanceButton
+                                    remainingPhysicalBalance={r.projectPhysicalBalanceQty}
+                                    excessResolutionType={r.excessResolutionType}
+                                    excessResolutionBadge={r.excessResolutionBadge}
                                     onChangeStage={(nextStage) =>
                                       handleProjectStageChange(r.projectId, r.sltReference, nextStage)
                                     }
+                                    onRequestResolveExcess={() => setExcessModalProjectId(r.projectId)}
                                   />
                                 </div>
                               )}
@@ -1945,8 +1983,9 @@ export const ClientFocBalanceView: React.FC = () => {
                     Verify Project Stages Before Export
                   </h3>
                   <p className="text-[11px] text-slate-300">
-                    Review active <span className="font-semibold text-amber-300">WIP - PAT Pending</span> and{' '}
-                    <span className="font-semibold text-indigo-200">PAT Completed - Inv Pending</span> projects included in this SLT Annex 1 export.
+                    Review active <span className="font-semibold text-amber-300">WIP - PAT Pending</span>,{' '}
+                    <span className="font-semibold text-indigo-200">PAT Completed - Inv Pending</span>, and{' '}
+                    <span className="font-semibold text-teal-200">Excess Resolved</span> projects included in this SLT Annex 1 export.
                   </p>
                 </div>
               </div>
@@ -2030,9 +2069,13 @@ export const ClientFocBalanceView: React.FC = () => {
                           canEdit={!isViewer}
                           variant="full"
                           showAdvanceButton={!isViewer}
+                          remainingPhysicalBalance={proj.totalPhysicalBalQty}
+                          excessResolutionType={proj.excessResolutionType}
+                          excessResolutionBadge={proj.excessResolutionBadge}
                           onChangeStage={(nextStage) =>
                             handleProjectStageChange(proj.projectId, proj.sltReference, nextStage)
                           }
+                          onRequestResolveExcess={() => setExcessModalProjectId(proj.projectId)}
                         />
                       </div>
                     ))}
@@ -2044,7 +2087,7 @@ export const ClientFocBalanceView: React.FC = () => {
             {/* Modal Footer with Prominent Primary Download Action */}
             <div className="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <div className="text-[11px] text-slate-500">
-                Any stage updates made above immediately re-route items between Sheet 3, Sheet 4, and Invoiced/Closed.
+                Any stage updates or Step 4 excess resolutions immediately update Sheet 2, Sheet 3, Sheet 4, and Invoiced/Closed.
               </div>
               <div className="flex items-center justify-end gap-2 shrink-0">
                 <button
@@ -2068,6 +2111,16 @@ export const ClientFocBalanceView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Two-Option Step 4 Excess Resolution Modal */}
+      <FocExcessResolutionModal
+        projectId={excessModalProjectId}
+        isOpen={Boolean(excessModalProjectId)}
+        onClose={() => setExcessModalProjectId(null)}
+        onResolved={(res) => {
+          setToast({ type: 'success', message: res.message });
+        }}
+      />
 
       {showConfigModal && (
         <SystemConfigModal isOpen={showConfigModal} onClose={() => setShowConfigModal(false)} />

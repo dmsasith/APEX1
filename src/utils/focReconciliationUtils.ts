@@ -3,6 +3,7 @@ import type {
   Client,
   ClientFreeIssueEntry,
   ClientPresetType,
+  ExcessResolutionType,
   Item,
   Project,
   ProjectMaterialUsage,
@@ -74,7 +75,14 @@ export const PROJECT_RECONCILIATION_STAGE_OPTIONS: Array<{
     label: 'PAT Completed (Invoice HQ Submission Pending)',
     shortLabel: 'PAT Completed - Inv Pending',
     stepperLabel: 'PAT Completed - Inv Pending',
-    description: 'PAT signed off and completed; invoice submission to client HQ is pending.',
+    description: 'PAT signed off and completed; resolve any remaining physical excess FOC stock before invoicing.',
+  },
+  {
+    value: 'EXCESS_RETURNED',
+    label: 'Excess Resolved',
+    shortLabel: 'Excess Resolved',
+    stepperLabel: 'Excess Resolved',
+    description: 'Excess physical FOC balance resolved (zero excess confirmed, returned to client, or re-assigned with client approval). Ready to invoice & close.',
   },
   {
     value: 'INVOICED_CLOSED',
@@ -89,7 +97,7 @@ export const FOC_STAGE_OVERDUE_THRESHOLD_DAYS = 4;
 
 /**
  * Enforces the Strict No-Downgrade Rule for automatic stage progression:
- * - Never overwrites or downgrades a project already in 'PAT_COMPLETED_INV_PENDING' or 'INVOICED_CLOSED'.
+ * - Never overwrites or downgrades a project already in 'PAT_COMPLETED_INV_PENDING', 'EXCESS_RETURNED', or 'INVOICED_CLOSED'.
  * - 'UNISSUED_STORE' only applies when currentStage is unset.
  * - 'WIP_PAT_PENDING' promotes from unset or 'UNISSUED_STORE' only.
  */
@@ -99,6 +107,7 @@ export function canAutoPromoteFocStage(
 ): boolean {
   if (
     currentStage === 'PAT_COMPLETED_INV_PENDING' ||
+    currentStage === 'EXCESS_RETURNED' ||
     currentStage === 'INVOICED_CLOSED'
   ) {
     return false;
@@ -110,6 +119,45 @@ export function canAutoPromoteFocStage(
     return !currentStage || currentStage === 'UNISSUED_STORE';
   }
   return false;
+}
+
+export function formatExcessOriginBadge(
+  transferredFromProjectRef?: string | null,
+  clientApprovalRef?: string | null
+): string {
+  const fromRef = (transferredFromProjectRef || '').trim();
+  if (!fromRef) return '';
+  const approval = (clientApprovalRef || '').trim();
+  return approval
+    ? `Excess from ${fromRef} (Approved: ${approval})`
+    : `Excess from ${fromRef}`;
+}
+
+export function formatExcessResolutionBadge(
+  info?: Pick<
+    Project,
+    | 'excessResolutionType'
+    | 'excessReturnRefNo'
+    | 'excessReassignedToProjectRef'
+    | 'excessApprovalRefNo'
+  > | null
+): string {
+  if (!info?.excessResolutionType) return '';
+  if (info.excessResolutionType === 'RETURNED_TO_CLIENT') {
+    const ref = (info.excessReturnRefNo || '').trim();
+    return ref ? `Returned: ${ref}` : 'Returned to Client';
+  }
+  if (info.excessResolutionType === 'REASSIGNED_TO_PROJECT') {
+    const targetRef = (info.excessReassignedToProjectRef || '').trim() || 'Target Project';
+    const approval = (info.excessApprovalRefNo || '').trim();
+    return approval
+      ? `Re-assigned -> ${targetRef} (Ref: ${approval})`
+      : `Re-assigned -> ${targetRef}`;
+  }
+  if (info.excessResolutionType === 'ZERO_EXCESS') {
+    return 'Zero Excess Confirmed';
+  }
+  return '';
 }
 
 export function computeProjectStageAgeDays(
@@ -408,7 +456,25 @@ export type FocStageFilter =
   | 'UNISSUED_STORE'
   | 'WIP_PAT_PENDING'
   | 'PAT_COMPLETED_INV_PENDING'
+  | 'EXCESS_RETURNED'
   | 'INVOICED_CLOSED';
+
+export interface ProjectRemainingPhysicalLot {
+  rootProjectId: string;
+  clientName: string;
+  clientPreset: ClientPresetType;
+  isSlt: boolean;
+  storeId: string;
+  storeName: string;
+  itemId: string;
+  contractorItemCode: string;
+  clientItemCode: string;
+  itemDescription: string;
+  uom: string;
+  isSerialized: boolean;
+  drumOrSerial: string;
+  quantity: number;
+}
 
 export interface FocReconciliationFilterState {
   scopeMode: FocScopeMode;
@@ -449,9 +515,23 @@ export interface StandardFocLedgerRow {
   wastageQty: number;
   excessReturnedQty: number;
   physicalBalanceQty: number;
+  projectPhysicalBalanceQty: number;
   clientStatementQty: number | null;
   variance: number | null;
   remarks: string;
+  // Target-project transfer origin audit fields
+  transferredFromProjectId?: string;
+  transferredFromProjectRef?: string;
+  clientApprovalRef?: string;
+  excessOriginBadge?: string;
+  // Source-project excess resolution audit fields
+  excessResolutionType?: ExcessResolutionType;
+  excessReturnRefNo?: string;
+  excessReturnDate?: string;
+  excessReassignedToProjectId?: string;
+  excessReassignedToProjectRef?: string;
+  excessApprovalRefNo?: string;
+  excessResolutionBadge?: string;
 }
 
 export interface FocStageProjectSummary {
@@ -471,6 +551,13 @@ export interface FocStageProjectSummary {
   totalReceivedQty: number;
   totalConsumedQty: number;
   totalPhysicalBalQty: number;
+  excessResolutionType?: ExcessResolutionType;
+  excessReturnRefNo?: string;
+  excessReturnDate?: string;
+  excessReassignedToProjectId?: string;
+  excessReassignedToProjectRef?: string;
+  excessApprovalRefNo?: string;
+  excessResolutionBadge?: string;
 }
 
 export interface SltStoreLocationRow {
@@ -499,6 +586,9 @@ export interface SltPhysicalStockRow {
   remarks: string;
   projectId: string;
   itemId: string;
+  transferredFromProjectRef?: string;
+  clientApprovalRef?: string;
+  excessOriginBadge?: string;
 }
 
 export interface SltStageJobRow {
@@ -516,6 +606,13 @@ export interface SltStageJobRow {
   itemId: string;
   storeId: string;
   storeName: string;
+  stage: ProjectReconciliationStage;
+  projectPhysicalBalanceQty: number;
+  excessResolutionType?: ExcessResolutionType;
+  excessReturnRefNo?: string;
+  excessReassignedToProjectRef?: string;
+  excessApprovalRefNo?: string;
+  excessResolutionBadge?: string;
 }
 
 export interface SltSummaryRow {
@@ -699,6 +796,9 @@ export function buildFocReconciliationDataset(params: {
     returnedGoodToMainQty: number;
     returnedToClientQty: number;
     remarksList: string[];
+    transferredFromProjectId?: string;
+    transferredFromProjectRef?: string;
+    clientApprovalRef?: string;
   }
 
   const buckets = new Map<string, FocLotBucket>();
@@ -751,6 +851,18 @@ export function buildFocReconciliationDataset(params: {
     }
     const store = normalizeStoreMatch(v.storageLocation, activeSites, mainSite);
 
+    const applyOriginMeta = (b: FocLotBucket) => {
+      if (v.transferredFromProjectId && !b.transferredFromProjectId) {
+        b.transferredFromProjectId = v.transferredFromProjectId;
+      }
+      if (v.transferredFromProjectRef && !b.transferredFromProjectRef) {
+        b.transferredFromProjectRef = v.transferredFromProjectRef;
+      }
+      if (v.clientApprovalRef && !b.clientApprovalRef) {
+        b.clientApprovalRef = v.clientApprovalRef;
+      }
+    };
+
     (v.items || []).forEach((row) => {
       const qty = Number(row.quantity) || 0;
       if (qty <= 0) return;
@@ -777,6 +889,7 @@ export function buildFocReconciliationDataset(params: {
             storeName: store.name,
           });
           b.receivedQty = round3(b.receivedQty + 1);
+          applyOriginMeta(b);
           if (row.remarks?.trim()) b.remarksList.push(row.remarks.trim());
         });
         const remainingUnserialized = Math.max(0, qty - serials.length);
@@ -792,6 +905,7 @@ export function buildFocReconciliationDataset(params: {
             storeName: store.name,
           });
           b.receivedQty = round3(b.receivedQty + remainingUnserialized);
+          applyOriginMeta(b);
           if (row.remarks?.trim()) b.remarksList.push(row.remarks.trim());
         }
       } else {
@@ -808,6 +922,7 @@ export function buildFocReconciliationDataset(params: {
           storeName: store.name,
         });
         b.receivedQty = round3(b.receivedQty + qty);
+        applyOriginMeta(b);
         if (row.remarks?.trim()) b.remarksList.push(row.remarks.trim());
       }
     });
@@ -1102,13 +1217,17 @@ export function buildFocReconciliationDataset(params: {
     const netReceivedAtStore = round3(b.receivedQty + b.receivedViaTransferQty - b.dispatchedOutQty);
     const rawPhysicalBalance = Math.max(0, round3(netReceivedAtStore - b.usedQty));
 
-    // When reconciliation handover locked & returned balance to client, physical balance becomes 0
+    // When reconciliation handover locked, OR Step 4 (EXCESS_RETURNED) / Step 5 (INVOICED_CLOSED) completed,
+    // source project's active physical FOC balance zeroes out cleanly (removed from Sheet 2 / active Physical Stock).
+    const isExcessResolved = stage === 'EXCESS_RETURNED' || stage === 'INVOICED_CLOSED';
     const returnedSnap = proj?.focReconciliation?.returnedItems?.find((r) => r.itemId === b.itemId);
-    const returnedToClient = isLocked
+    const resolvedExcessQty = isLocked
       ? round3(returnedSnap?.returnedToClientQty ?? rawPhysicalBalance)
+      : isExcessResolved
+      ? rawPhysicalBalance
       : 0;
-    const physicalBalanceQty = isLocked || stage === 'INVOICED_CLOSED' ? 0 : rawPhysicalBalance;
-    const excessReturnedQty = round3(b.returnedGoodToMainQty + returnedToClient);
+    const physicalBalanceQty = isLocked || isExcessResolved ? 0 : rawPhysicalBalance;
+    const excessReturnedQty = round3(b.returnedGoodToMainQty + resolvedExcessQty);
 
     // Filter out pure zero-activity transfer ghosts
     if (
@@ -1140,6 +1259,15 @@ export function buildFocReconciliationDataset(params: {
     clientOptionsSet.add(b.clientName);
     if (projectManager) pmOptionsSet.add(projectManager);
 
+    const excessOriginBadge = formatExcessOriginBadge(
+      b.transferredFromProjectRef,
+      b.clientApprovalRef
+    );
+    const excessResolutionBadge = formatExcessResolutionBadge(proj);
+    const baseRemarks =
+      savedStdMeta?.remarks ??
+      Array.from(new Set(b.remarksList)).join('; ');
+
     allStandardRows.push({
       rowKey: key,
       metaKey,
@@ -1169,12 +1297,34 @@ export function buildFocReconciliationDataset(params: {
       wastageQty: round3(b.wastageQty),
       excessReturnedQty,
       physicalBalanceQty,
+      projectPhysicalBalanceQty: 0, // Backfilled below once all lots for each project are collected
       clientStatementQty,
       variance,
-      remarks:
-        savedStdMeta?.remarks ??
-        Array.from(new Set(b.remarksList)).join('; '),
+      remarks: baseRemarks,
+      transferredFromProjectId: b.transferredFromProjectId,
+      transferredFromProjectRef: b.transferredFromProjectRef,
+      clientApprovalRef: b.clientApprovalRef,
+      excessOriginBadge: excessOriginBadge || undefined,
+      excessResolutionType: proj?.excessResolutionType,
+      excessReturnRefNo: proj?.excessReturnRefNo,
+      excessReturnDate: proj?.excessReturnDate,
+      excessReassignedToProjectId: proj?.excessReassignedToProjectId,
+      excessReassignedToProjectRef: proj?.excessReassignedToProjectRef,
+      excessApprovalRefNo: proj?.excessApprovalRefNo,
+      excessResolutionBadge: excessResolutionBadge || undefined,
     });
+  });
+
+  // Backfill total project-level remaining physical FOC balance onto every row
+  const totalPhysByProject = new Map<string, number>();
+  allStandardRows.forEach((r) => {
+    totalPhysByProject.set(
+      r.projectId,
+      round3((totalPhysByProject.get(r.projectId) || 0) + r.physicalBalanceQty)
+    );
+  });
+  allStandardRows.forEach((r) => {
+    r.projectPhysicalBalanceQty = totalPhysByProject.get(r.projectId) || 0;
   });
 
   // 6) Apply Multi-Axis Filter Bar consistently across BOTH Standard AND SLT datasets
@@ -1274,25 +1424,45 @@ export function buildFocReconciliationDataset(params: {
     ? allStoreRows.filter((s) => s.siteId === filters.storeId)
     : allStoreRows;
 
-  // Sheet 2: Physical Stock details (Unissued store stock + project excess balances > 0; excludes INVOICED_CLOSED)
+  // Sheet 2: Physical Stock details (Unissued store stock + project excess balances > 0; excludes EXCESS_RETURNED & INVOICED_CLOSED)
   const sltPhysicalRows: SltPhysicalStockRow[] = sltFilteredRows
-    .filter((r) => r.stage !== 'INVOICED_CLOSED' && !r.isLocked && r.physicalBalanceQty > 0)
-    .map((r) => ({
-      rowKey: `S2::${r.rowKey}`,
-      storeId: r.storeId,
-      storeLocationName: r.storeName,
-      sltItemCode: r.clientItemCode, // Strictly '' when unmapped
-      contractorItemCode: r.contractorItemCode,
-      itemDescription: r.itemDescription,
-      drumOrSerial: r.drumOrSerial,
-      quantity: r.physicalBalanceQty,
-      uom: r.uom,
-      issuedJobReference: r.sltReference,
-      sltProjectManager: r.projectManager,
-      remarks: r.remarks || (!r.clientItemCode ? 'OFFLINE' : ''),
-      projectId: r.projectId,
-      itemId: r.itemId,
-    }))
+    .filter(
+      (r) =>
+        r.stage !== 'INVOICED_CLOSED' &&
+        r.stage !== 'EXCESS_RETURNED' &&
+        !r.isLocked &&
+        r.physicalBalanceQty > 0
+    )
+    .map((r) => {
+      const originNote = r.excessOriginBadge || '';
+      const baseRem = (r.remarks || '').trim();
+      let combinedRemarks = baseRem;
+      if (originNote && !combinedRemarks.toLowerCase().includes(originNote.toLowerCase())) {
+        combinedRemarks = combinedRemarks ? `${originNote} | ${combinedRemarks}` : originNote;
+      }
+      if (!combinedRemarks && !r.clientItemCode) {
+        combinedRemarks = 'OFFLINE';
+      }
+      return {
+        rowKey: `S2::${r.rowKey}`,
+        storeId: r.storeId,
+        storeLocationName: r.storeName,
+        sltItemCode: r.clientItemCode, // Strictly '' when unmapped
+        contractorItemCode: r.contractorItemCode,
+        itemDescription: r.itemDescription,
+        drumOrSerial: r.drumOrSerial,
+        quantity: r.physicalBalanceQty,
+        uom: r.uom,
+        issuedJobReference: r.sltReference,
+        sltProjectManager: r.projectManager,
+        remarks: combinedRemarks,
+        projectId: r.projectId,
+        itemId: r.itemId,
+        transferredFromProjectRef: r.transferredFromProjectRef,
+        clientApprovalRef: r.clientApprovalRef,
+        excessOriginBadge: r.excessOriginBadge,
+      };
+    })
     .sort((a, b) =>
       a.storeLocationName.localeCompare(b.storeLocationName) ||
       a.sltItemCode.localeCompare(b.sltItemCode) ||
@@ -1317,6 +1487,13 @@ export function buildFocReconciliationDataset(params: {
       itemId: r.itemId,
       storeId: r.storeId,
       storeName: r.storeName,
+      stage: r.stage,
+      projectPhysicalBalanceQty: r.projectPhysicalBalanceQty,
+      excessResolutionType: r.excessResolutionType,
+      excessReturnRefNo: r.excessReturnRefNo,
+      excessReassignedToProjectRef: r.excessReassignedToProjectRef,
+      excessApprovalRefNo: r.excessApprovalRefNo,
+      excessResolutionBadge: r.excessResolutionBadge,
     }))
     .sort((a, b) =>
       a.sltReference.localeCompare(b.sltReference) ||
@@ -1324,9 +1501,13 @@ export function buildFocReconciliationDataset(params: {
       a.itemDescription.localeCompare(b.itemDescription)
     );
 
-  // Sheet 4: PAT Completed Inv sub Pending (excludes INVOICED_CLOSED)
+  // Sheet 4: PAT Completed Inv sub Pending (includes PAT_COMPLETED_INV_PENDING & EXCESS_RETURNED until INVOICED_CLOSED)
   const sltPatCompletedRows: SltStageJobRow[] = sltFilteredRows
-    .filter((r) => r.stage === 'PAT_COMPLETED_INV_PENDING' && r.issuedConsumedQty > 0)
+    .filter(
+      (r) =>
+        (r.stage === 'PAT_COMPLETED_INV_PENDING' || r.stage === 'EXCESS_RETURNED') &&
+        r.issuedConsumedQty > 0
+    )
     .map((r) => ({
       rowKey: `S4::${r.rowKey}`,
       sltReference: r.sltReference,
@@ -1342,6 +1523,13 @@ export function buildFocReconciliationDataset(params: {
       itemId: r.itemId,
       storeId: r.storeId,
       storeName: r.storeName,
+      stage: r.stage,
+      projectPhysicalBalanceQty: r.projectPhysicalBalanceQty,
+      excessResolutionType: r.excessResolutionType,
+      excessReturnRefNo: r.excessReturnRefNo,
+      excessReassignedToProjectRef: r.excessReassignedToProjectRef,
+      excessApprovalRefNo: r.excessApprovalRefNo,
+      excessResolutionBadge: r.excessResolutionBadge,
     }))
     .sort((a, b) =>
       a.sltReference.localeCompare(b.sltReference) ||
@@ -1500,6 +1688,13 @@ export function buildFocReconciliationDataset(params: {
         totalReceivedQty: r.focReceivedQty,
         totalConsumedQty: r.issuedConsumedQty,
         totalPhysicalBalQty: r.physicalBalanceQty,
+        excessResolutionType: r.excessResolutionType,
+        excessReturnRefNo: r.excessReturnRefNo,
+        excessReturnDate: r.excessReturnDate,
+        excessReassignedToProjectId: r.excessReassignedToProjectId,
+        excessReassignedToProjectRef: r.excessReassignedToProjectRef,
+        excessApprovalRefNo: r.excessApprovalRefNo,
+        excessResolutionBadge: r.excessResolutionBadge,
       });
     });
     return Array.from(byProj.values());
@@ -1509,11 +1704,23 @@ export function buildFocReconciliationDataset(params: {
     .filter((p) => p.isStageOverdue)
     .sort((a, b) => b.stageAgeDays - a.stageAgeDays || a.sltReference.localeCompare(b.sltReference));
 
+  const stageSortRank = (stage: ProjectReconciliationStage): number => {
+    if (stage === 'WIP_PAT_PENDING') return 0;
+    if (stage === 'PAT_COMPLETED_INV_PENDING') return 1;
+    if (stage === 'EXCESS_RETURNED') return 2;
+    return 3;
+  };
+
   const activeExportReviewProjects = summarizeProjects(sltFilteredRows)
-    .filter((p) => p.stage === 'WIP_PAT_PENDING' || p.stage === 'PAT_COMPLETED_INV_PENDING')
+    .filter(
+      (p) =>
+        p.stage === 'WIP_PAT_PENDING' ||
+        p.stage === 'PAT_COMPLETED_INV_PENDING' ||
+        p.stage === 'EXCESS_RETURNED'
+    )
     .sort(
       (a, b) =>
-        (a.stage === 'WIP_PAT_PENDING' ? -1 : 1) - (b.stage === 'WIP_PAT_PENDING' ? -1 : 1) ||
+        stageSortRank(a.stage) - stageSortRank(b.stage) ||
         b.stageAgeDays - a.stageAgeDays ||
         a.sltReference.localeCompare(b.sltReference)
     );
@@ -1540,5 +1747,118 @@ export function buildFocReconciliationDataset(params: {
       clients: Array.from(clientOptionsSet).sort((a, b) => a.localeCompare(b)),
       projectManagers: Array.from(pmOptionsSet).sort((a, b) => a.localeCompare(b)),
     },
+  };
+}
+
+/**
+ * Computes exact remaining positive physical FOC stock lots for a single project family
+ * (preserving exact storeId, itemId, drumNumber / serialNumber, and quantity).
+ * Used identically by the Two-Option Excess Resolution Modal preview and StockContext's Option B re-assignment.
+ */
+export function computeProjectRemainingPhysicalFocLots(params: {
+  projectId: string;
+  config: SystemConfig;
+  sites: Site[];
+  items: Item[];
+  projects: Project[];
+  clients: Client[];
+  clientFreeIssues: ClientFreeIssueEntry[];
+  stockRequests: StockTransferRequest[];
+  projectUsages: ProjectMaterialUsage[];
+  branchReturns: BranchReturn[];
+}): {
+  rootProject?: Project;
+  clientName: string;
+  clientPreset: ClientPresetType;
+  isSlt: boolean;
+  lots: ProjectRemainingPhysicalLot[];
+  totalPhysicalBalance: number;
+} {
+  const {
+    projectId,
+    config,
+    sites,
+    items,
+    projects,
+    clients,
+    clientFreeIssues,
+    stockRequests,
+    projectUsages,
+    branchReturns,
+  } = params;
+
+  const projectById = new Map<string, Project>(projects.map((p) => [p.id, p]));
+  const directProj = projectById.get(projectId);
+  const rootProjectId =
+    directProj?.parentProjectId && projectById.has(directProj.parentProjectId)
+      ? directProj.parentProjectId
+      : projectId;
+  const rootProject = projectById.get(rootProjectId);
+
+  const itemById = new Map<string, Item>(items.map((i) => [i.id, i]));
+  const dataset = buildFocReconciliationDataset({
+    config,
+    sites,
+    items,
+    projects,
+    clients,
+    clientFreeIssues,
+    stockRequests,
+    projectUsages,
+    branchReturns,
+    filters: {
+      scopeMode: 'project',
+      storeId: '',
+      projectId: rootProjectId,
+      clientName: '',
+      projectManager: '',
+      stageFilter: 'all_incl_completed',
+      search: '',
+    },
+  });
+
+  const matchingRows = dataset.standardRows.filter((r) => r.projectId === rootProjectId);
+  const primaryRow = matchingRows[0];
+  const clientName = primaryRow?.clientName || rootProject?.customerName || 'Client FOC';
+  const clientPreset = primaryRow?.clientPreset || detectClientPresetFromName(clientName);
+  const isSlt = primaryRow ? primaryRow.isSlt : isSltClientSelection(clientName, clientPreset, clients);
+
+  const lots: ProjectRemainingPhysicalLot[] = matchingRows
+    .filter((r) => r.physicalBalanceQty > 0)
+    .map((r) => {
+      const itemObj = itemById.get(r.itemId);
+      return {
+        rootProjectId,
+        clientName: r.clientName,
+        clientPreset: r.clientPreset,
+        isSlt: r.isSlt,
+        storeId: r.storeId,
+        storeName: r.storeName,
+        itemId: r.itemId,
+        contractorItemCode: r.contractorItemCode,
+        clientItemCode: r.clientItemCode,
+        itemDescription: r.itemDescription,
+        uom: r.uom,
+        isSerialized: Boolean(itemObj?.isSerialized),
+        drumOrSerial: r.drumOrSerial,
+        quantity: r.physicalBalanceQty,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.storeName.localeCompare(b.storeName) ||
+        a.itemDescription.localeCompare(b.itemDescription) ||
+        a.drumOrSerial.localeCompare(b.drumOrSerial)
+    );
+
+  const totalPhysicalBalance = round3(lots.reduce((sum, l) => sum + l.quantity, 0));
+
+  return {
+    rootProject,
+    clientName,
+    clientPreset,
+    isSlt,
+    lots,
+    totalPhysicalBalance,
   };
 }

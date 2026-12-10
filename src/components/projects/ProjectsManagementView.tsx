@@ -84,8 +84,10 @@ import {
   resolveProjectReconciliationStage,
   computeProjectStageAgeDays,
   isProjectStageOverdue4Days,
+  formatExcessResolutionBadge,
 } from '../../utils/focReconciliationUtils';
 import { FocStageStepper } from '../foc/FocStageStepper';
+import { FocExcessResolutionModal } from '../foc/FocExcessResolutionModal';
 import { Lock } from 'lucide-react';
 import { formatNumber, formatDateTime } from '../../utils/exportUtils';
 import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
@@ -564,6 +566,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   const [projectStatus, setProjectStatus] = useState<'Active' | 'Completed' | 'On-Hold'>('Active');
   const [showStatusCompletionFocPrompt, setShowStatusCompletionFocPrompt] = useState(false);
   const [reconciliationStage, setReconciliationStage] = useState<ProjectReconciliationStage | ''>('');
+  const [excessModalProjectId, setExcessModalProjectId] = useState<string | null>(null);
   const [clientProjectManager, setClientProjectManager] = useState('');
   const [district, setDistrict] = useState('');
   const [subArea, setSubArea] = useState('');
@@ -3340,6 +3343,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                   targetRoot,
                                   resolvedStage
                                 );
+                                const remainingPhysicalBal = freeStockPool.reduce(
+                                  (sum, f) => sum + Math.max(0, Number(f.uninstalledProjectBalance || 0)),
+                                  0
+                                );
+                                const resolutionBadge = formatExcessResolutionBadge(targetRoot);
 
                                 return (
                                   <div className="flex flex-col items-end gap-1.5 mt-1">
@@ -3353,15 +3361,25 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                       canEdit={!isViewerOnly && canUserManageProject(targetRoot)}
                                       variant="compact"
                                       showAdvanceButton={!isViewerOnly && canUserManageProject(targetRoot)}
+                                      remainingPhysicalBalance={remainingPhysicalBal}
+                                      excessResolutionType={targetRoot.excessResolutionType}
+                                      excessResolutionBadge={resolutionBadge || undefined}
                                       onChangeStage={(nextStage) => {
-                                        updateProject(targetRootId, {
-                                          reconciliationStage: nextStage,
-                                          stageUpdatedAt: new Date().toISOString(),
-                                        });
-                                        showToast(
-                                          `Updated "${targetRoot.projectName}" FOC stage to ${getStageDisplayLabel(nextStage)}.`
-                                        );
+                                        try {
+                                          updateProject(targetRootId, {
+                                            reconciliationStage: nextStage,
+                                            stageUpdatedAt: new Date().toISOString(),
+                                          });
+                                          showToast(
+                                            `Updated "${targetRoot.projectName}" FOC stage to ${getStageDisplayLabel(nextStage)}.`
+                                          );
+                                        } catch (err) {
+                                          showToast(
+                                            err instanceof Error ? err.message : 'Unable to update FOC stage.'
+                                          );
+                                        }
                                       }}
+                                      onRequestResolveExcess={() => setExcessModalProjectId(targetRootId)}
                                     />
 
                                     {recState.isReconciliationCompleted ? (
@@ -4385,9 +4403,17 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                               value={reconciliationStage || 'UNISSUED_STORE'}
                               onChange={(e) => {
                                 const nextStage = e.target.value as ProjectReconciliationStage;
+                                if (
+                                  nextStage === 'EXCESS_RETURNED' &&
+                                  editingProject?.reconciliationStage !== 'EXCESS_RETURNED'
+                                ) {
+                                  setExcessModalProjectId(editingProject.parentProjectId || editingProject.id);
+                                  return;
+                                }
                                 setReconciliationStage(nextStage);
                                 if (
                                   nextStage === 'PAT_COMPLETED_INV_PENDING' ||
+                                  nextStage === 'EXCESS_RETURNED' ||
                                   nextStage === 'INVOICED_CLOSED'
                                 ) {
                                   setShowStatusCompletionFocPrompt(false);
@@ -4395,12 +4421,34 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                               }}
                               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
                             >
-                              {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
+                              {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => {
+                                const isStep5LockedInEdit =
+                                  opt.value === 'INVOICED_CLOSED' &&
+                                  editingProject?.reconciliationStage !== 'EXCESS_RETURNED' &&
+                                  editingProject?.reconciliationStage !== 'INVOICED_CLOSED';
+                                return (
+                                  <option
+                                    key={opt.value}
+                                    value={opt.value}
+                                    disabled={isStep5LockedInEdit}
+                                  >
+                                    {opt.label}
+                                    {isStep5LockedInEdit ? ' (Locked — Complete Step 4 Excess Resolved first)' : ''}
+                                  </option>
+                                );
+                              })}
                             </select>
+                            {editingProject?.reconciliationStage === 'PAT_COMPLETED_INV_PENDING' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExcessModalProjectId(editingProject.parentProjectId || editingProject.id)
+                                }
+                                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-teal-800 hover:text-teal-950 underline cursor-pointer"
+                              >
+                                Resolve Excess (Step 4) to unlock Invoiced / Closed →
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -5550,10 +5598,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                       </span>
                     </div>
 
-                    {/* Prominent 4-Step Visual Stage Stepper & 1-Click Advance inside Project Details */}
+                    {/* Prominent 5-Step Visual Stage Stepper & 1-Click Advance inside Project Details */}
                     <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 no-print">
                       <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        Client FOC 4-Step Reconciliation Stage ({modalRootProj.referenceNo || modalRootProj.projectId})
+                        Client FOC 5-Step Reconciliation Stage ({modalRootProj.referenceNo || modalRootProj.projectId})
                       </div>
                       <FocStageStepper
                         stage={modalStage}
@@ -5565,22 +5613,36 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                         canEdit={!isViewerOnly && canUserManageProject(modalRootProj)}
                         variant="full"
                         showAdvanceButton={!isViewerOnly && canUserManageProject(modalRootProj)}
+                        remainingPhysicalBalance={modalFreeStockList.reduce(
+                          (sum, f) => sum + Math.max(0, Number(f.uninstalledProjectBalance || 0)),
+                          0
+                        )}
+                        excessResolutionType={modalRootProj.excessResolutionType}
+                        excessResolutionBadge={formatExcessResolutionBadge(modalRootProj) || undefined}
                         onChangeStage={(nextStage) => {
-                          updateProject(modalRootProj.id, {
-                            reconciliationStage: nextStage,
-                            stageUpdatedAt: new Date().toISOString(),
-                          });
-                          if (viewingProjectUsages.id === modalRootProj.id) {
-                            setViewingProjectUsages({
-                              ...viewingProjectUsages,
+                          try {
+                            const updatedIso = new Date().toISOString();
+                            updateProject(modalRootProj.id, {
                               reconciliationStage: nextStage,
-                              stageUpdatedAt: new Date().toISOString(),
+                              stageUpdatedAt: updatedIso,
                             });
+                            if (viewingProjectUsages.id === modalRootProj.id) {
+                              setViewingProjectUsages({
+                                ...viewingProjectUsages,
+                                reconciliationStage: nextStage,
+                                stageUpdatedAt: updatedIso,
+                              });
+                            }
+                            showToast(
+                              `Updated "${modalRootProj.projectName}" FOC stage to ${getStageDisplayLabel(nextStage)}.`
+                            );
+                          } catch (err) {
+                            showToast(
+                              err instanceof Error ? err.message : 'Unable to update FOC stage.'
+                            );
                           }
-                          showToast(
-                            `Updated "${modalRootProj.projectName}" FOC stage to ${getStageDisplayLabel(nextStage)}.`
-                          );
                         }}
+                        onRequestResolveExcess={() => setExcessModalProjectId(modalRootProj.id)}
                       />
                     </div>
 
@@ -6340,6 +6402,30 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         projectId={focReconciliationModalTarget?.projectId || null}
         initialMode={focReconciliationModalTarget?.mode}
         onClose={() => setFocReconciliationModalTarget(null)}
+      />
+
+      <FocExcessResolutionModal
+        projectId={excessModalProjectId}
+        isOpen={Boolean(excessModalProjectId)}
+        onClose={() => setExcessModalProjectId(null)}
+        onResolved={(res) => {
+          showToast(res.message);
+          if (viewingProjectUsages && (viewingProjectUsages.id === excessModalProjectId || viewingProjectUsages.parentProjectId === excessModalProjectId)) {
+            setViewingProjectUsages((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    reconciliationStage: 'EXCESS_RETURNED',
+                    excessResolutionType: res.resolutionType,
+                    stageUpdatedAt: new Date().toISOString(),
+                  }
+                : prev
+            );
+          }
+          if (editingProject && (editingProject.id === excessModalProjectId || editingProject.parentProjectId === excessModalProjectId)) {
+            setReconciliationStage('EXCESS_RETURNED');
+          }
+        }}
       />
     </div>
   );

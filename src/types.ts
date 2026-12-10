@@ -122,7 +122,13 @@ export type ProjectReconciliationStage =
   | 'UNISSUED_STORE'
   | 'WIP_PAT_PENDING'
   | 'PAT_COMPLETED_INV_PENDING'
+  | 'EXCESS_RETURNED'
   | 'INVOICED_CLOSED';
+
+export type ExcessResolutionType =
+  | 'ZERO_EXCESS'
+  | 'RETURNED_TO_CLIENT'
+  | 'REASSIGNED_TO_PROJECT';
 
 export interface SltItemReconciliationMeta {
   sltSystemQty?: number;
@@ -845,6 +851,7 @@ export type AuditAction =
   | 'CLIENT_FREE_ISSUE_DELETED'
   | 'FOC_RECONCILIATION_HANDOVER_LOCKED'
   | 'PROJECT_RECONCILIATION_STAGE_COMPLETED'
+  | 'PROJECT_FOC_EXCESS_RESOLVED'
   | 'BRANCH_RETURN_TO_MAIN'
   | 'DAMAGED_STOCK_RESTORED'
   | 'SUPPLIER_RETURN_CREATED'
@@ -1074,6 +1081,13 @@ export interface Project {
   status?: 'Active' | 'Completed' | 'On-Hold';
   reconciliationStage?: ProjectReconciliationStage;
   stageUpdatedAt?: string;
+  excessResolutionType?: ExcessResolutionType;
+  excessReturnRefNo?: string;
+  excessReturnDate?: string;
+  excessReturnRemarks?: string;
+  excessReassignedToProjectId?: string;
+  excessReassignedToProjectRef?: string;
+  excessApprovalRefNo?: string;
   clientProjectManager?: string; // Assigned Client / SLT Project Manager
   sltReferenceNo?: string; // Optional dedicated SLT reference override (falls back to referenceNo || projectId)
   focReconciliation?: ProjectFocReconciliationRecord;
@@ -1189,6 +1203,9 @@ export interface ClientFreeIssueEntry {
   storageLocation?: string; // Physical receiving yard (defaults to Main Central Warehouse)
   items: ClientFreeIssueItemRow[];
   notes?: string;
+  transferredFromProjectId?: string; // Source project ID when excess FOC stock is re-assigned with client approval
+  transferredFromProjectRef?: string; // Source project ref/code when excess FOC stock is re-assigned
+  clientApprovalRef?: string; // Mandatory client approval / email ref no. for excess re-assignment
   createdAt: string;
   updatedAt?: string;
   isDeleted?: boolean;
