@@ -9055,8 +9055,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       approvalStage: effectiveStage,
       referenceNo: effectiveRef,
       approvalConfirmed: true,
-      reconciliationStage: projectData.reconciliationStage || 'UNISSUED_STORE',
-      stageUpdatedAt: projectData.stageUpdatedAt || nowIso,
+      reconciliationStage: projectData.reconciliationStage || undefined,
+      ...(projectData.reconciliationStage
+        ? { stageUpdatedAt: projectData.stageUpdatedAt || nowIso }
+        : {}),
       id: `proj-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       createdAt: nowIso,
       isDeleted: false,
@@ -14337,16 +14339,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return next;
     });
 
-    // Automatic Forward Stage Progression: when consumption is logged on a project with FOC stock (or drum-tagged FOC items), promote from UNISSUED_STORE/unset to WIP_PAT_PENDING (strictly never downgrading PAT_COMPLETED_INV_PENDING or INVOICED_CLOSED)
+    // Automatic Forward Stage Progression: when consumption is logged on a project with Client FOC records linked, promote from UNISSUED_STORE/unset to WIP_PAT_PENDING (strictly never downgrading PAT_COMPLETED_INV_PENDING or INVOICED_CLOSED, and strictly ignoring non-FOC projects)
     const rootUsagePid = data.parentProjectId || proj?.parentProjectId || data.projectId;
-    const hasFocLinkedStock =
-      clientFreeIssues.some(
-        (v) =>
-          !v.isDeleted &&
-          (v.projectId === data.projectId ||
-            v.projectId === rootUsagePid ||
-            v.parentProjectId === rootUsagePid)
-      ) || normalizedUsageItems.some((r) => Boolean(r.drumNumber?.trim()));
+    const hasFocLinkedStock = clientFreeIssues.some(
+      (v) =>
+        !v.isDeleted &&
+        (v.projectId === data.projectId ||
+          v.projectId === rootUsagePid ||
+          v.parentProjectId === rootUsagePid)
+    );
 
     if (hasFocLinkedStock && (data.projectId || rootUsagePid)) {
       const activeTenantId = currentTenantIdRef.current || currentTenantId;

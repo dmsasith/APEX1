@@ -563,7 +563,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   const [approvalConfirmed, setApprovalConfirmed] = useState(false);
   const [projectStatus, setProjectStatus] = useState<'Active' | 'Completed' | 'On-Hold'>('Active');
   const [showStatusCompletionFocPrompt, setShowStatusCompletionFocPrompt] = useState(false);
-  const [reconciliationStage, setReconciliationStage] = useState<ProjectReconciliationStage>('UNISSUED_STORE');
+  const [reconciliationStage, setReconciliationStage] = useState<ProjectReconciliationStage | ''>('');
   const [clientProjectManager, setClientProjectManager] = useState('');
   const [district, setDistrict] = useState('');
   const [subArea, setSubArea] = useState('');
@@ -920,7 +920,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setApprovalConfirmed(false);
       setProjectStatus('Active');
       setShowStatusCompletionFocPrompt(false);
-      setReconciliationStage(candidateMain?.reconciliationStage || 'UNISSUED_STORE');
+      setReconciliationStage('');
       setClientProjectManager(candidateMain?.clientProjectManager || '');
       setDistrict('');
       setSubArea('');
@@ -948,7 +948,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setApprovalConfirmed(false);
       setProjectStatus('Active');
       setShowStatusCompletionFocPrompt(false);
-      setReconciliationStage('UNISSUED_STORE');
+      setReconciliationStage('');
       setClientProjectManager('');
       setDistrict('');
       setSubArea('');
@@ -971,7 +971,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setApprovalConfirmed(false);
       setProjectStatus('Active');
       setShowStatusCompletionFocPrompt(false);
-      setReconciliationStage('UNISSUED_STORE');
+      setReconciliationStage('');
       setClientProjectManager('');
       setDistrict('');
       setSubArea('');
@@ -1048,7 +1048,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setApprovalConfirmed(p.approvalConfirmed ?? Boolean(p.approvalStage && p.referenceNo?.trim()));
     setProjectStatus(p.status || 'Active');
     setShowStatusCompletionFocPrompt(false);
-    setReconciliationStage(p.reconciliationStage || 'UNISSUED_STORE');
+    const hasLinkedFoc = getProjectFreeStockList(p.id).length > 0;
+    setReconciliationStage(
+      hasLinkedFoc ? p.reconciliationStage || 'UNISSUED_STORE' : p.reconciliationStage || ''
+    );
     setClientProjectManager(p.clientProjectManager || '');
     setDistrict(p.district || '');
     setSubArea(p.subArea || '');
@@ -1273,7 +1276,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         approvalStage,
         approvalConfirmed: true,
         status: projectStatus,
-        reconciliationStage,
+        reconciliationStage: reconciliationStage || undefined,
         clientProjectManager: clientProjectManager.trim() || undefined,
         district: requiresDistrictAndSubArea
           ? district.trim()
@@ -1318,7 +1321,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
         referenceNo: cleanReferenceNo,
         approvalStage,
         approvalConfirmed: true,
-        reconciliationStage,
+        reconciliationStage: undefined,
         clientProjectManager: clientProjectManager.trim() || undefined,
         district: requiresDistrictAndSubArea
           ? district.trim()
@@ -4337,97 +4340,106 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      General Project Status
-                    </label>
-                    <select
-                      value={projectStatus}
-                      onChange={(e) => {
-                        const nextStatus = e.target.value as 'Active' | 'Completed' | 'On-Hold';
-                        setProjectStatus(nextStatus);
-                        // Smart Prompt on Project Status Completion: if project has Client FOC materials and reconciliationStage is still UNISSUED_STORE or WIP_PAT_PENDING, prompt to advance to PAT_COMPLETED_INV_PENDING
-                        const editingFocList = editingProject ? getProjectFreeStockList(editingProject.id) : [];
-                        if (
-                          nextStatus === 'Completed' &&
-                          editingFocList.length > 0 &&
-                          (reconciliationStage === 'UNISSUED_STORE' ||
-                            reconciliationStage === 'WIP_PAT_PENDING')
-                        ) {
-                          setShowStatusCompletionFocPrompt(true);
-                        } else {
-                          setShowStatusCompletionFocPrompt(false);
-                        }
-                      }}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Completed">Completed</option>
-                      <option value="On-Hold">On-Hold</option>
-                    </select>
-                  </div>
+                {editingProject && (() => {
+                  const editingFocList = getProjectFreeStockList(editingProject.id);
+                  const hasFocLinked = editingFocList.length > 0;
+                  return (
+                    <>
+                      <div className={`grid grid-cols-1 ${hasFocLinked ? 'sm:grid-cols-2' : ''} gap-3`}>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            General Project Status
+                          </label>
+                          <select
+                            value={projectStatus}
+                            onChange={(e) => {
+                              const nextStatus = e.target.value as 'Active' | 'Completed' | 'On-Hold';
+                              setProjectStatus(nextStatus);
+                              const effectiveCurrentStage =
+                                reconciliationStage || 'UNISSUED_STORE';
+                              if (
+                                nextStatus === 'Completed' &&
+                                hasFocLinked &&
+                                (effectiveCurrentStage === 'UNISSUED_STORE' ||
+                                  effectiveCurrentStage === 'WIP_PAT_PENDING')
+                              ) {
+                                setShowStatusCompletionFocPrompt(true);
+                              } else {
+                                setShowStatusCompletionFocPrompt(false);
+                              }
+                            }}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                          >
+                            <option value="Active">Active</option>
+                            <option value="Completed">Completed</option>
+                            <option value="On-Hold">On-Hold</option>
+                          </select>
+                        </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      FOC Reconciliation / PAT Stage
-                    </label>
-                    <select
-                      value={reconciliationStage}
-                      onChange={(e) => {
-                        const nextStage = e.target.value as ProjectReconciliationStage;
-                        setReconciliationStage(nextStage);
-                        if (
-                          nextStage === 'PAT_COMPLETED_INV_PENDING' ||
-                          nextStage === 'INVOICED_CLOSED'
-                        ) {
-                          setShowStatusCompletionFocPrompt(false);
-                        }
-                      }}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                    >
-                      {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Smart Inline Prompt when project status is changed to 'Completed' while FOC stage is still In Stock or WIP */}
-                {showStatusCompletionFocPrompt && (
-                  <div className="p-3 rounded-xl border border-indigo-300 bg-indigo-50/90 text-indigo-950 text-xs space-y-2 shadow-2xs">
-                    <div className="flex items-start gap-2">
-                      <ClipboardCheck className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
-                      <div className="leading-snug">
-                        <span className="font-extrabold">Advance Client FOC Reconciliation Stage?</span>{' '}
-                        You marked this project as <strong>Completed</strong> while it has Client FOC materials and its FOC stage is currently{' '}
-                        <strong>{getStageDisplayLabel(reconciliationStage)}</strong>. Would you like to advance its FOC stage to{' '}
-                        <strong>PAT Completed (Invoice HQ Submission Pending)</strong> now?
+                        {hasFocLinked && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              FOC Reconciliation / PAT Stage
+                            </label>
+                            <select
+                              value={reconciliationStage || 'UNISSUED_STORE'}
+                              onChange={(e) => {
+                                const nextStage = e.target.value as ProjectReconciliationStage;
+                                setReconciliationStage(nextStage);
+                                if (
+                                  nextStage === 'PAT_COMPLETED_INV_PENDING' ||
+                                  nextStage === 'INVOICED_CLOSED'
+                                ) {
+                                  setShowStatusCompletionFocPrompt(false);
+                                }
+                              }}
+                              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                            >
+                              {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowStatusCompletionFocPrompt(false)}
-                        className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
-                      >
-                        Keep as {getStageDisplayLabel(reconciliationStage)}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReconciliationStage('PAT_COMPLETED_INV_PENDING');
-                          setShowStatusCompletionFocPrompt(false);
-                        }}
-                        className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs"
-                      >
-                        Yes, Advance to PAT Completed →
-                      </button>
-                    </div>
-                  </div>
-                )}
+
+                      {hasFocLinked && showStatusCompletionFocPrompt && (
+                        <div className="p-3 rounded-xl border border-indigo-300 bg-indigo-50/90 text-indigo-950 text-xs space-y-2 shadow-2xs">
+                          <div className="flex items-start gap-2">
+                            <ClipboardCheck className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
+                            <div className="leading-snug">
+                              <span className="font-extrabold">Advance Client FOC Reconciliation Stage?</span>{' '}
+                              You marked this project as <strong>Completed</strong> while it has Client FOC materials and its FOC stage is currently{' '}
+                              <strong>{getStageDisplayLabel((reconciliationStage || 'UNISSUED_STORE') as ProjectReconciliationStage)}</strong>. Would you like to advance its FOC stage to{' '}
+                              <strong>PAT Completed (Invoice HQ Submission Pending)</strong> now?
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowStatusCompletionFocPrompt(false)}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                            >
+                              Keep as {getStageDisplayLabel((reconciliationStage || 'UNISSUED_STORE') as ProjectReconciliationStage)}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReconciliationStage('PAT_COMPLETED_INV_PENDING');
+                                setShowStatusCompletionFocPrompt(false);
+                              }}
+                              className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs"
+                            >
+                              Yes, Advance to PAT Completed →
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {/* Only show extra standard fields (Phone, Site ID, District, Sub Area, Technical Fields) when NOT in a New Connection section and NOT creating a Main/Sub Project */}
                 {!isModalNewConnection && projectScope === 'individual' && (
