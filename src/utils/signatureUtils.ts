@@ -18,19 +18,24 @@ export function matchDigitalSignature(
     .trim()
     .toLowerCase();
   if (clean) {
-    const byFull = signatures.find((s) => s.name.toLowerCase().includes(clean));
+    const byFull = signatures.find((s) => {
+      const sigClean = s.name.trim().toLowerCase();
+      return sigClean === clean || sigClean.includes(clean) || clean.includes(sigClean);
+    });
     if (byFull) return byFull;
     const firstToken = clean.split(/\s+/)[0];
     if (firstToken && firstToken.length >= 2) {
-      const byFirst = signatures.find((s) => s.name.toLowerCase().includes(firstToken));
+      const byFirst = signatures.find((s) => {
+        const sigFirst = s.name.trim().toLowerCase().split(/\s+/)[0];
+        return sigFirst === firstToken;
+      });
       if (byFirst) return byFirst;
     }
+    // ISO 9001 compliance: never stamp another person's signature over a named officer who has no saved signature.
+    return undefined;
   }
 
-  if (rolePreference === 'approved') {
-    return signatures[0];
-  }
-  return signatures[1] || signatures[0];
+  return undefined;
 }
 
 export interface ResolvedSignerInfo {

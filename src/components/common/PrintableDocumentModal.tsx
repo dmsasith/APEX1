@@ -171,27 +171,51 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
     setOffDigitalSignature(Boolean(config?.offDigitalSignature));
   }, [config?.offDigitalSignature, isOpen]);
 
-  // Sync state whenever activeTemplate or document changes
+  // Sync state whenever activeTemplate, effectiveFormat, or document changes
   useEffect(() => {
     if (activeTemplate) {
       const defaultOfficer = currentUser?.fullName || 'Authorized Officer';
-      setCustomPreparedBy(activeTemplate.preparedBy || activeTemplate.reviewedBy || defaultOfficer);
-      setCustomDesigneePrepared(activeTemplate.designeePrepared || 'Storekeeper / Site Officer');
-      setCustomDepartmentPrepared(activeTemplate.departmentPrepared || 'Warehouse & Site Logistics');
+      setCustomPreparedBy(
+        effectiveFormat.signPreparedName ||
+          activeTemplate.preparedBy ||
+          activeTemplate.reviewedBy ||
+          defaultOfficer
+      );
+      setCustomDesigneePrepared(
+        effectiveFormat.signPreparedDesignation ||
+          activeTemplate.designeePrepared ||
+          'Storekeeper / Site Officer'
+      );
+      setCustomDepartmentPrepared(
+        effectiveFormat.signPreparedDepartment ||
+          activeTemplate.departmentPrepared ||
+          'Warehouse & Site Logistics'
+      );
 
       setCustomApprovedBy(
-        activeTemplate.approvedBy && activeTemplate.approvedBy !== 'Arthur Vance'
-          ? activeTemplate.approvedBy
-          : defaultOfficer
+        effectiveFormat.signApprovedName ||
+          (activeTemplate.approvedBy && activeTemplate.approvedBy !== 'Arthur Vance'
+            ? activeTemplate.approvedBy
+            : defaultOfficer)
       );
-      setCustomDesigneeApproved(activeTemplate.designeeApproved || 'Authorized Manager / Head of Operations');
-      setCustomDepartmentApproved(activeTemplate.departmentApproved || 'Central Operations & Quality Control');
+      setCustomDesigneeApproved(
+        effectiveFormat.signApprovedDesignation ||
+          activeTemplate.designeeApproved ||
+          'Authorized Manager / Head of Operations'
+      );
+      setCustomDepartmentApproved(
+        effectiveFormat.signApprovedDepartment ||
+          activeTemplate.departmentApproved ||
+          'Central Operations & Quality Control'
+      );
 
-      setCustomReviewedBy(activeTemplate.reviewedBy || defaultOfficer);
+      setCustomReviewedBy(
+        effectiveFormat.signThirdName || activeTemplate.reviewedBy || defaultOfficer
+      );
       setCustomIssueNo(activeTemplate.issueNo || '01');
       setCustomRevisionNo(activeTemplate.revisionNo || '00');
     }
-  }, [activeTemplate, currentUser]);
+  }, [activeTemplate, effectiveFormat, currentUser]);
 
   // Derive initial doc number & date
   useEffect(() => {
@@ -310,42 +334,37 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
     }
   };
 
-  // Find digital signatures (suppressed when Off Digital Signature mode is enabled)
+  // Find digital signatures strictly matched to each signer's name (or explicitly chosen ID)
+  const findStrictSignature = (explicitId: string, name: string) => {
+    if (explicitId) {
+      return digitalSignatures.find((s) => s.id === explicitId);
+    }
+    const clean = (name || '')
+      .replace(/\s*\(?\s*as\s+super\s+admin\s*\)?/gi, '')
+      .trim()
+      .toLowerCase();
+    if (!clean) return undefined;
+    const exact = digitalSignatures.find((s) => {
+      const sigName = s.name.trim().toLowerCase();
+      return sigName === clean || sigName.includes(clean) || clean.includes(sigName);
+    });
+    if (exact) return exact;
+    const firstToken = clean.split(/\s+/)[0];
+    if (firstToken && firstToken.length >= 2) {
+      return digitalSignatures.find(
+        (s) => s.name.trim().toLowerCase().split(/\s+/)[0] === firstToken
+      );
+    }
+    return undefined;
+  };
+
   const isPrepSigOff = offDigitalSignature || customPreparedSigId === '__OFF__';
   const isApprSigOff = offDigitalSignature || customApprovedSigId === '__OFF__';
-  const isRevSigOff = offDigitalSignature;
+  const isRevSigOff = offDigitalSignature || customRevSigId === '__OFF__';
 
-  const prepSig = isPrepSigOff
-    ? undefined
-    : digitalSignatures.find((s) => s.id === customPreparedSigId) ||
-      digitalSignatures.find(
-        (s) =>
-          s.name.toLowerCase().includes(customPreparedBy.toLowerCase()) ||
-          (customPreparedBy && s.name.toLowerCase().includes(customPreparedBy.split(' ')[0].toLowerCase()))
-      ) ||
-      digitalSignatures[1] ||
-      digitalSignatures[0];
-
-  const apprSig = isApprSigOff
-    ? undefined
-    : digitalSignatures.find((s) => s.id === customApprovedSigId) ||
-      digitalSignatures.find(
-        (s) =>
-          s.name.toLowerCase().includes(customApprovedBy.toLowerCase()) ||
-          (customApprovedBy && s.name.toLowerCase().includes(customApprovedBy.split(' ')[0].toLowerCase()))
-      ) ||
-      digitalSignatures[0];
-
-  const revSig = isRevSigOff
-    ? undefined
-    : digitalSignatures.find((s) => s.id === customRevSigId) ||
-      digitalSignatures.find(
-        (s) =>
-          s.name.toLowerCase().includes(customReviewedBy.toLowerCase()) ||
-          (customReviewedBy && s.name.toLowerCase().includes(customReviewedBy.split(' ')[0].toLowerCase()))
-      ) ||
-      digitalSignatures[1] ||
-      digitalSignatures[0];
+  const prepSig = isPrepSigOff ? undefined : findStrictSignature(customPreparedSigId, customPreparedBy);
+  const apprSig = isApprSigOff ? undefined : findStrictSignature(customApprovedSigId, customApprovedBy);
+  const revSig = isRevSigOff ? undefined : findStrictSignature(customRevSigId, customReviewedBy);
 
   // Save current signers back to template as default
   const handleSaveAsTemplateDefault = () => {
@@ -1624,7 +1643,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                       </div>
                     </td>
                     <td className="w-1/4 p-2 border-r border-black align-top">
-                      <div className="text-[11px] text-slate-700 font-bold">Designee</div>
+                      <div className="text-[11px] text-slate-700 font-bold">Designation</div>
                       <div className="font-medium text-slate-900 text-xs mt-0.5">
                         {customDesigneePrepared || activeTemplate.designeePrepared || 'Storekeeper / Site Officer'}
                       </div>
@@ -1637,7 +1656,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     </td>
                   </tr>
 
-                  {/* Row 2: Approved by */}
+                  {/* Row 2: Authorized & Approved By */}
                   <tr className={effectiveFormat.showIsoRevisionFooter !== false ? 'border-b border-black' : ''}>
                     <td className="w-1/4 p-2 font-bold border-r border-black align-top">
                       <div className="text-[11px] text-slate-600 font-sans">Date</div>
@@ -1645,7 +1664,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     </td>
                     <td className="w-1/4 p-2 border-r border-black align-top">
                       <div className="text-[11px] text-slate-700 font-bold">
-                        {effectiveFormat.signApprovedLabel || 'Approved By'}
+                        {effectiveFormat.signApprovedLabel || 'Authorized & Approved By'}
                       </div>
                       {apprSig ? (
                         <div className="h-9 flex items-center justify-start my-0.5">
@@ -1666,7 +1685,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                       </div>
                     </td>
                     <td className="w-1/4 p-2 border-r border-black align-top">
-                      <div className="text-[11px] text-slate-700 font-bold">Designee</div>
+                      <div className="text-[11px] text-slate-700 font-bold">Designation</div>
                       <div className="font-medium text-slate-900 text-xs mt-0.5">
                         {customDesigneeApproved || activeTemplate.designeeApproved || 'Authorized Manager / Head of Operations'}
                       </div>
@@ -1679,67 +1698,55 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     </td>
                   </tr>
 
-                  {/* Row 3: Issue No & Revision Matrix */}
+                  {/* Row 3: Reviewed / Received By + ISO 9001 Document Control (No duplicate Approver) */}
                   {effectiveFormat.showIsoRevisionFooter !== false && (
                     <tr>
-                      <td colSpan={2} className="p-2 border-r border-black align-top">
-                        <div className="grid grid-cols-2 text-xs gap-x-2 gap-y-1">
-                          <div>
-                            Issue NO: <strong className="font-mono">{customIssueNo || activeTemplate.issueNo || '01'}</strong>
+                      <td className="w-1/4 p-2 font-bold border-r border-black align-top">
+                        <div className="text-[11px] text-slate-600 font-sans">Date</div>
+                        <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || new Date().toISOString().split('T')[0]}</div>
+                      </td>
+                      <td className="w-1/4 p-2 border-r border-black align-top">
+                        <div className="text-[11px] text-slate-700 font-bold">
+                          {effectiveFormat.signThirdLabel || 'Reviewed / Received By'}
+                        </div>
+                        {revSig ? (
+                          <div className="h-9 flex items-center justify-start my-0.5">
+                            <img
+                              src={revSig.signatureDataUrl}
+                              alt="Reviewed Signature"
+                              className="max-h-8 max-w-[140px] object-contain mix-blend-multiply"
+                            />
                           </div>
+                        ) : (
+                          <div className="h-14 flex flex-col justify-end my-1">
+                            <div className="border-b border-dashed border-slate-400 w-full mb-1" />
+                            <div className="text-[11px] text-slate-500 italic">Hand Signature &amp; Date</div>
+                          </div>
+                        )}
+                        <div className="font-bold text-[13px] text-slate-900">
+                          {customReviewedBy || activeTemplate.reviewedBy || currentUser?.fullName || 'Authorized Officer'}
+                        </div>
+                      </td>
+                      <td className="w-1/4 p-2 border-r border-black align-top">
+                        <div className="text-[11px] text-slate-700 font-bold mb-1">ISO Document Control</div>
+                        <div className="text-xs space-y-0.5">
                           <div>
-                            Date Of Issue: <span className="font-mono">{customDate || new Date().toISOString().split('T')[0]}</span>
+                            Issue No: <strong className="font-mono">{customIssueNo || activeTemplate.issueNo || '01'}</strong>
                           </div>
                           <div>
                             Revision No: <strong className="font-mono">{customRevisionNo || activeTemplate.revisionNo || '00'}</strong>
                           </div>
                           <div>
-                            Date of Rev: <span className="font-mono">{customDate || new Date().toISOString().split('T')[0]}</span>
+                            Effective: <span className="font-mono">{customDate || new Date().toISOString().split('T')[0]}</span>
                           </div>
                         </div>
                       </td>
-                      <td className="p-2 border-r border-black align-top">
-                        <div className="text-[11px] text-slate-700 font-bold">
-                          {effectiveFormat.signThirdLabel || 'Reviewed By'}
-                        </div>
-                        {revSig ? (
-                          <div className="h-6 flex items-center justify-start my-0.5">
-                            <img
-                              src={revSig.signatureDataUrl}
-                              alt="Reviewed Signature"
-                              className="max-h-5 max-w-[90px] object-contain mix-blend-multiply"
-                            />
+                      <td className="w-1/4 p-2 align-top">
+                        <div className="text-[11px] text-slate-700 font-bold">Official Stamp / Seal</div>
+                        <div className="h-16 flex flex-col justify-end my-1">
+                          <div className="border border-dashed border-slate-300 rounded h-12 flex items-center justify-center text-[10px] text-slate-400 italic">
+                            Company Seal / QMS Stamp
                           </div>
-                        ) : (
-                          <div className="h-11 flex flex-col justify-end my-0.5">
-                            <div className="border-b border-dashed border-slate-400 w-full mb-1" />
-                            <div className="text-[11px] text-slate-500 italic">Sign &amp; Date</div>
-                          </div>
-                        )}
-                        <div className="font-bold text-xs text-slate-900">
-                          {customReviewedBy || activeTemplate.reviewedBy || currentUser?.fullName || 'Authorized Officer'}
-                        </div>
-                      </td>
-                      <td className="p-2 align-top">
-                        <div className="text-[11px] text-slate-700 font-bold">
-                          {effectiveFormat.signApprovedLabel || 'Approved BY'}
-                        </div>
-                        {apprSig ? (
-                          <div className="h-6 flex items-center justify-start my-0.5">
-                            <img
-                              src={apprSig.signatureDataUrl}
-                              alt="Approved Signature"
-                              className="max-h-5 max-w-[90px] object-contain mix-blend-multiply"
-                            />
-                          </div>
-                        ) : (
-                          <div className="h-11 flex flex-col justify-end my-0.5">
-                            <div className="border-b border-dashed border-slate-400 w-full mb-1" />
-                            <div className="text-[11px] text-slate-500 italic">Sign &amp; Stamp</div>
-                          </div>
-                        )}
-                        <div className="font-bold text-xs text-slate-900">
-                          {customApprovedBy || activeTemplate.approvedBy || currentUser?.fullName || 'Authorized Manager'}
                         </div>
                       </td>
                     </tr>

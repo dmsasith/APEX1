@@ -1566,6 +1566,14 @@ export interface SectionFormatConfig {
   signPreparedLabel: string;
   signApprovedLabel: string;
   signThirdLabel: string;
+  // Optional per-category signer overrides (falls back to master LetterheadTemplate signers when empty)
+  signPreparedName?: string;
+  signPreparedDesignation?: string;
+  signPreparedDepartment?: string;
+  signApprovedName?: string;
+  signApprovedDesignation?: string;
+  signApprovedDepartment?: string;
+  signThirdName?: string;
   termsAndConditionsText?: string;
   linkedToGroupId?: DocumentFormatGroupId | '';
   extractedSummary?: string;
