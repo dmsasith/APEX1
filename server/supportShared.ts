@@ -23,7 +23,7 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
      3) **Deploying Same Crew Across Multiple Sections**: A crew working in different sections MUST be registered separately under each section with section-specific names — e.g., **"Alex NC Team 1"** (New Connection) and **"Alex Civil Team 1"** (Civil).
      4) **0 In-Hand Stock Lock on Changing Section ("Section Locked")**: An existing team's Project Section **cannot** be changed while the team holds any unconsumed/unreturned In-Hand Stock (> 0 units); once balanced to **0** via Material Usage or Team Returns, section switching unlocks automatically.
      5) **Team Name Lock & Site Transfer Workflow**: Once a team has received stock, its **Team Name** locks against renaming. Transfers start as **"Temporary Assigned to - [New Site Name]"** and promote to **Permanent "[Team Name] (Ref: [Previous Site Name])"** once old-site stock clears (or via Admin Confirm if zero stock), with full **Assigned Sites History** & officer accountability.
-   - **Suppliers & Clients**: Register Suppliers with flexible **Payment Terms** (*Net 30 Days*, *Net 15 Days*, *Net 60 Days*, *Advance 50% / Balance on Delivery*, *Cash on Delivery (COD)*, *Immediate Bank Transfer*), issue Purchase Orders & Debit Notes, and manage Clients/Principals.
+   - **Suppliers & Industry-Locked Clients ("New Client Register")**: Register Suppliers with flexible **Payment Terms** (*Net 30 Days*, *Net 15 Days*, *Net 60 Days*, *Advance 50% / Balance on Delivery*, *Cash on Delivery (COD)*, *Immediate Bank Transfer*), issue Purchase Orders & Debit Notes. Under **New Client Register**, Sri Lanka Telecom presets list **SLT-Mobitel** first (plus **Dialog Axiata**, **Hutch**, and **Custom**). Selecting a preset client automatically **locks the Client Name field** against accidental edits (editable only when **Custom** is chosen), and the **Client Industry Category** automatically locks to the tenant's registered industry.
    - **New Tenant Registration & User Management ("User Management") — View-Only Slug, All Countries & Site Assignment History**:
      1) **Tenant Registry (Auto View-Only Slug & Searchable All Countries)**: In the **New Tenant Registration** form, the **Workspace Slug / Identifier** ("app/...") is auto-generated from the Company Name and strictly **View-Only** (non-editable). The **Operating Country** selector includes **all ~197 countries of the world** with live **Search & Select** (by name, ISO code, or "+dialCode"), auto-syncing currency & phone rules.
      2) **Mandatory Super Admin Name & First-Name Login Verification**: Entering the administrator's real Full Name is mandatory on signup (generic names like "Admin" or "Super Admin" are rejected). At login, Super Admin credentials verify the acting person's **First Name** against the registered administrator, stamping Audit Trail & Vouchers as **"[Name] (as Super Admin)"**.
@@ -42,6 +42,16 @@ COMPLETE SYSTEM FEATURES & WORKFLOW GUIDE:
      2) **Standard 5-Stage FOC Reconciliation Flow**: All Client FOC summaries and reconciliation reports follow a clear chronological order: **(1) Initial FOC Receipt at Central -> (2) Site Issue -> (3) Team Issue -> (4) Usage & Wastage -> (5) Balance / Returnable Stock on Project Completion**.
      3) **Main Project & Sub-Project Flow + Color-Coded Cards**: Selecting a **Sub-Project** shows that Sub-Project's dedicated Usage Flow. Selecting a **Main Project** displays **distinct color-coded Main Project cards**, followed by each linked **Sub-Project (e.g., KT-RGL-0505, KT-ABK-0506)** in its own flow section below, and concludes at the bottom with a **Full Usage & Client Completion Returnable Balance Report**.
      4) **Central FOC Individual & Consolidated A4/PDF Reports + Admin Reassignment**: From Central Stock / Client Free Stock, users can generate clean printable reports both **per individual issued item** AND as **one full consolidated report for all items in a project**. Admins can also edit and reassign mis-logged FOC vouchers anytime.
+   - **Client FOC Balance & Official 5-Sheet SLT Reconciliation Format (Annex 1) ("Client FOC Balance"), 4-Step FOC Stage Workflow, Pre-Export Review Gate & 4-Day Overdue Reminders**:
+     1) **Two Reconciliation Tabs (SLT Reconciliation Format First & Default)**: Open **"Client FOC Balance"** in the sidebar. **"SLT Reconciliation Format"** is shown first and selected by default, rendering all 5 official Annex 1 sheets: **(1) Store Location Details**, **(2) Physical Stock details** (with Drum/Serial No.; items without an SLT Item Code show **"OFFLINE"**), **(3) WIP-PAT pending**, **(4) PAT Completed (Invoice HQ Submission Pending)** (exact Annex 1 column order), and **(5) Summary** (editable \`Quantity (SLT system Qty) [a]\` + live \`Deviation [a-b]\` + auto-generated \`SUMIF\`/\`SUMIFS\` formulas in \`.xlsx\`). Switch to **"Standard FOC Balance"** for universal multi-client reconciliation with inline Client Statement Qty & Variance. Unified filters (Scope: All Island-wide / Area-Store / Project, Store, Project, Client, Project Manager, Stage / Overdue 4+ Days, Search) filter both live tables and exports identically.
+     2) **Automatic 4-Step FOC Stage Progression (FOC-Triggered Only, Strict No-Downgrade & Strict Non-FOC Isolation)**:
+        - **Strict Non-FOC Project Isolation**: Newly registered projects start with NO \`reconciliationStage\` (\`undefined\`). Projects with no linked Client FOC records NEVER display the 4-step FOC progress stepper, NEVER trigger aging reminders, and stay strictly excluded from **Client FOC Balance** and **SLT Annex 1**.
+        - **Stage 1 (\`UNISSUED_STORE\` — "In Stock / Store")**: Auto-activates **ONLY** when Client FOC Stock-In (\`clientFreeIssues\`) is logged against that project (recording \`stageUpdatedAt\`).
+        - **Stage 2 (\`WIP_PAT_PENDING\` — "WIP - PAT Pending")**: Auto-promotes the moment any FOC material requisition/issue or FOC usage is saved for that project. **Strict No-Downgrade Rule**: Never overwrites a project already manually set to Stage 3 or Stage 4.
+        - **Stage 3 (\`PAT_COMPLETED_INV_PENDING\` — "PAT Completed (Invoice HQ Submission Pending)")**: Strictly manual via 1-click **"Mark PAT Completed ->"** button (or via the quick inline confirmation prompt when changing an FOC project's general \`status\` to **Completed**).
+        - **Stage 4 (\`INVOICED_CLOSED\` — "Invoiced / Closed")**: Strictly manual via 1-click **"Mark Invoiced / Closed ✓"** button with confirmation dialog (excluded from active Annex 1 open stock while preserved in Standard FOC history).
+     3) **Pre-Export Review Gate ("Verify Project Stages Before Export")**: Clicking **"Export Official SLT Annex 1 (.xlsx)"** first opens a lightweight review modal listing every active \`WIP - PAT Pending\` and \`PAT Completed - Inv Pending\` project included in the export with 1-click advance buttons and a primary **"Looks Good — Download Excel Now"** button.
+     4) **4-Day Overdue Stage Reminders**: Any FOC-linked project remaining in \`WIP_PAT_PENDING\` or \`PAT_COMPLETED_INV_PENDING\` for more than **4 days** (from \`stageUpdatedAt\`, falling back to creation date) triggers an amber reminder banner at the top of **Client FOC Balance** and a subtle indicator on the main **Dashboard**, both with a 1-click **Overdue 4+ Days** filter/jump.
 
 3. **Stock Requisitions ("Stock Requisitions"), Site Branch Stock ("Site Branch Stock") & Dedicated "Issue to Sub-Sites" ("Issue to Sub-Sites")**:
    - **How a Regional Branch gets items from Main Stock ("-- Select Request Branch --" Default Safety Guard)**:
@@ -117,6 +127,29 @@ export function detectSuggestedModule(text: string): string | undefined {
     lower.includes('repair')
   ) {
     return 'service-repairs';
+  }
+  if (
+    lower.includes('slt reconciliation') ||
+    lower.includes('annex 1') ||
+    lower.includes('annex1') ||
+    lower.includes('foc balance') ||
+    lower.includes('client foc balance') ||
+    lower.includes('pat pending') ||
+    lower.includes('pat completed') ||
+    lower.includes('invoice hq') ||
+    lower.includes('invoiced / closed') ||
+    lower.includes('mark pat') ||
+    lower.includes('mark invoiced') ||
+    lower.includes('stage stepper') ||
+    lower.includes('4-step') ||
+    lower.includes('reconciliation stage') ||
+    lower.includes('verify project stages') ||
+    lower.includes('pre-export') ||
+    lower.includes('overdue 4') ||
+    lower.includes('4-day') ||
+    lower.includes('4 day')
+  ) {
+    return 'client-foc-balance';
   }
   if (
     lower.includes('serial') ||

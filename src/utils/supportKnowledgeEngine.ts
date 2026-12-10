@@ -1079,6 +1079,104 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       `3. **Supplier Return & Debit Note:** හානි වූ බඩු Gate Pass සහ **Debit Note** සමඟ Supplier වෙත ආපසු යැවීමට Supplier Return භාවිතා කරන්න.`,
   },
   {
+    id: 'client-foc-balance-slt-annex1-stages',
+    suggestedTab: 'client-foc-balance',
+    keywords: [
+      'slt',
+      'slt-mobitel',
+      'slt mobitel',
+      'annex 1',
+      'annex1',
+      'slt reconciliation',
+      'foc balance',
+      'client foc balance',
+      'pat pending',
+      'pat completed',
+      'invoice hq',
+      'invoiced',
+      'closed',
+      'stage stepper',
+      '4-step',
+      '4 step',
+      'reconciliation stage',
+      'pre-export',
+      'verify project stages',
+      '4-day',
+      '4 day',
+      'overdue',
+      'aging',
+      'deviation',
+      'offline',
+      'drum',
+      'dialog',
+      'hutch',
+      'client preset',
+      'industry lock',
+      'non-foc',
+    ],
+    phrases: [
+      'slt reconciliation format',
+      'slt annex 1',
+      'client foc balance',
+      '4-step foc stage',
+      '4 step foc',
+      'foc stage stepper',
+      'wip - pat pending',
+      'wip-pat pending',
+      'pat completed',
+      'invoice hq submission pending',
+      'invoiced / closed',
+      'mark pat completed',
+      'mark invoiced',
+      'verify project stages before export',
+      'pre-export review gate',
+      'looks good — download excel now',
+      '4-day overdue',
+      'overdue 4+ days',
+      'non-foc project',
+      'slt excel',
+      'slt format',
+      'annex 1 excel',
+      'pat iwara',
+      'dina 4',
+      '4 days overdue',
+      'client register',
+      'new client register',
+    ],
+    answerEn: () =>
+      `**Client FOC Balance, Official 5-Sheet SLT Reconciliation Format (Annex 1), 4-Step FOC Stage Workflow & 4-Day Overdue Reminders:**\n\n` +
+      `1. **SLT Reconciliation Format (Default) vs. Standard FOC Balance ("Client FOC Balance"):**\n` +
+      `   • **"SLT Reconciliation Format"** is shown first and selected by default, organizing live FOC data into all 5 official Annex 1 tabs: **(1) Store Location Details**, **(2) Physical Stock details** (with Drum/Serial No.; blank SLT Item Code displays **"OFFLINE"**), **(3) WIP-PAT pending**, **(4) PAT Completed (Invoice HQ Submission Pending)**, and **(5) Summary** (enter \`Quantity (SLT system Qty) [a]\` inline to see live \`Deviation [a-b]\` + auto-generated \`SUMIF\`/\`SUMIFS\` formulas in \`.xlsx\`).\n` +
+      `   • Switch to **"Standard FOC Balance"** anytime for multi-client reconciliation with inline Client Statement Qty & Variance. The unified filter bar (Scope: All Island-wide / Area-Store / Project, Store, Project, Client, Manager, Stage / Overdue 4+ Days, Search) applies identically to screen tables and exports.\n\n` +
+      `2. **4-Step FOC Reconciliation Stage Workflow (FOC-Triggered Only & Strict No-Downgrade Rule):**\n` +
+      `   • **Strict Non-FOC Project Isolation:** New projects start with NO reconciliation stage assigned. Projects with no linked Client FOC records NEVER show the 4-step stepper, NEVER trigger aging alerts, and remain strictly excluded from **Client FOC Balance** and **SLT Annex 1**.\n` +
+      `   • **Stage 1 — In Stock / Store:** Auto-activates **ONLY** when Client FOC Stock-In is logged against that project (recording \`stageUpdatedAt\`).\n` +
+      `   • **Stage 2 — WIP - PAT Pending:** Auto-promotes the moment any FOC requisition/issue or FOC usage is saved (strict **No-Downgrade Rule**: never overwrites Stage 3 or Stage 4).\n` +
+      `   • **Stage 3 — PAT Completed (Invoice HQ Submission Pending):** Strictly manual via 1-click **"Mark PAT Completed ->"** button (or the quick inline prompt when changing an FOC project's general \`Status\` to **Completed**).\n` +
+      `   • **Stage 4 — Invoiced / Closed:** Strictly manual via 1-click **"Mark Invoiced / Closed ✓"** with confirmation (excluded from active Annex 1 open stock while preserved in Standard FOC history).\n\n` +
+      `3. **Pre-Export Review Gate ("Verify Project Stages Before Export"):**\n` +
+      `   • Clicking **Export Official SLT Annex 1 (.xlsx)** first opens the **"Verify Project Stages Before Export"** modal listing all active \`WIP - PAT Pending\` and \`PAT Completed - Inv Pending\` projects with 1-click advance buttons, followed by **"Looks Good — Download Excel Now"**.\n\n` +
+      `4. **4-Day Overdue Stage Reminders & Industry-Locked Client Presets:**\n` +
+      `   • FOC projects staying in \`WIP - PAT Pending\` or \`PAT Completed - Inv Pending\` for **4+ days** trigger an amber reminder banner on **Client FOC Balance** and a subtle indicator on the **Dashboard** with a 1-click **Overdue 4+ Days** filter.\n` +
+      `   • Under **Master Registrations -> New Client Register**, presets list **SLT-Mobitel** first (plus **Dialog Axiata**, **Hutch**, and **Custom**). Preset client names lock against editing (editable only for **Custom**), and Client Industry automatically locks to your tenant's registered industry.`,
+    answerSi: () =>
+      `**Client FOC Balance, නිල පිටු 5 SLT Reconciliation Format (Annex 1), පියවර 4 FOC අදියර සහ දින 4+ ප්‍රමාද මතක් කිරීම්:**\n\n` +
+      `1. **SLT Reconciliation Format (Default පිටු 5 Annex 1) සහ Standard FOC Balance ("Client FOC Balance"):**\n` +
+      `   • ප්‍රථමයෙන් සහ Default ලෙස **"SLT Reconciliation Format"** පෙන්වන අතර එහි නිල Annex 1 පිටු 5ම ඇත: **(1) Store Location Details**, **(2) Physical Stock details** (Drum/Serial No. සමඟ; SLT Item Code නැති අයිතම **"OFFLINE"** ලෙස පෙන්වයි), **(3) WIP-PAT pending**, **(4) PAT Completed (Invoice HQ Submission Pending)**, සහ **(5) Summary** (\`SLT system Qty [a]\` ඇතුළත් කර සජීවී \`Deviation [a-b]\` හා ස්වයංක්‍රීය \`SUMIF\`/\`SUMIFS\` Excel සූත්‍ර ලබාගන්න).\n` +
+      `   • වෙනත් Clients සඳහා **"Standard FOC Balance"** ටැබ් එක භාවිත කළ හැක. ඉහළ Filter තීරුව (All Island-wide / Area-Store / Project, Store, Project, Client, Manager, Stage / Overdue 4+ Days) තිරයට හා Excel වාර්තාවට එක ලෙස ක්‍රියාත්මක වේ.\n\n` +
+      `2. **ස්වයංක්‍රීය පියවර 4 FOC අදියර (FOC ඇති Projects සඳහා පමණි & No-Downgrade නීතිය):**\n` +
+      `   • **FOC-නොවන Projects වෙන්කිරීම:** අලුත් Project එකක් Register කරද්දී FOC Stage එකක් නොවැටේ. Client FOC වාර්තා නොමැති Projects වල 4-Step Stepper හෝ Alerts කිසිවිටෙක නොපෙන්වන අතර Client FOC Balance සහ SLT Annex 1 වලින් වෙන්ව පවතී.\n` +
+      `   • **පියවර 1 — In Stock / Store:** Project එකට Client FOC Stock-In ඇතුළත් කළ විට **පමණක්** ස්වයංක්‍රීයව සක්‍රීය වේ.\n` +
+      `   • **පියවර 2 — WIP - PAT Pending:** FOC බඩු ඉල්ලුම්/නිකුත් කිරීමක් හෝ FOC Usage සටහන් කළ සැණින් ඉබේම ඉදිරියට යයි (දැඩි **No-Downgrade නීතිය**: දැනටමත් පියවර 3 හෝ 4 හි ඇති Projects ආපසු පහළට නොවැටේ).\n` +
+      `   • **පියවර 3 — PAT Completed (Invoice HQ Submission Pending):** 1-Click **"Mark PAT Completed ->"** බටන් එකෙන් හෝ Project \`Status\` එක **Completed** කළ විට එන Smart Prompt එකෙන් Manually සකසන්න.\n` +
+      `   • **පියවර 4 — Invoiced / Closed:** තහවුරු කිරීමකින් පසු **"Mark Invoiced / Closed ✓"** ලෙස Manually වසා දමන්න (සක්‍රීය Annex 1 වලින් ඉවත් වී Standard FOC ඉතිහාසයේ සුරැකේ).\n\n` +
+      `3. **Export කිරීමට පෙර අදියර පරීක්ෂාව ("Verify Project Stages Before Export"):**\n` +
+      `   • **"Export Official SLT Annex 1 (.xlsx)"** ක්ලික් කළ විට මුලින්ම **"Verify Project Stages Before Export"** කවුළුව විවෘත වී සියලුම \`WIP - PAT Pending\` සහ \`PAT Completed - Inv Pending\` Projects 1-Click Advance බටන් සමඟ පෙන්වයි. සියල්ල නිවැරදි නම් **"Looks Good — Download Excel Now"** ක්ලික් කර Excel ගොනුව බාගන්න.\n\n` +
+      `4. **දින 4+ ප්‍රමාද මතක් කිරීම් සහ Industry-Locked Client Presets:**\n` +
+      `   • FOC Project එකක් දින 4කට වඩා \`WIP - PAT Pending\` හෝ \`PAT Completed - Inv Pending\` අදියරේ පවතී නම් **Client FOC Balance** ඉහළින් Amber තීරුවක් සහ **Dashboard** හි දැන්වීමක් පෙන්වා 1-Click මගින් **Overdue 4+ Days** Filter කළ හැක.\n` +
+      `   • **Master Registrations -> New Client Register** හි **SLT-Mobitel** මුලින්ම (සහ **Dialog Axiata**, **Hutch**, **Custom**) ඇත. Preset තේරූ විට Client නම Lock වන අතර **Custom** සඳහා පමණක් Edit කළ හැක; Client Industry එක ආයතනයේ Industry එකට ස්වයංක්‍රීයව Lock වේ.`,
+  },
+  {
     id: 'client-foc',
     suggestedTab: 'client-free-stock',
     keywords: [
@@ -1109,19 +1207,17 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'free stock report',
     ],
     answerEn: () =>
-      `**How Client Free Stock (FOC) 5-Stage Reconciliation, Central FOC Badges & Project Reports Work:**\n\n` +
-      `1. **Log Client FOC (+ Log Client Free Stock):** Select **🏢 Under Main Project** (including **Main Project for New Connections**) or **📄 Individual Project**. Physical stock enters **Main Central Warehouse**, while **Allocated Site Branch** automatically locks to the project's branch — or choose **🌐 ALL AREAS** so any branch can draw from it.\n` +
-      `2. **Standard 5-Stage FOC Reconciliation Order:** Every summary & report follows:\n` +
-      `   • **1. Initial FOC Receipt at Central** -> **2. Site Issue** -> **3. Team Issue** -> **4. Usage & Wastage** -> **5. Balance / Returnable Stock on Project Completion**.\n` +
-      `3. **Site Branch Stock "Central FOC" Badge:** Inside **Site Branch Stock**, stock sourced from Central FOC displays a highlighted **🎁 Central FOC** tag and keeps the same 5-stage sequence.\n` +
-      `4. **Color-Coded Main/Sub-Project Cards & Central Printable Reports:** Color-coded Main Project cards show each Sub-Project (**KT-RGL-0505**, **KT-ABK-0506**) below with a consolidated completion balance at the end. In Central Stock / Client Free Stock, generate A4/PDF reports **per individual issued item** OR as **one full project report**, and Admins can reassign mis-logged FOC vouchers anytime.`,
+      `**How Client Free Stock (FOC) Stock-In, Auto Stage 1 Activation, Central FOC Badges & Reconciliation Work:**\n\n` +
+      `1. **Log Client FOC (+ Log Client Free Stock):** Select **🏢 Under Main Project** (including **Main Project for New Connections**) or **📄 Individual Project** and enter optional **Drum / Serial No.** Physical stock enters **Main Central Warehouse**, while **Allocated Site Branch** automatically locks to the project's branch — or choose **🌐 ALL AREAS** so any branch can draw from it.\n` +
+      `2. **Automatic FOC Stage 1 -> Stage 2 Progression:** Logging Client FOC Stock-In automatically activates **Stage 1 (In Stock / Store)** on that project (non-FOC projects stay completely unset and isolated). The moment FOC items are requisitioned/issued or consumed, the project auto-promotes to **Stage 2 (WIP - PAT Pending)** without ever downgrading manual **PAT Completed** or **Invoiced / Closed** stages.\n` +
+      `3. **Site Branch Stock "Central FOC" Badge & Client FOC Balance / SLT Annex 1:** Inside **Site Branch Stock**, stock sourced from Central FOC displays a highlighted **🎁 Central FOC** tag. Open **Client FOC Balance** for the default 5-Sheet **SLT Reconciliation Format (Annex 1)** Excel export (with Pre-Export Review Gate & 4-day overdue reminders) or **Standard FOC Balance**.\n` +
+      `4. **Color-Coded Main/Sub-Project Cards & Central Printable Reports:** Color-coded Main Project cards show each Sub-Project below with a consolidated completion balance, and Admins can reassign mis-logged FOC vouchers anytime.`,
     answerSi: () =>
-      `**Client Free Stock (FOC) පියවර 5 Reconciliation Flow, "Central FOC" Badge සහ වාර්තා ක්‍රියාත්මක වන ආකාරය:**\n\n` +
-      `1. **Client FOC ඇතුළත් කිරීම (+ Log Client Free Stock):** Project එක තේරූ විට **Allocated Site Branch** එක එම Project එකේ ශාඛාවට Lock වේ — නැතිනම් **🌐 ALL AREAS** ලෙස ඇති Project වල බඩු **ඕනෑම Site එකකට** නිකුත් කළ හැක.\n` +
-      `2. **පැහැදිලි පියවර 5 Reconciliation පිළිවෙළ:**\n` +
-      `   • **(1) Central Stock FOC ලැබීම** -> **(2) Site Issue** -> **(3) Team Issue** -> **(4) Usage & Wastage** -> **(5) Project Completion පසු Client වෙත ආපසු භාර දිය හැකි ඉතිරිය (Balance / Returnable)**.\n` +
-      `3. **Site Branch Stock හි "Central FOC" හඳුනාගැනීම:** Site Branch Stock තුළ Central FOC වෙතින් ලැබුණු භාණ්ඩ **"🎁 Central FOC"** Badge/Tag එකක් සහ වර්ණ Highlight එකකින් පැහැදිලිව වෙන් කර පෙන්වයි.\n` +
-      `4. **වර්ණ ගැන්වූ Main/Sub-Project Cards සහ Central Reports:** වෙනස් වර්ණ Cards යටතේ සෑම Sub-Project එකකම Flow එක පෙන්වා අවසානයේ සම්පූර්ණ Client Balance වාර්තාව ලබාදෙයි. Central Stock හරහා **සෑම Item එකකටම වෙන වෙනම Report** මෙන්ම **Project එකේ සියලු Items එකට ගත් Report** එකක්ද Print/PDF කරගත හැක. වැරදි Project එකකට වැටුණු FOC වවුචර Admin හට Edit කර මාරු කළ හැක.`,
+      `**Client Free Stock (FOC) ඇතුළත් කිරීම, ස්වයංක්‍රීය Stage 1 සක්‍රීය වීම, "Central FOC" Badge සහ වාර්තා:**\n\n` +
+      `1. **Client FOC ඇතුළත් කිරීම (+ Log Client Free Stock):** Project එක තේරූ විට **Allocated Site Branch** එක එම Project එකේ ශාඛාවට Lock වේ (නැතිනම් **🌐 ALL AREAS** ලෙස **ඕනෑම Site එකකට** නිකුත් කළ හැක). අවශ්‍ය නම් **Drum / Serial No.** ද සටහන් කළ හැක.\n` +
+      `2. **ස්වයංක්‍රීය Stage 1 -> Stage 2 ඉදිරි ගමන:** Client FOC Stock-In ඇතුළත් කළ සැණින් එම Project එකට **Stage 1 (In Stock / Store)** ඉබේම සක්‍රීය වේ (FOC නොමැති Projects වලට Stage නොවැටේ). FOC බඩු ඉල්ලුම්/නිකුත් කිරීමක් හෝ Usage සටහන් කළ සැණින් **Stage 2 (WIP - PAT Pending)** වෙත ඉබේම යන අතර Manually සැකසූ **PAT Completed** / **Invoiced** අදියර පහළට නොවැටේ.\n` +
+      `3. **Site Branch Stock "Central FOC" & Client FOC Balance (SLT Annex 1):** Site Branch Stock හි FOC භාණ්ඩ **"🎁 Central FOC"** Badge එකෙන් වෙන් කර පෙන්වයි. නිල පිටු 5 **SLT Reconciliation Format (Annex 1)** Excel export (Pre-Export පරීක්ෂාව සහ දින 4+ මතක් කිරීම් සමඟ) සඳහා **Client FOC Balance** පිටුවට යන්න.\n` +
+      `4. **Main/Sub-Project Cards & Central Reports:** සෑම Item එකකටම වෙන වෙනම හෝ මුළු Project එකටම A4/PDF Report ලබාගත හැකි අතර වැරදි Project එකකට වැටුණු FOC වවුචර Admin හට Edit කර මාරු කළ හැක.`,
   },
   {
     id: 'items-barcodes-machinery',
@@ -1560,8 +1656,8 @@ export function resolveSmartSystemSupportAnswer(
         `1. **Machinery / Tools / Vehicles & Printed Serial Numbers:** Catalog හි පොදු Model එක පමණක් -> Bulk PO -> GRN භාරගැනීමේදී 1-by-1 Serials + Site/Team වෙත Issue කරන Print වවුචර්වල Serial Numbers පෙන්වීම.\n` +
         `2. **පියවර 5 Service & Repairs, Dashboard Priority Queue & Team Return නීතිය:** Team භාණ්ඩ මුලින් **"Need to be Repaired"** ලෙස Site වෙත Return කිරීම, Sub-Site -> Regional අනුමැතිය, Head Office/Region විසින් **"Repair Done & Ready"** කළ පසු පමණක් Site Stock වෙත **"Receive to Stock"** කිරීම.\n` +
         `3. **වෙනම "Issue to Sub-Sites" ටැබ් & Direct Redirect:** Site Branch Stock යටතේ ඇති ටැබ් එකෙන් Regional සිට Sub-Sites වෙත Barcode Scanner සහ Transfer Notes සමඟ කෙලින්ම බඩු නිකුත් කිරීම.\n` +
-        `4. **Material Usage හි Per-Item Remark / Pole No. & කර්මාන්ත කාණ්ඩ 11:** සෑම Item එකකටම කණු අංක/සටහන් දැමීම, Uniform Section Cards 11, සහ Full Site Reports.\n` +
-        `5. **පියවර 5 FOC, Returns (RV / BRM / RTV), Cloud-ආරක්ෂිත Backups & "Off Digital Signature":** Logout/Flush වලින් පසුවත් සුරැකෙන Backups සහ පෑනෙන් අත්සන් තැබීමේ පහසුකම.\n\n` +
+        `4. **Client FOC Balance, SLT Reconciliation Format (පිටු 5 Annex 1), පියවර 4 FOC අදියර & දින 4+ මතක් කිරීම්:** Default SLT Reconciliation Format Excel Export, Pre-Export පරීක්ෂාව, FOC-නොවන Projects වෙන්කිරීම, සහ Industry-Locked Client Presets (SLT-Mobitel, Dialog Axiata, Hutch, Custom).\n` +
+        `5. **Material Usage Pole No./Remarks, Returns (RV / BRM / RTV), Cloud-ආරක්ෂිත Backups & "Off Digital Signature":** සෑම Item එකකටම කණු අංක/සටහන් දැමීම, Logout/Flush වලින් පසුවත් සුරැකෙන Backups සහ පෑනෙන් අත්සන් තැබීමේ පහසුකම.\n\n` +
         `ඉහත Quick Help බටන් එකක් තෝරන්න හෝ ඔබට දැනගැනීමට අවශ්‍ය ඕනෑම කොටසක් ගැන අහන්න!`,
     };
   }
@@ -1571,11 +1667,11 @@ export function resolveSmartSystemSupportAnswer(
     reply:
       `**ApexStox (Apex Stock) Enterprise — Complete Feature Guide:**\n\n` +
       `You are logged in as **${ctx.userRole || 'Staff'}** (${ctx.branchName || 'All Branches'}). Key modules & latest updates:\n` +
-      `1. **Machinery / Tools / Vehicles & Printed Serial Numbers:** Register generic models -> Bulk PO -> 1-by-1 Serial Entry at GRN, with exact Serial Numbers printed automatically on Site & Team Issue Vouchers.\n` +
-      `2. **5-Stage Service / Repair, Priority Queue & Team Return Rule:** Team-held items must first return to Site with **"Need to be Repaired"** (releasing team custody into the Site's \`Needs Repair\` queue), follow Sub-Site -> Regional approval, require Head Office or Region sign-off for **"Repair Done & Ready to Release Back"**, and then **"Receive to Stock"** into Site Stock only.\n` +
-      `3. **Dedicated "Issue to Sub-Sites" Tab & Direct Redirect:** Dispatch Regional stock to linked Sub-Sites with barcode scanning & Transfer Notes.\n` +
-      `4. **Per-Item Remark / Pole No. in Material Usage & 11 Contracting Industries:** Full Site Reports, Excel/CSV exports, and strict Section-Filtered Teams.\n` +
-      `5. **5-Stage Client FOC, Returns (RV/BRM/RTV), Cloud-Protected Backups & "Off Digital Signature":** Safe backup restore across logout/flush, wet-ink signing mode & multi-currency FX billing.\n\n` +
+      `1. **Client FOC Balance, SLT Reconciliation Format (5-Sheet Annex 1), 4-Step FOC Stages & 4-Day Overdue Reminders:** Default 5-sheet Annex 1 Excel export, Pre-Export Review Gate ("Verify Project Stages Before Export"), automatic FOC-only Stage 1->2 progression with strict No-Downgrade & Non-FOC project isolation, 4-day aging banners, and Industry-Locked Client Presets (SLT-Mobitel, Dialog Axiata, Hutch, Custom).\n` +
+      `2. **Machinery / Tools / Vehicles & Printed Serial Numbers:** Register generic models -> Bulk PO -> 1-by-1 Serial Entry at GRN, with exact Serial Numbers printed automatically on Site & Team Issue Vouchers.\n` +
+      `3. **5-Stage Service / Repair, Priority Queue & Team Return Rule:** Team-held items must first return to Site with **"Need to be Repaired"**, follow Sub-Site -> Regional approval, require Head Office or Region sign-off for **"Repair Done & Ready to Release Back"**, and then **"Receive to Stock"** into Site Stock only.\n` +
+      `4. **Dedicated "Issue to Sub-Sites" Tab & Per-Item Pole No. / Remarks in Material Usage:** Direct Regional -> Sub-Site dispatch, Full Site Reports, Excel/CSV exports, and strict Section-Filtered Teams.\n` +
+      `5. **Returns (RV/BRM/RTV), Cloud-Protected Backups & "Off Digital Signature":** Safe backup restore across logout/flush, wet-ink signing mode & multi-currency FX billing.\n\n` +
       `Click any **Quick Help** topic above or ask about any specific feature!`,
   };
 }

@@ -37,6 +37,14 @@ interface QuickPrompt {
 
 const ESSENTIAL_QUICK_PROMPTS: QuickPrompt[] = [
   {
+    id: 'slt-foc-balance-4step-stages',
+    labelEn: '📋 SLT Reconciliation Format (Annex 1) & 4-Step FOC Stages',
+    labelSi: '📋 SLT Reconciliation Format (Annex 1) & පියවර 4 FOC අදියර',
+    promptEn: 'How do Client FOC Balance, SLT Reconciliation Format (5-Sheet Annex 1), the automatic 4-Step FOC Stage Stepper, Pre-Export Review Gate, 4-Day Overdue Reminders, and Strict Non-FOC Project Isolation work?',
+    promptSi: 'Client FOC Balance, SLT Reconciliation Format (පිටු 5 Annex 1), ස්වයංක්‍රීය පියවර 4 FOC අදියර (Stage Stepper), Pre-Export පරීක්ෂාව, දින 4+ මතක් කිරීම් සහ FOC නොමැති Projects වෙන්ව පැවතීම වැඩ කරන්නේ කොහොමද?',
+    targetTab: 'client-foc-balance',
+  },
+  {
     id: 'serialized-machinery-grn',
     labelEn: '🚜 Machinery/Tools & Serial GRN',
     labelSi: '🚜 Machinery/Tools & Serial GRN',
@@ -213,6 +221,7 @@ const MODULE_LABELS: Record<string, { en: string; si: string }> = {
   dashboard: { en: 'Open Dashboard', si: 'Dashboard වෙත යන්න' },
   'main-stock': { en: 'Open Main Central Stock', si: 'Main Central Stock වෙත යන්න' },
   'client-free-stock': { en: 'Open Client Free Stock (FOC)', si: 'Client Free Stock වෙත යන්න' },
+  'client-foc-balance': { en: 'Open Client FOC Balance & SLT Format', si: 'Client FOC Balance & SLT Format වෙත යන්න' },
   procurement: { en: 'Open Supplier Orders (PO)', si: 'Supplier Orders (PO) වෙත යන්න' },
   requests: { en: 'Open Stock Requisitions', si: 'Stock Requisitions වෙත යන්න' },
   'site-stock': { en: 'Open Site Branch Stock', si: 'Site Branch Stock වෙත යන්න' },
@@ -239,8 +248,8 @@ const getWelcomeMessage = (lang: 'en' | 'si'): ChatMessage => ({
   role: 'model',
   text:
     lang === 'en'
-      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **5-Stage Service / Repair & Priority Queue:** Team-held items must first return to Site with **"Need to be Repaired"** (releasing team custody into the Site\'s separate \`Needs Repair\` queue), follow **Sub-Site -> Regional Approval**, require Head Office or Region sign-off for **"Repair Done & Ready to Release Back"**, and then **"Receive to Stock"** into Site Stock only\n• **Machinery / Tools / Vehicles & Printed Serial Numbers:** Register generic models -> Bulk PO -> 1-by-1 Serial Entry at **GRN Receiving**, with exact **Serial Numbers** printed automatically on Site & Team Issue Vouchers\n• **Dedicated "Issue to Sub-Sites" Tab, Per-Item Pole No./Remarks & Cloud-Protected Backups:** Direct Regional -> Sub-Site dispatch, per-line Usage remarks, and backups safely preserved across logout and System Flush\n• **5-Stage Client FOC, 11 Contracting Categories, 10 Glass Tone Themes & "Off Digital Signature".**\n\nSelect a quick topic above or type your question below!'
-      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ සියලුම විශේෂාංග සහ නවතම යාවත්කාලීන ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **පියවර 5 Service / Repair & Priority Queue:** Team අත ඇති භාණ්ඩ මුලින් **"Need to be Repaired"** ලෙස Site එකට Return කර (වෙනම \`Needs Repair\` පෝලිමට), **Sub-Site -> Regional Approval** හරහා යවා, Head Office/Region විසින් **"Repair Done & Ready"** කළ පසු පමණක් Site Stock වෙත **"Receive to Stock"** කිරීම\n• **Machinery / Tools / Vehicles & වවුචර්වල Serial Numbers:** GRN භාරගැනීමේදී 1-by-1 Serials ඇතුළත් කිරීම සහ Site / Team වෙත නිකුත් කරන සෑම Print වවුචරයකම **Serial Numbers** ස්වයංක්‍රීයව පෙන්වීම\n• **වෙනම "Issue to Sub-Sites" ටැබ්, Cloud-ආරක්ෂිත Backups සහ Usage Pole No. / Remark**\n• **කර්මාන්ත කාණ්ඩ 11, පියවර 5 FOC, Glass Tone Theme 10 සහ "Off Digital Signature".**\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
+      ? 'Welcome to **Chat System Support**! 👋\n\nI can guide you step-by-step through all **ApexStox** features & latest updates:\n• **Client FOC Balance & SLT Reconciliation Format (5-Sheet Annex 1):** Default 5-sheet Annex 1 Excel export (**Store Location**, **Physical Stock**, **WIP-PAT pending**, **PAT Completed (Invoice HQ Submission Pending)**, **Summary** with live Deviation & SUMIF formulas), **4-Step FOC Stage Stepper** (FOC-triggered only, strict no-downgrade & non-FOC isolation), **Pre-Export Review Gate**, and **4-Day Overdue Stage Reminders**\n• **5-Stage Service / Repair & Priority Queue:** Team-held items must first return to Site with **"Need to be Repaired"**, follow **Sub-Site -> Regional Approval**, require Head Office or Region sign-off for **"Repair Done & Ready to Release Back"**, and then **"Receive to Stock"** into Site Stock only\n• **Machinery / Tools / Vehicles & Printed Serial Numbers:** Register generic models -> Bulk PO -> 1-by-1 Serial Entry at **GRN Receiving**, with exact **Serial Numbers** printed automatically on Site & Team Issue Vouchers\n• **Industry-Locked Clients (SLT-Mobitel, Dialog Axiata, Hutch, Custom), Dedicated "Issue to Sub-Sites" Tab, Per-Item Pole No./Remarks, Cloud-Protected Backups & "Off Digital Signature".**\n\nSelect a quick topic above or type your question below!'
+      : 'ආයුබෝවන්! **Chat System Support (සිංහල අංශය)** වෙත සාදරයෙන් පිළිගනිමු! 👋\n\n**ApexStox** පද්ධතියේ සියලුම විශේෂාංග සහ නවතම යාවත්කාලීන ගැන **සිංහලෙන් හෝ Singlish වලින්** මගෙන් අහන්න:\n• **Client FOC Balance & SLT Reconciliation Format (පිටු 5 Annex 1):** Default පිටු 5 Annex 1 Excel Export (**Store Location**, **Physical Stock**, **WIP-PAT pending**, **PAT Completed (Invoice HQ Submission Pending)**, **Summary** සජීවී Deviation & SUMIF සූත්‍ර), **පියවර 4 FOC අදියර (Stage Stepper)** (FOC ඇති Projects සඳහා පමණි), **Pre-Export පරීක්ෂාව** සහ **දින 4+ ප්‍රමාද මතක් කිරීම්**\n• **පියවර 5 Service / Repair & Priority Queue:** Team අත ඇති භාණ්ඩ මුලින් **"Need to be Repaired"** ලෙස Site එකට Return කර, **Sub-Site -> Regional Approval** හරහා යවා, Head Office/Region විසින් **"Repair Done & Ready"** කළ පසු පමණක් Site Stock වෙත **"Receive to Stock"** කිරීම\n• **Machinery / Tools / Vehicles & වවුචර්වල Serial Numbers:** GRN භාරගැනීමේදී 1-by-1 Serials ඇතුළත් කිරීම සහ Site / Team Print වවුචර්වල **Serial Numbers** ස්වයංක්‍රීයව පෙන්වීම\n• **Industry-Locked Clients (SLT-Mobitel, Dialog Axiata, Hutch, Custom), වෙනම "Issue to Sub-Sites" ටැබ්, Cloud Backups සහ "Off Digital Signature".**\n\nඉහත ඇති බටන් එකක් තෝරන්න හෝ ඔබගේ ගැටලුව පහතින් ටයිප් කරන්න!',
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 });
 

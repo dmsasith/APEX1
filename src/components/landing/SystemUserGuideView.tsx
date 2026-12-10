@@ -69,7 +69,7 @@ interface RolePermissionGuide {
   cannotDo: string[];
 }
 
-// ==================== ENGLISH OPERATIONAL USER GUIDE (11 CLEAR CHAPTERS) ====================
+// ==================== ENGLISH OPERATIONAL USER GUIDE (12 CLEAR CHAPTERS) ====================
 const GUIDE_CHAPTERS_EN: GuideChapter[] = [
   {
     id: 'ch-01',
@@ -79,24 +79,24 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     screenPath: 'Master Registrations · Item Catalog · Plant & Equipment',
     title: 'Register Master Items (Materials vs. Machinery, Tools & Vehicles), Suppliers & Clients',
     summary:
-      'Start here before moving any stock. Register generic Item/Model master data only — never enter Serial Numbers in the Item Catalog. Serialized tracking is controlled by a simple toggle and captured later during Inbound / GRN receiving.',
+      'Start here before moving any stock. Register generic Item/Model master data only (with optional SLT / Client Item Code mapping) — never enter Serial Numbers in the Item Catalog. Serialized tracking is controlled by a simple toggle and captured later during Inbound / GRN receiving.',
     icon: Boxes,
     steps: [
       {
         stepTitle: '1. Register Consumable Materials vs. Machinery, Tools & Vehicles (NO Serials Here)',
         detail:
-          'Open "Master Registrations -> Add Items" (or bulk upload via Excel/CSV in "Item Catalog"). Select either Consumable Material OR "Machinery / Tools / Vehicles", enter ONLY the generic Model/Item details (Item Name, Auto Code, Category or "+ Add New Category...", Unit, Unit Price, Low Stock Threshold, optional Photo <200KB & Barcode). Do NOT enter Serial Numbers here — the "Serialized Asset Tracking (isSerialized)" toggle automatically defaults to ON for Machinery, Tools, and Vehicles (and OFF for bulk consumables).',
+          'Open "Master Registrations -> Add Items" (or bulk upload via Excel/CSV in "Item Catalog"). Select either Consumable Material OR "Machinery / Tools / Vehicles", enter ONLY the generic Model/Item details (Item Name, Auto Code, optional SLT Stores Item Code / Client ERP Code for official reconciliation sheets, Category or "+ Add New Category...", Unit, Unit Price, Low Stock Threshold, optional Photo <200KB & Barcode). Do NOT enter Serial Numbers here — the "Serialized Asset Tracking (isSerialized)" toggle automatically defaults to ON for Machinery, Tools, and Vehicles (and OFF for bulk consumables).',
       },
       {
-        stepTitle: '2. Add Suppliers & Clients',
+        stepTitle: '2. Add Suppliers & Industry-Locked Clients (Sri Lanka Presets + Custom)',
         detail:
-          'Register approved Suppliers with contact details and Payment Terms (e.g., Net 30, Cash on Delivery) for Purchase Orders. Add your Clients under "New Client Register" so projects and Client-Supplied Free Stock (FOC) link cleanly to the right client.',
+          'Register approved Suppliers with contact details and Payment Terms (e.g., Net 30, Cash on Delivery) for Purchase Orders. Under "New Client Register", select a built-in client preset (e.g., "SLT-Mobitel" listed first, "Dialog Axiata", "Hutch") or choose "Custom" to enter another client. Selecting a preset automatically locks the Client Name field against accidental changes (editable only for Custom clients), and the Client Industry Category automatically locks to your company\'s registered industry so Free Stock (FOC) always matches your sector cleanly.',
       },
     ],
     keyRules: [
       'NO Serial Numbers in Item Catalog: Always register Machinery, Tools, and Vehicles as generic models with Serialized Tracking ON — individual unit Serial Numbers / Asset IDs are entered 1-by-1 strictly during Inbound / GRN Receiving.',
-      'Only Head Office (Main Admin) can add, edit, or delete Master Items, Suppliers, and Clients.',
-      'Item codes generate automatically in sequence (e.g., ITM-0001 / MCH-0001) to prevent duplicate SKUs.',
+      'Client Name & Industry Lock: Built-in Client presets lock the Client Name field (only Custom clients can edit it), and Client Industry automatically locks to your workspace\'s registered industry.',
+      'Only Head Office (Main Admin) can add, edit, or delete Master Items, Suppliers, and Clients; Item codes generate automatically in sequence (ITM-0001 / MCH-0001).',
     ],
   },
   {
@@ -207,15 +207,15 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
           'Inside "Main Central Stock" and "Site Branch Stock", serialized items appear as one clean grouped summary row showing total quantity — click to expand the individual Serial Numbers sub-table (showing each unit\'s Serial, Location, Status, "Send to Service", and "Repair History"). In "Site Branch Stock", use the dedicated "Materials" vs. "Machinery" filter buttons to inspect live in-hand consumables and machinery/tools separately.',
       },
       {
-        stepTitle: '4. Log Client-Supplied Free Stock (FOC)',
+        stepTitle: '4. Log Client-Supplied Free Stock (FOC) & Auto-Activate Stage 1',
         detail:
-          'Open "Client Free Stock (FOC) -> + Log Client Free Stock" and select the Client and Target Project. The system automatically detects and locks the Project\'s assigned Site Branch (unless set to "ALL AREAS"). FOC stock stays clearly separated from purchased stock across all 5 reconciliation stages.',
+          'Open "Client Free Stock (FOC) -> + Log Client Free Stock" and select the Client, Target Project, and optional Drum / Serial / Batch No. The system automatically locks the Project\'s assigned Site Branch (unless set to "ALL AREAS"). New projects start with NO FOC reconciliation stage assigned — the moment you log Client FOC Stock-In against a project, the system automatically activates Stage 1 ("In Stock / Store") and records the stage timestamp. Standard non-FOC projects stay strictly isolated from FOC tracking.',
       },
     ],
     keyRules: [
       'Bulk ordering happens on Purchase Orders; 1-by-1 unique Serial Number / Asset ID capture happens strictly at Inbound / GRN Receiving (and Manual Stock-In / FOC).',
       'Duplicate Validation: The system blocks any Serial Number / Asset ID that already exists anywhere in your workspace or is duplicated inside the same GRN batch.',
-      'Purchased stock and Client Free Stock (FOC) are tracked separately, and Site Branch Stock lets you filter Materials and Machinery/Tools/Vehicles independently.',
+      'FOC-Triggered Activation Only: Logging Client FOC Stock-In activates Stage 1 ("In Stock / Store") on that project automatically, while projects without FOC records stay cleanly excluded from FOC Balance & SLT Annex 1.',
     ],
   },
   {
@@ -379,8 +379,46 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
     ],
   },
   {
-    id: 'ch-11',
+    id: 'ch-11-foc-reconciliation',
     number: 'Chapter 11',
+    category: 'reports',
+    roleBadge: 'HQ, Branch Staff & Coordinators',
+    screenPath: 'Client FOC Balance · Projects · Dashboard',
+    title: 'Client FOC Balance, SLT Reconciliation Format (Annex 1), 4-Step Stage Workflow & 4-Day Reminders',
+    summary:
+      'Reconcile Client Free Stock (FOC) with official 5-Sheet SLT Annex 1 Excel exports, track FOC projects across an automatic 4-step stage stepper, review active stages before exporting, and catch projects stalled for 4+ days.',
+    icon: Layers,
+    steps: [
+      {
+        stepTitle: '1. SLT Reconciliation Format (Default 5-Sheet Annex 1) vs. Standard FOC Balance',
+        detail:
+          'Open "Client FOC Balance" from the sidebar. "SLT Reconciliation Format" is shown first and selected by default, organizing live data into all 5 official Annex 1 sheets: (1) Store Location Details (Coordinator header & GPS store directory), (2) Physical Stock details (unissued/excess balance with Drum/Serial No.; items without an SLT Item Code automatically display "OFFLINE"), (3) WIP-PAT pending (issued/consumed WIP materials), (4) PAT Completed (Invoice HQ Submission Pending) (exact Annex 1 column order), and (5) Summary (enter SLT system Qty [a] inline to see live Deviation [a-b] with auto-generated SUMIF/SUMIFS Excel formulas). Switch to "Standard FOC Balance" anytime for universal multi-client reconciliation with inline Client Statement Qty & Variance. Use the unified filter bar (All Island-wide / Area-Store / Project scope, Store, Project, Client, Manager, Stage/Overdue 4+ Days, Search) to filter both screen tables and exports identically.',
+      },
+      {
+        stepTitle: '2. Automatic 4-Step FOC Stage Workflow, Strict No-Downgrade & Non-FOC Isolation',
+        detail:
+          'FOC-linked projects display a color-coded 4-Step Progress Stepper in Projects, Project Details, and Client FOC Balance: Stage 1 "In Stock / Store" (activates ONLY when Client FOC Stock-In is logged against that project — new projects start unset) -> Stage 2 "WIP - PAT Pending" (auto-promotes the moment any FOC material requisition/issue or FOC usage is saved; strict No-Downgrade rule ensures projects already in Stage 3 or 4 are never overwritten) -> Stage 3 "PAT Completed (Invoice HQ Submission Pending)" (strictly manual via 1-click "Mark PAT Completed ->" button, or via the smart inline prompt when changing an FOC project\'s general status to "Completed") -> Stage 4 "Invoiced / Closed" (strictly manual via 1-click "Mark Invoiced / Closed" with confirmation; closed projects are excluded from active Annex 1 open stock while preserved in Standard FOC history). Non-FOC projects never display the FOC stepper or alerts.',
+      },
+      {
+        stepTitle: '3. Pre-Export Review Gate ("Verify Project Stages Before Export")',
+        detail:
+          'Before generating the official 5-sheet workbook via "Export Official SLT Annex 1 (.xlsx)", ApexStox opens a lightweight "Verify Project Stages Before Export" review modal listing every active "WIP - PAT Pending" and "PAT Completed - Inv Pending" project included in the export. Coordinators can advance any recently completed or invoiced project in 1 click right inside the modal, then click "Looks Good — Download Excel Now" to download the verified .xlsx file.',
+      },
+      {
+        stepTitle: '4. 4-Day Overdue Stage Aging Reminders (Dashboard & Client FOC Balance)',
+        detail:
+          'Any FOC-linked project that remains in "WIP - PAT Pending" or "PAT Completed - Inv Pending" for more than 4 days (measured from its last stage update timestamp) is automatically flagged as Overdue 4+ Days. An amber reminder banner appears at the top of "Client FOC Balance" and a subtle indicator banner appears on the main "Dashboard", both offering a 1-click jump/filter to inspect and update overdue projects immediately.',
+      },
+    ],
+    keyRules: [
+      'Strict Non-FOC Project Isolation: Projects with no Client FOC records linked never show the 4-step FOC stepper, never trigger 4-day aging reminders, and stay excluded from Client FOC Balance & SLT Annex 1.',
+      'Strict No-Downgrade Rule: Auto-promotion to Stage 2 ("WIP - PAT Pending") only moves forward from unset or Stage 1 — manual Stage 3 ("PAT Completed") and Stage 4 ("Invoiced / Closed") are never overwritten.',
+      'Pre-Export Accuracy: Always confirm pending PAT/Invoiced projects inside the "Verify Project Stages Before Export" gate before sending the 5-Sheet SLT Annex 1 Excel file to HQ.',
+    ],
+  },
+  {
+    id: 'ch-12',
+    number: 'Chapter 12',
     category: 'reports',
     roleBadge: 'All Staff / Main Admin',
     screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
@@ -408,7 +446,7 @@ const GUIDE_CHAPTERS_EN: GuideChapter[] = [
   },
 ];
 
-// ==================== SINHALA OPERATIONAL USER GUIDE (පරිච්ඡේද 11 - පැහැදිලි සිංහල අත්පොත) ====================
+// ==================== SINHALA OPERATIONAL USER GUIDE (පරිච්ඡේද 12 - පැහැදිලි සිංහල අත්පොත) ====================
 const GUIDE_CHAPTERS_SI: GuideChapter[] = [
   {
     id: 'ch-01',
@@ -418,24 +456,24 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     screenPath: 'Master Registrations · Item Catalog · Plant & Equipment',
     title: 'භාණ්ඩ (Materials හා Machinery/Tools/Vehicles), Suppliers සහ Clients ලියාපදිංචි කිරීම',
     summary:
-      'බඩු ගනුදෙනු ආරම්භ කිරීමට පෙර ප්‍රධාන කාර්යාලය (Head Office) විසින් සියලුම Materials, Machinery, Tools සහ Vehicles පොදු ආකෘති (Master Model) ලෙස ලියාපදිංචි කළ යුතුය. මෙහිදී Serial Numbers ඇතුළත් නොකරන අතර Serials ඇතුළත් කරන්නේ GRN භාරගැනීමේදී පමණි.',
+      'බඩු ගනුදෙනු ආරම්භ කිරීමට පෙර ප්‍රධාන කාර්යාලය (Head Office) විසින් සියලුම Materials, Machinery, Tools සහ Vehicles පොදු ආකෘති (Master Model) ලෙස ලියාපදිංචි කළ යුතුය (අවශ්‍ය නම් SLT / Client Item Code සමඟ). මෙහිදී Serial Numbers ඇතුළත් නොකරන අතර Serials ඇතුළත් කරන්නේ GRN භාරගැනීමේදී පමණි.',
     icon: Boxes,
     steps: [
       {
         stepTitle: '1. Materials සහ Machinery / Tools / Vehicles ලියාපදිංචි කිරීම (මෙහි Serials නැත)',
         detail:
-          '"Master Registrations -> Add Items" වෙත යන්න (හෝ "Item Catalog" හරහා Excel/CSV Import කරන්න). Consumable Material හෝ "Machinery / Tools / Vehicles" වර්ගය තෝරා, පොදු Item / Model විස්තර පමණක් (Item Name, Category, මිනුම් ඒකකය, මිල, අවශ්‍ය නම් Photo <200KB හා Barcode) ඇතුළත් කරන්න. Machinery, Tools සහ Vehicles සඳහා "Serialized Asset Tracking (isSerialized)" ස්වයංක්‍රීයව ON වේ (Materials සඳහා OFF වේ) — Catalog ලියාපදිංචියේදී Serial Numbers ඇතුළත් නොකරන්න.',
+          '"Master Registrations -> Add Items" වෙත යන්න (හෝ "Item Catalog" හරහා Excel/CSV Import කරන්න). Consumable Material හෝ "Machinery / Tools / Vehicles" වර්ගය තෝරා, පොදු Item / Model විස්තර පමණක් (Item Name, SLT Reconciliation සඳහා අවශ්‍ය නම් SLT Stores Item Code / Client ERP Code, Category, මිනුම් ඒකකය, මිල, අවශ්‍ය නම් Photo <200KB හා Barcode) ඇතුළත් කරන්න. Machinery, Tools සහ Vehicles සඳහා "Serialized Asset Tracking (isSerialized)" ස්වයංක්‍රීයව ON වේ (Materials සඳහා OFF වේ) — Catalog ලියාපදිංචියේදී Serial Numbers ඇතුළත් නොකරන්න.',
       },
       {
-        stepTitle: '2. සැපයුම්කරුවන් (Suppliers) සහ Clients ලියාපදිංචි කිරීම',
+        stepTitle: '2. සැපයුම්කරුවන් (Suppliers) සහ Industry-Locked Clients ලියාපදිංචි කිරීම',
         detail:
-          'Purchase Orders දැමීම සඳහා Suppliers ලාගේ විස්තර සහ ගෙවීමේ කොන්දේසි (Net 30, Cash on Delivery ආදිය) ඇතුළත් කරන්න. ව්‍යාපෘති සහ Client නොමිලේ දෙන භාණ්ඩ (FOC) නිවැරදිව සම්බන්ධ කිරීමට "New Client Register" යටතේ Clients ලියාපදිංචි කරන්න.',
+          'Purchase Orders දැමීම සඳහා Suppliers ලාගේ විස්තර සහ ගෙවීමේ කොන්දේසි (Net 30, Cash on Delivery ආදිය) ඇතුළත් කරන්න. "New Client Register" යටතේ ශ්‍රී ලංකා Telecom Client presets ("SLT-Mobitel" මුලින්ම, "Dialog Axiata", "Hutch") හෝ වෙනත් Client කෙනෙකු සඳහා "Custom" තෝරන්න. Preset Client කෙනෙකු තේරූ විට Client Name කොටුව වැරදීමකින් වෙනස් නොවීමට ඉබේම Lock වේ ("Custom" තේරූ විට පමණක් Edit කළ හැක). එමෙන්ම Client Industry Category එක ඔබේ ආයතනය Register කළ Industry එකට ස්වයංක්‍රීයව Lock වී අදාළ ක්ෂේත්‍රය පමණක් තබාගනී.',
       },
     ],
     keyRules: [
       'Item Catalog හි Serial Numbers ඇතුළත් නොකරන්න: Machinery, Tools සහ Vehicles සඳහා පොදු Model එක පමණක් Register කරන්න (Serialized Tracking ON). එකින් එක Serial Number ඇතුළත් කිරීම GRN භාරගැනීමේදී සිදුවේ.',
-      'Master Items, Suppliers සහ Clients ඇතුළත් කිරීම, වෙනස් කිරීම හෝ මැකීම කළ හැක්කේ Head Office (Main Admin) හට පමණි.',
-      'භාණ්ඩ අංක (උදා: ITM-0001 / MCH-0001) පිළිවෙළට ස්වයංක්‍රීයව සෑදෙන නිසා එකම භාණ්ඩය දෙවරක් ඇතුළත් වීම වැළකේ.',
+      'Client නම සහ Industry Lock නීතිය: Preset Client කෙනෙකු තේරූ විට නම Lock වන අතර Custom සඳහා පමණක් Edit කළ හැක; Client Industry එක ආයතනයේ Industry එකට ස්වයංක්‍රීයව Lock වේ.',
+      'Master Items, Suppliers සහ Clients ඇතුළත් කිරීම/වෙනස් කිරීම/මැකීම කළ හැක්කේ Head Office (Main Admin) හට පමණි (ITM-0001 / MCH-0001 ලෙස ස්වයංක්‍රීය අංක සෑදේ).',
     ],
   },
   {
@@ -546,15 +584,15 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
           '"Main Central Stock" සහ "Site Branch Stock" වගුවල සෑම Item එකක්ම එක Grouped පේළියක් ලෙස පෙන්වන අතර එය Expand කළ විට එක් එක් Serial Number එක, පවතින ස්ථානය, තත්ත්වය, "Send to Service" සහ "Repair History" බලාගත හැක. "Site Branch Stock" හි ඇති "Materials" සහ "Machinery" Filter බටන් මගින් දැනට අත ඇති (In-Hand) භාණ්ඩ හා යන්ත්‍රෝපකරණ වෙන වෙනම බැලිය හැක.',
       },
       {
-        stepTitle: '4. Client නොමිලේ සපයන භාණ්ඩ (Client FOC) සටහන් කිරීම',
+        stepTitle: '4. Client නොමිලේ සපයන භාණ්ඩ (Client FOC) සටහන් කිරීම සහ Stage 1 සක්‍රීය වීම',
         detail:
-          '"Client Free Stock (FOC) -> + Log Client Free Stock" විවෘත කර Client සහ Project එක තෝරන්න. එම Project එකට අදාළ Site Branch එක පද්ධතියෙන් ස්වයංක්‍රීයව හඳුනාගෙන Lock කරයි ("ALL AREAS" හැර). FOC තොගය මිලදී ගත් තොගයෙන් වෙන්ව අදියර 5ක් යටතේ නිරීක්ෂණය වේ.',
+          '"Client Free Stock (FOC) -> + Log Client Free Stock" විවෘත කර Client, Project එක සහ අවශ්‍ය නම් Drum / Serial / Batch No. ඇතුළත් කරන්න. එම Project එකට අදාළ Site Branch එක පද්ධතියෙන් ස්වයංක්‍රීයව හඳුනාගෙන Lock කරයි ("ALL AREAS" හැර). අලුත් Project එකක් Register කරද්දී FOC අදියරක් (Stage) නොවැටෙන අතර, එම Project එකට Client FOC Stock-In ඇතුළත් කළ සැණින් Stage 1 ("In Stock / Store") ස්වයංක්‍රීයව සක්‍රීය වේ. FOC නොමැති සාමාන්‍ය Projects සම්පූර්ණයෙන් වෙන්ව පවතී.',
       },
     ],
     keyRules: [
       'PO දමන්නේ සාමාන්‍ය Bulk ප්‍රමාණයෙන් වන අතර, Machinery / Tools / Vehicles සඳහා 1-by-1 Serial Number ඇතුළත් කිරීම GRN / Stock-In භාරගැනීමේදී පමණක් සිදුවේ.',
       'Duplicate Validation: පද්ධතියේ දැනටමත් ලියාපදිංචි වී ඇති Serial Number එකක් නැවත ඇතුළත් කිරීම සම්පූර්ණයෙන් අවහිර වේ.',
-      'Site Branch Stock හි "Materials" සහ "Machinery" බටන් මගින් දැනට In-Hand තොග වෙන වෙනම පරීක්ෂා කළ හැක.',
+      'FOC මගින් පමණක් Stage 1 සක්‍රීය වේ: Client FOC Stock-In ඇතුළත් කළ Project වලට පමණක් 4-Step FOC අදියර ක්‍රියාත්මක වන අතර FOC නොමැති Projects Client FOC Balance සහ SLT Annex 1 වලින් වෙන්ව පවතී.',
     ],
   },
   {
@@ -718,8 +756,46 @@ const GUIDE_CHAPTERS_SI: GuideChapter[] = [
     ],
   },
   {
-    id: 'ch-11',
+    id: 'ch-11-foc-reconciliation',
     number: '11 වන පරිච්ඡේදය',
+    category: 'reports',
+    roleBadge: 'HQ, ශාඛා නිලධාරීන් සහ Coordinators',
+    screenPath: 'Client FOC Balance · Projects · Dashboard',
+    title: 'Client FOC Balance, SLT Reconciliation Format (Annex 1), පියවර 4 FOC අදියර සහ දින 4 මතක් කිරීම්',
+    summary:
+      'නිල පිටු 5 SLT Reconciliation Format (Annex 1) Excel වාර්තා ලබාගැනීම, FOC ව්‍යාපෘති සඳහා ස්වයංක්‍රීය පියවර 4 Stage Stepper පාලනය, Export කිරීමට පෙර පරීක්ෂාව සහ දින 4+ ප්‍රමාද මතක් කිරීම් කළමනාකරණය.',
+    icon: Layers,
+    steps: [
+      {
+        stepTitle: '1. SLT Reconciliation Format (ප්‍රධාන පිටු 5 Annex 1) සහ Standard FOC Balance',
+        detail:
+          'වම් මෙනුවෙන් "Client FOC Balance" විවෘත කරන්න. ප්‍රථමයෙන් සහ Default ලෙස "SLT Reconciliation Format" තේරී පවතින අතර එහි නිල Annex 1 පිටු 5ම සජීවීව ඇත: (1) Store Location Details (Coordinator හා ගබඩා/GPS විස්තර), (2) Physical Stock details (නිකුත් නොකළ තොග හා Drum/Serial අංක; SLT Item Code හිස් නම් "OFFLINE" ලෙස පෙන්වයි), (3) WIP-PAT pending (වැඩ ක්‍රියාත්මක වන Projects වල FOC භාණ්ඩ), (4) PAT Completed (Invoice HQ Submission Pending) (නිල Annex 1 තීරු පිළිවෙළටම), සහ (5) Summary (SLT system Qty [a] ඇතුළත් කර සජීවී Deviation [a-b] සහ ස්වයංක්‍රීය SUMIF/SUMIFS Excel සූත්‍ර ලබාගන්න). වෙනත් Clients සඳහා "Standard FOC Balance" ටැබ් එක භාවිත කළ හැකි අතර ඉහළ Filter තීරුවෙන් (All Island-wide / Area-Store / Project, Store, Project, Client, Manager, Stage/Overdue 4+ Days) තිරයේ හා Excel වාර්තාවේ දෙකෙහිම දත්ත එක ලෙස Filter වේ.',
+      },
+      {
+        stepTitle: '2. ස්වයංක්‍රීය පියවර 4 FOC අදියර (4-Step Stage Stepper) සහ FOC-නොවන Projects වෙන්කිරීම',
+        detail:
+          'Client FOC සම්බන්ධ වූ Projects සඳහා Projects වගුවේ, Project Details වල සහ Client FOC Balance හි වර්ණවත් 4-Step Progress Stepper එකක් පෙන්වයි: පියවර 1 "In Stock / Store" (Client FOC Stock-In ඇතුළත් කළ විට පමණක් ස්වයංක්‍රීයව සක්‍රීය වේ) -> පියවර 2 "WIP - PAT Pending" (FOC බඩු ඉල්ලුම්/නිකුත් කිරීමක් හෝ FOC Usage සටහන් කළ සැණින් ඉබේම ඉදිරියට යයි; දැඩි No-Downgrade නීතිය නිසා දැනටමත් පියවර 3 හෝ 4 හි ඇති Projects කිසිවිටෙක ආපසු පහළට නොවැටේ) -> පියවර 3 "PAT Completed (Invoice HQ Submission Pending)" ("Mark PAT Completed ->" 1-Click බටන් එකෙන් හෝ Project එකේ Status "Completed" කළ විට එන Smart Prompt එකෙන් Manually තෝරන්න) -> පියවර 4 "Invoiced / Closed" (තහවුරු කිරීමකින් පසු "Mark Invoiced / Closed" ලෙස Manually වසා දැමිය හැක; වැසූ Projects සක්‍රීය Annex 1 වලින් ඉවත් වී Standard FOC ඉතිහාසයේ සුරැකේ). FOC නොමැති Projects වල මෙම Stepper හෝ Alerts කිසිවිටෙක නොපෙන්වයි.',
+      },
+      {
+        stepTitle: '3. Export කිරීමට පෙර අදියර පරීක්ෂාව ("Verify Project Stages Before Export")',
+        detail:
+          '"Export Official SLT Annex 1 (.xlsx)" ක්ලික් කළ සැණින් Excel ගොනුව බාගැනීමට පෙර "Verify Project Stages Before Export" පරීක්ෂණ කවුළුව විවෘත වේ. එහි Export එකට ඇතුළත් වන සියලුම "WIP - PAT Pending" සහ "PAT Completed - Inv Pending" Projects පෙන්වන අතර, මෑතකදී PAT හෝ Invoice අවසන් වූ ඕනෑම Project එකක් එතැනින්ම 1-Click මගින් යාවත්කාලීන කර "Looks Good — Download Excel Now" ක්ලික් කර නිවැරදිම .xlsx වාර්තාව බාගත හැක.',
+      },
+      {
+        stepTitle: '4. දින 4+ ප්‍රමාද වූ අදියර මතක් කිරීම් (4-Day Overdue Reminders)',
+        detail:
+          'FOC සම්බන්ධ Project එකක් දින 4කට වඩා වැඩි කාලයක් "WIP - PAT Pending" හෝ "PAT Completed - Inv Pending" අදියරේ රැඳී ඇත්නම් (අවසන් වරට Stage යාවත්කාලීන කළ දිනය අනුව) එය ස්වයංක්‍රීයව "Overdue 4+ Days" ලෙස සලකුණු වේ. "Client FOC Balance" ඉහළින් ඇති Amber Reminder තීරුවෙන් සහ ප්‍රධාන "Dashboard" හි දැන්වීමෙන් එවැනි Projects ගණන බලා 1-Click මගින් ඒවා පමණක් Filter කර වහාම යාවත්කාලීන කළ හැක.',
+      },
+    ],
+    keyRules: [
+      'FOC-නොවන Projects සම්පූර්ණයෙන් වෙන්ව පවතී: Client FOC වාර්තා නොමැති සාමාන්‍ය Projects වල 4-Step FOC Stepper නොපෙන්වන අතර දින 4 මතක් කිරීම්, Client FOC Balance සහ SLT Annex 1 වලින් සම්පූර්ණයෙන් ඉවත්ව තබා ඇත.',
+      'දැඩි No-Downgrade නීතිය: ස්වයංක්‍රීය ඉදිරි ගමන Stage 1 සිට Stage 2 දක්වා පමණක් සිදුවන අතර Manually සැකසූ PAT Completed හෝ Invoiced / Closed අදියර කිසිවිටෙක පහළට නොවැටේ.',
+      'නිවැරදි Excel වාර්තා: HQ වෙත SLT Annex 1 (.xlsx) යැවීමට පෙර "Verify Project Stages Before Export" කවුළුව හරහා PAT/Invoice තත්ත්වයන් තහවුරු කර බාගන්න.',
+    ],
+  },
+  {
+    id: 'ch-12',
+    number: '12 වන පරිච්ඡේදය',
     category: 'reports',
     roleBadge: 'සියලුම නිලධාරීන් / Main Admin',
     screenPath: 'Main Central Stock · Document Templates · Audit Trail · Recycle Bin',
@@ -826,16 +902,16 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
     role: 'Main Admin (Head Office / Super Admin)',
     scope: 'Full Company Access — Central HQ + All Regional & Sub-Site Branches',
     canDo: [
-      'Register/edit/delete Master Items, Suppliers, Clients, Branches, Sub-Sites & Field Teams',
+      'Register/edit/delete Master Items (including SLT/Client Item Codes), Suppliers, Industry-Locked Clients (SLT-Mobitel, Dialog Axiata, Hutch, Custom), Branches, Sub-Sites & Field Teams',
       'Create/edit/delete Project Sections, Templates & Main Projects',
       'Create/manage Staff User accounts, Document Templates, Signatures, Backups & Recycle Bin',
-      'Create Supplier POs (bulk qty), receive Main GRNs with 1-by-1 Serial Numbers for Machinery/Tools/Vehicles, log Client FOC, approve Regional & Sub-Site Requisitions & Service/Repair requests, mark Head Office repairs "Repair Done & Ready to Release Back", confirm "Receive to Stock", and run Vendor RTV',
+      'Create Supplier POs (bulk qty), receive Main GRNs with 1-by-1 Serial Numbers, log Client FOC (auto-activating Stage 1), manage 4-Step FOC Reconciliation Stages (PAT Completed / Invoiced & Closed), run Pre-Export Review Gate & export Official 5-Sheet SLT Annex 1 (.xlsx), approve Requisitions & Service/Repair requests, mark HQ repairs "Repair Done & Ready", confirm "Receive to Stock", and run Vendor RTV',
     ],
     cannotDo: [
       'Cannot approve or dispatch more than real-time available stock (0-stock items are blocked; partial stock uses "Send Available Only" + "Short-Closed")',
       'Cannot dispatch a Team-held item straight to repair without first logging a Team Return ("Need to be Repaired"), or return a repaired asset directly to a Team (Site Stock only)',
       'Cannot save a GRN for serialized Machinery/Tools/Vehicles without entering exact unique Serial Numbers (duplicates are blocked)',
-      'Cannot delete/rename a Field Team after stock has been issued, or delete/reparent a Sub-Site after stock or Client FOC activity exists',
+      'Cannot downgrade a manually marked Stage 3 ("PAT Completed") or Stage 4 ("Invoiced / Closed") FOC project via auto-progression, or delete/rename an issued Field Team / active Sub-Site',
     ],
   },
   {
@@ -845,7 +921,7 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
       'Request Normal & Client FOC stock from Central HQ (RN) and confirm Site Receipts (GRN, capped at <= Dispatched Qty)',
       'Issue stock directly to linked Sub-Sites ("Issue to Sub-Sites") & approve/reject Sub-Site Requisitions and Sub-Site Service / Repair requests strictly for their own Parent Regional Branch\'s child Sub-Sites',
       'Send own-branch Active or "Needs Repair" Machinery/Tools/Vehicles to Head Office or External Service Center, mark repairs routed to their Region as "Repair Done & Ready to Release Back", and confirm "Receive to Stock" for designated returns',
-      'Register new Projects under existing Project Sections, issue stock to Teams (IN), log Daily Usage (PU), process Returns (RV including "Need to be Repaired" / BRM) & transfer own-site Teams',
+      'Register new Projects under existing Sections, advance FOC project stages (PAT Completed / Invoiced), review 4-day overdue FOC reminders & export filtered Client FOC Balance / SLT Annex 1 sheets, issue to Teams (IN), log Daily Usage (PU), process Returns (RV/BRM) & transfer own-site Teams',
     ],
     cannotDo: [
       'Cannot view, approve, mark done, or receive Service/Repair records belonging to other unrelated Regional Branches, or mark Head Office repairs done',
@@ -861,7 +937,7 @@ const ROLE_PERMISSIONS_EN: RolePermissionGuide[] = [
       'Submit Stock Requisitions (Sub-Site requests auto-lock to their Parent Regional Branch showing live Parent stock only)',
       'Confirm incoming stock receipts (GRN, strictly capped at <= Dispatched Qty), filter Site Stock by Materials vs. Machinery, and initiate Sub-Site Service / Repair requests ("Pending Regional Approval") from Active or "Needs Repair" Site Stock',
       'Receive repaired assets back into Site Stock ("Receive to Stock") ONLY after Head Office or Region marks them "Repair Done & Ready to Release Back"',
-      'Register Projects under existing Sections, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV including "Need to be Repaired" / BRM)',
+      'Register Projects under existing Sections, view own-branch Client FOC Balance & 4-day overdue alerts, issue stock to Teams (IN), record Daily Usage (PU) & process Returns (RV including "Need to be Repaired" / BRM)',
     ],
     cannotDo: [
       'Cannot mark a Service/Repair as "Repair Done & Ready to Release Back" (strictly restricted to Head Office or the designated Regional Hub) or receive an asset back before Repair Done',
@@ -877,16 +953,16 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
     role: 'Main Admin (ප්‍රධාන කාර්යාලය / Super Admin)',
     scope: 'සම්පූර්ණ පද්ධති බලතල — ප්‍රධාන ගබඩාව සහ සියලුම ශාඛා/Sub-Sites',
     canDo: [
-      'Master Items (Materials හා Serialized Machinery/Tools/Vehicles), Suppliers, Clients, ශාඛා, Sub-Sites සහ Field Teams ලියාපදිංචි කිරීම හා පාලනය',
+      'Master Items (SLT/Client Item Codes ඇතුළුව Materials හා Serialized Machinery/Tools/Vehicles), Suppliers, Industry-Locked Clients (SLT-Mobitel, Dialog Axiata, Hutch, Custom), ශාඛා, Sub-Sites සහ Field Teams ලියාපදිංචි කිරීම හා පාලනය',
       'Project Sections, Templates සහ Main Projects සෑදීම, වෙනස් කිරීම හා මැකීම',
       'නිලධාරී ගිණුම් (Users), Document Formats, Digital Signatures, Cloud Backups සහ Recycle Bin පාලනය',
-      'Supplier PO (Bulk) දැමීම, 1-by-1 Serial Numbers සමඟ Main GRN භාරගැනීම, Client FOC දැමීම, Requisitions හා Service/Repair ඉල්ලීම් Approve කිරීම, Head Office Repair "Repair Done & Ready" කිරීම, "Receive to Stock" සහ RTV යැවීම',
+      'Supplier PO (Bulk) දැමීම, 1-by-1 Serial Numbers සමඟ Main GRN භාරගැනීම, Client FOC දැමීම (Stage 1 ඉබේ සක්‍රීය වේ), 4-Step FOC අදියර පාලනය, Pre-Export පරීක්ෂාව සහ නිල පිටු 5 SLT Annex 1 (.xlsx) Export කිරීම, Requisitions හා Service/Repair Approve කිරීම, Head Office Repair "Repair Done & Ready" කිරීම, "Receive to Stock" සහ RTV යැවීම',
     ],
     cannotDo: [
       'සැපයුම් ගබඩාවේ සජීවීව ඇති තොගයට වඩා වැඩි ප්‍රමාණයක් Approve හෝ නිකුත් කළ නොහැක (තොග 0 නම් අවහිර වේ; අර්ධ තොග "Send Available Only" + "Short-Closed")',
       'Team එකක් අත ඇති භාණ්ඩ මුලින් "Need to be Repaired" ලෙස Site එකට Return නොකර කෙලින්ම Repair යැවීම හෝ අලුත්වැඩියා කළ භාණ්ඩ කෙලින්ම Team එකකට භාරදීම කළ නොහැක',
       'Machinery/Tools/Vehicles GRN වලදී අනන්‍ය Serial Numbers නොමැතිව හෝ Duplicate Serials සමඟ Save කළ නොහැක',
-      'බඩු නිකුත් කළ Field Team එකක් Delete/Rename කිරීම හෝ ගනුදෙනු ඇති Sub-Site එකක් Delete/Reparent කිරීම කළ නොහැක',
+      'Manually "PAT Completed" හෝ "Invoiced / Closed" කළ FOC ව්‍යාපෘති ස්වයංක්‍රීයව පහළට නොවැටෙන අතර, බඩු නිකුත් කළ Team හෝ ගනුදෙනු ඇති Sub-Site Delete/Rename කළ නොහැක',
     ],
   },
   {
@@ -896,7 +972,7 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
       'ප්‍රධාන ගබඩාවෙන් Normal හා FOC බඩු ඉල්ලුම් කිරීම (RN) සහ භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ)',
       'තම Sub-Sites වෙත කෙලින්ම බඩු නිකුත් කිරීම ("Issue to Sub-Sites") සහ තමන්ට අයත් Child Sub-Site බඩු ඉල්ලුම්පත් මෙන්ම Service/Repair ඉල්ලීම් Approve/Reject කිරීම',
       'තම Regional ශාඛාවේ Active හෝ "Needs Repair" Machinery/Tools/Vehicles Service වෙත යැවීම, තම Region වෙත එවූ Repair "Repair Done & Ready to Release Back" කිරීම සහ "Receive to Stock" තහවුරු කිරීම',
-      'පවතින Section එකකට Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU), Returns ("Need to be Repaired" ඇතුළුව RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
+      'පවතින Section එකකට Project Register කිරීම, FOC අදියර (PAT Completed / Invoiced) යාවත්කාලීන කිරීම, දින 4+ ප්‍රමාද FOC මතක් කිරීම් හා SLT Annex 1 වාර්තා බැලීම, Teams වෙත බඩු දීම (IN), Usage (PU), Returns (RV/BRM) සහ තම Site එකේ Team Transfer කිරීම',
     ],
     cannotDo: [
       'වෙනත් අදාළ නොවන Regional ශාඛාවල Service/Repair බැලීමට, Approve කිරීමට, Repair Done කිරීමට හෝ භාරගැනීමට නොහැක (Head Office Repair ද Done කළ නොහැක)',
@@ -912,7 +988,7 @@ const ROLE_PERMISSIONS_SI: RolePermissionGuide[] = [
       'බඩු ඉල්ලුම්පත් යැවීම (Sub-Site ඉල්ලුම්පත් ඉබේම Parent Regional ශාඛාවට Lock වී එහි සජීවී තොගය පමණක් පෙන්වයි)',
       'ලැබෙන භාණ්ඩ භාරගැනීම (GRN — යැවූ ප්‍රමාණයට <= සීමා වේ), Site Stock හි Materials හා Machinery වෙනම බැලීම සහ Active හෝ "Needs Repair" භාණ්ඩ සඳහා Service/Repair ඉල්ලීම් ("Pending Regional Approval") යොමු කිරීම',
       'Head Office හෝ Region විසින් "Repair Done & Ready to Release Back" කළ පසුව පමණක් "Receive to Stock" මගින් අයිති Site Stock වෙත භාරගැනීම',
-      'Project Register කිරීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns ("Need to be Repaired" ඇතුළුව RV/BRM)',
+      'Project Register කිරීම, තම ශාඛාවේ Client FOC Balance සහ දින 4+ මතක් කිරීම් බැලීම, Teams වෙත බඩු දීම (IN), Usage (PU) සහ Returns ("Need to be Repaired" ඇතුළුව RV/BRM)',
     ],
     cannotDo: [
       'Repair එකක් "Repair Done & Ready to Release Back" ලෙස සලකුණු කිරීමට හෝ Repair Done වීමට පෙර භාරගැනීමට Sub-Site නිලධාරීන්ට කිසිවිටෙක අවසර නැත',
@@ -1055,10 +1131,10 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
     y += 4;
 
     const phases = [
-      'Phase 1 - Initial Setup (Ch. 01-04): Register Master Items (Materials & Serialized Machinery/Tools/Vehicles), Suppliers/Clients, Regional & Sub-Site Branches, Project Sections/Projects, Field Teams & Staff Accounts.',
-      'Phase 2 - Inbound Stock (Ch. 05): Issue Bulk Supplier POs, confirm GRN receipts with 1-by-1 Serial Numbers for Machinery/Tools/Vehicles into Central Warehouse & log Client Free Stock (FOC).',
+      'Phase 1 - Initial Setup (Ch. 01-04): Register Master Items (Materials & Serialized Machinery/Tools/Vehicles), Suppliers/Industry-Locked Clients, Regional & Sub-Site Branches, Project Sections/Projects, Field Teams & Staff Accounts.',
+      'Phase 2 - Inbound Stock (Ch. 05): Issue Bulk Supplier POs, confirm GRN receipts with 1-by-1 Serial Numbers into Central Warehouse & log Client Free Stock (FOC) (auto-activating Stage 1).',
       'Phase 3 - Daily Site Operations & Service (Ch. 06-10): Submit Requisitions (RN), Issue to Sub-Sites, Issue to Teams (IN), log Daily Usage (PU), handle Returns (RV/BRM/RTV) & manage Asset Service / Repair.',
-      'Phase 4 - Reports & Controls (Ch. 11): View End-to-End Item Traceability PDFs, set Document Formats & Signatures, check Audit Trail & export Backups.',
+      'Phase 4 - FOC Reconciliation, SLT Annex 1 & Controls (Ch. 11-12): Manage 4-Step FOC Stages, 4-Day Overdue Reminders, Pre-Export Review Gate & 5-Sheet SLT Reconciliation Format (.xlsx), Traceability PDFs, Document Formats, Audit Trail & Backups.',
     ];
 
     doc.setFont('helvetica', 'normal');
@@ -1389,10 +1465,10 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
     current.y += 30;
 
     const siPhases = [
-      'අදියර 01 — මූලික සැකසුම් (01–04): Materials සහ Machinery/Tools/Vehicles, Suppliers/Clients, ශාඛා හා Sub-Sites, Project Sections/Projects, Field Teams සහ Users සැකසීම.',
-      'අදියර 02 — ගබඩාවට භාණ්ඩ ගැනීම (05): සැපයුම්කරු Bulk PO යවා 1-by-1 Serial Numbers සමඟ GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client FOC සටහන් කිරීම.',
+      'අදියර 01 — මූලික සැකසුම් (01–04): Materials සහ Machinery/Tools/Vehicles, Suppliers/Industry-Locked Clients, ශාඛා හා Sub-Sites, Project Sections/Projects, Field Teams සහ Users සැකසීම.',
+      'අදියර 02 — ගබඩාවට භාණ්ඩ ගැනීම (05): සැපයුම්කරු Bulk PO යවා 1-by-1 Serial Numbers සමඟ GRN මගින් ප්‍රධාන ගබඩාවට ගැනීම සහ Client FOC (Stage 1 ස්වයංක්‍රීයව සක්‍රීය කරමින්) සටහන් කිරීම.',
       'අදියර 03 — දෛනික වැඩබිම් මෙහෙයුම් සහ Service (06–10): බඩු ඉල්ලුම් (RN), Sub-Sites/Teams වෙත බඩු නිකුත් කිරීම (IN), දෛනික Usage (PU), Returns (RV/BRM/RTV) සහ Asset Service / Repair.',
-      'අදියර 04 — වාර්තා සහ පාලනය (11): සම්පූර්ණ භාණ්ඩ වාර්තා (A4/PDF), Document Formats/අත්සන්, Audit Trail සහ 1-Click JSON Backups.',
+      'අදියර 04 — FOC Reconciliation, SLT Annex 1 සහ පාලනය (11–12): පියවර 4 FOC අදියර, දින 4 මතක් කිරීම්, Pre-Export පරීක්ෂාව සහ පිටු 5 SLT Reconciliation Format (.xlsx), A4/PDF වාර්තා, Document Formats, Audit Trail සහ Backups.',
     ];
 
     current.ctx.font = `600 16.5px ${fontStack}`;
@@ -1652,10 +1728,10 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             icon: Truck,
           },
           {
-            phase: 'අදියර 04 · පරිච්ඡේදය 11',
+            phase: 'අදියර 04 · පරිච්ඡේද 11–12',
             category: 'reports',
-            title: 'වාර්තා, Formats සහ ආරක්ෂාව',
-            desc: 'සම්පූර්ණ භාණ්ඩ වාර්තා (A4/PDF), Letterhead Formats, Digital/Hand අත්සන්, Audit Trail සහ Backups.',
+            title: 'FOC Reconciliation, SLT Annex 1 & වාර්තා',
+            desc: 'SLT Reconciliation Format (පිටු 5 Annex 1), පියවර 4 FOC අදියර, දින 4 මතක් කිරීම්, A4/PDF වාර්තා, Formats සහ Backups.',
             icon: FileText,
           },
         ]
@@ -1664,7 +1740,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             phase: 'Phase 01 · Chapters 01–04',
             category: 'setup',
             title: 'Initial Setup (Head Office)',
-            desc: 'Register Materials & Machinery/Tools/Vehicles, Suppliers, Clients, Regional & Sub-Sites, Project Sections/Projects, Field Teams & Staff Users.',
+            desc: 'Register Materials & Machinery/Tools/Vehicles, Suppliers, Industry-Locked Clients, Regional & Sub-Sites, Project Sections/Projects, Field Teams & Staff Users.',
             icon: Building2,
           },
           {
@@ -1682,10 +1758,10 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
             icon: Truck,
           },
           {
-            phase: 'Phase 04 · Chapter 11',
+            phase: 'Phase 04 · Chapters 11–12',
             category: 'reports',
-            title: 'Reports, Formats & Safety',
-            desc: 'Export End-to-End Traceability A4/PDFs, set Company Formats & Signatures, review Audit Trail & take JSON Backups.',
+            title: 'FOC Reconciliation, SLT Annex 1 & Controls',
+            desc: 'Run 4-Step FOC Stages, 4-Day Overdue Reminders, Pre-Export Review Gate & 5-Sheet SLT Annex 1 (.xlsx), Traceability PDFs, Formats & Backups.',
             icon: FileText,
           },
         ];
@@ -1822,8 +1898,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                   <BookOpen className="w-4 h-4 text-amber-600" />
                   <span>
                     {guideLang === 'si'
-                      ? 'ප්‍රායෝගික පරිශීලක මාර්ගෝපදේශය · පරිච්ඡේද 11'
-                      : 'Practical Operations Manual · 11 Step-by-Step Chapters'}
+                      ? `ප්‍රායෝගික පරිශීලක මාර්ගෝපදේශය · පරිච්ඡේද ${activeChapters.length}`
+                      : `Practical Operations Manual · ${activeChapters.length} Step-by-Step Chapters`}
                   </span>
                 </div>
                 <h1 className="text-2xl sm:text-4xl font-bold text-[#081024] leading-tight text-balance">
@@ -1833,8 +1909,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed font-medium">
                   {guideLang === 'si'
-                    ? 'ප්‍රධාන ගබඩාව සැකසීම, Machinery/Tools/Vehicles ලියාපදිංචිය, GRN හි 1-by-1 Serial Numbers ඇතුළත් කිරීම, ශාඛා හා Sub-Sites බෙදාහැරීම, දෛනික භාවිතය (Usage), ආපසු භාරදීම් (Returns), Service & Repair සහ වාර්තා මුද්‍රණය දක්වා සරලව හා පැහැදිලිව මෙහි විස්තර කර ඇත.'
-                    : 'A clear, practical handbook covering Head Office setup, Machinery/Tools/Vehicles registration, 1-by-1 Serialized GRN receiving, branch & sub-site transfers, field team dispatches, daily usage, returns, asset Service & Repair tracking, and role permissions.'}
+                    ? 'ප්‍රධාන ගබඩාව සැකසීම, Machinery/Tools/Vehicles 1-by-1 Serial GRN, ශාඛා හා Sub-Sites බෙදාහැරීම, දෛනික භාවිතය (Usage), ආපසු භාරදීම් (Returns), Service & Repair, Client FOC Balance, පිටු 5 SLT Reconciliation Format (Annex 1), පියවර 4 FOC අදියර හා දින 4 මතක් කිරීම් දක්වා සරලව හා පැහැදිලිව මෙහි විස්තර කර ඇත.'
+                    : 'A clear, practical handbook covering Head Office setup, 1-by-1 Serialized GRN receiving, branch & sub-site transfers, field team dispatches, daily usage, returns, asset Service & Repair, Client FOC Balance, Official 5-Sheet SLT Reconciliation Format (Annex 1), 4-Step FOC Stage tracking, 4-Day overdue reminders, and role permissions.'}
                 </p>
               </div>
 
@@ -1957,14 +2033,14 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                     { id: 'setup', label: '01–04. මූලික සැකසුම්' },
                     { id: 'inbound', label: '05. PO, Serial GRN සහ FOC' },
                     { id: 'operations', label: '06–10. මෙහෙයුම්, Returns & Service' },
-                    { id: 'reports', label: '11. වාර්තා, Formats & Backups' },
+                    { id: 'reports', label: '11–12. FOC / SLT Annex 1, වාර්තා & Backups' },
                   ]
                 : [
                     { id: 'all', label: `All Chapters (${activeChapters.length})` },
                     { id: 'setup', label: '01–04. Initial Setup' },
                     { id: 'inbound', label: '05. PO, Serial GRN & FOC' },
                     { id: 'operations', label: '06–10. Operations, Returns & Service' },
-                    { id: 'reports', label: '11. Reports, Formats & Backups' },
+                    { id: 'reports', label: '11–12. FOC / SLT Annex 1, Reports & Backups' },
                   ]
               ).map((tab) => (
                 <button
@@ -1990,8 +2066,8 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   guideLang === 'si'
-                    ? 'උපදෙස් සොයන්න (උදා: GRN, Serial, Service, Team, FOC)...'
-                    : 'Search guide (e.g. GRN, Serial, Service, Team, FOC)...'
+                    ? 'උපදෙස් සොයන්න (උදා: SLT Annex 1, PAT, FOC, GRN, Service)...'
+                    : 'Search guide (e.g. SLT Annex 1, PAT, FOC, GRN, Service)...'
                 }
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
