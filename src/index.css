@@ -2913,8 +2913,11 @@
   }
 }
 
+/* Hardware Device Type Safeguards (driven by DeviceContext data-device attribute) */
+html[data-device="desktop"] .liquid-glass-dock {
+  display: none !important;
+}
 
-
-
-
-
+html[data-device="desktop"] .overflow-x-auto {
+  scrollbar-gutter: stable;
+}

@@ -38,6 +38,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
+import { useDeviceType } from '../../context/DeviceContext';
 import {
   Supplier,
   PurchaseOrder,
@@ -103,6 +104,7 @@ export const ProcurementView: React.FC = () => {
     isSerialNumberDuplicate,
     getEffectiveSectionFormat,
   } = useStock();
+  const { isMobileDevice } = useDeviceType();
 
   const poFormat = getEffectiveSectionFormat('PURCHASE_ORDER');
   const tenantCompanyName =
@@ -2764,10 +2766,9 @@ Email: ${tenantEmail}`;
                       <span>Link Supplied Items Now</span>
                     </button>
                   </div>
-                ) : (
-                  <>
-                    {/* 1. Mobile Item Cards Layout */}
-                    <div className="space-y-3 md:hidden">
+                ) : isMobileDevice ? (
+                  /* 1. Mobile Item Cards Layout (Actual Mobile Hardware Only) */
+                  <div className="space-y-3">
                       {orderItems.map((item, idx) => {
                         const otherSelectedIds = orderItems
                           .filter((_, i) => i !== idx)
@@ -2872,10 +2873,10 @@ Email: ${tenantEmail}`;
                           </div>
                         );
                       })}
-                    </div>
-
-                    {/* 2. Desktop Table Layout */}
-                    <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto shadow-2xs min-h-[260px] pb-56">
+                  </div>
+                ) : (
+                  /* 2. Desktop Table Layout (Locked on PC/Laptop with horizontal scroll) */
+                  <div className="border border-slate-200 rounded-xl overflow-x-auto shadow-2xs min-h-[260px] pb-56">
                       <table className="w-full text-left text-xs min-w-[900px] no-stripe-table">
                         <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
                           <tr>
@@ -2985,8 +2986,7 @@ Email: ${tenantEmail}`;
                           })}
                         </tbody>
                       </table>
-                    </div>
-                  </>
+                  </div>
                 )}
               </div>
 

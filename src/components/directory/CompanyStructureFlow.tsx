@@ -21,6 +21,7 @@ import {
 } from '../../types';
 import { getThemeConfig } from '../../utils/themeUtils';
 import { extractBaseTeamName } from '../../utils/teamAssignmentUtils';
+import { useDeviceType } from '../../context/DeviceContext';
 
 interface StructurePalette {
   ringOuter: string;
@@ -276,6 +277,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
   onInspectSupervisor,
   onInspectTeam,
 }) => {
+  const { isMobileDevice } = useDeviceType();
   const activeTheme = getThemeConfig(themeId);
   const palette = STRUCTURE_PALETTES[activeTheme.id] || STRUCTURE_PALETTES.sapphire;
 
@@ -523,11 +525,13 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
           className="relative p-3.5 sm:p-4 overflow-hidden"
           style={{ background: palette.stageBackdrop }}
         >
-          {/* ================= DESKTOP RADIAL-TO-BRANCH STRUCTURE (lg+) ================= */}
-          <div
-            ref={stageRef}
-            className="hidden lg:grid lg:grid-cols-[196px_minmax(0,1fr)] gap-7 xl:gap-9 items-center relative"
-          >
+          {/* ================= DESKTOP RADIAL-TO-BRANCH STRUCTURE (PC/Laptop Hardware) ================= */}
+          {!isMobileDevice ? (
+            <div className="overflow-x-auto pb-1">
+              <div
+                ref={stageRef}
+                className="grid grid-cols-[196px_minmax(560px,1fr)] gap-7 xl:gap-9 items-center relative min-w-[780px]"
+              >
             {/* Dynamic SVG Smooth Bezier Connector Overlay */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-visible"
@@ -929,10 +933,11 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                 })
               )}
             </div>
-          </div>
-
-          {/* ================= MOBILE & TABLET COMPACT STRUCTURE (<lg) ================= */}
-          <div className="lg:hidden space-y-3">
+            </div>
+            </div>
+          ) : (
+            /* ================= MOBILE COMPACT STRUCTURE (Actual Mobile Hardware Only) ================= */
+            <div className="space-y-3">
             {/* Compact Concentric HQ Card */}
             <div className="flex flex-col items-center">
               <div
@@ -1158,7 +1163,8 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                 );
               })}
             </div>
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

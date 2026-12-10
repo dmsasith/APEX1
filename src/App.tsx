@@ -33,6 +33,7 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import { StockProvider } from './context/StockContext';
+import { DeviceProvider, useDeviceType } from './context/DeviceContext';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/dashboard/DashboardView';
@@ -349,6 +350,7 @@ function syncRouteToUrl(tab: string, siteId?: string, mode: 'push' | 'replace' =
 }
 
 function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void } = {}) {
+  const { isMobileDevice } = useDeviceType();
   const initialRoute = readRouteFromUrl();
   const [currentTab, setCurrentTab] = useState<string>(initialRoute.tab);
   const [subSiteIssueSourceSiteId, setSubSiteIssueSourceSiteId] = useState<string>(initialRoute.siteId);
@@ -828,91 +830,97 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
         onReturnToGateway={onReturnToGateway}
       />
 
-      {/* Mobile Horizontal Ribbon-Tag Sub-Navigation Strip */}
-      <div className={`lg:hidden mx-4 sm:mx-5 mt-1 rounded-2xl ${theme.waterfallSubBarRow} backdrop-blur-md border border-white/35 shadow-sm overflow-x-auto no-print px-3 py-2.5 flex items-center gap-2 scrollbar-thin transition-colors duration-200`}>
-        {allMobileModules.map((tab, idx) => {
-          const mobileTones: RibbonTone[] = ['theme', 'emerald', 'sky', 'indigo', 'teal', 'amber'];
-          return (
-            <RibbonButton
-              key={tab.id}
-              surface="header"
-              size="sm"
-              tone={currentTab === tab.id ? 'theme' : mobileTones[idx % mobileTones.length]}
-              icon={tab.icon}
-              active={currentTab === tab.id}
-              onClick={() => handleSelectTab(tab.id)}
-              className="shrink-0 whitespace-nowrap"
-            >
-              {tab.label}
-            </RibbonButton>
-          );
-        })}
-      </div>
+      {/* Mobile Horizontal Ribbon-Tag Sub-Navigation Strip (Actual Mobile Hardware Only) */}
+      {isMobileDevice && (
+        <div className={`mx-4 sm:mx-5 mt-1 rounded-2xl ${theme.waterfallSubBarRow} backdrop-blur-md border border-white/35 shadow-sm overflow-x-auto no-print px-3 py-2.5 flex items-center gap-2 scrollbar-thin transition-colors duration-200`}>
+          {allMobileModules.map((tab, idx) => {
+            const mobileTones: RibbonTone[] = ['theme', 'emerald', 'sky', 'indigo', 'teal', 'amber'];
+            return (
+              <RibbonButton
+                key={tab.id}
+                surface="header"
+                size="sm"
+                tone={currentTab === tab.id ? 'theme' : mobileTones[idx % mobileTones.length]}
+                icon={tab.icon}
+                active={currentTab === tab.id}
+                onClick={() => handleSelectTab(tab.id)}
+                className="shrink-0 whitespace-nowrap"
+              >
+                {tab.label}
+              </RibbonButton>
+            );
+          })}
+        </div>
+      )}
 
       {/* Main Body with Sleek Glass Desktop Sidebar - Aligned to exact 1680px grid as Header */}
       <div className="flex-1 flex max-w-[1680px] w-full mx-auto px-4 sm:px-5 lg:px-5 py-5 gap-5 items-start">
-        <div className="hidden lg:block no-print shrink-0">
-          <Sidebar currentTab={currentTab === 'projects-sections' ? 'projects' : currentTab} onSelectTab={handleSelectTab} />
-        </div>
+        {!isMobileDevice && (
+          <div className="no-print shrink-0">
+            <Sidebar currentTab={currentTab === 'projects-sections' ? 'projects' : currentTab} onSelectTab={handleSelectTab} />
+          </div>
+        )}
 
         {/* Viewport Content */}
-        <main className="flex-1 pb-28 lg:pb-10 min-w-0">
+        <main className={`flex-1 ${isMobileDevice ? 'pb-28' : 'pb-10'} min-w-0`}>
           <Suspense fallback={<WorkspaceLoadingFallback />}>
             {renderActiveView()}
           </Suspense>
         </main>
       </div>
 
-      {/* Mobile Apple Liquid Glass Bottom Navigation Bar */}
-      <nav
-        aria-label="Mobile Bottom Navigation"
-        className="lg:hidden fixed bottom-3 left-3 right-3 z-40 no-print liquid-glass-dock rounded-[26px] px-2 py-1.5 flex items-center justify-around"
-      >
-        {primaryBottomDockItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = currentTab === item.id && !showMobileGlassMenu;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                handleSelectTab(item.id);
-                setShowMobileGlassMenu(false);
-              }}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
-                isActive
-                  ? `${item.activeClass} scale-105`
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="text-[10px] font-bold mt-0.5 whitespace-nowrap">{item.label}</span>
-              {item.badge && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => setShowMobileGlassMenu((prev) => !prev)}
-          className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
-            showMobileGlassMenu
-              ? `${theme.waterfallMenuTop} text-white shadow-md scale-105`
-              : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10'
-          }`}
+      {/* Mobile Apple Liquid Glass Bottom Navigation Bar (Actual Mobile Hardware Only) */}
+      {isMobileDevice && (
+        <nav
+          aria-label="Mobile Bottom Navigation"
+          className="fixed bottom-3 left-3 right-3 z-40 no-print liquid-glass-dock rounded-[26px] px-2 py-1.5 flex items-center justify-around"
         >
-          {showMobileGlassMenu ? <X className="w-4 h-4 shrink-0" /> : <LayoutGrid className="w-4 h-4 shrink-0" />}
-          <span className="text-[10px] font-bold mt-0.5 whitespace-nowrap">All Apps</span>
-        </button>
-      </nav>
+          {primaryBottomDockItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = currentTab === item.id && !showMobileGlassMenu;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  handleSelectTab(item.id);
+                  setShowMobileGlassMenu(false);
+                }}
+                className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
+                  isActive
+                    ? `${item.activeClass} scale-105`
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="text-[10px] font-bold mt-0.5 whitespace-nowrap">{item.label}</span>
+                {item.badge && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
 
-      {/* Mobile Glass Waterfall Full Module Launcher Drawer (Matches Desktop Color-Coded Menu) */}
-      {showMobileGlassMenu && (
-        <div className="lg:hidden fixed inset-0 z-30 bg-slate-950/45 flex flex-col justify-end p-3 pb-24 no-print">
+          <button
+            type="button"
+            onClick={() => setShowMobileGlassMenu((prev) => !prev)}
+            className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-colors duration-100 cursor-pointer ${
+              showMobileGlassMenu
+                ? `${theme.waterfallMenuTop} text-white shadow-md scale-105`
+                : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10'
+            }`}
+          >
+            {showMobileGlassMenu ? <X className="w-4 h-4 shrink-0" /> : <LayoutGrid className="w-4 h-4 shrink-0" />}
+            <span className="text-[10px] font-bold mt-0.5 whitespace-nowrap">All Apps</span>
+          </button>
+        </nav>
+      )}
+
+      {/* Mobile Glass Waterfall Full Module Launcher Drawer (Actual Mobile Hardware Only) */}
+      {isMobileDevice && showMobileGlassMenu && (
+        <div className="fixed inset-0 z-30 bg-slate-950/45 flex flex-col justify-end p-3 pb-24 no-print">
           <div className="glass-waterfall-shell rounded-[24px] overflow-hidden border border-white/30 max-h-[74vh] flex flex-col">
             {/* Theme-Matched Header Strip */}
             <div className={`glass-waterfall-header ${theme.waterfallMenuTop} px-4 py-3 text-white flex items-center justify-between shrink-0`}>
@@ -1143,10 +1151,12 @@ class ModuleErrorBoundary extends React.Component<
 export default function App() {
   return (
     <ModuleErrorBoundary>
-      <StockProvider>
-        <OfflineIndicator />
-        <AppRoot />
-      </StockProvider>
+      <DeviceProvider>
+        <StockProvider>
+          <OfflineIndicator />
+          <AppRoot />
+        </StockProvider>
+      </DeviceProvider>
     </ModuleErrorBoundary>
   );
 }

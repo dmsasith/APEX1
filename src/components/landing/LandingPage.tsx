@@ -51,6 +51,7 @@ import { SystemUserGuideView } from './SystemUserGuideView';
 import { LegalPoliciesView } from './LegalPoliciesView';
 import { LegalDocId } from './legalPoliciesData';
 import { useStock } from '../../context/StockContext';
+import { useDeviceType } from '../../context/DeviceContext';
 import {
   SubscriptionPaymentCurrency,
   computePlatformPricingMetrics,
@@ -97,6 +98,7 @@ interface LandingPageProps {
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSignup }) => {
   const { platformPricing } = useStock();
+  const { isMobileDevice } = useDeviceType();
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
 
   const [isSignupOpen, setIsSignupOpen] = useState(false);
@@ -1181,7 +1183,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
 
       {/* Sticky Translucent Frosted Sapphire Glass Navigation Bar */}
       <header className="sticky top-0 z-40 bg-[#060c1d]/78 backdrop-blur-2xl border-b border-white/12 shadow-[0_14px_38px_-12px_rgba(2,6,18,0.72)] no-print">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-14 sm:min-h-16 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
@@ -1202,8 +1204,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
             </span>
           </button>
 
-          {/* Zone 2: Primary Top Tabs & Section Links */}
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-6 text-xs font-bold text-slate-200">
+          {/* Zone 2: Primary Top Tabs & Section Links (Always visible on Desktop PC/Laptop) */}
+          {!isMobileDevice && (
+          <nav className="flex flex-wrap items-center gap-3 xl:gap-6 text-xs font-bold text-slate-200">
             <button
               type="button"
               onClick={() => handleSwitchToOverviewSection()}
@@ -1291,6 +1294,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
               <span>Our Policies</span>
             </button>
           </nav>
+          )}
 
           {/* Zone 3: Workspace Access & Trial Action */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -1318,8 +1322,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
         </div>
       </header>
 
-      {/* Mobile / Tablet Quick Top Tab Switcher + Section Jump Strip (Visible below lg breakpoint) */}
-      <div className="lg:hidden relative z-30 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-2 sm:pt-3 space-y-2 no-print">
+      {/* Mobile Quick Top Tab Switcher + Section Jump Strip (Actual Mobile Hardware Only) */}
+      {isMobileDevice && (
+      <div className="relative z-30 max-w-7xl w-full mx-auto px-3 sm:px-4 pt-2 sm:pt-3 space-y-2 no-print">
         <div className="grid grid-cols-3 gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-[#08122b]/75 backdrop-blur-2xl border border-white/15 shadow-lg">
           <button
             type="button"
@@ -1384,6 +1389,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
           </div>
         )}
       </div>
+      )}
 
       {/* ==================== CONDITIONAL VIEW: LEGAL POLICIES, USER GUIDE TAB OR MAIN OVERVIEW ==================== */}
       {isPolicyTabActive ? (

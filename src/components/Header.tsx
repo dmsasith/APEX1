@@ -29,6 +29,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
+import { useDeviceType } from '../context/DeviceContext';
 import { ConfirmModal } from './common/ConfirmModal';
 import { RibbonButton, RibbonTone } from './common/RibbonButton';
 import { SystemBackupModal } from './backup/SystemBackupModal';
@@ -115,6 +116,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
     needsSuperAdminIdentity,
     platformPricing,
   } = useStock();
+  const { isMobileDevice } = useDeviceType();
 
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [suggestedExtraSiteSlots, setSuggestedExtraSiteSlots] = useState<number | undefined>(undefined);
@@ -371,7 +373,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
       <div className={`sticky top-0 ${showToneMenu ? 'z-50' : 'z-40'} no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5`}>
         <header className="glass-waterfall-shell max-w-[1680px] w-full mx-auto rounded-[22px] text-white border border-white/45 transition-all duration-150">
           {/* Main Top Frosted Glass Row — Synchronized to Active Glass Tone Waterfall */}
-          <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2 min-h-[64px] flex items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
+          <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2 min-h-[64px] flex flex-wrap items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
             {/* Zone 1: Theme-Blended ApexStox Wordmark + Stacked Company & System Identity */}
             <div className="relative z-10 flex flex-col justify-center min-w-[190px] sm:min-w-[230px] flex-1">
               <div className="flex items-center gap-2 min-w-0">
@@ -440,8 +442,9 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
             )}
           </div>
 
-          {/* Zone 2: Theme-Synchronized 3D Folded Ribbon Action Buttons */}
-          <div className="relative z-10 hidden lg:flex flex-wrap items-center justify-end gap-2 text-xs min-w-0">
+          {/* Zone 2: Theme-Synchronized 3D Folded Ribbon Action Buttons (Always visible on Desktop PC/Laptop) */}
+          {!isMobileDevice && (
+          <div className="relative z-10 flex flex-wrap items-center justify-end gap-2 text-xs min-w-0">
             {onReturnToGateway && authUser.username === 'admin' && (
               <RibbonButton
                 surface="header"
@@ -628,6 +631,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
               </RibbonButton>
             </div>
           </div>
+          )}
           </div>
 
           {/* Row 2: Frosted Theme-Synchronized Sub-Bar matching Navigation Menu Stack */}

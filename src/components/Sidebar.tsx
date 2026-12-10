@@ -29,6 +29,8 @@ import {
   ShieldCheck,
   Wrench,
   ClipboardCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
   LucideIcon,
 } from 'lucide-react';
 import { useStock } from '../context/StockContext';
@@ -353,6 +355,31 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
     });
   }, []);
 
+  const [isNarrowDesktopWindow, setIsNarrowDesktopWindow] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1120 : false
+  );
+  const [manualCompactMode, setManualCompactMode] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleDesktopWidthResize = () => {
+      const narrow = window.innerWidth < 1120;
+      setIsNarrowDesktopWindow(narrow);
+    };
+    window.addEventListener('resize', handleDesktopWidthResize, { passive: true });
+    return () => window.removeEventListener('resize', handleDesktopWidthResize);
+  }, []);
+
+  // Compact icon-only desktop mode: user manual toggle takes priority, otherwise auto-compact on narrow split-screen desktop windows
+  const isCompactMode = manualCompactMode !== null ? manualCompactMode : isNarrowDesktopWindow;
+
+  const handleToggleCompactMode = useCallback(() => {
+    setManualCompactMode((prev) => {
+      const currentlyCompact = prev !== null ? prev : isNarrowDesktopWindow;
+      return !currentlyCompact;
+    });
+  }, [isNarrowDesktopWindow]);
+
   const handleToggleAll = useCallback(() => {
     if (allExpanded) {
       setExpandedBands({ [activeBandId]: true });
@@ -365,27 +392,120 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
     }
   }, [allExpanded, activeBandId, navBands]);
 
+  if (isCompactMode) {
+    return (
+      <aside
+        aria-label="Compact Desktop Navigation Sidebar"
+        className="w-[74px] shrink-0 flex flex-col transition-all duration-200"
+      >
+        <div className={`glass-waterfall-shell rounded-[22px] overflow-hidden border ${theme.isDark ? 'border-[#2f3b5c]' : 'border-white/30'} flex-1 flex flex-col`}>
+          {/* Compact Top Header with Expand Button */}
+          <div className={`glass-waterfall-header ${theme.waterfallMenuTop} px-2 py-3 text-white shrink-0 flex flex-col items-center gap-2 transition-colors duration-200`}>
+            <button
+              type="button"
+              onClick={handleToggleCompactMode}
+              title="Expand Desktop Sidebar"
+              aria-label="Expand Desktop Sidebar"
+              className="relative z-10 w-10 h-10 rounded-xl bg-white/18 hover:bg-white/30 border border-white/35 text-white flex items-center justify-center transition-colors duration-100 cursor-pointer"
+            >
+              <PanelLeftOpen className="w-4.5 h-4.5 shrink-0" />
+            </button>
+            <span className="relative z-10 text-[9px] font-bold uppercase tracking-[0.16em] text-white/85">
+              MENU
+            </span>
+          </div>
+
+          {/* Stacked Color-Graded Icon Rail (Every Module 1-Click Accessible with Tooltips) */}
+          <nav aria-label="Workspace Compact Navigation" className="flex-1 flex flex-col">
+            {navBands.map((band) => (
+              <div
+                key={band.id}
+                className={`glass-waterfall-band ${band.bandBg} px-2 py-2.5 text-white flex flex-col items-center gap-1.5`}
+              >
+                {band.items.map((item) => {
+                  const ItemIcon = item.icon;
+                  const isActive = currentTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectTab(item.id)}
+                      title={`${band.title} — ${item.label}`}
+                      aria-label={item.label}
+                      className={`relative z-10 w-10 h-10 rounded-xl flex items-center justify-center transition-colors duration-100 cursor-pointer ${
+                        isActive
+                          ? theme.isDark
+                            ? 'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] text-white border border-purple-300/45 shadow-[0_6px_16px_-4px_rgba(156,39,176,0.65)]'
+                            : 'bg-white/28 text-white border border-white/55 shadow-[0_6px_14px_-6px_rgba(2,6,23,0.35),inset_0_1px_0_rgba(255,255,255,0.45)]'
+                          : 'text-white/85 hover:text-white hover:bg-white/15 border border-transparent hover:border-white/20'
+                      }`}
+                    >
+                      <ItemIcon className={`w-4.5 h-4.5 shrink-0 ${isActive ? 'stroke-[2.1]' : 'stroke-[1.7]'}`} />
+                      {item.badge && (
+                        <span
+                          className={`absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums shadow-xs ${
+                            isActive ? 'bg-white text-slate-900' : item.badgeColor
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+
+          {/* Compact Footer Sign Out */}
+          <div className={`glass-waterfall-band ${theme.waterfallFooterBg} px-2 py-3 text-white shrink-0 flex flex-col items-center gap-2 transition-colors duration-200`}>
+            <button
+              type="button"
+              onClick={logout}
+              title={`Sign Out (${currentUser?.fullName || 'User'})`}
+              aria-label="Sign Out"
+              className="relative z-10 w-10 h-10 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/20 hover:border-rose-400/50 text-white/95 flex items-center justify-center transition-colors duration-100 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4 stroke-[1.8]" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
   return (
-    <aside className="w-68 xl:w-72 shrink-0 flex flex-col">
+    <aside className="w-68 xl:w-72 shrink-0 flex flex-col transition-all duration-200">
       <div className={`glass-waterfall-shell rounded-[24px] overflow-hidden border ${theme.isDark ? 'border-[#2f3b5c]' : 'border-white/30'} flex-1 flex flex-col`}>
         {/* Top Luminous Frosted Header Band (Synced to Active Glass Tone) */}
         <div className={`glass-waterfall-header ${theme.waterfallMenuTop} px-5 pt-4 pb-3.5 text-white shrink-0 transition-colors duration-200`}>
-          <div className="relative z-10 flex items-center justify-between">
+          <div className="relative z-10 flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <Menu className="w-5 h-5 stroke-[1.9] text-white/95 shrink-0" />
               <span className="text-[13px] font-semibold uppercase tracking-[0.18em] text-white">
                 MENU
               </span>
             </div>
-            <button
-              type="button"
-              onClick={handleToggleAll}
-              title={allExpanded ? 'Compact Accordion Mode' : 'Expand All Navigation Groups'}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/18 hover:bg-white/28 border border-white/30 text-[10px] font-semibold text-white transition-colors duration-100 cursor-pointer"
-            >
-              <ChevronsUpDown className="w-3 h-3 shrink-0" />
-              <span>{allExpanded ? 'Compact' : 'All'}</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleToggleAll}
+                title={allExpanded ? 'Compact Accordion Mode' : 'Expand All Navigation Groups'}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/18 hover:bg-white/28 border border-white/30 text-[10px] font-semibold text-white transition-colors duration-100 cursor-pointer"
+              >
+                <ChevronsUpDown className="w-3 h-3 shrink-0" />
+                <span>{allExpanded ? 'Compact' : 'All'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleCompactMode}
+                title="Collapse to Compact Icon Sidebar"
+                aria-label="Collapse to Compact Icon Sidebar"
+                className="inline-flex items-center justify-center p-1.5 rounded-lg bg-white/18 hover:bg-white/28 border border-white/30 text-white transition-colors duration-100 cursor-pointer"
+              >
+                <PanelLeftClose className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
           </div>
 
           <div className="relative z-10 mt-3.5 flex items-center justify-between gap-2 text-xs">

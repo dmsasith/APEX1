@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Item } from '../../types';
 import { useStock } from '../../context/StockContext';
+import { useDeviceType } from '../../context/DeviceContext';
 import {
   playScanBeep,
   matchItemByScannedCode,
@@ -69,10 +70,8 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   const mobileEnabled = config.mobileCameraScannerEnabled !== false;
   const beepEnabled = config.barcodeBeepEnabled !== false;
 
-  // Default to mobile camera on mobile touch screens, or USB on desktop if preferred
-  const isMobileDevice =
-    typeof navigator !== 'undefined' &&
-    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  // Default to mobile camera on actual mobile hardware, or USB on desktop
+  const { isMobileDevice } = useDeviceType();
 
   const [scanTab, setScanTab] = useState<'usb' | 'camera'>(
     isMobileDevice && mobileEnabled ? 'camera' : 'usb'
