@@ -3666,7 +3666,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
               ApexStox SaaS © {new Date().getFullYear()} · All Rights Reserved
             </div>
             <div className="text-[11px] text-amber-300 font-extrabold">
-              Apex Developer | System Developed By Sasith Dissanayake
+              Apex Developer | Registration No:
             </div>
           </div>
         </div>

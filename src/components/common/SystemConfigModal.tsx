@@ -997,7 +997,7 @@ export const SystemConfigModal: React.FC<SystemConfigModalProps> = ({ isOpen, on
             {/* Footer */}
             <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
               <span className="text-[11px] text-slate-400 italic">
-                Apex Developer | System Developed By Sasith Dissanayake
+                Apex Developer | Registration No:
               </span>
 
               <div className="flex items-center gap-2">

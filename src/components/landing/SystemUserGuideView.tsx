@@ -2323,7 +2323,7 @@ export const SystemUserGuideView: React.FC<SystemUserGuideViewProps> = ({
 
           {/* Print-Only Footer Attribution */}
           <div className="print-only pt-6 border-t border-slate-300 text-center text-xs text-slate-600">
-            ApexStox Enterprise SaaS · Official System User Guide · Apex Developer | System Developed By Sasith Dissanayake
+            ApexStox Enterprise SaaS · Official System User Guide · Apex Developer | Registration No:
           </div>
         </div>
       </div>

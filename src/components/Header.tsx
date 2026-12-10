@@ -860,11 +860,11 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
 
               <div
                 className="flex min-h-8 items-center gap-1.5 bg-slate-950/32 border border-white/30 rounded-xl px-2.5 xl:px-3 py-1 text-[11px] font-bold text-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] max-w-full"
-                title="Apex Developer | System Developed By Sasith Dissanayake"
+                title="Apex Developer | Registration No:"
               >
                 <span className="text-amber-300 shrink-0">◆</span>
                 <span className="leading-tight break-words sm:whitespace-nowrap">
-                  Apex Developer | System Developed By Sasith Dissanayake
+                  Apex Developer | Registration No:
                 </span>
               </div>
             </div>
