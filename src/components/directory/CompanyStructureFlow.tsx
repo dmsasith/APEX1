@@ -234,6 +234,25 @@ const STRUCTURE_PALETTES: Record<string, StructurePalette> = {
     teamChipAccent: '#334155',
     stageBackdrop: 'radial-gradient(circle at 82% 52%, rgba(100, 116, 139, 0.10) 0%, transparent 56%)',
   },
+  'matt-black': {
+    ringOuter: 'rgba(113, 113, 122, 0.20)',
+    ringMiddle: 'rgba(63, 63, 70, 0.35)',
+    ringInner: '#27272a',
+    hubGlow: 'rgba(0, 0, 0, 0.45)',
+    hubPrimary: '#e4e4e7',
+    hubSoftBg: '#18181b',
+    curveStroke: '#52525b',
+    branchGradient: '#18181b',
+    branchShadow: '0 10px 24px -10px rgba(0, 0, 0, 0.65)',
+    branchHoverShadow: '0 14px 28px -8px rgba(0, 0, 0, 0.78)',
+    subBorder: '#323238',
+    subBorderHover: '#52525b',
+    subCardBg: '#141416',
+    subAccent: '#d4d4d8',
+    subSoftBg: '#18181b',
+    teamChipAccent: '#e4e4e7',
+    stageBackdrop: 'none',
+  },
 };
 
 interface ConnectorCurve {

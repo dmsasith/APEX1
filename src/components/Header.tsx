@@ -90,6 +90,7 @@ const MONOGRAM_COLORS = [
   { id: 'espresso', bgClass: 'bg-[#452b1b]', borderClass: 'border-amber-400', label: 'Dark Espresso Bronze' },
   { id: 'rose', bgClass: 'bg-rose-800', borderClass: 'border-rose-400', label: 'Deep Burgundy' },
   { id: 'slate', bgClass: 'bg-slate-700', borderClass: 'border-slate-500', label: 'Titanium' },
+  { id: 'matt-black', bgClass: 'bg-[#141416]', borderClass: 'border-zinc-500', label: 'Matt Black' },
 ];
 
 export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests, onOpenRecycleBin, onReturnToGateway }) => {
@@ -783,7 +784,11 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                   title="Switch Glass Tone / Dark Mode Theme"
                 >
                   <span
-                    className={`w-3 h-3 rounded-full bg-gradient-to-br ${currentTheme.swatchGradient} ring-1 ring-slate-400/60 shadow-xs shrink-0`}
+                    className={`w-3 h-3 rounded-full ${
+                      currentTheme.id === 'matt-black'
+                        ? 'bg-[#111113] ring-1 ring-zinc-400/70'
+                        : `bg-gradient-to-br ${currentTheme.swatchGradient} ring-1 ring-slate-400/60 shadow-xs`
+                    } shrink-0`}
                   />
                   <span className="text-[11px] opacity-70 font-semibold hidden 2xl:inline">Theme:</span>
                   <span className="font-bold max-w-[120px] truncate">{currentTheme.name}</span>
@@ -824,9 +829,19 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`w-5 h-5 rounded-full bg-gradient-to-br ${t.swatchGradient} ring-1 ring-white/45 shrink-0 shadow-xs flex items-center justify-center`}
+                                className={`w-5 h-5 rounded-full ${
+                                  t.id === 'matt-black'
+                                    ? 'bg-[#111113] ring-1 ring-zinc-400/70'
+                                    : `bg-gradient-to-br ${t.swatchGradient} ring-1 ring-white/45 shadow-xs`
+                                } shrink-0 flex items-center justify-center`}
                               >
-                                {t.isDark && <Moon className="w-3 h-3 text-purple-200" />}
+                                {t.isDark && (
+                                  <Moon
+                                    className={`w-3 h-3 ${
+                                      t.id === 'matt-black' ? 'text-zinc-200' : 'text-purple-200'
+                                    }`}
+                                  />
+                                )}
                               </span>
                               <div className="min-w-0">
                                 <div className="text-xs font-bold leading-tight truncate flex items-center gap-1.5">
@@ -836,11 +851,15 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
                                       Default
                                     </span>
                                   )}
-                                  {t.isDark && (
+                                  {t.id === 'matt-black' ? (
+                                    <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 border border-zinc-600">
+                                      Matte Dark
+                                    </span>
+                                  ) : t.isDark ? (
                                     <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-purple-400/40">
                                       Full Dark
                                     </span>
-                                  )}
+                                  ) : null}
                                 </div>
                                 <div className="text-[10.5px] text-slate-400 leading-tight truncate mt-0.5">
                                   {t.tagline}

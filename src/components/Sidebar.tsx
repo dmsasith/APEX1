@@ -398,7 +398,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
         aria-label="Compact Desktop Navigation Sidebar"
         className="w-[74px] shrink-0 flex flex-col transition-all duration-200"
       >
-        <div className={`glass-waterfall-shell rounded-[22px] overflow-hidden border ${theme.isDark ? 'border-[#2f3b5c]' : 'border-white/30'} flex-1 flex flex-col`}>
+        <div className={`glass-waterfall-shell rounded-[22px] overflow-hidden border ${theme.id === 'matt-black' ? 'border-[#26262a]' : theme.isDark ? 'border-[#2f3b5c]' : 'border-white/30'} flex-1 flex flex-col`}>
           {/* Compact Top Header with Expand Button */}
           <div className={`glass-waterfall-header ${theme.waterfallMenuTop} px-2 py-3 text-white shrink-0 flex flex-col items-center gap-2 transition-colors duration-200`}>
             <button
@@ -434,7 +434,9 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                       aria-label={item.label}
                       className={`relative z-10 w-10 h-10 rounded-xl flex items-center justify-center transition-colors duration-100 cursor-pointer ${
                         isActive
-                          ? theme.isDark
+                          ? theme.id === 'matt-black'
+                            ? 'bg-[#27272a] text-white border border-[#3f3f46]'
+                            : theme.isDark
                             ? 'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] text-white border border-purple-300/45 shadow-[0_6px_16px_-4px_rgba(156,39,176,0.65)]'
                             : 'bg-white/28 text-white border border-white/55 shadow-[0_6px_14px_-6px_rgba(2,6,23,0.35),inset_0_1px_0_rgba(255,255,255,0.45)]'
                           : 'text-white/85 hover:text-white hover:bg-white/15 border border-transparent hover:border-white/20'
@@ -476,7 +478,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
 
   return (
     <aside className="w-68 xl:w-72 shrink-0 flex flex-col transition-all duration-200">
-      <div className={`glass-waterfall-shell rounded-[24px] overflow-hidden border ${theme.isDark ? 'border-[#2f3b5c]' : 'border-white/30'} flex-1 flex flex-col`}>
+      <div className={`glass-waterfall-shell rounded-[24px] overflow-hidden border ${theme.id === 'matt-black' ? 'border-[#26262a]' : theme.isDark ? 'border-[#2f3b5c]' : 'border-white/30'} flex-1 flex flex-col`}>
         {/* Top Luminous Frosted Header Band (Synced to Active Glass Tone) */}
         <div className={`glass-waterfall-header ${theme.waterfallMenuTop} px-5 pt-4 pb-3.5 text-white shrink-0 transition-colors duration-200`}>
           <div className="relative z-10 flex items-center justify-between gap-2">
@@ -584,7 +586,9 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                           onClick={() => onSelectTab(item.id)}
                           className={`w-full text-left px-3 py-2 rounded-xl text-[12.5px] flex items-center justify-between gap-2 transition-colors duration-100 cursor-pointer ${
                             isActive
-                              ? theme.isDark
+                              ? theme.id === 'matt-black'
+                                ? 'bg-[#27272a] text-white font-semibold border border-[#3f3f46]'
+                                : theme.isDark
                                 ? 'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] text-white font-semibold border border-purple-300/35 shadow-[0_8px_20px_-6px_rgba(156,39,176,0.65),inset_0_1px_0_rgba(255,255,255,0.28)]'
                                 : 'bg-white/22 text-white font-semibold border border-white/40 shadow-[0_6px_14px_-6px_rgba(2,6,23,0.35),inset_0_1px_0_rgba(255,255,255,0.45)]'
                               : 'text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/18 font-medium'

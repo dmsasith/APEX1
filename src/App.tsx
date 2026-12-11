@@ -963,7 +963,9 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
                           }}
                           className={`px-2.5 py-2 rounded-xl text-left flex items-center gap-2 border transition-colors duration-100 cursor-pointer ${
                             active
-                              ? theme.isDark
+                              ? theme.id === 'matt-black'
+                                ? 'bg-[#27272a] border-[#3f3f46] text-white font-semibold'
+                                : theme.isDark
                                 ? 'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] border-purple-300/45 text-white font-semibold shadow-[0_6px_16px_-4px_rgba(156,39,176,0.6)]'
                                 : 'bg-white/25 border-white/55 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
                               : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/90 font-medium'
