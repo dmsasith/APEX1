@@ -964,14 +964,12 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
                           className={`px-2.5 py-2 rounded-xl text-left flex items-center gap-2 border transition-colors duration-100 cursor-pointer ${
                             active
                               ? theme.id === 'matt-black'
-                                ? 'bg-[#27272a] border-[#3f3f46] text-white font-semibold'
-                                : theme.isDark
-                                ? 'bg-gradient-to-r from-[#ab47bc] via-[#9c27b0] to-[#8e24aa] border-purple-300/45 text-white font-semibold shadow-[0_6px_16px_-4px_rgba(156,39,176,0.6)]'
-                                : 'bg-white/25 border-white/55 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                                ? 'bg-[#27272a] border-amber-400/60 text-amber-300 font-bold'
+                                : 'bg-amber-400/22 border-amber-300/65 text-amber-200 font-bold shadow-[inset_0_1px_0_rgba(253,230,138,0.35)]'
                               : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/90 font-medium'
                           }`}
                         >
-                          <Icon className="w-4 h-4 shrink-0 stroke-[1.75]" />
+                          <Icon className={`w-4 h-4 shrink-0 ${active ? 'stroke-[2.1] text-amber-300' : 'stroke-[1.75]'}`} />
                           <span className="text-[11.5px] truncate">{mod.label}</span>
                         </button>
                       );
