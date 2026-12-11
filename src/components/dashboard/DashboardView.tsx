@@ -18,6 +18,10 @@ import {
   LockOpen,
   Truck,
   PackageCheck,
+  Link2,
+  Copy,
+  Check,
+  Share2,
 } from 'lucide-react';
 import {
   ServiceRepairRecord,
@@ -72,6 +76,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const {
     config,
     currentUser,
+    currentTenant,
+    getWorkspaceLoginUrl,
     activeSite,
     activeItems,
     activeSites,
@@ -100,9 +106,51 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const [completeServiceRecord, setCompleteServiceRecord] = React.useState<ServiceRepairRecord | null>(null);
   const [showSendServiceModal, setShowSendServiceModal] = React.useState(false);
   const [focReconciliationModalProjectId, setFocReconciliationModalProjectId] = React.useState<string | null>(null);
+  const [copiedLoginLink, setCopiedLoginLink] = React.useState(false);
   const [repairQueueFilter, setRepairQueueFilter] = React.useState<
     'all' | 'pending' | 'ready' | 'in-service' | 'repair-done'
   >('all');
+
+  const companyLoginUrl = currentTenant?.slug ? getWorkspaceLoginUrl(currentTenant.slug) : '';
+
+  const handleCopyCompanyLoginLink = React.useCallback(() => {
+    if (!companyLoginUrl) return;
+    const markCopied = () => {
+      setCopiedLoginLink(true);
+      window.setTimeout(() => setCopiedLoginLink(false), 2400);
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(companyLoginUrl).then(markCopied).catch(() => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = companyLoginUrl;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          markCopied();
+        } catch {
+          // Ignore clipboard restrictions
+        }
+      });
+    } else {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = companyLoginUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        markCopied();
+      } catch {
+        // Ignore clipboard restrictions
+      }
+    }
+  }, [companyLoginUrl]);
   const [repairActionNotice, setRepairActionNotice] = React.useState<{
     type: 'success' | 'error';
     text: string;
@@ -391,6 +439,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             <p className="text-xs sm:text-sm text-cyan-50/95 max-w-2xl leading-relaxed font-medium">
               Real-time control covering Central Main Stock, branch requisitions, daily field team issuance, and in-hand balances.
             </p>
+
+            {/* Compact Rectangular Light-Black Company Staff Login Link Bar */}
+            {companyLoginUrl && (
+              <div className="pt-2.5 pb-1 max-w-xl w-full">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-2 px-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-200 drop-shadow-[0_1px_1px_rgba(10,20,45,0.45)]">
+                    <Share2 className="w-3 h-3 text-amber-300 shrink-0" />
+                    <span>Staff Login Link</span>
+                  </span>
+                  <span className="text-white/45 text-[11px]" aria-hidden="true">·</span>
+                  <span className="text-[11px] font-medium text-white/90">
+                    Share this direct link with your company users to sign in
+                  </span>
+                </div>
+
+                <div
+                  className={`crystal-glass-link-bar ${copiedLoginLink ? 'crystal-glass-link-copied' : ''}`}
+                  title="Click Copy Link to share your company staff login URL"
+                >
+                  <button
+                    type="button"
+                    onClick={handleCopyCompanyLoginLink}
+                    className="no-glass-btn crystal-glass-link-url flex-1 min-w-0 flex items-center gap-2.5 px-3.5 py-2.5 text-left cursor-pointer"
+                    aria-label="Company staff direct login URL"
+                  >
+                    <Link2 className="crystal-glass-link-icon w-4 h-4 shrink-0" />
+                    <span className="crystal-glass-link-text font-mono text-[11.5px] sm:text-xs font-semibold truncate select-all">
+                      {companyLoginUrl}
+                    </span>
+                  </button>
+
+                  <span className="crystal-glass-link-stripe" aria-hidden="true" />
+
+                  <button
+                    type="button"
+                    onClick={handleCopyCompanyLoginLink}
+                    className="no-glass-btn crystal-glass-link-btn shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedLoginLink ? (
+                      <>
+                        <Check className="crystal-glass-copied-icon w-3.5 h-3.5 stroke-[2.75]" />
+                        <span className="crystal-glass-copied-text">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="crystal-glass-btn-icon w-3.5 h-3.5" />
+                        <span>Copy Link</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Fast Action Toolbar */}
