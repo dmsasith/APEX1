@@ -435,6 +435,9 @@
   .liquid-glass-shell main > div > div[class*="from-emerald-950"],
   .liquid-glass-shell main > div > div[class*="from-teal-950"],
   .liquid-glass-shell main > div > div[class*="bg-slate-900"] {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     border-radius: 20px !important;
     background:
       linear-gradient(118deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 42%, rgba(255, 255, 255, 0) 64%),
@@ -447,6 +450,61 @@
       0 6px 18px -6px rgba(15, 23, 42, 0.22),
       inset 0 12px 20px -13px rgba(2, 6, 23, 0.52),
       inset 0 1px 0 0 rgba(255, 255, 255, 0.45) !important;
+  }
+
+  /* Layered Translucent Organic Waves & Concentric Rings Inside All Section Header Banners (Auto Theme-Synced) */
+  .liquid-glass-shell main > div > :is(
+    div.glass-waterfall-shell.glass-waterfall-band,
+    div[class*="from-slate-900"],
+    div[class*="from-emerald-950"],
+    div[class*="from-teal-950"],
+    div[class*="bg-slate-900"]
+  ) {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .liquid-glass-shell main > div > :is(
+    div.glass-waterfall-shell.glass-waterfall-band,
+    div[class*="from-slate-900"],
+    div[class*="from-emerald-950"],
+    div[class*="from-teal-950"],
+    div[class*="bg-slate-900"]
+  )::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 460 280'%3E%3Ccircle cx='340' cy='140' r='212' fill='rgba(255,255,255,0.055)' stroke='rgba(255,255,255,0.09)' stroke-width='1'/%3E%3Ccircle cx='340' cy='140' r='158' fill='rgba(255,255,255,0.065)' stroke='rgba(255,255,255,0.10)' stroke-width='1'/%3E%3Ccircle cx='340' cy='140' r='106' fill='rgba(255,255,255,0.075)' stroke='rgba(255,255,255,0.11)' stroke-width='1'/%3E%3Ccircle cx='340' cy='140' r='56' fill='rgba(255,255,255,0.065)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 280' preserveAspectRatio='none'%3E%3Cpath d='M0,0 L760,0 C625,78 495,152 295,126 C168,110 78,158 0,214 Z' fill='rgba(255,255,255,0.095)'/%3E%3Cpath d='M0,192 C215,88 435,246 715,166 C945,100 1130,24 1440,56 L1440,280 L0,280 Z' fill='rgba(255,255,255,0.075)'/%3E%3Cpath d='M0,252 C265,168 525,274 845,204 C1065,156 1250,92 1440,136 L1440,280 L0,280 Z' fill='rgba(0,0,0,0.095)'/%3E%3Cpath d='M0,192 C215,88 435,246 715,166 C945,100 1130,24 1440,56' fill='none' stroke='rgba(255,255,255,0.15)' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-size: auto 128%, 100% 100%;
+    background-position: right center, center center;
+    background-repeat: no-repeat, no-repeat;
+  }
+
+  .liquid-glass-shell main > div > :is(
+    div.glass-waterfall-shell.glass-waterfall-band,
+    div[class*="from-slate-900"],
+    div[class*="from-emerald-950"],
+    div[class*="from-teal-950"],
+    div[class*="bg-slate-900"]
+  ) > :not(.absolute) {
+    position: relative;
+    z-index: 1;
+  }
+
+  html[data-theme="matt-black"] .liquid-glass-shell main > div > :is(
+    div.glass-waterfall-shell.glass-waterfall-band,
+    div[class*="from-slate-900"],
+    div[class*="from-emerald-950"],
+    div[class*="from-teal-950"],
+    div[class*="bg-slate-900"]
+  )::after {
+    opacity: 0.42;
   }
 
   /* Crisp Heading, Subtitle & Eyebrow Badge Contrast Inside Theme-Synced Module Heroes */
