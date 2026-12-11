@@ -432,19 +432,17 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                       onClick={() => onSelectTab(item.id)}
                       title={`${band.title} — ${item.label}`}
                       aria-label={item.label}
-                      className={`relative z-10 w-10 h-10 rounded-xl flex items-center justify-center transition-colors duration-100 cursor-pointer ${
+                      className={`relative z-10 w-10 h-10 flex items-center justify-center transition-colors duration-100 cursor-pointer ${
                         isActive
-                          ? theme.id === 'matt-black'
-                            ? 'bg-[#27272a] text-amber-300 border border-amber-400/60'
-                            : 'bg-amber-400/22 text-amber-200 border border-amber-300/70 shadow-[0_6px_14px_-6px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(253,230,138,0.38)]'
-                          : 'text-white/85 hover:text-white hover:bg-white/15 border border-transparent hover:border-white/20'
+                          ? 'nav-active-3d-pill text-white'
+                          : 'rounded-xl text-white/85 hover:text-white hover:bg-white/15 border border-transparent hover:border-white/20'
                       }`}
                     >
-                      <ItemIcon className={`w-4.5 h-4.5 shrink-0 ${isActive ? 'stroke-[2.1] text-amber-300' : 'stroke-[1.7]'}`} />
+                      <ItemIcon className={`w-4.5 h-4.5 shrink-0 ${isActive ? 'stroke-[2.2] text-white' : 'stroke-[1.7]'}`} />
                       {item.badge && (
                         <span
                           className={`absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums shadow-xs ${
-                            isActive ? 'bg-amber-300 text-slate-950' : item.badgeColor
+                            isActive ? 'bg-white text-slate-900' : item.badgeColor
                           }`}
                         >
                           {item.badge}
@@ -512,7 +510,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
             <span className="font-semibold text-white/95 tabular-nums">
               {totalModulesCount} Modules
             </span>
-            <span className="text-[11.5px] font-bold text-amber-300 drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] truncate max-w-[155px]">
+            <span className="text-[11px] font-semibold text-white/90 truncate max-w-[155px]">
               {activeModuleLabel}
             </span>
           </div>
@@ -538,22 +536,14 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                   className="relative z-10 w-full px-5 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-white/[0.06] transition-colors duration-100 cursor-pointer"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <BandIcon
-                      className={`w-[22px] h-[22px] stroke-[1.6] shrink-0 ${
-                        hasActiveChild ? 'text-amber-300' : 'text-white/95'
-                      }`}
-                    />
+                    <BandIcon className="w-[22px] h-[22px] stroke-[1.6] text-white/95 shrink-0" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`text-[14.5px] font-semibold leading-tight tracking-[-0.01em] truncate ${
-                            hasActiveChild ? 'text-amber-200' : 'text-white'
-                          }`}
-                        >
+                        <span className="text-[14.5px] font-semibold text-white leading-tight tracking-[-0.01em] truncate">
                           {band.title}
                         </span>
                         {hasActiveChild && !isExpanded && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.95)] shrink-0" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)] shrink-0" />
                         )}
                       </div>
                       <p className="text-[11px] font-normal text-white/75 leading-snug mt-0.5 truncate">
@@ -580,7 +570,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
 
                 {/* Expanded Frosted Sub-Items */}
                 {isExpanded && (
-                  <div className="relative z-10 px-3 pb-3 pt-0.5 space-y-1">
+                  <div className="relative z-10 px-3 pb-3.5 pt-1 space-y-1.5">
                     {band.items.map((item) => {
                       const ItemIcon = item.icon;
                       const isActive = currentTab === item.id;
@@ -590,25 +580,19 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                           key={item.id}
                           type="button"
                           onClick={() => onSelectTab(item.id)}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-[12.5px] flex items-center justify-between gap-2 transition-colors duration-100 cursor-pointer ${
+                          className={`w-full text-left px-3.5 py-2 text-[12.5px] flex items-center justify-between gap-2 transition-colors duration-100 cursor-pointer ${
                             isActive
-                              ? theme.id === 'matt-black'
-                                ? 'bg-[#27272a] text-amber-300 font-bold border border-amber-400/60'
-                                : 'bg-amber-400/20 text-amber-200 font-bold border border-amber-300/65 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(253,230,138,0.35)]'
-                              : 'text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/18 font-medium'
+                              ? 'nav-active-3d-pill text-white'
+                              : 'rounded-xl text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/18 font-medium'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <ItemIcon
                               className={`w-4 h-4 shrink-0 ${
-                                isActive ? 'stroke-[2.1] text-amber-300' : 'stroke-[1.65] text-white/80'
+                                isActive ? 'stroke-[2.2] text-white' : 'stroke-[1.65] text-white/80'
                               }`}
                             />
-                            <span
-                              className={`leading-snug truncate ${
-                                isActive ? 'text-amber-200 font-bold' : ''
-                              }`}
-                            >
+                            <span className="leading-snug truncate">
                               {item.label}
                             </span>
                           </div>
@@ -616,7 +600,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ currentTab, onSelec
                           {item.badge && (
                             <span
                               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
-                                isActive ? 'bg-amber-300 text-slate-950' : item.badgeColor
+                                isActive ? 'bg-white text-slate-900' : item.badgeColor
                               }`}
                             >
                               {item.badge}

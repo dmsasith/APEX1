@@ -961,15 +961,13 @@ function MainAppContent({ onReturnToGateway }: { onReturnToGateway?: () => void 
                             handleSelectTab(mod.id);
                             setShowMobileGlassMenu(false);
                           }}
-                          className={`px-2.5 py-2 rounded-xl text-left flex items-center gap-2 border transition-colors duration-100 cursor-pointer ${
+                          className={`px-3 py-2 text-left flex items-center gap-2 transition-colors duration-100 cursor-pointer ${
                             active
-                              ? theme.id === 'matt-black'
-                                ? 'bg-[#27272a] border-amber-400/60 text-amber-300 font-bold'
-                                : 'bg-amber-400/22 border-amber-300/65 text-amber-200 font-bold shadow-[inset_0_1px_0_rgba(253,230,138,0.35)]'
-                              : 'bg-white/10 hover:bg-white/18 border-white/15 text-white/90 font-medium'
+                              ? 'nav-active-3d-pill text-white'
+                              : 'rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white/90 font-medium'
                           }`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${active ? 'stroke-[2.1] text-amber-300' : 'stroke-[1.75]'}`} />
+                          <Icon className={`w-4 h-4 shrink-0 ${active ? 'stroke-[2.2] text-white' : 'stroke-[1.75]'}`} />
                           <span className="text-[11.5px] truncate">{mod.label}</span>
                         </button>
                       );

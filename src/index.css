@@ -74,6 +74,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #e4effc 100%);
     --theme-ribbon-inactive-border: rgba(148, 163, 184, 0.42);
     --theme-ribbon-inactive-text: #1e293b;
+    --theme-nav-3d-from: #22b8cf;
+    --theme-nav-3d-to: #0b84b8;
+    --theme-nav-3d-lip: #07537a;
   }
 
   html[data-theme="emerald"] {
@@ -97,6 +100,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #dcf6ea 100%);
     --theme-ribbon-inactive-border: rgba(52, 211, 153, 0.34);
     --theme-ribbon-inactive-text: #0f2e26;
+    --theme-nav-3d-from: #34d399;
+    --theme-nav-3d-to: #059669;
+    --theme-nav-3d-lip: #045940;
   }
 
   html[data-theme="teal"] {
@@ -120,6 +126,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #d8f4f5 100%);
     --theme-ribbon-inactive-border: rgba(45, 212, 191, 0.34);
     --theme-ribbon-inactive-text: #0d2f36;
+    --theme-nav-3d-from: #2dd4bf;
+    --theme-nav-3d-to: #0d9488;
+    --theme-nav-3d-lip: #0a5853;
   }
 
   html[data-theme="midnight"] {
@@ -143,6 +152,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #e1ebf5 100%);
     --theme-ribbon-inactive-border: rgba(100, 116, 139, 0.36);
     --theme-ribbon-inactive-text: #162235;
+    --theme-nav-3d-from: #38bdf8;
+    --theme-nav-3d-to: #0284c7;
+    --theme-nav-3d-lip: #07517a;
   }
 
   html[data-theme="indigo"] {
@@ -166,6 +178,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #e4e7fa 100%);
     --theme-ribbon-inactive-border: rgba(129, 140, 248, 0.34);
     --theme-ribbon-inactive-text: #1c1f4d;
+    --theme-nav-3d-from: #818cf8;
+    --theme-nav-3d-to: #4f46e5;
+    --theme-nav-3d-lip: #312a94;
   }
 
   html[data-theme="forest"] {
@@ -189,6 +204,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #dff0e9 100%);
     --theme-ribbon-inactive-border: rgba(52, 211, 153, 0.3);
     --theme-ribbon-inactive-text: #112e27;
+    --theme-nav-3d-from: #22c55e;
+    --theme-nav-3d-to: #15803d;
+    --theme-nav-3d-lip: #0c4d24;
   }
 
   html[data-theme="velvet"] {
@@ -212,6 +230,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #eee2f7 100%);
     --theme-ribbon-inactive-border: rgba(168, 85, 247, 0.3);
     --theme-ribbon-inactive-text: #2e1434;
+    --theme-nav-3d-from: #c084fc;
+    --theme-nav-3d-to: #9333ea;
+    --theme-nav-3d-lip: #581c87;
   }
 
   html[data-theme="espresso"] {
@@ -235,6 +256,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #f3eadf 100%);
     --theme-ribbon-inactive-border: rgba(180, 132, 86, 0.35);
     --theme-ribbon-inactive-text: #2d1b11;
+    --theme-nav-3d-from: #f58a42;
+    --theme-nav-3d-to: #d96426;
+    --theme-nav-3d-lip: #8c3a11;
   }
 
   html[data-theme="rose"] {
@@ -258,6 +282,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #fae2e9 100%);
     --theme-ribbon-inactive-border: rgba(244, 63, 94, 0.3);
     --theme-ribbon-inactive-text: #380d1f;
+    --theme-nav-3d-from: #fb7185;
+    --theme-nav-3d-to: #e11d48;
+    --theme-nav-3d-lip: #881337;
   }
 
   html[data-theme="slate"] {
@@ -281,6 +308,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
     --theme-ribbon-inactive-border: rgba(148, 163, 184, 0.42);
     --theme-ribbon-inactive-text: #1e293b;
+    --theme-nav-3d-from: #64748b;
+    --theme-nav-3d-to: #475569;
+    --theme-nav-3d-lip: #1e293b;
   }
 
   html[data-theme="dark"] {
@@ -305,6 +335,9 @@
     --theme-ribbon-inactive-hover-bg: linear-gradient(180deg, #2c395c 0%, #242f4b 100%);
     --theme-ribbon-inactive-border: rgba(148, 163, 184, 0.24);
     --theme-ribbon-inactive-text: #e2e8f0;
+    --theme-nav-3d-from: #ba68c8;
+    --theme-nav-3d-to: #8e24aa;
+    --theme-nav-3d-lip: #55106b;
   }
 
   html[data-theme="matt-black"] {
@@ -325,6 +358,9 @@
     --theme-ribbon-inactive-hover-bg: #222226;
     --theme-ribbon-inactive-border: #2c2c31;
     --theme-ribbon-inactive-text: #e4e4e7;
+    --theme-nav-3d-from: #2f2f36;
+    --theme-nav-3d-to: #2f2f36;
+    --theme-nav-3d-lip: #121215;
   }
 
   .liquid-glass-canvas {
@@ -3399,6 +3435,63 @@ html[data-theme="matt-black"] .crystal-glass-btn-icon {
 html[data-theme="matt-black"] .crystal-glass-copied-icon,
 html[data-theme="matt-black"] .crystal-glass-copied-text {
   color: #34d399 !important;
+}
+
+/* Raised Tactile 3D Theme-Synced Active Sidebar Navigation Box */
+.nav-active-3d-pill {
+  position: relative;
+  border-radius: 8px;
+  color: #ffffff;
+  font-weight: 700;
+  background: linear-gradient(
+    180deg,
+    var(--theme-nav-3d-from, #22b8cf) 0%,
+    var(--theme-nav-3d-to, #0b84b8) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+  transform: translateY(-0.5px);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.12),
+    0 2px 0 var(--theme-nav-3d-lip, #07537a),
+    0 4px 8px -3px rgba(0, 0, 0, 0.24),
+    0 1.5px 3px -1px rgba(0, 0, 0, 0.16);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms ease, filter 140ms ease;
+}
+
+.nav-active-3d-pill:hover {
+  filter: brightness(1.04);
+}
+
+.nav-active-3d-pill:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.14),
+    0 1px 0 var(--theme-nav-3d-lip, #07537a),
+    0 2px 4px -2px rgba(0, 0, 0, 0.22);
+}
+
+/* Matt Black Theme: Pure Solid Flat-Face Subtle Raised 3D Box (zero gradients) */
+html[data-theme="matt-black"] .nav-active-3d-pill {
+  background: #2f2f36 !important;
+  background-image: none !important;
+  border-color: #464650 !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 0 #121215,
+    0 4px 8px -3px rgba(0, 0, 0, 0.38) !important;
+}
+
+html[data-theme="matt-black"] .nav-active-3d-pill:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 0 #121215,
+    0 2px 4px -2px rgba(0, 0, 0, 0.35) !important;
 }
 
 
