@@ -372,7 +372,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
   return (
     <>
       <div className={`sticky top-0 ${showToneMenu ? 'z-50' : 'z-40'} no-print pt-3 pb-1 px-4 sm:px-5 lg:px-5`}>
-        <header className="glass-waterfall-shell max-w-[1680px] w-full mx-auto rounded-[22px] text-white border border-white/45 transition-all duration-150">
+        <header className="glass-waterfall-shell main-header-lowpoly relative max-w-[1680px] w-full mx-auto rounded-[22px] text-white border border-white/45 transition-all duration-150">
           {/* Main Top Frosted Glass Row — Synchronized to Active Glass Tone Waterfall */}
           <div className={`glass-waterfall-header rounded-t-[22px] ${currentTheme.waterfallHeaderRow} px-4 sm:px-5 lg:px-6 py-2 min-h-[64px] flex flex-wrap items-center justify-between gap-3 xl:gap-4 transition-colors duration-200`}>
             {/* Zone 1: Theme-Blended ApexStox Wordmark + Stacked Company & System Identity */}
