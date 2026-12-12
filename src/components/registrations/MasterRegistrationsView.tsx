@@ -3095,7 +3095,7 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     >
                       Sub-Site Branch
                       <span className="block text-[10px] font-medium text-sky-700 dark:text-sky-400">
-                        Supplied by Site Branch
+                        Supplied by Regional Branch
                       </span>
                     </button>
                   </div>
