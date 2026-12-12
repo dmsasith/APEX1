@@ -49,6 +49,7 @@ import {
 import { TenantSignupModal, LandingSelectedPlan } from './TenantSignupModal';
 import { SystemUserGuideView } from './SystemUserGuideView';
 import { LegalPoliciesView } from './LegalPoliciesView';
+import { LandingTestimonialsSection } from './LandingTestimonialsSection';
 import { LegalDocId } from './legalPoliciesData';
 import { useStock } from '../../context/StockContext';
 import { useDeviceType } from '../../context/DeviceContext';
@@ -1283,6 +1284,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
 
             <button
               type="button"
+              onClick={() => handleSwitchToOverviewSection('testimonials')}
+              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1 ${
+                activeLandingTab === 'overview' && activeOverviewSection === 'testimonials'
+                  ? 'text-amber-300 border-b-2 border-amber-400 font-extrabold'
+                  : 'hover:text-amber-300'
+              }`}
+            >
+              Reviews
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleOpenPolicyTab('privacy')}
               className={`flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-1 ${
                 isPolicyTabActive
@@ -1371,6 +1384,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
               { id: 'features', label: 'Capabilities' },
               { id: 'pricing', label: 'Pricing' },
               { id: 'global-comparison', label: 'Compare' },
+              { id: 'testimonials', label: 'Reviews' },
               { id: 'faq', label: 'FAQ' },
             ].map((item) => (
               <button
@@ -3459,6 +3473,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
               </div>
             </div>
           </section>
+
+          {/* ==================== SECTION 4.5: VERIFIED TENANT TESTIMONIALS (#testimonials) ==================== */}
+          <LandingTestimonialsSection />
 
           {/* ==================== SECTION 5: FAQ (#faq — FROSTED ROYAL SAPPHIRE GLASS) ==================== */}
           <section

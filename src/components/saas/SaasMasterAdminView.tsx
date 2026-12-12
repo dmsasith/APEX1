@@ -34,6 +34,7 @@ import {
   Play,
   ArrowUp,
   ArrowDown,
+  MessageSquareQuote,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -64,6 +65,10 @@ import { ConfirmModal } from '../common/ConfirmModal';
 import { TenantWorkspaceInspectorModal } from './TenantWorkspaceInspectorModal';
 import { TenantPackageEditModal } from './TenantPackageEditModal';
 import { TenantWorkspaceEditModal } from './TenantWorkspaceEditModal';
+import {
+  MasterTestimonialsModerationPanel,
+  type TestimonialCounts,
+} from './MasterTestimonialsModerationPanel';
 import { TablePaginationBar, usePagination, DEFAULT_PAGE_SIZE } from '../common/TablePaginationBar';
 import {
   compressQrImageBlob,
@@ -101,6 +106,13 @@ export const SaasMasterAdminView: React.FC = () => {
   const unsavedQrUrlsRef = React.useRef<Set<string>>(new Set());
   const [showPricingPanel, setShowPricingPanel] = useState(true);
   const [showVideosPanel, setShowVideosPanel] = useState(true);
+  const [showTestimonialsPanel, setShowTestimonialsPanel] = useState(true);
+  const [testimonialCounts, setTestimonialCounts] = useState<TestimonialCounts>({
+    total: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+  });
 
   const landingVideos = normalizeLandingVideos(platformPricing.landingVideos);
   const [newVideoTabName, setNewVideoTabName] = useState('');
@@ -822,6 +834,25 @@ export const SaasMasterAdminView: React.FC = () => {
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Tutorial Videos ({tutorialVideos.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTestimonialsPanel((prev) => !prev)}
+              className={`px-3.5 py-2.5 font-bold rounded-xl text-xs transition border flex items-center gap-1.5 shadow-md active:scale-95 cursor-pointer ${
+                showTestimonialsPanel
+                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                  : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-500/35'
+              }`}
+              title="Review & Approve Tenant Testimonials for the Landing Page"
+            >
+              <MessageSquareQuote className="w-3.5 h-3.5" />
+              <span>Testimonials ({testimonialCounts.approved})</span>
+              {testimonialCounts.pending > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">
+                  {testimonialCounts.pending} Pending
+                </span>
+              )}
             </button>
 
             <button
@@ -1668,6 +1699,16 @@ export const SaasMasterAdminView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* ==================== LANDING PAGE TESTIMONIALS & TENANT REVIEW QUEUE ==================== */}
+      <MasterTestimonialsModerationPanel
+        isOpen={showTestimonialsPanel}
+        onCountsChange={setTestimonialCounts}
+        onSyncMirror={(allTestimonials) => {
+          updatePlatformPricing({ landingTestimonials: allTestimonials }, false);
+        }}
+        onNotify={showNotification}
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

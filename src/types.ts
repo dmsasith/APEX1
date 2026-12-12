@@ -1820,6 +1820,147 @@ export interface TutorialVideoItem {
   createdAt?: string;
 }
 
+export type TestimonialStatus = 'pending' | 'approved' | 'rejected';
+
+export interface LandingTestimonial {
+  id: string;
+  authorName: string;
+  roleTitle: string;
+  companyName: string;
+  industry: string;
+  location?: string;
+  rating: number; // 1 to 5
+  quote: string;
+  status: TestimonialStatus;
+  featured?: boolean;
+  isDefaultSeed?: boolean;
+  submittedByTenantId?: string;
+  submittedByEmail?: string;
+  submittedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
+
+export const DEFAULT_LANDING_TESTIMONIALS: LandingTestimonial[] = [
+  {
+    id: 'tst-seed-1',
+    authorName: 'Roshan Perera',
+    roleTitle: 'Head of FTTH Operations',
+    companyName: 'LankaFiber Engineering (Pvt) Ltd',
+    industry: 'Telecom & FTTH Fiber',
+    location: 'Colombo, Sri Lanka',
+    rating: 5,
+    quote:
+      'Managing client-supplied FOC cable drums, drop wires, and ONTs across 9 regional yards used to take two full days of Excel reconciliation every week. With ApexStox, our 5-stage FOC ledger and team-level wastage tracking cut month-end reconciliation down to 20 minutes.',
+    status: 'approved',
+    featured: true,
+    isDefaultSeed: true,
+    submittedAt: '2026-01-14T08:30:00.000Z',
+    reviewedAt: '2026-01-14T09:00:00.000Z',
+    reviewedBy: 'ApexStox Master Admin',
+  },
+  {
+    id: 'tst-seed-2',
+    authorName: 'Tariq Al-Mansoori',
+    roleTitle: 'Project Controls Director',
+    companyName: 'Al-Noor Civil & MEP Contracting LLC',
+    industry: 'Civil Construction & EPC',
+    location: 'Dubai, UAE',
+    rating: 5,
+    quote:
+      'The 3-tier branch transfer workflow from our Central HQ store to regional yards and sub-sites eliminated unrecorded material leaks across our Dubai developments. Every transfer, crew dispatch, and return generates clean ISO 9001:2015 PDF vouchers with our company letterhead automatically.',
+    status: 'approved',
+    featured: true,
+    isDefaultSeed: true,
+    submittedAt: '2026-01-22T10:15:00.000Z',
+    reviewedAt: '2026-01-22T11:00:00.000Z',
+    reviewedBy: 'ApexStox Master Admin',
+  },
+  {
+    id: 'tst-seed-3',
+    authorName: 'Khalid Al-Harthi',
+    roleTitle: 'Procurement & Warehouse Manager',
+    companyName: 'GulfGrid Solar & Power Engineering',
+    industry: 'Solar PV & Electrical MEP',
+    location: 'Muscat, Oman',
+    rating: 5,
+    quote:
+      'Tracking serialized inverters, testing meters, and power tools sent out for servicing across Muscat and Sohar was our biggest headache. Now we see every serial number, repair status, and crew custody balance live on mobile and desktop without paying extra per user.',
+    status: 'approved',
+    featured: false,
+    isDefaultSeed: true,
+    submittedAt: '2026-02-05T06:45:00.000Z',
+    reviewedAt: '2026-02-05T07:10:00.000Z',
+    reviewedBy: 'ApexStox Master Admin',
+  },
+  {
+    id: 'tst-seed-4',
+    authorName: 'Michael Carter',
+    roleTitle: 'Regional Operations Director',
+    companyName: 'SummitLine Utility Contractors Inc.',
+    industry: 'Water Pipeline & Utilities',
+    location: 'Austin, TX, USA',
+    rating: 5,
+    quote:
+      'When we reassign a field crew from one municipal job site to another, ApexStox keeps their previous site stock strictly separated until it is returned. That single control saved us from mixing client-owned materials between contracts and simplified every QA audit.',
+    status: 'approved',
+    featured: false,
+    isDefaultSeed: true,
+    submittedAt: '2026-02-18T11:20:00.000Z',
+    reviewedAt: '2026-02-18T12:00:00.000Z',
+    reviewedBy: 'ApexStox Master Admin',
+  },
+];
+
+export function normalizeLandingTestimonials(raw?: unknown): LandingTestimonial[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LandingTestimonial[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<LandingTestimonial>;
+    const id = typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : '';
+    const authorName = typeof rec.authorName === 'string' ? rec.authorName.trim() : '';
+    const companyName = typeof rec.companyName === 'string' ? rec.companyName.trim() : '';
+    const quote = typeof rec.quote === 'string' ? rec.quote.trim() : '';
+    if (!id || !authorName || !companyName || !quote || seen.has(id)) continue;
+    seen.add(id);
+    const status: TestimonialStatus =
+      rec.status === 'approved' || rec.status === 'rejected' || rec.status === 'pending'
+        ? rec.status
+        : 'pending';
+    const ratingNum = typeof rec.rating === 'number' && !Number.isNaN(rec.rating) ? Math.round(rec.rating) : 5;
+    out.push({
+      id,
+      authorName: authorName.slice(0, 80),
+      roleTitle: (typeof rec.roleTitle === 'string' ? rec.roleTitle.trim() : 'Operations Lead').slice(0, 80),
+      companyName: companyName.slice(0, 100),
+      industry: (typeof rec.industry === 'string' && rec.industry.trim() ? rec.industry.trim() : 'Multi-Site Contracting').slice(0, 60),
+      location: typeof rec.location === 'string' && rec.location.trim() ? rec.location.trim().slice(0, 60) : undefined,
+      rating: Math.min(5, Math.max(1, ratingNum)),
+      quote: quote.slice(0, 600),
+      status,
+      featured: Boolean(rec.featured),
+      isDefaultSeed: Boolean(rec.isDefaultSeed),
+      submittedByTenantId:
+        typeof rec.submittedByTenantId === 'string' && rec.submittedByTenantId.trim()
+          ? rec.submittedByTenantId.trim().slice(0, 100)
+          : undefined,
+      submittedByEmail:
+        typeof rec.submittedByEmail === 'string' && rec.submittedByEmail.trim()
+          ? rec.submittedByEmail.trim().slice(0, 120)
+          : undefined,
+      submittedAt:
+        typeof rec.submittedAt === 'string' && rec.submittedAt.trim()
+          ? rec.submittedAt.trim()
+          : new Date().toISOString(),
+      reviewedAt: typeof rec.reviewedAt === 'string' && rec.reviewedAt.trim() ? rec.reviewedAt.trim() : undefined,
+      reviewedBy: typeof rec.reviewedBy === 'string' && rec.reviewedBy.trim() ? rec.reviewedBy.trim().slice(0, 80) : undefined,
+    });
+  }
+  return out;
+}
+
 export interface PlatformPricingConfig {
   monthlyPrice: number; // e.g. 19.90
   annualPrice: number; // e.g. 189.00
@@ -1833,6 +1974,7 @@ export interface PlatformPricingConfig {
   trialPlanName?: string; // '7-Day Free Trial'
   landingVideos?: LandingVideoTab[];
   tutorialVideos?: TutorialVideoItem[];
+  landingTestimonials?: LandingTestimonial[];
   // Global SaaS Bank Transfer & LankaQR Settings (synced via Firebase RTDB across all tenants)
   bankName?: string;
   bankAccountName?: string;
@@ -1857,6 +1999,7 @@ export const DEFAULT_PLATFORM_PRICING: PlatformPricingConfig = {
   trialPlanName: '7-Day Free Trial',
   landingVideos: DEFAULT_LANDING_VIDEOS,
   tutorialVideos: [],
+  landingTestimonials: DEFAULT_LANDING_TESTIMONIALS,
 };
 
 export function resolveGlobalBankConfig(

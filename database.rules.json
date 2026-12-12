@@ -223,6 +223,20 @@
       ".read": "auth != null",
       ".write": "auth != null && auth.token.isMasterOwner === true"
     },
+    "saasTestimonials": {
+      ".read": "auth != null && auth.token.isMasterOwner === true",
+      ".write": "auth != null && auth.token.isMasterOwner === true",
+      "$testimonialId": {
+        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'authorName', 'companyName', 'quote', 'status']) && newData.child('id').isString() && newData.child('authorName').isString() && newData.child('authorName').val().length <= 100 && newData.child('companyName').isString() && newData.child('companyName').val().length <= 120 && newData.child('quote').isString() && newData.child('quote').val().length <= 700 && newData.child('status').isString() && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected'))"
+      }
+    },
+    "saasDeletedTestimonials": {
+      ".read": "auth != null && auth.token.isMasterOwner === true",
+      ".write": "auth != null && auth.token.isMasterOwner === true",
+      "$testimonialId": {
+        ".validate": "!newData.exists() || newData.isNumber()"
+      }
+    },
     "flushMeta": { ".read": false, ".write": false },
     "items": { ".read": false, ".write": false },
     "stockRequests": { ".read": false, ".write": false },

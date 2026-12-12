@@ -34,7 +34,14 @@ import {
   updateAutoRenewForTenant,
   verifyAndSyncTenantSubscription,
 } from './paymentsLkService';
-import type { Tenant, User } from '../src/types';
+import {
+  DEFAULT_LANDING_TESTIMONIALS,
+  normalizeLandingTestimonials,
+  type LandingTestimonial,
+  type Tenant,
+  type TestimonialStatus,
+  type User,
+} from '../src/types';
 import { validateIndustrySelection } from '../src/config/industryProfiles';
 
 interface SessionTokenPayload {
@@ -1749,6 +1756,33 @@ export async function handleApiRequest(
     return handleR2AssetServe(request, env, pathname);
   }
 
+  // =========================================================================
+  // 8. Landing Page Testimonials & Master Admin Review Queue
+  // =========================================================================
+  if (method === 'GET' && pathname === '/api/testimonials') {
+    return handleGetPublicTestimonials(request, env);
+  }
+
+  if (method === 'POST' && pathname === '/api/testimonials') {
+    return handleSubmitPublicTestimonial(request, env);
+  }
+
+  if (method === 'GET' && pathname === '/api/testimonials/admin') {
+    return handleAdminGetTestimonials(request, env);
+  }
+
+  if (method === 'POST' && pathname === '/api/testimonials/admin') {
+    return handleAdminCreateTestimonial(request, env);
+  }
+
+  if (method === 'PATCH' && pathname === '/api/testimonials/admin') {
+    return handleAdminUpdateTestimonial(request, env);
+  }
+
+  if (method === 'DELETE' && pathname === '/api/testimonials/admin') {
+    return handleAdminDeleteTestimonial(request, env);
+  }
+
   return jsonResponse(request, env, { error: `API route not found: ${method} ${pathname}` }, 404);
 }
 
@@ -2427,3 +2461,465 @@ async function handleR2AssetDelete(request: Request, env: RuntimeEnv): Promise<R
     return jsonResponse(request, env, { error: 'Asset deletion failed.' }, 500);
   }
 }
+
+// =========================================================================
+// Landing Page Testimonials & Master Admin Review Moderation Handlers
+// =========================================================================
+const devTestimonialsStore = new Map<string, LandingTestimonial>();
+const devDeletedTestimonialIds = new Set<string>();
+const testimonialSubmitRateMap = new Map<string, { count: number; windowStart: number }>();
+
+function checkTestimonialSubmitRate(ip: string): boolean {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const rec = testimonialSubmitRateMap.get(ip);
+  if (!rec || now - rec.windowStart > windowMs) {
+    testimonialSubmitRateMap.set(ip, { count: 1, windowStart: now });
+    return true;
+  }
+  if (rec.count >= 6) return false;
+  rec.count += 1;
+  return true;
+}
+
+function sanitizePublicTestimonial(t: LandingTestimonial): Omit<LandingTestimonial, 'submittedByEmail' | 'submittedByTenantId'> {
+  const { submittedByEmail: _email, submittedByTenantId: _tid, ...publicSafe } = t;
+  return publicSafe;
+}
+
+function sortTestimonialsList(list: LandingTestimonial[]): LandingTestimonial[] {
+  const statusWeight: Record<TestimonialStatus, number> = {
+    pending: 0,
+    approved: 1,
+    rejected: 2,
+  };
+  return [...list].sort((a, b) => {
+    if (a.status !== b.status) {
+      return statusWeight[a.status] - statusWeight[b.status];
+    }
+    if (a.status === 'approved' && Boolean(a.featured) !== Boolean(b.featured)) {
+      return a.featured ? -1 : 1;
+    }
+    const aTime = new Date(a.reviewedAt || a.submittedAt || 0).getTime() || 0;
+    const bTime = new Date(b.reviewedAt || b.submittedAt || 0).getTime() || 0;
+    return bTime - aTime;
+  });
+}
+
+async function fetchMergedTestimonials(env: RuntimeEnv): Promise<LandingTestimonial[]> {
+  const [rtdbRes, deletedRes, pricingRes] = await Promise.all([
+    firebaseRtdbFetch<Record<string, LandingTestimonial> | LandingTestimonial[]>(
+      env,
+      'saasTestimonials',
+      { timeoutMs: 4000 }
+    ).catch(() => ({ ok: false, status: 0, data: null })),
+    firebaseRtdbFetch<Record<string, unknown>>(env, 'saasDeletedTestimonials', {
+      timeoutMs: 3500,
+    }).catch(() => ({ ok: false, status: 0, data: null })),
+    firebaseRtdbFetch<LandingTestimonial[] | Record<string, LandingTestimonial>>(
+      env,
+      'tenantsData/tenant-apex-main/platformPricing/landingTestimonials',
+      { timeoutMs: 3500 }
+    ).catch(() => ({ ok: false, status: 0, data: null })),
+  ]);
+
+  const deletedIds = new Set<string>(devDeletedTestimonialIds);
+  if (deletedRes.ok && deletedRes.data && typeof deletedRes.data === 'object') {
+    for (const [id, val] of Object.entries(deletedRes.data)) {
+      if (val) deletedIds.add(id);
+    }
+  }
+
+  const byId = new Map<string, LandingTestimonial>();
+
+  // 1. Seed starter testimonials unless explicitly deleted by Master Admin
+  for (const seed of DEFAULT_LANDING_TESTIMONIALS) {
+    if (!deletedIds.has(seed.id)) {
+      byId.set(seed.id, seed);
+    }
+  }
+
+  // 2. Merge legacy/mirrored platformPricing.landingTestimonials
+  if (pricingRes.ok && pricingRes.data) {
+    const normalizedPricing = normalizeLandingTestimonials(normalizeRtdbList<LandingTestimonial>(pricingRes.data));
+    for (const item of normalizedPricing) {
+      if (!deletedIds.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+  }
+
+  // 3. Authoritative RTDB saasTestimonials node overrides starter seeds & mirror
+  if (rtdbRes.ok && rtdbRes.data) {
+    const normalizedRtdb = normalizeLandingTestimonials(normalizeRtdbList<LandingTestimonial>(rtdbRes.data));
+    for (const item of normalizedRtdb) {
+      if (!deletedIds.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+  }
+
+  // 4. Non-production in-memory overlay (when Firebase service account isn't set locally)
+  if (!isProductionRuntime(env)) {
+    for (const [id, item] of devTestimonialsStore.entries()) {
+      if (!deletedIds.has(id)) {
+        byId.set(id, item);
+      }
+    }
+  }
+
+  return sortTestimonialsList(Array.from(byId.values()));
+}
+
+async function persistSingleTestimonial(
+  env: RuntimeEnv,
+  record: LandingTestimonial
+): Promise<{ persistedToRtdb: boolean }> {
+  const safeId = record.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (!isProductionRuntime(env)) {
+    devDeletedTestimonialIds.delete(safeId);
+    devTestimonialsStore.set(safeId, record);
+  }
+  const rtdbWrite = await firebaseRtdbFetch(env, `saasTestimonials/${safeId}`, {
+    method: 'PUT',
+    body: record,
+    timeoutMs: 4500,
+  }).catch(() => ({ ok: false, status: 0, data: null }));
+
+  return { persistedToRtdb: Boolean(rtdbWrite.ok) };
+}
+
+async function deleteSingleTestimonial(
+  env: RuntimeEnv,
+  id: string
+): Promise<{ persistedToRtdb: boolean }> {
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (!isProductionRuntime(env)) {
+    devTestimonialsStore.delete(safeId);
+    devDeletedTestimonialIds.add(safeId);
+  }
+  const [delRes, tombRes] = await Promise.all([
+    firebaseRtdbFetch(env, `saasTestimonials/${safeId}`, {
+      method: 'DELETE',
+      timeoutMs: 4500,
+    }).catch(() => ({ ok: false, status: 0, data: null })),
+    firebaseRtdbFetch(env, `saasDeletedTestimonials/${safeId}`, {
+      method: 'PUT',
+      body: Date.now(),
+      timeoutMs: 4500,
+    }).catch(() => ({ ok: false, status: 0, data: null })),
+  ]);
+  return { persistedToRtdb: Boolean(delRes.ok || tombRes.ok) };
+}
+
+function validateTestimonialInput(
+  body: Record<string, unknown> | null,
+  options?: { allowStatus?: boolean }
+): {
+  valid: boolean;
+  error?: string;
+  fields?: {
+    authorName: string;
+    roleTitle: string;
+    companyName: string;
+    industry: string;
+    location?: string;
+    rating: number;
+    quote: string;
+    submittedByEmail?: string;
+    submittedByTenantId?: string;
+    status?: TestimonialStatus;
+    featured?: boolean;
+  };
+} {
+  if (!body || typeof body !== 'object') {
+    return { valid: false, error: 'Invalid JSON request payload.' };
+  }
+  const authorName = typeof body.authorName === 'string' ? body.authorName.trim() : '';
+  const roleTitle = typeof body.roleTitle === 'string' ? body.roleTitle.trim() : '';
+  const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
+  const industry = typeof body.industry === 'string' ? body.industry.trim() : '';
+  const location = typeof body.location === 'string' ? body.location.trim() : '';
+  const quote = typeof body.quote === 'string' ? body.quote.trim() : '';
+  const rawEmail = typeof body.submittedByEmail === 'string' ? body.submittedByEmail.trim().toLowerCase() : '';
+  const rawTenantId = typeof body.submittedByTenantId === 'string' ? body.submittedByTenantId.trim() : '';
+  const rawRating = Number(body.rating);
+  const rating = Number.isFinite(rawRating) ? Math.min(5, Math.max(1, Math.round(rawRating))) : 5;
+
+  if (authorName.length < 2 || authorName.length > 80) {
+    return { valid: false, error: 'Full Name must be between 2 and 80 characters.' };
+  }
+  if (roleTitle.length < 2 || roleTitle.length > 80) {
+    return { valid: false, error: 'Role / Designation must be between 2 and 80 characters.' };
+  }
+  if (companyName.length < 2 || companyName.length > 100) {
+    return { valid: false, error: 'Company Name must be between 2 and 100 characters.' };
+  }
+  if (industry.length < 2 || industry.length > 60) {
+    return { valid: false, error: 'Please select a valid industry.' };
+  }
+  if (location.length > 60) {
+    return { valid: false, error: 'Location must be 60 characters or fewer.' };
+  }
+  if (quote.length < 15 || quote.length > 600) {
+    return { valid: false, error: 'Your review must be between 15 and 600 characters.' };
+  }
+  if (rawEmail && (rawEmail.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail))) {
+    return { valid: false, error: 'Please enter a valid work email address or leave it blank.' };
+  }
+
+  let status: TestimonialStatus | undefined;
+  if (options?.allowStatus && typeof body.status === 'string') {
+    if (body.status === 'approved' || body.status === 'rejected' || body.status === 'pending') {
+      status = body.status;
+    }
+  }
+
+  return {
+    valid: true,
+    fields: {
+      authorName,
+      roleTitle,
+      companyName,
+      industry,
+      ...(location ? { location } : {}),
+      rating,
+      quote,
+      ...(rawEmail ? { submittedByEmail: rawEmail } : {}),
+      ...(rawTenantId && TENANT_ID_REGEX.test(rawTenantId) ? { submittedByTenantId: rawTenantId } : {}),
+      ...(status ? { status } : {}),
+      ...(typeof body.featured === 'boolean' ? { featured: body.featured } : {}),
+    },
+  };
+}
+
+async function handleGetPublicTestimonials(request: Request, env: RuntimeEnv): Promise<Response> {
+  try {
+    const all = await fetchMergedTestimonials(env);
+    const approved = all
+      .filter((t) => t.status === 'approved')
+      .map(sanitizePublicTestimonial);
+    return jsonResponse(request, env, {
+      testimonials: approved,
+      totalApproved: approved.length,
+    });
+  } catch (err) {
+    console.error('[Testimonials Public GET Error]:', err);
+    return jsonResponse(request, env, {
+      testimonials: DEFAULT_LANDING_TESTIMONIALS.map(sanitizePublicTestimonial),
+      totalApproved: DEFAULT_LANDING_TESTIMONIALS.length,
+    });
+  }
+}
+
+async function handleSubmitPublicTestimonial(request: Request, env: RuntimeEnv): Promise<Response> {
+  const clientIp = getClientIp(request);
+  if (!checkTestimonialSubmitRate(clientIp)) {
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Too many review submissions from this network. Please try again in 15 minutes.' },
+      429
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  const validated = validateTestimonialInput(body, { allowStatus: false });
+  if (!validated.valid || !validated.fields) {
+    return jsonResponse(request, env, { error: validated.error || 'Invalid testimonial input.' }, 400);
+  }
+
+  const id = `tst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const record: LandingTestimonial = {
+    id,
+    authorName: validated.fields.authorName,
+    roleTitle: validated.fields.roleTitle,
+    companyName: validated.fields.companyName,
+    industry: validated.fields.industry,
+    ...(validated.fields.location ? { location: validated.fields.location } : {}),
+    rating: validated.fields.rating,
+    quote: validated.fields.quote,
+    status: 'pending', // Server-authoritative: always requires Master Admin approval before appearing publicly
+    featured: false,
+    isDefaultSeed: false,
+    ...(validated.fields.submittedByEmail ? { submittedByEmail: validated.fields.submittedByEmail } : {}),
+    ...(validated.fields.submittedByTenantId ? { submittedByTenantId: validated.fields.submittedByTenantId } : {}),
+    submittedAt: new Date().toISOString(),
+  };
+
+  await persistSingleTestimonial(env, record);
+
+  return jsonResponse(
+    request,
+    env,
+    {
+      success: true,
+      testimonial: sanitizePublicTestimonial(record),
+      message:
+        'Thank you! Your testimonial has been submitted for Master Admin review and will appear on the landing page once approved.',
+    },
+    201
+  );
+}
+
+async function handleAdminGetTestimonials(request: Request, env: RuntimeEnv): Promise<Response> {
+  const caller = await verifyAssetUploadCaller(request, env);
+  if (!caller || !caller.isMasterOwner) {
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Master Admin authorization is required to review testimonials.' },
+      403
+    );
+  }
+
+  const all = await fetchMergedTestimonials(env);
+  const pendingCount = all.filter((t) => t.status === 'pending').length;
+  const approvedCount = all.filter((t) => t.status === 'approved').length;
+  const rejectedCount = all.filter((t) => t.status === 'rejected').length;
+
+  return jsonResponse(request, env, {
+    testimonials: all,
+    counts: {
+      total: all.length,
+      pending: pendingCount,
+      approved: approvedCount,
+      rejected: rejectedCount,
+    },
+  });
+}
+
+async function handleAdminCreateTestimonial(request: Request, env: RuntimeEnv): Promise<Response> {
+  const caller = await verifyAssetUploadCaller(request, env);
+  if (!caller || !caller.isMasterOwner) {
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Master Admin authorization is required.' },
+      403
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  const validated = validateTestimonialInput(body, { allowStatus: true });
+  if (!validated.valid || !validated.fields) {
+    return jsonResponse(request, env, { error: validated.error || 'Invalid testimonial fields.' }, 400);
+  }
+
+  const nowIso = new Date().toISOString();
+  const targetStatus: TestimonialStatus = validated.fields.status || 'approved';
+  const record: LandingTestimonial = {
+    id: `tst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    authorName: validated.fields.authorName,
+    roleTitle: validated.fields.roleTitle,
+    companyName: validated.fields.companyName,
+    industry: validated.fields.industry,
+    ...(validated.fields.location ? { location: validated.fields.location } : {}),
+    rating: validated.fields.rating,
+    quote: validated.fields.quote,
+    status: targetStatus,
+    featured: Boolean(validated.fields.featured),
+    isDefaultSeed: false,
+    ...(validated.fields.submittedByEmail ? { submittedByEmail: validated.fields.submittedByEmail } : {}),
+    submittedAt: nowIso,
+    ...(targetStatus !== 'pending' ? { reviewedAt: nowIso, reviewedBy: 'Master Admin' } : {}),
+  };
+
+  await persistSingleTestimonial(env, record);
+
+  return jsonResponse(request, env, { success: true, testimonial: record }, 201);
+}
+
+async function handleAdminUpdateTestimonial(request: Request, env: RuntimeEnv): Promise<Response> {
+  const caller = await verifyAssetUploadCaller(request, env);
+  if (!caller || !caller.isMasterOwner) {
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Master Admin authorization is required.' },
+      403
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  const id = typeof body?.id === 'string' ? body.id.trim() : '';
+  if (!id || !/^[a-zA-Z0-9_-]{3,100}$/.test(id)) {
+    return jsonResponse(request, env, { error: 'Valid testimonial id is required.' }, 400);
+  }
+
+  const all = await fetchMergedTestimonials(env);
+  const existing = all.find((t) => t.id === id);
+  if (!existing) {
+    return jsonResponse(request, env, { error: 'Testimonial not found.' }, 404);
+  }
+
+  const nowIso = new Date().toISOString();
+  const nextStatus: TestimonialStatus =
+    body?.status === 'approved' || body?.status === 'rejected' || body?.status === 'pending'
+      ? body.status
+      : existing.status;
+
+  const updated: LandingTestimonial = {
+    ...existing,
+    authorName:
+      typeof body?.authorName === 'string' && body.authorName.trim().length >= 2
+        ? body.authorName.trim().slice(0, 80)
+        : existing.authorName,
+    roleTitle:
+      typeof body?.roleTitle === 'string' && body.roleTitle.trim().length >= 2
+        ? body.roleTitle.trim().slice(0, 80)
+        : existing.roleTitle,
+    companyName:
+      typeof body?.companyName === 'string' && body.companyName.trim().length >= 2
+        ? body.companyName.trim().slice(0, 100)
+        : existing.companyName,
+    industry:
+      typeof body?.industry === 'string' && body.industry.trim().length >= 2
+        ? body.industry.trim().slice(0, 60)
+        : existing.industry,
+    location:
+      typeof body?.location === 'string'
+        ? body.location.trim().slice(0, 60) || undefined
+        : existing.location,
+    rating:
+      body?.rating !== undefined && Number.isFinite(Number(body.rating))
+        ? Math.min(5, Math.max(1, Math.round(Number(body.rating))))
+        : existing.rating,
+    quote:
+      typeof body?.quote === 'string' && body.quote.trim().length >= 15
+        ? body.quote.trim().slice(0, 600)
+        : existing.quote,
+    status: nextStatus,
+    featured: typeof body?.featured === 'boolean' ? body.featured : existing.featured,
+    reviewedAt: nextStatus !== existing.status ? nowIso : existing.reviewedAt || nowIso,
+    reviewedBy: 'Master Admin',
+  };
+
+  await persistSingleTestimonial(env, updated);
+
+  return jsonResponse(request, env, { success: true, testimonial: updated }, 200);
+}
+
+async function handleAdminDeleteTestimonial(request: Request, env: RuntimeEnv): Promise<Response> {
+  const caller = await verifyAssetUploadCaller(request, env);
+  if (!caller || !caller.isMasterOwner) {
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Master Admin authorization is required.' },
+      403
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  const url = new URL(request.url);
+  const id = (typeof body?.id === 'string' ? body.id : url.searchParams.get('id') || '').trim();
+  if (!id || !/^[a-zA-Z0-9_-]{3,100}$/.test(id)) {
+    return jsonResponse(request, env, { error: 'Valid testimonial id is required.' }, 400);
+  }
+
+  await deleteSingleTestimonial(env, id);
+
+  return jsonResponse(request, env, { success: true, deletedId: id }, 200);
+}
+
