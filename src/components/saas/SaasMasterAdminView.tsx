@@ -90,6 +90,7 @@ export const SaasMasterAdminView: React.FC = () => {
     updateTenantSubscription,
     updateTenantDetails,
     deleteTenant,
+    refreshTenantsFromCloud,
     config,
     updateConfig,
     platformPricing,
@@ -97,6 +98,7 @@ export const SaasMasterAdminView: React.FC = () => {
   } = useStock();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'trialing' | 'active' | 'expired'>('all');
+  const [isSyncingTenants, setIsSyncingTenants] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [confirmDeleteTenant, setConfirmDeleteTenant] = useState<Tenant | null>(null);
   const [inspectingTenant, setInspectingTenant] = useState<Tenant | null>(null);
@@ -296,9 +298,9 @@ export const SaasMasterAdminView: React.FC = () => {
     const query = searchQuery.toLowerCase();
     const resolvedIndustry = resolveTenantIndustry(t);
     const matchesSearch =
-      t.companyName.toLowerCase().includes(query) ||
-      t.contactEmail.toLowerCase().includes(query) ||
-      t.slug.toLowerCase().includes(query) ||
+      (t.companyName || '').toLowerCase().includes(query) ||
+      (t.contactEmail || '').toLowerCase().includes(query) ||
+      (t.slug || '').toLowerCase().includes(query) ||
       resolvedIndustry.industryLabel.toLowerCase().includes(query);
 
     const subSummary = getSubscriptionStatusSummary(t.subscription);
@@ -2066,10 +2068,36 @@ export const SaasMasterAdminView: React.FC = () => {
               className="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-semibold focus:outline-none"
             >
               <option value="all">All Workspaces ({tenants.length})</option>
-              <option value="active">Pro Active (${activePaidTenants.length})</option>
+              <option value="active">Pro Active ({activePaidTenants.length})</option>
               <option value="trialing">Testing Free Trial ({activeTrialTenants.length})</option>
               <option value="expired">Trial Expired ({expiredTenants.length})</option>
             </select>
+
+            {/* Manual Cloud Sync Button */}
+            <button
+              type="button"
+              disabled={isSyncingTenants}
+              onClick={async () => {
+                setIsSyncingTenants(true);
+                try {
+                  const res = await refreshTenantsFromCloud(true);
+                  if (res.cloudConnected) {
+                    showNotification(`Synced ${res.count} workspace(s) from Cloud Database.`);
+                  } else {
+                    showNotification(
+                      'Cloud database credentials are not active on this preview server — showing local workspaces only.'
+                    );
+                  }
+                } finally {
+                  setIsSyncingTenants(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 transition cursor-pointer disabled:opacity-50"
+              title="Refresh registered client workspaces from Firebase Cloud"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-teal-600 ${isSyncingTenants ? 'animate-spin' : ''}`} />
+              <span>{isSyncingTenants ? 'Syncing...' : 'Sync Cloud'}</span>
+            </button>
           </div>
         </div>
 

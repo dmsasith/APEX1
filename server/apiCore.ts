@@ -1971,6 +1971,10 @@ export async function handleApiRequest(
     return handleAdminDeleteTestimonial(request, env);
   }
 
+  if (method === 'GET' && pathname === '/api/tenants/admin') {
+    return handleAdminGetTenants(request, env);
+  }
+
   return jsonResponse(request, env, { error: `API route not found: ${method} ${pathname}` }, 404);
 }
 
@@ -2974,6 +2978,36 @@ async function handleAdminGetTestimonials(request: Request, env: RuntimeEnv): Pr
       approved: approvedCount,
       rejected: rejectedCount,
     },
+  });
+}
+
+async function handleAdminGetTenants(request: Request, env: RuntimeEnv): Promise<Response> {
+  const caller = await verifyAssetUploadCaller(request, env);
+  if (!caller || !caller.isMasterOwner) {
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Master Admin authorization is required to list tenant workspaces.' },
+      403
+    );
+  }
+
+  const [{ tenants, readOk }, deletedRes] = await Promise.all([
+    fetchAllTenantsFromRtdbWithStatus(env),
+    firebaseRtdbFetch<Record<string, number>>(env, 'saasDeletedTenants', {
+      timeoutMs: 3500,
+    }).catch(() => ({ ok: false, status: 0, data: null })),
+  ]);
+
+  const deletedTenants =
+    deletedRes.ok && deletedRes.data && typeof deletedRes.data === 'object'
+      ? deletedRes.data
+      : {};
+
+  return jsonResponse(request, env, {
+    tenants,
+    deletedTenants,
+    cloudConnected: readOk,
   });
 }
 

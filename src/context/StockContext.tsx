@@ -1003,6 +1003,7 @@ interface StockContextType {
     >
   ) => void;
   deleteTenant: (tenantId: string) => void;
+  refreshTenantsFromCloud: (force?: boolean) => Promise<{ count: number; cloudConnected: boolean }>;
   platformPricing: PlatformPricingConfig;
   updatePlatformPricing: (updates: Partial<PlatformPricingConfig>, syncExistingTenants?: boolean) => void;
 
@@ -2160,6 +2161,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     Boolean(firebaseAuth.currentUser)
   );
   const isMasterOwnerRef = useRef<boolean>(false);
+  const hasHydratedRemoteTenantsRef = useRef<boolean>(false);
 
   useEffect(() => {
     return onFirebaseAuthStateChanged((signedIn) => {
@@ -3183,7 +3185,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const persisted = persistTenantsLocal(updatedTenants);
       tenantsRef.current = persisted;
       setTenants(persisted);
-      if (isFirebaseSignedIn && isMasterOwnerRef.current) {
+      if (
+        isFirebaseSignedIn &&
+        isMasterOwnerRef.current &&
+        (hasHydratedRemoteTenantsRef.current || persisted.length > 1)
+      ) {
         saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
         writeTenantsToFirebase(persisted).catch(console.warn);
       }
@@ -3226,7 +3232,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const persisted = persistTenantsLocal(sanitized);
       tenantsRef.current = persisted;
       setTenants(persisted);
-      if (isFirebaseSignedIn && isMasterOwnerRef.current) {
+      if (
+        isFirebaseSignedIn &&
+        isMasterOwnerRef.current &&
+        (hasHydratedRemoteTenantsRef.current || persisted.length > 1)
+      ) {
         saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
         writeTenantsToFirebase(persisted).catch(console.warn);
       }
@@ -4738,48 +4748,135 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     isMasterOwnerRef.current = isMasterOwner;
   }, [isMasterOwner]);
 
-  // Fetch remote saasTenants & saasDeletedTenants ONLY when signed in to Firebase Auth as the Master Owner
-  useEffect(() => {
-    if (!isAuthenticated || !isFirebaseSignedIn || !isMasterOwner) return;
-
-    const TENANTS_CACHE_KEY = 'apex_saas_tenants_fetched_at_v1';
-    try {
-      const lastFetched = Number(sessionStorage.getItem(TENANTS_CACHE_KEY) || '0');
-      if (Date.now() - lastFetched < 5 * 60 * 1000 && tenantsRef.current.length > 0) {
-        return;
+  const applyRemoteTenantsMerge = useCallback(
+    (remoteList: Tenant[], remoteDeletedMap?: Record<string, number> | null) => {
+      const deletedIds = mergeRemoteDeletedTenantIds(remoteDeletedMap || {});
+      if (remoteList && remoteList.length > 0) {
+        hasHydratedRemoteTenantsRef.current = true;
+        const map = new Map<string, Tenant>();
+        (tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants()).forEach((t) => {
+          if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+        });
+        remoteList.forEach((t) => {
+          if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
+        });
+        const merged = persistTenantsLocal(Array.from(map.values()));
+        tenantsRef.current = merged;
+        setTenants(merged);
+        return merged;
       }
-    } catch {}
+      if (deletedIds.size > 0) {
+        const filtered = (tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants()).filter(
+          (t) => t.id === DEFAULT_TENANT.id || t.id === 'tenant-apex-main' || !deletedIds.has(t.id)
+        );
+        const persisted = persistTenantsLocal(filtered);
+        tenantsRef.current = persisted;
+        setTenants(persisted);
+        return persisted;
+      }
+      return tenantsRef.current;
+    },
+    []
+  );
 
-    Promise.all([fetchDeletedTenantsFromFirebase(), fetchTenantsFromFirebase()])
-      .then(([remoteDeletedMap, remoteList]) => {
-        const deletedIds = mergeRemoteDeletedTenantIds(remoteDeletedMap || {});
-        if (remoteList && remoteList.length > 0) {
-          const map = new Map<string, Tenant>();
-          (tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants()).forEach((t) => {
-            if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-          });
-          remoteList.forEach((t) => {
-            if (t && t.id && (t.id === DEFAULT_TENANT.id || !deletedIds.has(t.id))) map.set(t.id, t);
-          });
-          const merged = persistTenantsLocal(Array.from(map.values()));
-          tenantsRef.current = merged;
-          setTenants(merged);
-        } else if (deletedIds.size > 0) {
-          setTenants((prev) => {
-            const filtered = prev.filter(
-              (t) => t.id === DEFAULT_TENANT.id || t.id === 'tenant-apex-main' || !deletedIds.has(t.id)
-            );
-            const persisted = persistTenantsLocal(filtered);
-            tenantsRef.current = persisted;
-            return persisted;
-          });
+  const refreshTenantsFromCloud = useCallback(
+    async (force = false): Promise<{ count: number; cloudConnected: boolean }> => {
+      if (!isMasterOwnerRef.current) {
+        return { count: tenantsRef.current.length, cloudConnected: false };
+      }
+
+      const TENANTS_CACHE_KEY = 'apex_saas_tenants_fetched_at_v1';
+      if (!force) {
+        try {
+          const lastFetched = Number(sessionStorage.getItem(TENANTS_CACHE_KEY) || '0');
+          // Never treat a single DEFAULT_TENANT-only list as a warm cloud cache
+          if (Date.now() - lastFetched < 5 * 60 * 1000 && tenantsRef.current.length > 1) {
+            return { count: tenantsRef.current.length, cloudConnected: true };
+          }
+        } catch {}
+      }
+
+      let remoteDeletedMap: Record<string, number> = {};
+      let remoteList: Tenant[] = [];
+      let cloudConnected = false;
+
+      if (isMasterOwnerFirebaseSession()) {
+        try {
+          const [delMap, list] = await Promise.all([
+            fetchDeletedTenantsFromFirebase(),
+            fetchTenantsFromFirebase(),
+          ]);
+          remoteDeletedMap = delMap || {};
+          remoteList = list || [];
+          if (remoteList.length > 0) {
+            cloudConnected = true;
+          }
+        } catch {
+          // fall through to authenticated server fallback
         }
+      }
+
+      // Server-authenticated fallback (works even if Firebase Web SDK custom token isn't active yet)
+      if (!cloudConnected) {
+        try {
+          const token = (await getCurrentFirebaseIdToken()) || getApiSessionToken();
+          if (token) {
+            const res = await fetch('/api/tenants/admin', {
+              method: 'GET',
+              headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${token}`,
+                'X-Requested-With': 'XMLHttpRequest',
+              },
+            });
+            const contentType = res.headers.get('content-type') || '';
+            if (res.ok && contentType.includes('application/json')) {
+              const data = await res.json();
+              if (data?.cloudConnected && Array.isArray(data?.tenants)) {
+                remoteList = data.tenants as Tenant[];
+                remoteDeletedMap = (data.deletedTenants as Record<string, number>) || {};
+                cloudConnected = true;
+              }
+            }
+          }
+        } catch {
+          // ignore network errors in offline/local preview mode
+        }
+      }
+
+      const merged = applyRemoteTenantsMerge(remoteList, remoteDeletedMap);
+      if (cloudConnected && remoteList.length > 0) {
         try {
           sessionStorage.setItem(TENANTS_CACHE_KEY, String(Date.now()));
         } catch {}
-      })
-      .catch(() => {});
-  }, [isAuthenticated, isFirebaseSignedIn, isMasterOwner]);
+      }
+      return { count: merged.length, cloudConnected };
+    },
+    [applyRemoteTenantsMerge]
+  );
+
+  // Fetch & subscribe to remote saasTenants + saasDeletedTenants when signed in as Master Owner
+  useEffect(() => {
+    if (!isAuthenticated || !isMasterOwner) return;
+
+    void refreshTenantsFromCloud(false);
+
+    if (!isFirebaseSignedIn || !isMasterOwnerFirebaseSession()) return;
+
+    const unsubTenants = subscribeToFirebaseTenants((liveTenants) => {
+      if (liveTenants && liveTenants.length > 0) {
+        applyRemoteTenantsMerge(liveTenants);
+      }
+    });
+    const unsubDeleted = subscribeToFirebaseDeletedTenants((liveDeletedMap) => {
+      applyRemoteTenantsMerge([], liveDeletedMap);
+    });
+
+    return () => {
+      unsubTenants();
+      unsubDeleted();
+    };
+  }, [isAuthenticated, isFirebaseSignedIn, isMasterOwner, refreshTenantsFromCloud, applyRemoteTenantsMerge]);
 
   const isDemoSandboxWorkspace = useMemo(() => {
     const activeTid = currentTenantIdRef.current || activeTenantId;
@@ -4970,7 +5067,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
       tenantsRef.current = updatedTenants;
       setTenants(updatedTenants);
-      writeTenantsToFirebase(updatedTenants).catch(console.warn);
+      if (hasHydratedRemoteTenantsRef.current || updatedTenants.length > 1) {
+        writeTenantsToFirebase(updatedTenants).catch(console.warn);
+      }
     }
 
     if (
@@ -20576,6 +20675,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       updateTenantSubscription,
       updateTenantDetails,
       deleteTenant,
+      refreshTenantsFromCloud,
       platformPricing,
       updatePlatformPricing,
       getWorkspaceLoginUrl,
