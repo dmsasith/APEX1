@@ -213,6 +213,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
     'all' | 'pricing' | 'warehouse' | 'field' | 'projects' | 'security'
   >('all');
   const [showComparisonModal, setShowComparisonModal] = useState<boolean>(false);
+  const [selectedWorkflowStep, setSelectedWorkflowStep] = useState<number>(0);
 
   useEffect(() => {
     if (!showComparisonModal) return;
@@ -2395,142 +2396,365 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
             </div>
           </section>
 
-          {/* ==================== SECTION 2: SYSTEM CAPABILITIES & 4-STEP WORKFLOW (#features — FROSTED ROYAL SAPPHIRE GLASS) ==================== */}
+          {/* ==================== SECTION 2: HOW APEXSTOX WORKS (CLEAR 4-STEP FLOW + ASYMMETRIC BENTO) ==================== */}
           <section
             id="features"
-            className="py-12 sm:py-22 relative z-10 scroll-mt-20"
+            className="py-14 sm:py-24 relative z-10 scroll-mt-20"
           >
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-              <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
-                <div className="text-xs font-extrabold text-amber-300 tracking-wide mb-2">
-                  End-to-End Site & Warehouse Capabilities
+              {/* Section Heading */}
+              <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
+                <div className="text-xs sm:text-sm font-bold text-amber-300 tracking-wide mb-2.5">
+                  Simple Daily Workflow
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-bold text-white text-balance">
-                  How ApexStox Controls Your Daily Site Operations
+                <h2 className="text-2xl sm:text-4xl font-bold text-white text-balance leading-tight">
+                  How ApexStox Tracks Every Item From Store to Site
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-300 mt-2 font-medium">
-                  From Central Warehouse procurement and Client-Supplied Free Materials to regional yard transfers, field crew dispatches, and project reconciliation.
+                <p className="text-sm sm:text-base text-slate-300 mt-3 leading-relaxed">
+                  No complicated ERP menus. Follow 4 clear steps so you always know what came in, where it went, who holds it, and what is left.
                 </p>
               </div>
 
-              {/* 4-Step Frosted Glass Workflow Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-10 sm:mb-12">
-                {[
+              {/* Part 1: Interactive 4-Step Connected Stock Journey */}
+              {(() => {
+                const workflowSteps = [
                   {
-                    step: '01. Procurement & Intake',
-                    title: 'Central Stock & Client Stock',
-                    desc: 'Receive Supplier Purchase Orders (GRN) or log Client-Supplied Free Materials into your Central Warehouse.',
+                    num: '01',
+                    shortLabel: 'Stock Comes In',
+                    location: 'Central Warehouse',
+                    summary:
+                      'Receive purchased items from suppliers or log free materials given by your client into Central Store.',
+                    exampleTitle: 'Example: New Cable Delivery Arrives',
+                    exampleFlow: [
+                      { label: 'Supplier Delivery (GRN)', value: '+1,000 m' },
+                      { label: 'Client Free-Issue (FOC)', value: '+500 m' },
+                      { label: 'Central Store Balance', value: '1,500 m' },
+                    ],
+                    resultNote: 'Official Goods Received Note (GRN) generated automatically.',
                   },
                   {
-                    step: '02. 3-Tier Distribution',
-                    title: 'Regional & Sub-Site Branches',
-                    desc: 'Central HQ supplies Regional Site Yards, which can create optional Sub-Site Branches via "Issue Stock to Sub-Site" or parent-routed requests.',
+                    num: '02',
+                    shortLabel: 'Send to Sites',
+                    location: 'Regional & Sub-Sites',
+                    summary:
+                      'Transfer stock from Main Store to Regional Site Yards—and from Regional Sites down to Sub-Sites when needed.',
+                    exampleTitle: 'Example: Site Branch Requests Stock',
+                    exampleFlow: [
+                      { label: 'Central HQ Dispatches', value: '400 m' },
+                      { label: 'Regional Site Yard', value: '250 m' },
+                      { label: 'Sub-Site Branch', value: '150 m' },
+                    ],
+                    resultNote: 'Site manager confirms receipt; balances update across all branches live.',
                   },
                   {
-                    step: '03. Field Dispatch',
-                    title: 'Teams in Regional & Sub-Sites',
-                    desc: 'Both Regional and Sub-Site managers run unlimited Field Teams, issue materials & tools (IN), and log site-separated crew custody.',
+                    num: '03',
+                    shortLabel: 'Issue to Field Teams',
+                    location: 'Crew Custody Ledger',
+                    summary:
+                      'Hand over daily materials and returnable tools to field teams with a clear custody record for every crew leader.',
+                    exampleTitle: 'Example: Morning Crew Dispatch',
+                    exampleFlow: [
+                      { label: 'Issued to Team A', value: '200 m Cable' },
+                      { label: 'Tools Issued', value: '1 Splicer' },
+                      { label: 'Signed Issue Voucher', value: 'IN-0482' },
+                    ],
+                    resultNote: 'Every tool and material stays under the team leader’s name until accounted for.',
                   },
                   {
-                    step: '04. Site Audit',
-                    title: 'Project Usage & Returns',
-                    desc: 'Log multi-team project consumption (client stock deducted first) & return unused items to inventory.',
+                    num: '04',
+                    shortLabel: 'Usage, Wastage & Returns',
+                    location: 'Project Audit & Balance',
+                    summary:
+                      'Log actual installed work and wastage separately, then return unused items or tools back to store.',
+                    exampleTitle: 'Example: End-of-Day Reconciliation',
+                    exampleFlow: [
+                      { label: 'Installed on Project', value: '165 m' },
+                      { label: 'Recorded Wastage', value: '10 m' },
+                      { label: 'Returned to Site Store', value: '25 m + Splicer' },
+                    ],
+                    resultNote: 'Zero unexplained loss—ready for final client billing and A4 PDF reports.',
                   },
-                ].map((item, idx) => (
-                  <div
-                    key={item.step}
-                    className="relative rounded-2xl landing-glass-card text-white p-4 sm:p-5 flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-mono font-bold text-amber-300">
-                          {item.step}
-                        </span>
-                        <span className="text-xs font-mono text-slate-400 tabular-nums">0{idx + 1}/04</span>
+                ];
+
+                const activeStep = workflowSteps[selectedWorkflowStep] || workflowSteps[0];
+
+                return (
+                  <div className="mb-12 sm:mb-16">
+                    {/* Connected 4-Step Selector Row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 relative">
+                      {workflowSteps.map((step, idx) => {
+                        const isSelected = selectedWorkflowStep === idx;
+                        return (
+                          <div key={step.num} className="relative flex items-stretch">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedWorkflowStep(idx)}
+                              aria-pressed={isSelected}
+                              className={`w-full text-left rounded-2xl p-5 transition duration-200 cursor-pointer flex flex-col justify-between border ${
+                                isSelected
+                                  ? 'bg-[#0e1d3d] border-amber-400/80 shadow-[0_12px_32px_rgba(251,191,36,0.16)]'
+                                  : 'landing-glass-card border-white/12 hover:bg-white/[0.07] hover:border-white/25'
+                              }`}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2 mb-3">
+                                  <span
+                                    className={`text-lg font-mono font-black tabular-nums ${
+                                      isSelected ? 'text-amber-300' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {step.num}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-slate-300">
+                                    {step.location}
+                                  </span>
+                                </div>
+                                <h3 className="text-base font-bold text-white leading-snug">
+                                  {step.shortLabel}
+                                </h3>
+                                <p className="text-xs sm:text-[13px] text-slate-300 mt-2 leading-relaxed">
+                                  {step.summary}
+                                </p>
+                              </div>
+                              <div
+                                className={`mt-4 pt-3 border-t border-white/10 text-[11px] font-bold flex items-center justify-between ${
+                                  isSelected ? 'text-amber-300' : 'text-slate-400'
+                                }`}
+                              >
+                                <span>{isSelected ? 'Viewing example below' : 'See example'}</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </div>
+                            </button>
+
+                            {/* Step connector arrow on desktop */}
+                            {idx < workflowSteps.length - 1 && (
+                              <div
+                                aria-hidden="true"
+                                className="hidden lg:flex items-center justify-center absolute -right-3 top-1/2 -translate-y-1/2 z-20 w-6 h-6 rounded-full bg-[#071026] border border-amber-400/45 text-amber-300"
+                              >
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Clear Real-World Example Strip for Selected Step */}
+                    <div className="mt-4 rounded-2xl bg-[#060f24]/95 border border-white/14 p-5 sm:p-6">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                        <div className="lg:max-w-sm">
+                          <div className="text-xs font-bold text-amber-300 mb-1">
+                            Step {activeStep.num} in Action · {activeStep.location}
+                          </div>
+                          <h4 className="text-sm sm:text-base font-bold text-white">
+                            {activeStep.exampleTitle}
+                          </h4>
+                          <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                            {activeStep.resultNote}
+                          </p>
+                        </div>
+
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 lg:border-l lg:border-white/10 lg:pl-6">
+                          {activeStep.exampleFlow.map((metric) => (
+                            <div
+                              key={metric.label}
+                              className="py-2 sm:py-1 border-b sm:border-b-0 sm:border-r last:border-0 border-white/10 sm:pr-4"
+                            >
+                              <div className="text-[11px] font-medium text-slate-400">
+                                {metric.label}
+                              </div>
+                              <div className="text-base sm:text-lg font-mono font-bold text-white tabular-nums mt-0.5">
+                                {metric.value}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                      <h4 className="font-semibold text-sm text-white mt-2">{item.title}</h4>
-                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{item.desc}</p>
                     </div>
                   </div>
-                ))}
+                );
+              })()}
+
+              {/* Part 2: 4 Plain-English Core Capabilities (Asymmetric 7/5 + 5/7 Bento Grid) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+                {/* Card 1 (Wide — 7 cols): Client Free-Issue (FOC) Reconciliation */}
+                <div className="lg:col-span-7 landing-glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-amber-400 text-[#071026] flex items-center justify-center shrink-0">
+                        <Gift className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-amber-300">
+                          Client-Supplied Materials (FOC)
+                        </div>
+                        <h3 className="text-lg sm:text-xl font-bold text-white leading-snug">
+                          Never Lose Count of Client Free-Issue Stock
+                        </h3>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      When a client gives you free materials for a contract, ApexStox keeps them completely separate from your own stock—so final handover and billing audits take minutes instead of days.
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-200">
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                        <span>Track every unit from Client Receipt → Site Yard → Field Crew → Installed &amp; Wastage</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                        <span>Always see the exact remaining balance to return to your client</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                        <span>Print ready-to-submit A4 PDF Client Balance &amp; Reconciliation Sheets</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Clean horizontal stage flow footer (hairline divider, no nested card) */}
+                  <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
+                    {[
+                      { stage: '1. Received', desc: 'Logged at HQ' },
+                      { stage: '2. At Sites', desc: 'Branch stock' },
+                      { stage: '3. Used & Scrap', desc: 'Project tally' },
+                      { stage: '4. Returnable', desc: 'Client balance' },
+                    ].map((s) => (
+                      <div key={s.stage}>
+                        <div className="text-xs font-bold text-white">{s.stage}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">{s.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Card 2 (5 cols): Materials + Heavy Tools & Machinery */}
+                <div className="lg:col-span-5 landing-glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-sky-400/35 text-sky-300 flex items-center justify-center shrink-0">
+                        <Truck className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-sky-300">
+                          Inventory &amp; Fleet Control
+                        </div>
+                        <h3 className="text-lg sm:text-xl font-bold text-white leading-snug">
+                          Materials &amp; Tools in One Place
+                        </h3>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      Manage daily project consumables alongside expensive returnable tools and machinery like generators, drills, compactors, and splicers.
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-200">
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+                        <span>Know instantly which site or crew holds every tool or machine</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+                        <span>Track serial numbers, service repairs, and damaged item returns</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+                        <span>Scan barcodes from phone or handheld scanner for zero typing errors</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* Card 3 (5 cols): Multi-Site & Sub-Site Control */}
+                <div className="lg:col-span-5 landing-glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-amber-400/35 text-amber-300 flex items-center justify-center shrink-0">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-amber-300">
+                          HQ · Regional Sites · Sub-Sites
+                        </div>
+                        <h3 className="text-lg sm:text-xl font-bold text-white leading-snug">
+                          Built for Multi-Branch Companies
+                        </h3>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      Whether you operate 2 sites or 20+ regional yards and sub-sites, every branch gets its own live stock balance and approval chain.
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-200">
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                        <span>Site managers send stock requests; HQ or Parent Site approves &amp; dispatches</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                        <span>Sub-sites return unused stock cleanly back to their Parent Branch</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                        <span>Each storekeeper sees only their assigned branch—full admin privacy</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* Card 4 (Wide — 7 cols): Instant Documents, Excel & Backups */}
+                <div className="lg:col-span-7 landing-glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-amber-400 text-[#071026] flex items-center justify-center shrink-0">
+                        <FileSpreadsheet className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-amber-300">
+                          Paperwork, Reports &amp; Data Safety
+                        </div>
+                        <h3 className="text-lg sm:text-xl font-bold text-white leading-snug">
+                          Automatic Printable Vouchers, Excel Import &amp; Backups
+                        </h3>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      Replace messy paper books and broken spreadsheets. Every movement creates an official numbered document on your own company letterhead.
+                    </p>
+                  </div>
+
+                  <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm font-bold text-white">Official A4 PDF Vouchers</div>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Auto-numbered Purchase Orders, GRNs, Gate Passes, Issue Notes, and Return Notes with digital signatures.
+                      </p>
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-white">Project &amp; Wastage Reports</div>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Group sub-jobs under Main Projects and export clean Installed vs. Wastage summaries in Excel or PDF.
+                      </p>
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-white">Fast Excel / CSV Setup</div>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Upload your existing material catalog and opening stock balances in minutes—no manual re-typing.
+                      </p>
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-white">1-Click Cloud Backup</div>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Download or restore full company snapshots anytime, with Admin Password protection on deletions.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              {/* 6 Detailed Frosted Crystal Feature Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                <div className="landing-glass-card hover:bg-white/[0.08] hover:border-amber-400/50 rounded-2xl sm:rounded-[22px] p-5 sm:p-6 transition duration-200">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] flex items-center justify-center mb-4 shadow-md shadow-amber-500/20">
-                    <Gift className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-semibold text-base text-white leading-snug">
-                    5-Stage Client FOC Reconciliation & &ldquo;ALL AREAS&rdquo; Support
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
-                    Track Client Free Stock across 5 clear stages (Central Receipt &rarr; Site Issue &rarr; Team Issue &rarr; Usage &amp; Wastage &rarr; Client Balance), highlight Central FOC inside Site Stock, and assign island-wide contracts to &ldquo;🌐 ALL AREAS&rdquo;.
-                  </p>
-                </div>
-
-                <div className="landing-glass-card hover:bg-white/[0.08] hover:border-amber-400/50 rounded-2xl sm:rounded-[22px] p-5 sm:p-6 transition duration-200">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-sky-400/35 text-sky-300 flex items-center justify-center mb-4">
-                    <FolderKanban className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-semibold text-base text-white leading-snug">
-                    Main Project &rarr; New Connections &amp; Section FOC
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
-                    Group Telecom, Water, Electrical &amp; Solar New Connections under Main Projects, filter FOC selectors strictly by active section, and print Individual or Consolidated Project A4/PDF reports.
-                  </p>
-                </div>
-
-                <div className="landing-glass-card hover:bg-white/[0.08] hover:border-amber-400/50 rounded-2xl sm:rounded-[22px] p-5 sm:p-6 transition duration-200">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] flex items-center justify-center mb-4 shadow-md shadow-amber-500/20">
-                    <Truck className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-semibold text-base text-white leading-snug">
-                    Materials + Heavy Machinery Fleet Control
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
-                    Dedicated classification for Consumable Materials and Returnable Heavy Machinery/Tools (Excavators, Generators, Compactors, Splicers) with custom fleet categories.
-                  </p>
-                </div>
-
-                <div className="landing-glass-card hover:bg-white/[0.08] hover:border-amber-400/50 rounded-2xl sm:rounded-[22px] p-5 sm:p-6 transition duration-200">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-amber-400/35 text-amber-300 flex items-center justify-center mb-4">
-                    <Send className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-semibold text-base text-white leading-snug">
-                    3-Tier Sub-Site Dispatch, Requisitions &amp; Upstream Returns
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
-                    Regional yards supply nested Sub-Site Branches via direct &ldquo;Issue Stock to Sub-Site&rdquo; or approve parent-routed Requisitions (&ldquo;Parent Avl:&rdquo;), while Sub-Site Returns route upstream cleanly to their Parent Branch.
-                  </p>
-                </div>
-
-                <div className="landing-glass-card hover:bg-white/[0.08] hover:border-amber-400/50 rounded-2xl sm:rounded-[22px] p-5 sm:p-6 transition duration-200">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] flex items-center justify-center mb-4 shadow-md shadow-amber-500/20">
-                    <Users2 className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-semibold text-base text-white leading-snug">
-                    Field Team In-Hand Custody & Return Notes
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
-                    See every item and tool currently held by each field crew leader. Process unused or damaged stock returns back into Site Branch or Central inventory.
-                  </p>
-                </div>
-
-                <div className="landing-glass-card hover:bg-white/[0.08] hover:border-amber-400/50 rounded-2xl sm:rounded-[22px] p-5 sm:p-6 transition duration-200">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-sky-400/35 text-sky-300 flex items-center justify-center mb-4">
-                    <FileSpreadsheet className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-semibold text-base text-white leading-snug">
-                    Excel Bulk Import, JSON Backup & Printable PDFs
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-2 leading-relaxed font-medium">
-                    Import thousands of catalog items via Excel/CSV, print official Dispatch/Issue/PO Gate Passes, and safeguard records with 1-Click JSON Backup & Restore.
-                  </p>
-                </div>
-              </div>
-
-              {/* Luminous Gold Crystal Callout Banner */}
+              {/* Luminous Gold Callout Banner to Interactive User Guide */}
               <div className="mt-10 sm:mt-12 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300 text-[#071026] p-5 sm:p-7 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xl border border-white/60">
                 <div className="flex items-start sm:items-center gap-3.5 text-left">
                   <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#071026] text-amber-300 flex items-center justify-center shrink-0 shadow-md">
@@ -2541,7 +2765,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       Want to see step-by-step how every module works in practice?
                     </h4>
                     <p className="text-xs text-[#071026]/85 font-semibold mt-0.5">
-                      Explore our complete client-friendly System User Guide & Feature Handbook—or download it as an A4 PDF for your team.
+                      Explore our complete client-friendly System User Guide &amp; Feature Handbook—or download it as an A4 PDF for your team.
                     </p>
                   </div>
                 </div>
@@ -2551,7 +2775,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                   onClick={handleOpenGuideTab}
                   className="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-[#071026] hover:bg-[#0d1b3e] text-amber-300 font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition whitespace-nowrap shrink-0 shadow-md"
                 >
-                  <span>Open Full User Guide & PDF</span>
+                  <span>Open Full User Guide &amp; PDF</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
