@@ -45,6 +45,8 @@ import {
   RotateCcw,
   ClipboardCheck,
   ShieldAlert,
+  X,
+  Maximize2,
 } from 'lucide-react';
 import { TenantSignupModal, LandingSelectedPlan } from './TenantSignupModal';
 import { SystemUserGuideView } from './SystemUserGuideView';
@@ -210,6 +212,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
   const [comparisonCategory, setComparisonCategory] = useState<
     'all' | 'pricing' | 'warehouse' | 'field' | 'projects' | 'security'
   >('all');
+  const [showComparisonModal, setShowComparisonModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!showComparisonModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowComparisonModal(false);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showComparisonModal]);
 
   const syncPageParamInUrl = (slug: string | null) => {
     if (typeof window === 'undefined') return;
@@ -3164,225 +3183,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                   </div>
                 </div>
 
-                {/* Interactive Category Filter Buttons for the Feature Matrix */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 mb-5 pb-4 border-b border-white/15">
-                  <div className="text-left">
+                {/* Compact CTA to open the full 41-Capability Comparison Matrix in a dedicated window */}
+                <div className="mt-6 rounded-2xl border border-amber-400/30 bg-gradient-to-r from-white/[0.06] via-amber-400/[0.08] to-white/[0.06] p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg">
+                  <div className="text-center md:text-left">
                     <h4 className="text-base sm:text-lg font-bold text-white">
                       Spreadsheets / Manual Tracking vs. ApexStox &amp; Global Apps ({comparisonRows.length} Capabilities)
                     </h4>
-                    <p className="text-xs sm:text-sm text-slate-200 mt-0.5">
-                      Compare 2-tier/3-tier sites, Installed vs. Wastage tracking, Client FOC, upstream returns, {pricingMetrics.includedSiteBranches}-site scale &amp; ISO 9001:2015 PDFs:
+                    <p className="text-xs sm:text-sm text-slate-200 mt-1">
+                      Want the complete feature-by-feature breakdown across Pricing, Warehouse, Field Crews, Projects, Client FOC &amp; ISO 9001:2015 PDFs?
                     </p>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {[
-                      { id: 'all', label: `All Features (${comparisonRows.length})` },
-                      { id: 'pricing', label: 'Pricing & Scale' },
-                      { id: 'warehouse', label: 'Warehouse, PO & FOC' },
-                      { id: 'field', label: 'Site & Field Crews' },
-                      { id: 'projects', label: 'Projects & All 11 Industries' },
-                      { id: 'security', label: 'ISO Formats & Security' },
-                    ].map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() =>
-                          setComparisonCategory(
-                            tab.id as 'all' | 'pricing' | 'warehouse' | 'field' | 'projects' | 'security'
-                          )
-                        }
-                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                          comparisonCategory === tab.id
-                            ? 'bg-gradient-to-r from-amber-300 to-amber-400 text-[#071026] shadow-sm'
-                            : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-100 border border-white/12'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowComparisonModal(true)}
+                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300 hover:from-amber-200 hover:to-amber-300 text-[#071026] font-black text-xs sm:text-sm shadow-[0_10px_28px_rgba(251,191,36,0.32)] hover:scale-[1.02] active:scale-[0.98] transition cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Maximize2 className="w-4 h-4 shrink-0" />
+                    <span>View Full Comparison ({comparisonRows.length} Features)</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
                 </div>
-
-                {/* Responsive Comparison Table */}
-                <div className="overflow-x-auto rounded-2xl border border-white/15 bg-[#040917]/90 shadow-inner">
-                  <table className="w-full text-left border-collapse min-w-[1220px]">
-                    <thead>
-                      <tr className="bg-white/[0.06] border-b border-white/15 text-xs sm:text-[13px] font-black text-slate-100">
-                        <th className="py-4 px-4 w-[25%]">
-                          System Capability / Operational Challenge ({filteredComparisonRows.length})
-                        </th>
-                        <th className="py-4 px-4 w-[15%] bg-gradient-to-r from-amber-300 to-amber-400 text-[#071026] font-black">
-                          <div className="flex items-center gap-1.5">
-                            <Crown className="w-4 h-4 fill-[#071026] shrink-0" />
-                            <span>ApexStox ({displayMonthlyPrice}/mo)</span>
-                          </div>
-                        </th>
-                        <th className="py-3.5 px-4 w-[12%] bg-rose-500/12 text-rose-200 border-r border-white/10">
-                          <div className="flex flex-col items-start gap-1">
-                            <ExcelManualBrandMark compact />
-                            <span className="text-[10.5px] font-bold text-rose-200/90">Spreadsheets / Slips</span>
-                          </div>
-                        </th>
-                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
-                          <div className="flex flex-col items-start gap-1">
-                            <SortlyBrandMark compact />
-                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($149+/mo)</span>
-                          </div>
-                        </th>
-                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
-                          <div className="flex flex-col items-start gap-1">
-                            <ZohoInventoryBrandMark compact />
-                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($99+/mo)</span>
-                          </div>
-                        </th>
-                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
-                          <div className="flex flex-col items-start gap-1">
-                            <InFlowCin7BrandMark compact />
-                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($149+/mo)</span>
-                          </div>
-                        </th>
-                        <th className="py-3.5 px-4 w-[12%] text-slate-100">
-                          <div className="flex flex-col items-start gap-1">
-                            <LegacyErpBrandMark compact />
-                            <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($800+/mo)</span>
-                          </div>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/10 text-xs sm:text-[13px]">
-                      {filteredComparisonRows.map((row, idx) => {
-                        const renderCompetitorCell = (val: string) => {
-                          const trimmed = val.trim();
-                          if (trimmed.startsWith('✕') || trimmed.startsWith('✗') || trimmed.startsWith('❌')) {
-                            const textPart = trimmed.replace(/^[✕✗❌]\s*/, '');
-                            return (
-                              <div className="flex items-start gap-2">
-                                <span
-                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-rose-500/20 border border-rose-500/45 text-rose-400 font-black text-xs leading-none shrink-0 mt-0.5"
-                                  aria-label="Missing or Capped Feature"
-                                >
-                                  ✗
-                                </span>
-                                <span className="text-slate-100 font-semibold leading-relaxed">{textPart}</span>
-                              </div>
-                            );
-                          }
-                          if (trimmed.startsWith('◐')) {
-                            const textPart = trimmed.replace(/^◐\s*/, '');
-                            return (
-                              <div className="flex items-start gap-2">
-                                <span
-                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-xs leading-none shrink-0 mt-0.5"
-                                  aria-label="Partial Support"
-                                >
-                                  ◐
-                                </span>
-                                <span className="text-slate-200 font-medium leading-relaxed">{textPart}</span>
-                              </div>
-                            );
-                          }
-                          if (trimmed.startsWith('✓')) {
-                            const textPart = trimmed.replace(/^✓\s*/, '');
-                            return (
-                              <div className="flex items-start gap-2">
-                                <span
-                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-emerald-400 font-black text-xs leading-none shrink-0 mt-0.5"
-                                  aria-label="Included"
-                                >
-                                  ✓
-                                </span>
-                                <span className="text-slate-100 font-medium leading-relaxed">{textPart}</span>
-                              </div>
-                            );
-                          }
-                          return <span className="text-slate-100 font-semibold leading-relaxed">{val}</span>;
-                        };
-
-                        return (
-                          <tr
-                            key={row.feature}
-                            className={`transition-colors ${
-                              row.isSpecialHighlight
-                                ? 'bg-white/[0.045] hover:bg-white/[0.08]'
-                                : idx % 2 === 0
-                                ? 'bg-transparent hover:bg-white/[0.05]'
-                                : 'bg-white/[0.02] hover:bg-white/[0.06]'
-                            }`}
-                          >
-                            <td className="py-3.5 px-4 align-top">
-                              <div className="flex items-center gap-2 text-xs font-bold text-sky-300 mb-1">
-                                <span>{row.categoryLabel}</span>
-                                {row.isSpecialHighlight && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="text-amber-300 font-extrabold">★ Exclusive Advantage</span>
-                                  </>
-                                )}
-                              </div>
-                              <div className="landing-heading-font font-semibold text-white text-sm sm:text-[15px] leading-snug">
-                                {row.feature}
-                              </div>
-                              <div className="text-xs sm:text-[13px] text-slate-200/90 mt-1.5 leading-relaxed">
-                                {row.detail}
-                              </div>
-                            </td>
-
-                            {/* Apex Stock Highlighted Column */}
-                            <td className="py-3.5 px-4 align-middle bg-emerald-500/10 border-x border-emerald-500/30 font-bold text-emerald-300 text-xs sm:text-sm leading-relaxed">
-                              {(() => {
-                                const rawApex = row.apex.trim();
-                                if (rawApex.startsWith('✓')) {
-                                  const rest = rawApex.replace(/^✓\s*/, '');
-                                  return (
-                                    <div className="flex items-start gap-2">
-                                      <span
-                                        className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 font-black text-xs leading-none shrink-0 mt-0.5"
-                                        aria-label="Included"
-                                      >
-                                        ✓
-                                      </span>
-                                      <span className="text-emerald-200 font-bold leading-relaxed">{rest}</span>
-                                    </div>
-                                  );
-                                }
-                                return <span className="text-emerald-200 font-bold leading-relaxed">{row.apex}</span>;
-                              })()}
-                            </td>
-
-                            {/* Excel / Manual Tracking Highlighted Pain Column */}
-                            <td className="py-3.5 px-4 align-middle bg-rose-500/[0.05] border-r border-white/10 text-slate-200 font-medium text-xs sm:text-[13px]">
-                              {renderCompetitorCell(row.manual)}
-                            </td>
-
-                            {/* Sortly */}
-                            <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
-                              {renderCompetitorCell(row.sortly)}
-                            </td>
-
-                            {/* Zoho */}
-                            <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
-                              {renderCompetitorCell(row.zoho)}
-                            </td>
-
-                            {/* inFlow / Cin7 */}
-                            <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
-                              {renderCompetitorCell(row.inflowCin7)}
-                            </td>
-
-                            {/* Legacy ERP */}
-                            <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
-                              {renderCompetitorCell(row.legacyErp)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="mt-3 text-[11px] text-slate-400 text-center leading-relaxed">
-                  All third-party product names, brand styles, and comparative references belong to their respective owners and are shown solely for factual feature and pricing comparison based on publicly available tier details.
-                </p>
 
                 {/* 12 Small-Yet-Special Micro-Features Spotlight Grid */}
                 <div className="mt-8 sm:mt-10 pt-7 border-t border-white/15">
@@ -3700,6 +3520,282 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
           <ArrowUp className="w-4 h-4 stroke-[2.5] group-hover:-translate-y-0.5 transition-transform" />
           <span className="hidden sm:inline tracking-wide">Back to Top</span>
         </button>
+      )}
+
+      {/* Full 41-Capability System Comparison Modal Window */}
+      {showComparisonModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-5"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full System Comparison Matrix"
+          onClick={() => setShowComparisonModal(false)}
+        >
+          <div
+            className="w-full max-w-[1400px] max-h-[92vh] rounded-3xl bg-[#071026] border border-white/15 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header + Category Filters */}
+            <div className="p-4 sm:p-6 border-b border-white/15 bg-[#050b1c] shrink-0 space-y-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="text-left">
+                  <h3 className="text-base sm:text-xl font-bold text-white">
+                    Spreadsheets / Manual Tracking vs. ApexStox &amp; Global Apps ({comparisonRows.length} Capabilities)
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                    Compare 2-tier/3-tier sites, Installed vs. Wastage tracking, Client FOC, upstream returns, {pricingMetrics.includedSiteBranches}-site scale &amp; ISO 9001:2015 PDFs:
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowComparisonModal(false)}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-slate-100 border border-white/15 transition cursor-pointer shrink-0"
+                  aria-label="Close Comparison Window"
+                  title="Close (Esc)"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: `All Features (${comparisonRows.length})` },
+                  { id: 'pricing', label: 'Pricing & Scale' },
+                  { id: 'warehouse', label: 'Warehouse, PO & FOC' },
+                  { id: 'field', label: 'Site & Field Crews' },
+                  { id: 'projects', label: 'Projects & All 11 Industries' },
+                  { id: 'security', label: 'ISO Formats & Security' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() =>
+                      setComparisonCategory(
+                        tab.id as 'all' | 'pricing' | 'warehouse' | 'field' | 'projects' | 'security'
+                      )
+                    }
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                      comparisonCategory === tab.id
+                        ? 'bg-gradient-to-r from-amber-300 to-amber-400 text-[#071026] shadow-sm'
+                        : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-100 border border-white/12'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Scrollable Comparison Table Body */}
+            <div className="flex-1 overflow-auto p-4 sm:p-6">
+              <div className="overflow-x-auto rounded-2xl border border-white/15 bg-[#040917]/95 shadow-inner">
+                <table className="w-full text-left border-collapse min-w-[1220px]">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="bg-[#0d1730] border-b border-white/15 text-xs sm:text-[13px] font-black text-slate-100">
+                      <th className="py-4 px-4 w-[25%]">
+                        System Capability / Operational Challenge ({filteredComparisonRows.length})
+                      </th>
+                      <th className="py-4 px-4 w-[15%] bg-gradient-to-r from-amber-300 to-amber-400 text-[#071026] font-black">
+                        <div className="flex items-center gap-1.5">
+                          <Crown className="w-4 h-4 fill-[#071026] shrink-0" />
+                          <span>ApexStox ({displayMonthlyPrice}/mo)</span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 w-[12%] bg-[#241326] text-rose-200 border-r border-white/10">
+                        <div className="flex flex-col items-start gap-1">
+                          <ExcelManualBrandMark compact />
+                          <span className="text-[10.5px] font-bold text-rose-200/90">Spreadsheets / Slips</span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 w-[12%] text-slate-100">
+                        <div className="flex flex-col items-start gap-1">
+                          <SortlyBrandMark compact />
+                          <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($149+/mo)</span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 w-[12%] text-slate-100">
+                        <div className="flex flex-col items-start gap-1">
+                          <ZohoInventoryBrandMark compact />
+                          <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($99+/mo)</span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 w-[12%] text-slate-100">
+                        <div className="flex flex-col items-start gap-1">
+                          <InFlowCin7BrandMark compact />
+                          <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($149+/mo)</span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 w-[12%] text-slate-100">
+                        <div className="flex flex-col items-start gap-1">
+                          <LegacyErpBrandMark compact />
+                          <span className="text-[11px] font-bold text-slate-300 font-mono tabular-nums">($800+/mo)</span>
+                        </div>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10 text-xs sm:text-[13px]">
+                    {filteredComparisonRows.map((row, idx) => {
+                      const renderCompetitorCell = (val: string) => {
+                        const trimmed = val.trim();
+                        if (trimmed.startsWith('✕') || trimmed.startsWith('✗') || trimmed.startsWith('❌')) {
+                          const textPart = trimmed.replace(/^[✕✗❌]\s*/, '');
+                          return (
+                            <div className="flex items-start gap-2">
+                              <span
+                                className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-rose-500/20 border border-rose-500/45 text-rose-400 font-black text-xs leading-none shrink-0 mt-0.5"
+                                aria-label="Missing or Capped Feature"
+                              >
+                                ✗
+                              </span>
+                              <span className="text-slate-100 font-semibold leading-relaxed">{textPart}</span>
+                            </div>
+                          );
+                        }
+                        if (trimmed.startsWith('◐')) {
+                          const textPart = trimmed.replace(/^◐\s*/, '');
+                          return (
+                            <div className="flex items-start gap-2">
+                              <span
+                                className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-xs leading-none shrink-0 mt-0.5"
+                                aria-label="Partial Support"
+                              >
+                                ◐
+                              </span>
+                              <span className="text-slate-200 font-medium leading-relaxed">{textPart}</span>
+                            </div>
+                          );
+                        }
+                        if (trimmed.startsWith('✓')) {
+                          const textPart = trimmed.replace(/^✓\s*/, '');
+                          return (
+                            <div className="flex items-start gap-2">
+                              <span
+                                className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-emerald-400 font-black text-xs leading-none shrink-0 mt-0.5"
+                                aria-label="Included"
+                              >
+                                ✓
+                              </span>
+                              <span className="text-slate-100 font-medium leading-relaxed">{textPart}</span>
+                            </div>
+                          );
+                        }
+                        return <span className="text-slate-100 font-semibold leading-relaxed">{val}</span>;
+                      };
+
+                      return (
+                        <tr
+                          key={row.feature}
+                          className={`transition-colors ${
+                            row.isSpecialHighlight
+                              ? 'bg-white/[0.045] hover:bg-white/[0.08]'
+                              : idx % 2 === 0
+                              ? 'bg-transparent hover:bg-white/[0.05]'
+                              : 'bg-white/[0.02] hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 align-top">
+                            <div className="flex items-center gap-2 text-xs font-bold text-sky-300 mb-1">
+                              <span>{row.categoryLabel}</span>
+                              {row.isSpecialHighlight && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-amber-300 font-extrabold">★ Exclusive Advantage</span>
+                                </>
+                              )}
+                            </div>
+                            <div className="landing-heading-font font-semibold text-white text-sm sm:text-[15px] leading-snug">
+                              {row.feature}
+                            </div>
+                            <div className="text-xs sm:text-[13px] text-slate-200/90 mt-1.5 leading-relaxed">
+                              {row.detail}
+                            </div>
+                          </td>
+
+                          {/* Apex Stock Highlighted Column */}
+                          <td className="py-3.5 px-4 align-middle bg-emerald-500/10 border-x border-emerald-500/30 font-bold text-emerald-300 text-xs sm:text-sm leading-relaxed">
+                            {(() => {
+                              const rawApex = row.apex.trim();
+                              if (rawApex.startsWith('✓')) {
+                                const rest = rawApex.replace(/^✓\s*/, '');
+                                return (
+                                  <div className="flex items-start gap-2">
+                                    <span
+                                      className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 font-black text-xs leading-none shrink-0 mt-0.5"
+                                      aria-label="Included"
+                                    >
+                                      ✓
+                                    </span>
+                                    <span className="text-emerald-200 font-bold leading-relaxed">{rest}</span>
+                                  </div>
+                                );
+                              }
+                              return <span className="text-emerald-200 font-bold leading-relaxed">{row.apex}</span>;
+                            })()}
+                          </td>
+
+                          {/* Excel / Manual Tracking Highlighted Pain Column */}
+                          <td className="py-3.5 px-4 align-middle bg-rose-500/[0.05] border-r border-white/10 text-slate-200 font-medium text-xs sm:text-[13px]">
+                            {renderCompetitorCell(row.manual)}
+                          </td>
+
+                          {/* Sortly */}
+                          <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
+                            {renderCompetitorCell(row.sortly)}
+                          </td>
+
+                          {/* Zoho */}
+                          <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
+                            {renderCompetitorCell(row.zoho)}
+                          </td>
+
+                          {/* inFlow / Cin7 */}
+                          <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
+                            {renderCompetitorCell(row.inflowCin7)}
+                          </td>
+
+                          {/* Legacy ERP */}
+                          <td className="py-3.5 px-4 align-middle text-slate-200 font-medium text-xs sm:text-[13px]">
+                            {renderCompetitorCell(row.legacyErp)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-[11px] text-slate-400 text-center leading-relaxed">
+                All third-party product names, brand styles, and comparative references belong to their respective owners and are shown solely for factual feature and pricing comparison based on publicly available tier details.
+              </p>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-4 sm:px-6 py-3.5 border-t border-white/15 bg-[#050b1c] shrink-0 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-slate-300 font-medium">
+                Showing <strong className="text-amber-300">{filteredComparisonRows.length}</strong> of {comparisonRows.length} capabilities
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowComparisonModal(false);
+                    openSignupWithPlan('trial');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-[#071026] font-black text-xs transition cursor-pointer"
+                >
+                  <span>Start {pricingMetrics.trialDays}-Day Free Trial</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowComparisonModal(false)}
+                  className="px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-slate-100 border border-white/15 font-bold text-xs transition cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Tenant Registration Modal */}
