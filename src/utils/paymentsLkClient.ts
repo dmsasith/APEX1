@@ -252,3 +252,48 @@ export async function togglePaymentsLkAutoRenew(params: {
     subscriptionPatch: Partial<TenantSubscription>;
   }>(res);
 }
+
+export interface SubmitBankTransferResponse {
+  saved: boolean;
+  persistedToRtdb: boolean;
+  subscriptionPatch: Partial<TenantSubscription>;
+  updatedSubscription?: TenantSubscription | null;
+}
+
+export async function submitBankTransferPayment(params: {
+  tenantId: string;
+  referenceNo: string;
+  billingCycle: 'monthly' | 'annual';
+  extraSiteSlotsRequested?: number;
+  selectedCurrency?: SubscriptionPaymentCurrency;
+  notes?: string;
+  slipName?: string;
+  currentUser?: Pick<User, 'id' | 'username'> | null;
+}): Promise<SubmitBankTransferResponse> {
+  const token =
+    (await resolveBearerToken(params.currentUser, params.tenantId)) ||
+    (await getCurrentFirebaseIdToken());
+  if (!token) {
+    throw new Error('Authentication session required to submit bank transfer details.');
+  }
+
+  const res = await fetch('/api/payments/submit-bank-transfer', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify({
+      tenantId: params.tenantId,
+      referenceNo: params.referenceNo,
+      billingCycle: params.billingCycle,
+      extraSiteSlotsRequested: params.extraSiteSlotsRequested,
+      selectedCurrency: params.selectedCurrency,
+      notes: params.notes,
+      slipName: params.slipName,
+    }),
+  });
+
+  return parseApiJson<SubmitBankTransferResponse>(res);
+}

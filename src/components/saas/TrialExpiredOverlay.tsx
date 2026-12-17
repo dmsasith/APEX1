@@ -26,9 +26,11 @@ import { formatDateTime } from '../../utils/exportUtils';
 import {
   fetchPaymentsLkGatewayStatus,
   startPaymentsLkAutoSubscription,
+  submitBankTransferPayment,
   verifyPaymentsLkSubscription,
   type PaymentsLkGatewayStatus,
 } from '../../utils/paymentsLkClient';
+import { copyTextToClipboard } from '../../utils/clipboardUtils';
 import { CurrencyRateSelector } from '../subscription/CurrencyRateSelector';
 import {
   type FxRatesMap,
@@ -164,41 +166,78 @@ export const TrialExpiredOverlay: React.FC = () => {
   const existingPending = sub.pendingBankPayment?.status === 'pending' ? sub.pendingBankPayment : null;
 
   const handleCopyText = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
+    void copyTextToClipboard(text);
     setCopyNotice(`${label} copied`);
     setTimeout(() => setCopyNotice(null), 2000);
   };
 
-  const handleSubmitBankSlip = (e: React.FormEvent) => {
+  const handleSubmitBankSlip = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedRef = bankSlipRef.trim();
-    if (!cleanedRef) return;
+    if (!cleanedRef || gatewayBusy) return;
 
-    updateTenantSubscription(currentTenant.id, {
-      billingCycle: selectedPlan,
-      preferredPaymentCurrency: selectedCurrency,
-      pendingBankPayment: {
-        submittedAt: new Date().toISOString(),
-        referenceNo: cleanedRef,
-        amount: selectedUsdAmount,
-        currency: selectedCurrency,
-        paidAmount: selectedCurrencyAmount,
-        exchangeRateUsed: selectedCurrencyRate,
-        billingCycle: selectedPlan,
-        extraSiteSlotsRequested: activeExtraSiteSlots,
-        notes:
-          bankNotes.trim() ||
-          `${selectedCurrencyFormatted} (@ ${formatFxRateLabel(selectedCurrency, fxRates)})${
-            activeExtraSiteSlots > 0
-              ? ` · Includes +${activeExtraSiteSlots} Extra Site Branch(es)`
-              : ' · Lock Screen'
-          }`,
-        slipName: 'Bank_Transfer_Reference',
-        status: 'pending',
-      },
-    });
+    const noteText =
+      bankNotes.trim() ||
+      `${selectedCurrencyFormatted} (@ ${formatFxRateLabel(selectedCurrency, fxRates)})${
+        activeExtraSiteSlots > 0
+          ? ` · Includes +${activeExtraSiteSlots} Extra Site Branch(es)`
+          : ' · Lock Screen'
+      }`;
 
-    setShowSlipSuccess(true);
+    setGatewayError(null);
+    setGatewayBusy(true);
+    try {
+      let appliedPatch: Partial<typeof sub> | null = null;
+      try {
+        const res = await submitBankTransferPayment({
+          tenantId: currentTenant.id,
+          referenceNo: cleanedRef,
+          billingCycle: selectedPlan,
+          extraSiteSlotsRequested: activeExtraSiteSlots,
+          selectedCurrency,
+          notes: noteText,
+          slipName: 'Bank_Transfer_Reference',
+          currentUser,
+        });
+        appliedPatch = res.subscriptionPatch;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : '';
+        if (
+          msg.includes('Super Admin') ||
+          msg.includes('reference number') ||
+          msg.includes('HTTP 400') ||
+          msg.includes('HTTP 403')
+        ) {
+          setGatewayError(msg);
+          return;
+        }
+      }
+
+      updateTenantSubscription(
+        currentTenant.id,
+        appliedPatch || {
+          billingCycle: selectedPlan,
+          preferredPaymentCurrency: selectedCurrency,
+          pendingBankPayment: {
+            submittedAt: new Date().toISOString(),
+            referenceNo: cleanedRef,
+            amount: selectedUsdAmount,
+            currency: selectedCurrency,
+            paidAmount: selectedCurrencyAmount,
+            exchangeRateUsed: selectedCurrencyRate,
+            billingCycle: selectedPlan,
+            extraSiteSlotsRequested: activeExtraSiteSlots,
+            notes: noteText,
+            slipName: 'Bank_Transfer_Reference',
+            status: 'pending',
+          },
+        }
+      );
+
+      setShowSlipSuccess(true);
+    } finally {
+      setGatewayBusy(false);
+    }
   };
 
   const isEmbeddedIframe = (() => {

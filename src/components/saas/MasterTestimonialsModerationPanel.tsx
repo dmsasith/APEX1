@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Star,
   Check,
@@ -91,6 +91,11 @@ export const MasterTestimonialsModerationPanel: React.FC<MasterTestimonialsModer
   const [editRating, setEditRating] = useState(5);
   const [editQuote, setEditQuote] = useState('');
 
+  const onCountsChangeRef = useRef(onCountsChange);
+  onCountsChangeRef.current = onCountsChange;
+  const onSyncMirrorRef = useRef(onSyncMirror);
+  onSyncMirrorRef.current = onSyncMirror;
+
   const computeAndEmit = useCallback(
     (list: LandingTestimonial[], syncMirror = false) => {
       const counts: TestimonialCounts = {
@@ -99,14 +104,14 @@ export const MasterTestimonialsModerationPanel: React.FC<MasterTestimonialsModer
         approved: list.filter((t) => t.status === 'approved').length,
         rejected: list.filter((t) => t.status === 'rejected').length,
       };
-      onCountsChange(counts);
+      onCountsChangeRef.current(counts);
       writeCachedApprovedTestimonials(list.filter((t) => t.status === 'approved'));
-      if (syncMirror && onSyncMirror) {
-        onSyncMirror(list);
+      if (syncMirror && onSyncMirrorRef.current) {
+        onSyncMirrorRef.current(list);
       }
       return counts;
     },
-    [onCountsChange, onSyncMirror]
+    []
   );
 
   const loadTestimonials = useCallback(

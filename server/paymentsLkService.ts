@@ -17,6 +17,7 @@ import {
 import {
   firebaseRtdbFetch,
   getNodeRuntimeEnv,
+  isProductionRuntime,
   type RuntimeEnv,
 } from './firebaseWorkerAuth';
 
@@ -47,6 +48,7 @@ let cachedUsdRate: RateCache | null = null;
 const RATE_CACHE_TTL_MS = 15 * 60 * 1000;
 
 const processedEventIds = new Map<string, number>();
+const inFlightEventIds = new Set<string>();
 const MAX_TRACKED_EVENTS = 1000;
 
 export function isSecretKeyConfigured(env: RuntimeEnv = getNodeRuntimeEnv()): boolean {
@@ -345,7 +347,7 @@ async function patchTenantSubscriptionInRtdb(
   if (!entry) return null;
 
   const existingSub: TenantSubscription = entry.tenant.subscription || {
-    plan: 'trial',
+    plan: 'free_trial',
     status: 'trialing',
     trialStartedAt: new Date().toISOString(),
     trialEndsAt: new Date().toISOString(),
@@ -1094,13 +1096,11 @@ export async function updateAutoRenewForTenant(
   };
 }
 
-async function markEventProcessedIfNew(
+async function isWebhookEventAlreadyProcessed(
   eventId: string,
-  eventType: string,
-  tenantId: string | undefined,
   env: RuntimeEnv
 ): Promise<boolean> {
-  if (processedEventIds.has(eventId)) return false;
+  if (processedEventIds.has(eventId) || inFlightEventIds.has(eventId)) return true;
 
   const safeId = encodeURIComponent(eventId.replace(/[.#$[\]/]/g, '_'));
   const rtdbRes = await firebaseRtdbFetch<{ processedAt?: string }>(
@@ -1110,15 +1110,25 @@ async function markEventProcessedIfNew(
   ).catch(() => ({ ok: false, status: 0, data: null }));
   if (rtdbRes.data?.processedAt) {
     processedEventIds.set(eventId, Date.now());
-    return false;
+    return true;
   }
 
+  return false;
+}
+
+async function recordWebhookEventProcessed(
+  eventId: string,
+  eventType: string,
+  tenantId: string | undefined,
+  env: RuntimeEnv
+): Promise<void> {
   if (processedEventIds.size >= MAX_TRACKED_EVENTS) {
     const oldest = processedEventIds.keys().next().value;
     if (oldest) processedEventIds.delete(oldest);
   }
   processedEventIds.set(eventId, Date.now());
 
+  const safeId = encodeURIComponent(eventId.replace(/[.#$[\]/]/g, '_'));
   await firebaseRtdbFetch(env, `tenantsData/tenant-apex-main/paymentWebhookEvents/${safeId}`, {
     method: 'PUT',
     body: {
@@ -1129,8 +1139,6 @@ async function markEventProcessedIfNew(
     },
     timeoutMs: 3000,
   }).catch(() => undefined);
-
-  return true;
 }
 
 export async function processPaymentsLkWebhook(
@@ -1150,12 +1158,14 @@ export async function processPaymentsLkWebhook(
     return { received: true, eventType: event.type, testPing: true };
   }
 
-  const isFirst = await markEventProcessedIfNew(event.id, event.type, undefined, env);
-  if (!isFirst) {
+  if (await isWebhookEventAlreadyProcessed(event.id, env)) {
     return { received: true, eventType: event.type, duplicate: true };
   }
 
-  switch (event.type) {
+  inFlightEventIds.add(event.id);
+  let resolvedTenantId: string | undefined;
+  try {
+    switch (event.type) {
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
@@ -1298,11 +1308,155 @@ export async function processPaymentsLkWebhook(
       break;
     }
 
-    default:
-      break;
+      default:
+        break;
+    }
+
+    await recordWebhookEventProcessed(event.id, event.type, resolvedTenantId, env);
+    return { received: true, eventType: event.type };
+  } finally {
+    inFlightEventIds.delete(event.id);
+  }
+}
+
+export interface SubmitBankTransferParams {
+  tenantId: string;
+  referenceNo: string;
+  billingCycle: 'monthly' | 'annual';
+  extraSiteSlotsRequested?: number;
+  selectedCurrency?: SubscriptionPaymentCurrency;
+  notes?: string;
+  slipName?: string;
+}
+
+export async function submitBankTransferForTenant(
+  params: SubmitBankTransferParams,
+  env: RuntimeEnv = getNodeRuntimeEnv()
+): Promise<{
+  saved: boolean;
+  persistedToRtdb: boolean;
+  subscriptionPatch: Partial<TenantSubscription>;
+  updatedSubscription: TenantSubscription | null;
+}> {
+  const cleanedRef = String(params.referenceNo || '').trim().slice(0, 120);
+  if (cleanedRef.length < 3) {
+    throw new Error('Bank transfer reference number must be at least 3 characters.');
   }
 
-  return { received: true, eventType: event.type };
+  const billingCycle: 'monthly' | 'annual' =
+    params.billingCycle === 'monthly' ? 'monthly' : 'annual';
+  const selectedCurrency = normalizeServerPaymentCurrency(params.selectedCurrency);
+
+  const [entry, pricing, fx] = await Promise.all([
+    findTenantEntry({ tenantId: params.tenantId }, env),
+    getAuthoritativeUsdPricing(env),
+    getLiveMultiCurrencyRates(env),
+  ]);
+
+  if (!entry && isProductionRuntime(env)) {
+    throw new Error('Workspace record could not be located. Please refresh and try again.');
+  }
+
+  const existingSub = entry?.tenant.subscription;
+  const requestedSlots =
+    typeof params.extraSiteSlotsRequested === 'number' &&
+    Number.isFinite(params.extraSiteSlotsRequested)
+      ? Math.min(500, Math.max(0, Math.round(params.extraSiteSlotsRequested)))
+      : Math.max(0, Math.round(existingSub?.extraSiteSlots || 0));
+
+  const extraMonthlyPrice = pricing.extraSiteMonthlyPrice;
+  const extraAnnualPrice = Number((extraMonthlyPrice * 12).toFixed(2));
+  const fullUsdTotal = Number(
+    (
+      (billingCycle === 'annual' ? pricing.annualPrice : pricing.monthlyPrice) +
+      requestedSlots * (billingCycle === 'annual' ? extraAnnualPrice : extraMonthlyPrice)
+    ).toFixed(2)
+  );
+
+  let usdAmount = fullUsdTotal;
+  let paymentType: 'full_plan' | 'extra_site_addon' = 'full_plan';
+  let addedExtraSiteSlots: number | undefined;
+  let proratedDays: number | undefined;
+  let totalPeriodDays: number | undefined;
+
+  if (existingSub) {
+    const proration = computeProratedExtraSiteAddon(
+      existingSub,
+      {
+        monthlyPrice: pricing.monthlyPrice,
+        annualPrice: pricing.annualPrice,
+        includedSiteBranches: pricing.includedSiteBranches,
+        extraSiteMonthlyPrice: extraMonthlyPrice,
+      },
+      billingCycle,
+      requestedSlots
+    );
+    if (proration.isEligible) {
+      usdAmount = proration.proratedTotalUsd;
+      paymentType = 'extra_site_addon';
+      addedExtraSiteSlots = proration.addedSlots;
+      proratedDays = proration.remainingDays;
+      totalPeriodDays = proration.totalPeriodDays;
+    }
+  }
+
+  const exchangeRateUsed = fx.rates[selectedCurrency] || 1;
+  const paidAmount =
+    selectedCurrency === 'LKR'
+      ? Math.round(usdAmount * exchangeRateUsed)
+      : Number((usdAmount * exchangeRateUsed).toFixed(2));
+
+  const cleanedNotes = String(params.notes || '').trim().slice(0, 500);
+  const cleanedSlipName =
+    String(params.slipName || '').trim().slice(0, 140) || 'Bank_Transfer_Reference';
+
+  const subscriptionPatch: Partial<TenantSubscription> = {
+    preferredPaymentCurrency: selectedCurrency,
+    pendingBankPayment: {
+      submittedAt: new Date().toISOString(),
+      referenceNo: cleanedRef,
+      amount: usdAmount,
+      currency: selectedCurrency,
+      paidAmount,
+      exchangeRateUsed,
+      billingCycle,
+      extraSiteSlotsRequested: requestedSlots,
+      paymentType,
+      ...(paymentType === 'extra_site_addon'
+        ? {
+            addedExtraSiteSlots,
+            proratedDays,
+            totalPeriodDays,
+          }
+        : {}),
+      notes: cleanedNotes || undefined,
+      slipName: cleanedSlipName,
+      status: 'pending',
+    },
+  };
+
+  if (!entry) {
+    return {
+      saved: true,
+      persistedToRtdb: false,
+      subscriptionPatch,
+      updatedSubscription: null,
+    };
+  }
+
+  const updatedSubscription = await patchTenantSubscriptionInRtdb(
+    entry.tenant.id,
+    subscriptionPatch,
+    false,
+    env
+  );
+
+  return {
+    saved: true,
+    persistedToRtdb: Boolean(updatedSubscription),
+    subscriptionPatch,
+    updatedSubscription,
+  };
 }
 
 export function formatPaymentsLkApiError(err: unknown): {

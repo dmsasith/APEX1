@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import { useDeviceType } from '../../context/DeviceContext';
+import { copyTextToClipboard } from '../../utils/clipboardUtils';
 import {
   Supplier,
   PurchaseOrder,
@@ -1073,7 +1074,7 @@ Email: ${tenantEmail}`;
 
   const handleCopyEmailText = (po: PurchaseOrder) => {
     const text = generateEmailBody(po);
-    navigator.clipboard.writeText(text);
+    void copyTextToClipboard(text);
     showToast('Purchase Order email body copied to clipboard!');
   };
 

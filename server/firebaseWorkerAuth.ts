@@ -72,6 +72,7 @@ export interface VerifiedFirebaseIdToken {
   email?: string;
   emailVerified?: boolean;
   tenantId?: string;
+  role?: string;
   isMasterOwner?: boolean;
 }
 
@@ -506,6 +507,7 @@ export async function verifyFirebaseIdToken(
       email?: string;
       email_verified?: boolean;
       tenantId?: string;
+      role?: string;
       isMasterOwner?: boolean;
     };
 
@@ -555,6 +557,7 @@ export async function verifyFirebaseIdToken(
       email: typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : undefined,
       emailVerified: Boolean(payload.email_verified),
       tenantId: typeof payload.tenantId === 'string' ? payload.tenantId : undefined,
+      role: typeof payload.role === 'string' ? payload.role : undefined,
       isMasterOwner: Boolean(payload.isMasterOwner),
     };
   } catch {

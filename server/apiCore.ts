@@ -31,6 +31,7 @@ import {
   isWebhookSecretConfigured,
   normalizeServerPaymentCurrency,
   processPaymentsLkWebhook,
+  submitBankTransferForTenant,
   updateAutoRenewForTenant,
   verifyAndSyncTenantSubscription,
 } from './paymentsLkService';
@@ -237,7 +238,9 @@ async function fetchTenantUsersFromRtdb(env: RuntimeEnv, tenantId: string): Prom
   return normalizeRtdbList<User>(res.data);
 }
 
-async function fetchAllTenantsFromRtdb(env: RuntimeEnv): Promise<Tenant[]> {
+async function fetchAllTenantsFromRtdbWithStatus(
+  env: RuntimeEnv
+): Promise<{ tenants: Tenant[]; readOk: boolean }> {
   const [saasRes, fallbackRes, deletedRes] = await Promise.all([
     firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(env, 'saasTenants', {
       timeoutMs: 4500,
@@ -251,6 +254,8 @@ async function fetchAllTenantsFromRtdb(env: RuntimeEnv): Promise<Tenant[]> {
       timeoutMs: 3500,
     }).catch(() => ({ ok: false, status: 0, data: null })),
   ]);
+
+  const readOk = Boolean(saasRes.ok || fallbackRes.ok);
 
   const deletedIds = new Set<string>();
   if (deletedRes.ok && deletedRes.data && typeof deletedRes.data === 'object') {
@@ -293,7 +298,65 @@ async function fetchAllTenantsFromRtdb(env: RuntimeEnv): Promise<Tenant[]> {
     });
   }
 
-  return Array.from(map.values());
+  return { tenants: Array.from(map.values()), readOk };
+}
+
+async function fetchAllTenantsFromRtdb(env: RuntimeEnv): Promise<Tenant[]> {
+  const { tenants } = await fetchAllTenantsFromRtdbWithStatus(env);
+  return tenants;
+}
+
+interface ResolvedApiCaller {
+  sub: string;
+  scope: 'master' | 'workspace';
+  tenantId: string;
+  role?: string;
+  isMasterOwner: boolean;
+}
+
+function canManageTenantBilling(caller: ResolvedApiCaller): boolean {
+  if (caller.isMasterOwner || caller.scope === 'master') return true;
+  const normalizedRole = String(caller.role || '').trim().toLowerCase();
+  return (
+    normalizedRole === 'super admin central' ||
+    normalizedRole === 'all site branch admin' ||
+    normalizedRole === 'central admin'
+  );
+}
+
+async function resolveAuthenticatedWorkspaceCaller(
+  request: Request,
+  env: RuntimeEnv
+): Promise<ResolvedApiCaller | null> {
+  const bearer = extractBearerToken(request);
+  if (!bearer) return null;
+
+  const session = await verifySessionToken(env, bearer);
+  if (session) {
+    return {
+      sub: session.sub,
+      scope: session.scope,
+      tenantId: session.tenantId,
+      role: session.role,
+      isMasterOwner: Boolean(session.isMasterOwner || session.scope === 'master'),
+    };
+  }
+
+  if (bearer.split('.').length === 3) {
+    const fbToken = await verifyFirebaseIdToken(env, bearer);
+    if (fbToken && (fbToken.tenantId || fbToken.isMasterOwner)) {
+      const isMaster = Boolean(fbToken.isMasterOwner);
+      return {
+        sub: fbToken.uid,
+        scope: isMaster ? 'master' : 'workspace',
+        tenantId: fbToken.tenantId || 'tenant-apex-main',
+        role: fbToken.role,
+        isMasterOwner: isMaster,
+      };
+    }
+  }
+
+  return null;
 }
 
 async function fetchSyncedMasterAdminRecord(env: RuntimeEnv): Promise<User | null> {
@@ -1282,7 +1345,19 @@ export async function handleApiRequest(
       );
     }
 
-    const existingTenants = await fetchAllTenantsFromRtdb(env);
+    const { tenants: existingTenants, readOk } = await fetchAllTenantsFromRtdbWithStatus(env);
+    if (!readOk && isProductionRuntime(env)) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message:
+            'Workspace registry is temporarily unavailable. Please wait a moment and try signing up again.',
+        },
+        503
+      );
+    }
     if (existingTenants.some((t) => t.id === tenant.id)) {
       return jsonResponse(
         request,
@@ -1410,6 +1485,7 @@ export async function handleApiRequest(
     }
 
     const updatedTenants = [...existingTenants, sanitizedTenant];
+    const saasWriteIdx = writes.length;
     writes.push(
       firebaseRtdbFetch(env, 'saasTenants', {
         method: 'PUT',
@@ -1423,7 +1499,29 @@ export async function handleApiRequest(
       })
     );
 
-    await Promise.allSettled(writes);
+    const writeResults = await Promise.allSettled(writes);
+    if (isProductionRuntime(env)) {
+      const usersRes = writeResults[0];
+      const saasRes = writeResults[saasWriteIdx];
+      const usersOk =
+        usersRes?.status === 'fulfilled' &&
+        Boolean((usersRes.value as { ok?: boolean } | null)?.ok);
+      const saasOk =
+        saasRes?.status === 'fulfilled' &&
+        Boolean((saasRes.value as { ok?: boolean } | null)?.ok);
+      if (!usersOk || !saasOk) {
+        return jsonResponse(
+          request,
+          env,
+          {
+            success: false,
+            message:
+              'Could not finish provisioning your cloud workspace right now. Please try again.',
+          },
+          503
+        );
+      }
+    }
 
     const token = await signSessionToken(env, {
       sub: securedAdminUser.id,
@@ -1432,6 +1530,17 @@ export async function handleApiRequest(
       role: 'Super Admin Central',
       isMasterOwner: false,
     });
+    if (!token) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message: 'Workspace was registered, but server session signing is not configured.',
+        },
+        500
+      );
+    }
     const firebaseUid = `${tenant.id}__${securedAdminUser.id}`.slice(0, 128);
     const firebaseCustomToken = await mintFirebaseCustomToken(env, firebaseUid, {
       tenantId: tenant.id,
@@ -1453,8 +1562,7 @@ export async function handleApiRequest(
   if (method === 'POST' && pathname === '/api/support-chat') {
     const body = await parseJsonBody(request);
     try {
-      const bearer = extractBearerToken(request);
-      const session = await verifySessionToken(env, bearer);
+      const session = await resolveAuthenticatedWorkspaceCaller(request, env);
       if (!session) {
         return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
       }
@@ -1623,9 +1731,17 @@ export async function handleApiRequest(
 
   if (method === 'POST' && pathname === '/api/payments/create-subscription') {
     try {
-      const session = await verifySessionToken(env, extractBearerToken(request));
+      const session = await resolveAuthenticatedWorkspaceCaller(request, env);
       if (!session) {
         return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+      if (!canManageTenantBilling(session)) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Only workspace Super Admins can manage subscriptions and billing.' },
+          403
+        );
       }
 
       const body = await parseJsonBody(request);
@@ -1661,7 +1777,7 @@ export async function handleApiRequest(
 
   if (method === 'POST' && pathname === '/api/payments/verify-subscription') {
     try {
-      const session = await verifySessionToken(env, extractBearerToken(request));
+      const session = await resolveAuthenticatedWorkspaceCaller(request, env);
       if (!session) {
         return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
       }
@@ -1690,9 +1806,17 @@ export async function handleApiRequest(
 
   if (method === 'POST' && pathname === '/api/payments/billing-portal') {
     try {
-      const session = await verifySessionToken(env, extractBearerToken(request));
+      const session = await resolveAuthenticatedWorkspaceCaller(request, env);
       if (!session) {
         return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+      if (!canManageTenantBilling(session)) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Only workspace Super Admins can access the Billing Portal.' },
+          403
+        );
       }
 
       const body = await parseJsonBody(request);
@@ -1716,9 +1840,17 @@ export async function handleApiRequest(
 
   if (method === 'POST' && pathname === '/api/payments/auto-renew') {
     try {
-      const session = await verifySessionToken(env, extractBearerToken(request));
+      const session = await resolveAuthenticatedWorkspaceCaller(request, env);
       if (!session) {
         return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+      if (!canManageTenantBilling(session)) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Only workspace Super Admins can update subscription auto-renewal.' },
+          403
+        );
       }
 
       const body = await parseJsonBody(request);
@@ -1734,6 +1866,62 @@ export async function handleApiRequest(
         },
         env
       );
+      return jsonResponse(request, env, result);
+    } catch (err: unknown) {
+      const formatted = formatPaymentsLkApiError(err);
+      return jsonResponse(request, env, { error: formatted.message, code: formatted.code }, formatted.status);
+    }
+  }
+
+  if (method === 'POST' && pathname === '/api/payments/submit-bank-transfer') {
+    try {
+      const session = await resolveAuthenticatedWorkspaceCaller(request, env);
+      if (!session) {
+        return jsonResponse(request, env, { error: 'Authentication session required.' }, 401);
+      }
+      if (!canManageTenantBilling(session)) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Only workspace Super Admins can submit bank transfer payment slips.' },
+          403
+        );
+      }
+
+      const body = await parseJsonBody(request);
+      const referenceNo = typeof body?.referenceNo === 'string' ? body.referenceNo.trim() : '';
+      if (referenceNo.length < 3 || referenceNo.length > 120) {
+        return jsonResponse(
+          request,
+          env,
+          { error: 'Please enter a valid bank transfer reference number (3 to 120 characters).' },
+          400
+        );
+      }
+
+      const billingCycle = body?.billingCycle === 'monthly' ? 'monthly' : 'annual';
+      const selectedCurrency = normalizeServerPaymentCurrency(body?.selectedCurrency);
+      const extraSiteSlotsRequested =
+        typeof body?.extraSiteSlotsRequested === 'number' && !Number.isNaN(body.extraSiteSlotsRequested)
+          ? Math.min(500, Math.max(0, Math.round(body.extraSiteSlotsRequested)))
+          : undefined;
+      const requestedTenantId = typeof body?.tenantId === 'string' ? body.tenantId.trim() : '';
+      const targetTenantId =
+        session.scope === 'master' && requestedTenantId ? requestedTenantId : session.tenantId;
+
+      const result = await submitBankTransferForTenant(
+        {
+          tenantId: targetTenantId,
+          referenceNo,
+          billingCycle,
+          extraSiteSlotsRequested,
+          selectedCurrency,
+          notes: typeof body?.notes === 'string' ? body.notes : undefined,
+          slipName: typeof body?.slipName === 'string' ? body.slipName : undefined,
+        },
+        env
+      );
+
       return jsonResponse(request, env, result);
     } catch (err: unknown) {
       const formatted = formatPaymentsLkApiError(err);

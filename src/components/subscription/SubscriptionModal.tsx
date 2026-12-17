@@ -41,10 +41,12 @@ import {
   fetchPaymentsLkGatewayStatus,
   openPaymentsLkBillingPortal,
   startPaymentsLkAutoSubscription,
+  submitBankTransferPayment,
   togglePaymentsLkAutoRenew,
   verifyPaymentsLkSubscription,
   type PaymentsLkGatewayStatus,
 } from '../../utils/paymentsLkClient';
+import { copyTextToClipboard } from '../../utils/clipboardUtils';
 import { CurrencyRateSelector } from './CurrencyRateSelector';
 import {
   type FxRatesMap,
@@ -227,53 +229,94 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const renewalFormattedTotal = formatConvertedCurrency(renewalSelectedTotal, selectedCurrency, true);
 
   const handleCopyText = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
+    void copyTextToClipboard(text);
     setCopyNotice(`Copied ${label} to clipboard!`);
     setTimeout(() => setCopyNotice(null), 2500);
   };
 
-  const handleSubmitBankPayment = (e: React.FormEvent) => {
+  const handleSubmitBankPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!txnRef.trim()) return;
+    const cleanedRef = txnRef.trim();
+    if (!cleanedRef || gatewayBusy) return;
 
-    updateTenantSubscription(currentTenant.id, {
-      preferredPaymentCurrency: selectedCurrency,
-      pendingBankPayment: {
-        submittedAt: new Date().toISOString(),
-        referenceNo: txnRef.trim(),
-        amount: payableUsdTotal,
-        currency: selectedCurrency,
-        paidAmount: payableSelectedTotal,
-        exchangeRateUsed: activeSelectedRate,
-        billingCycle: billingCycle,
-        extraSiteSlotsRequested: extraSiteSlots,
-        paymentType: isProratedAddon ? 'extra_site_addon' : 'full_plan',
-        ...(isProratedAddon
-          ? {
-              addedExtraSiteSlots: proration.addedSlots,
-              proratedDays: proration.remainingDays,
-              totalPeriodDays: proration.totalPeriodDays,
-            }
-          : {}),
-        notes:
-          bankNotes.trim() ||
-          `${payableFormattedTotal} (@ ${formatFxRateLabel(selectedCurrency, fxRates)})${
-            isProratedAddon
-              ? ` · Prorated +${proration.addedSlots} Extra Site(s) (${proration.remainingDays}/${proration.totalPeriodDays} days remaining)`
-              : extraSiteSlots > 0
-              ? ` · Includes +${extraSiteSlots} Extra Site Branch(es)`
-              : ''
-          }`,
-        slipName: slipFileName || 'Bank_Transfer_Slip.pdf',
-        status: 'pending',
-      },
-    });
+    const noteText =
+      bankNotes.trim() ||
+      `${payableFormattedTotal} (@ ${formatFxRateLabel(selectedCurrency, fxRates)})${
+        isProratedAddon
+          ? ` · Prorated +${proration.addedSlots} Extra Site(s) (${proration.remainingDays}/${proration.totalPeriodDays} days remaining)`
+          : extraSiteSlots > 0
+          ? ` · Includes +${extraSiteSlots} Extra Site Branch(es)`
+          : ''
+      }`;
+    const safeSlipName = slipFileName || 'Bank_Transfer_Slip.pdf';
 
-    setSubmittedBankSlip(true);
-    setTimeout(() => {
-      setSubmittedBankSlip(false);
-      onClose();
-    }, 2500);
+    setGatewayError(null);
+    setGatewayBusy(true);
+    try {
+      let appliedPatch: Partial<typeof sub> | null = null;
+      try {
+        const res = await submitBankTransferPayment({
+          tenantId: currentTenant.id,
+          referenceNo: cleanedRef,
+          billingCycle,
+          extraSiteSlotsRequested: extraSiteSlots,
+          selectedCurrency,
+          notes: noteText,
+          slipName: safeSlipName,
+          currentUser,
+        });
+        appliedPatch = res.subscriptionPatch;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : '';
+        // If backend is explicitly rejecting permission/validation (400/403), show error and abort
+        if (
+          msg.includes('Super Admin') ||
+          msg.includes('reference number') ||
+          msg.includes('HTTP 400') ||
+          msg.includes('HTTP 403')
+        ) {
+          setGatewayError(msg);
+          return;
+        }
+        // In offline/local-only mode without backend, proceed with local workspace state update
+      }
+
+      updateTenantSubscription(
+        currentTenant.id,
+        appliedPatch || {
+          preferredPaymentCurrency: selectedCurrency,
+          pendingBankPayment: {
+            submittedAt: new Date().toISOString(),
+            referenceNo: cleanedRef,
+            amount: payableUsdTotal,
+            currency: selectedCurrency,
+            paidAmount: payableSelectedTotal,
+            exchangeRateUsed: activeSelectedRate,
+            billingCycle: billingCycle,
+            extraSiteSlotsRequested: extraSiteSlots,
+            paymentType: isProratedAddon ? 'extra_site_addon' : 'full_plan',
+            ...(isProratedAddon
+              ? {
+                  addedExtraSiteSlots: proration.addedSlots,
+                  proratedDays: proration.remainingDays,
+                  totalPeriodDays: proration.totalPeriodDays,
+                }
+              : {}),
+            notes: noteText,
+            slipName: safeSlipName,
+            status: 'pending',
+          },
+        }
+      );
+
+      setSubmittedBankSlip(true);
+      setTimeout(() => {
+        setSubmittedBankSlip(false);
+        onClose();
+      }, 2500);
+    } finally {
+      setGatewayBusy(false);
+    }
   };
 
   const isEmbeddedIframe = (() => {

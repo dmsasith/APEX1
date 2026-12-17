@@ -2153,6 +2153,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return DEFAULT_PLATFORM_PRICING;
   });
 
+  const platformPricingRef = useRef<PlatformPricingConfig>(platformPricing);
+  platformPricingRef.current = platformPricing;
+
   const [isFirebaseSignedIn, setIsFirebaseSignedIn] = useState<boolean>(() =>
     Boolean(firebaseAuth.currentUser)
   );
@@ -4917,60 +4920,58 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   ) => {
     assertPermission('saas-owner');
     const changedKeys = Object.keys(updates || {});
-    const previousBankQr = platformPricing?.bankQrImage;
+    const prevPricing = platformPricingRef.current;
+    const previousBankQr = prevPricing?.bankQrImage;
 
-    setPlatformPricing((prev) => {
-      const mergedRaw = {
-        ...prev,
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      };
-      const metrics = computePlatformPricingMetrics(mergedRaw);
-      const nextPricing: PlatformPricingConfig = {
-        ...DEFAULT_PLATFORM_PRICING,
-        ...mergedRaw,
-        monthlyPrice: metrics.monthlyPrice,
-        annualPrice: metrics.annualPrice,
-        trialDays: metrics.trialDays,
-        includedSiteBranches: metrics.includedSiteBranches,
-        extraSiteMonthlyPrice: metrics.extraSiteMonthlyPrice,
-        trialPlanName: updates.trialPlanName || `${metrics.trialDays}-Day Free Trial`,
-        landingVideos: normalizeLandingVideos(mergedRaw.landingVideos),
-        tutorialVideos: normalizeTutorialVideos(mergedRaw.tutorialVideos),
-      };
+    const mergedRaw = {
+      ...prevPricing,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    const metrics = computePlatformPricingMetrics(mergedRaw);
+    const nextPricing: PlatformPricingConfig = {
+      ...DEFAULT_PLATFORM_PRICING,
+      ...mergedRaw,
+      monthlyPrice: metrics.monthlyPrice,
+      annualPrice: metrics.annualPrice,
+      trialDays: metrics.trialDays,
+      includedSiteBranches: metrics.includedSiteBranches,
+      extraSiteMonthlyPrice: metrics.extraSiteMonthlyPrice,
+      trialPlanName: updates.trialPlanName || `${metrics.trialDays}-Day Free Trial`,
+      landingVideos: normalizeLandingVideos(mergedRaw.landingVideos),
+      tutorialVideos: normalizeTutorialVideos(mergedRaw.tutorialVideos),
+    };
 
-      try {
-        localStorage.setItem('apex_platform_pricing_config_v1', JSON.stringify(nextPricing));
-        sessionStorage.setItem('apex_platform_pricing_fetched_at_v1', String(Date.now()));
-      } catch (err) {
-        console.warn('Failed to save platform pricing to localStorage:', err);
-      }
+    platformPricingRef.current = nextPricing;
+    setPlatformPricing(nextPricing);
 
-      writePlatformPricingToFirebase(nextPricing).catch(console.warn);
+    try {
+      localStorage.setItem('apex_platform_pricing_config_v1', JSON.stringify(nextPricing));
+      sessionStorage.setItem('apex_platform_pricing_fetched_at_v1', String(Date.now()));
+    } catch (err) {
+      console.warn('Failed to save platform pricing to localStorage:', err);
+    }
 
-      if (syncExistingTenants) {
-        setTenants((prevTenants) => {
-          const updatedTenants = persistTenantsLocal(
-            prevTenants.map((t) => {
-              const isAnnual = t.subscription.plan === 'pro_annual' || t.subscription.billingCycle === 'annual';
-              return {
-                ...t,
-                subscription: {
-                  ...t.subscription,
-                  monthlyPrice: isAnnual ? metrics.annualMonthlyEquivalent : metrics.monthlyPrice,
-                  annualPrice: isAnnual ? metrics.annualPrice : metrics.annualPrice,
-                },
-              };
-            })
-          );
-          tenantsRef.current = updatedTenants;
-          writeTenantsToFirebase(updatedTenants).catch(console.warn);
-          return updatedTenants;
-        });
-      }
+    writePlatformPricingToFirebase(nextPricing).catch(console.warn);
 
-      return nextPricing;
-    });
+    if (syncExistingTenants) {
+      const updatedTenants = persistTenantsLocal(
+        tenantsRef.current.map((t) => {
+          const isAnnual = t.subscription.plan === 'pro_annual' || t.subscription.billingCycle === 'annual';
+          return {
+            ...t,
+            subscription: {
+              ...t.subscription,
+              monthlyPrice: isAnnual ? metrics.annualMonthlyEquivalent : metrics.monthlyPrice,
+              annualPrice: metrics.annualPrice,
+            },
+          };
+        })
+      );
+      tenantsRef.current = updatedTenants;
+      setTenants(updatedTenants);
+      writeTenantsToFirebase(updatedTenants).catch(console.warn);
+    }
 
     if (
       updates.bankQrImage !== undefined &&

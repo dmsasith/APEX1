@@ -38,10 +38,12 @@ export function readCachedApprovedTestimonials(): LandingTestimonial[] {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const raw = window.localStorage.getItem(LOCAL_TESTIMONIALS_CACHE_KEY);
-      if (raw) {
-        const parsed = normalizeLandingTestimonials(JSON.parse(raw));
-        const approved = parsed.filter((t) => t.status === 'approved');
-        if (approved.length > 0) return approved;
+      if (raw !== null) {
+        const json = JSON.parse(raw);
+        if (Array.isArray(json)) {
+          const parsed = normalizeLandingTestimonials(json);
+          return parsed.filter((t) => t.status === 'approved');
+        }
       }
     }
   } catch {

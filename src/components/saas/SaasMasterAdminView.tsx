@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Building2,
   Users2,
@@ -61,6 +61,7 @@ import {
   readCachedFxSnapshot,
 } from '../../utils/subscriptionCurrencyUtils';
 import { formatDateTime } from '../../utils/exportUtils';
+import { copyTextToClipboard } from '../../utils/clipboardUtils';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { TenantWorkspaceInspectorModal } from './TenantWorkspaceInspectorModal';
 import { TenantPackageEditModal } from './TenantPackageEditModal';
@@ -113,6 +114,26 @@ export const SaasMasterAdminView: React.FC = () => {
     approved: 0,
     rejected: 0,
   });
+
+  const handleTestimonialCountsChange = useCallback((next: TestimonialCounts) => {
+    setTestimonialCounts((prev) =>
+      prev.total === next.total &&
+      prev.pending === next.pending &&
+      prev.approved === next.approved &&
+      prev.rejected === next.rejected
+        ? prev
+        : next
+    );
+  }, []);
+
+  const updatePlatformPricingRef = React.useRef(updatePlatformPricing);
+  updatePlatformPricingRef.current = updatePlatformPricing;
+  const handleSyncTestimonialsMirror = useCallback(
+    (allTestimonials: Parameters<typeof updatePlatformPricing>[0]['landingTestimonials']) => {
+      updatePlatformPricingRef.current({ landingTestimonials: allTestimonials }, false);
+    },
+    []
+  );
 
   const landingVideos = normalizeLandingVideos(platformPricing.landingVideos);
   const [newVideoTabName, setNewVideoTabName] = useState('');
@@ -1703,10 +1724,8 @@ export const SaasMasterAdminView: React.FC = () => {
       {/* ==================== LANDING PAGE TESTIMONIALS & TENANT REVIEW QUEUE ==================== */}
       <MasterTestimonialsModerationPanel
         isOpen={showTestimonialsPanel}
-        onCountsChange={setTestimonialCounts}
-        onSyncMirror={(allTestimonials) => {
-          updatePlatformPricing({ landingTestimonials: allTestimonials }, false);
-        }}
+        onCountsChange={handleTestimonialCountsChange}
+        onSyncMirror={handleSyncTestimonialsMirror}
         onNotify={showNotification}
       />
 
@@ -2121,7 +2140,7 @@ export const SaasMasterAdminView: React.FC = () => {
                               <button
                                 onClick={() => {
                                   const link = `${window.location.origin}/?workspace=${tenant.slug}`;
-                                  navigator.clipboard.writeText(link);
+                                  void copyTextToClipboard(link);
                                   showNotification(`Copied workspace login link for ${tenant.companyName}!`);
                                 }}
                                 className="text-[10px] bg-slate-900 hover:bg-slate-800 text-emerald-400 font-bold px-2 py-0.5 rounded transition cursor-pointer"
@@ -2227,7 +2246,7 @@ export const SaasMasterAdminView: React.FC = () => {
                             type="button"
                             onClick={() => {
                               const url = `${window.location.origin}${window.location.pathname}?workspace=${tenant.slug}`;
-                              navigator.clipboard.writeText(url);
+                              void copyTextToClipboard(url);
                               showNotification(`Copied direct staff login link for "${tenant.companyName}"!`);
                             }}
                             className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
