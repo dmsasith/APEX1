@@ -182,6 +182,11 @@ import {
   writeTenantDataToFirebase,
   fetchTenantDataFromFirebase,
   hasUnconfirmedFirebaseWrite,
+  isFirebaseWritePendingOrInFlight,
+  subscribeToFirebaseConnection,
+  reconnectFirebaseRealtime,
+  flushPendingFirebaseWrites,
+  clearPendingFirebaseWrites,
   writeItemsToFirebase,
   writeStockRequestsToFirebase,
   writeMainStockEntriesToFirebase,
@@ -2441,6 +2446,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return;
     }
     saveTenantFlushMetaLocal(targetTenantId, remoteMeta);
+    clearPendingFirebaseWrites(targetTenantId);
     if (localRestore && localRestore.restoredAtMs < remoteMeta.flushedAtMs) {
       clearTenantRestoreMetaLocal(targetTenantId);
     }
@@ -2464,6 +2470,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       'purchaseOrders',
       'supplierReturns',
       'serviceRepairs',
+      'serializedUnits',
     ];
     clearedKeys.forEach((k) => {
       try {
@@ -2697,13 +2704,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 ? { ...remoteConfig, ...prev }
                 : { ...prev, ...remoteConfig };
               saveTenantDataLocalOnly(targetTenantId, 'config', merged);
+              if (merged.activeTemplateId && typeof merged.activeTemplateId === 'string') {
+                setActiveTemplateIdState(merged.activeTemplateId);
+                saveTenantDataLocalOnly(targetTenantId, 'activeTemplateId', merged.activeTemplateId);
+              }
               return merged;
             });
           });
         }
       });
-
-      const MIRROR_PROTECTED_KEYS = new Set<string>(['serviceRepairs', 'serializedUnits']);
 
       const syncCollection = <T extends { id: string }>(
         key: string,
@@ -2713,25 +2722,26 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
           // `remote === null` indicates network/permission failure — preserve local state on error
           if (remote === null) return;
+          // Do not overwrite locally pending/in-flight writes with an older cloud snapshot unless explicitly restoring
+          if (!effectiveReplaceFromCloud && isFirebaseWritePendingOrInFlight(targetTenantId, key)) {
+            return;
+          }
           const cleanRemote =
             Array.isArray(remote) && remote.length > 0
               ? filterPostFlushRecords(targetTenantId, key, remote)
               : ([] as T[]);
           runWithRemoteGuard(() => {
             setter((prev) => {
-              // Never let a stale or empty cloud snapshot wipe an unconfirmed/in-flight local write
+              // Never let a brief echo wipe an unconfirmed local write
               if (
                 !effectiveReplaceFromCloud &&
                 cleanRemote.length === 0 &&
                 Array.isArray(prev) &&
                 prev.length > 0 &&
-                (hasUnconfirmedFirebaseWrite(targetTenantId, key) ||
-                  (MIRROR_PROTECTED_KEYS.has(key) && !getTenantFlushMeta(targetTenantId)))
+                hasUnconfirmedFirebaseWrite(targetTenantId, key)
               ) {
                 const safePrev = filterPostFlushRecords(targetTenantId, key, prev);
                 if (safePrev.length > 0) {
-                  // Auto-rescue locally saved records up to Firebase (including whitelisted cloud mirror)
-                  writeTenantDataToFirebase(targetTenantId, key, safePrev).catch(() => {});
                   return safePrev;
                 }
               }
@@ -2958,19 +2968,20 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
 
     // Helper for subscribing to active operational tenant collections in real time.
-    // Cloud state is authoritative while protecting in-flight / unconfirmed local writes from empty echo wipes.
-    const MIRROR_PROTECTED_LISTENER_KEYS = new Set<string>(['serviceRepairs', 'serializedUnits']);
+    // Cloud state is authoritative while protecting in-flight / queued local writes from stale echo overwrites.
     const subscribeOperationalCollection = <T extends { id: string; updatedAt?: string }>(
       key: string,
       setter: React.Dispatch<React.SetStateAction<T[]>>
     ) => {
       return subscribeToFirebaseTenantData<T[]>(activeTenantId, key, (remoteList) => {
-        setFirebaseConnected(true);
         if (
           Array.isArray(remoteList) &&
           currentTenantIdRef.current === activeTenantId &&
           !isFlushingRef.current
         ) {
+          if (isFirebaseWritePendingOrInFlight(activeTenantId, key)) {
+            return;
+          }
           runWithRemoteGuard(() => {
             setter((prev) => {
               const filteredRemote = filterPostFlushRecords(activeTenantId, key, remoteList);
@@ -2982,15 +2993,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 cleanRemote.length === 0 &&
                 Array.isArray(prev) &&
                 prev.length > 0 &&
-                (hasUnconfirmedFirebaseWrite(activeTenantId, key) ||
-                  (MIRROR_PROTECTED_LISTENER_KEYS.has(key) && !getTenantFlushMeta(activeTenantId)))
+                hasUnconfirmedFirebaseWrite(activeTenantId, key)
               ) {
                 const safePrev = filterPostFlushRecords(activeTenantId, key, prev);
                 if (safePrev.length > 0) {
-                  // NEVER bulk-overwrite backups from a listener; single backups are written via saveSingleBackupToFirebase
-                  if (key !== 'backups') {
-                    writeTenantDataToFirebase(activeTenantId, key, safePrev).catch(() => {});
-                  }
                   return safePrev;
                 }
               }
@@ -3003,12 +3009,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
 
     const unsubUsers = subscribeToFirebaseTenantData<User[]>(activeTenantId, 'users', (remoteUsers) => {
-      setFirebaseConnected(true);
       if (
         Array.isArray(remoteUsers) &&
         currentTenantIdRef.current === activeTenantId &&
         !isFlushingRef.current
       ) {
+        if (isFirebaseWritePendingOrInFlight(activeTenantId, 'users')) return;
         const cleanRemote = filterPostFlushRecords(activeTenantId, 'users', remoteUsers);
         if (cleanRemote.length === 0) return;
         runWithRemoteGuard(() => {
@@ -3022,12 +3028,12 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
 
     const unsubSites = subscribeToFirebaseTenantData<Site[]>(activeTenantId, 'sites', (remoteSites) => {
-      setFirebaseConnected(true);
       if (
         Array.isArray(remoteSites) &&
         currentTenantIdRef.current === activeTenantId &&
         !isFlushingRef.current
       ) {
+        if (isFirebaseWritePendingOrInFlight(activeTenantId, 'sites')) return;
         const cleanRemote = filterPostFlushRecords(activeTenantId, 'sites', remoteSites);
         if (cleanRemote.length === 0) return;
         runWithRemoteGuard(() => {
@@ -3042,7 +3048,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
 
     const unsubConfig = subscribeToFirebaseTenantData<SystemConfig>(activeTenantId, 'config', (remoteConfig) => {
-      setFirebaseConnected(true);
       if (
         remoteConfig &&
         typeof remoteConfig === 'object' &&
@@ -3050,6 +3055,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         currentTenantIdRef.current === activeTenantId &&
         !isFlushingRef.current
       ) {
+        if (isFirebaseWritePendingOrInFlight(activeTenantId, 'config')) return;
         // Real-time Backup Restore detection via whitelisted config.lastRestoredAtMs
         // Guard against an older restore timestamp overwriting a newer Flush barrier!
         if (typeof remoteConfig.lastRestoredAtMs === 'number' && remoteConfig.lastRestoredAtMs > 0) {
@@ -3080,6 +3086,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             saveTenantDataLocalOnly(activeTenantId, 'config', merged);
             return merged;
           });
+          if (remoteConfig.activeTemplateId && typeof remoteConfig.activeTemplateId === 'string') {
+            setActiveTemplateIdState(remoteConfig.activeTemplateId);
+            saveTenantDataLocalOnly(activeTenantId, 'activeTemplateId', remoteConfig.activeTemplateId);
+          }
         });
       }
     });
@@ -3142,6 +3152,99 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (unsubBackups) unsubBackups();
       if (unsubTemplates) unsubTemplates();
       if (unsubSignatures) unsubSignatures();
+    };
+  }, [activeTenantId, isAuthenticated, isFirebaseSignedIn]);
+
+  // Live `.info/connected` socket monitor + mobile/tablet wake-up & online reconnect synchronization
+  useEffect(() => {
+    let rtdbSocketConnected = false;
+    let hiddenSinceMs = 0;
+
+    const updateLiveConnectedState = () => {
+      const browserOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+      setFirebaseConnected(Boolean(isFirebaseSignedIn && firebaseAuth.currentUser && rtdbSocketConnected && browserOnline));
+    };
+
+    const runReconnectSync = (forceFull = false) => {
+      if (!isAuthenticated || !isFirebaseSignedIn || !firebaseAuth.currentUser) return;
+      const targetId = currentTenantIdRef.current || activeTenantId;
+      if (!targetId) return;
+      reconnectFirebaseRealtime();
+      getCurrentFirebaseIdToken()
+        .catch(() => null)
+        .finally(() => {
+          flushPendingFirebaseWrites(targetId)
+            .catch(() => 0)
+            .finally(() => {
+              syncTenantCollectionsFromFirebase(targetId, {
+                forceFullRefresh: forceFull,
+              }).catch(() => {});
+            });
+        });
+    };
+
+    const unsubConn = subscribeToFirebaseConnection((connected) => {
+      const wasDisconnected = !rtdbSocketConnected;
+      rtdbSocketConnected = connected;
+      updateLiveConnectedState();
+      if (connected && wasDisconnected && isAuthenticated && isFirebaseSignedIn && firebaseAuth.currentUser) {
+        const targetId = currentTenantIdRef.current || activeTenantId;
+        if (targetId) {
+          flushPendingFirebaseWrites(targetId)
+            .then((flushed) => {
+              if (flushed > 0) {
+                syncTenantCollectionsFromFirebase(targetId, { forceFullRefresh: true }).catch(() => {});
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    });
+
+    const handleOnline = () => {
+      updateLiveConnectedState();
+      runReconnectSync(true);
+    };
+
+    const handleOffline = () => {
+      updateLiveConnectedState();
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        hiddenSinceMs = Date.now();
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        updateLiveConnectedState();
+        const awayMs = hiddenSinceMs > 0 ? Date.now() - hiddenSinceMs : 0;
+        hiddenSinceMs = 0;
+        if (awayMs >= 10_000) {
+          runReconnectSync(true);
+        }
+      }
+    };
+
+    updateLiveConnectedState();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      unsubConn();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
     };
   }, [activeTenantId, isAuthenticated, isFirebaseSignedIn]);
 
@@ -4485,9 +4588,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const existingUsers = loadTenantData<User[]>(DEFAULT_TENANT.id, 'users', INITIAL_USERS);
     const cleanUsers = sanitizeAndRecoverApexUsers(existingUsers);
     setUsers(cleanUsers);
-    saveTenantData(DEFAULT_TENANT.id, 'users', cleanUsers);
-    localStorage.setItem(STORAGE_KEY_PREFIX + 'users', JSON.stringify(cleanUsers));
-    writeUsersToFirebase(cleanUsers).catch(console.warn);
+    saveTenantDataLocalOnly(DEFAULT_TENANT.id, 'users', cleanUsers);
 
     const masterAdmin = cleanUsers.find((u) => u.username === 'admin') || INITIAL_USERS[0];
     setAuthUser(masterAdmin);
@@ -5281,8 +5382,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  // Firebase Realtime Database Live State
-  const [firebaseConnected, setFirebaseConnected] = useState<boolean>(true);
+  // Firebase Realtime Database Live State (updated truthfully via `.info/connected` + Firebase Auth state)
+  const [firebaseConnected, setFirebaseConnected] = useState<boolean>(
+    () => Boolean(firebaseAuth.currentUser) && (typeof navigator === 'undefined' || navigator.onLine !== false)
+  );
   const [isFirebaseSyncing, setIsFirebaseSyncing] = useState<boolean>(false);
 
   const isMasterWorkspaceActive = () =>
@@ -5412,14 +5515,26 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setIsFirebaseSyncing(true);
     try {
       const targetId = currentTenantIdRef.current || activeTenantId;
-      // Strictly pull authoritative Cloud state — never overwrite Cloud with stale localStorage from this device!
-      await syncTenantCollectionsFromFirebase(targetId, {
-        forceFullRefresh: true,
-        replaceFromCloud: true,
-      });
-      setFirebaseConnected(true);
+      reconnectFirebaseRealtime();
+      if (firebaseAuth.currentUser) {
+        await getCurrentFirebaseIdToken().catch(() => null);
+        // Push any queued offline writes safely (merging with live cloud state) before pulling
+        await flushPendingFirebaseWrites(targetId).catch(() => 0);
+        if (isMasterOwnerRef.current) {
+          await refreshTenantsFromCloud(true).catch(() => undefined);
+        }
+        // Strictly pull authoritative Cloud state — never overwrite Cloud with stale localStorage from this device!
+        await syncTenantCollectionsFromFirebase(targetId, {
+          forceFullRefresh: true,
+          replaceFromCloud: true,
+        });
+        setFirebaseConnected(typeof navigator === 'undefined' || navigator.onLine !== false);
+      } else {
+        setFirebaseConnected(false);
+      }
     } catch (err) {
       console.error('Manual Firebase sync error:', err);
+      setFirebaseConnected(false);
     } finally {
       setIsFirebaseSyncing(false);
     }
@@ -7230,8 +7345,21 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, [letterheadTemplates, activeTemplateId, currentTenant, config, currentUser]);
 
   const setActiveTemplateId = (id: string) => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
     setActiveTemplateIdState(id);
-    saveToStorage('activeTemplateId', id);
+    saveTenantDataLocalOnly(targetTenantId, 'activeTemplateId', id);
+    if (isAuthenticated && !isReadOnlyViewer(currentUser?.role)) {
+      setConfig((prev) => {
+        if (prev.activeTemplateId === id) return prev;
+        const nextConfig: SystemConfig = {
+          ...prev,
+          activeTemplateId: id,
+          updatedAt: new Date().toISOString(),
+        };
+        saveTenantData(targetTenantId, 'config', nextConfig);
+        return nextConfig;
+      });
+    }
   };
 
   const updateLetterheadTemplate = (updated: LetterheadTemplate) => {
@@ -7774,6 +7902,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Demo Data Reset and Clear (Locked strictly to Master Owner inside explicit Demo Sandbox workspaces)
   const resetAllData = () => {
     assertPermission('demo-sandbox');
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
     setConfig(INITIAL_CONFIG);
     setSites(INITIAL_SITES);
     setUsers(INITIAL_USERS);
@@ -7785,6 +7914,16 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setTeamReturns(INITIAL_TEAM_RETURNS);
     setAuditLogs(INITIAL_AUDIT_LOGS);
     setCurrentUser(INITIAL_USERS[0]);
+    saveTenantData(targetTenantId, 'config', INITIAL_CONFIG);
+    saveTenantData(targetTenantId, 'sites', INITIAL_SITES);
+    saveTenantData(targetTenantId, 'users', INITIAL_USERS);
+    saveTenantData(targetTenantId, 'items', INITIAL_ITEMS);
+    saveTenantData(targetTenantId, 'teams', INITIAL_TEAMS);
+    saveTenantData(targetTenantId, 'mainStockEntries', INITIAL_MAIN_STOCK_ENTRIES);
+    saveTenantData(targetTenantId, 'stockRequests', INITIAL_STOCK_REQUESTS);
+    saveTenantData(targetTenantId, 'teamIssues', INITIAL_TEAM_ISSUES);
+    saveTenantData(targetTenantId, 'teamReturns', INITIAL_TEAM_RETURNS);
+    saveTenantData(targetTenantId, 'auditLogs', INITIAL_AUDIT_LOGS);
   };
 
   // Requirement: Clear All Demo Data for Clean Production (Strictly disabled in live production workspaces)
@@ -8233,7 +8372,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const persistSerializedUnits = useCallback((next: SerializedUnit[], tenantIdOverride?: string) => {
     const tid = tenantIdOverride || currentTenantIdRef.current || currentTenantId;
-    saveToStorage('serializedUnits', next);
     saveTenantData(tid, 'serializedUnits', next);
   }, [currentTenantId]);
 

@@ -199,6 +199,7 @@ export interface SystemConfig {
   lastRestoredBackupId?: string;
   lastRestoredBackupNumber?: number;
   lastRestoredBackupName?: string;
+  activeTemplateId?: string;
   updatedAt?: string;
 }
 

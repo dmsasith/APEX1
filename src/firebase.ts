@@ -19,6 +19,7 @@ import {
   set,
   get,
   update,
+  goOnline,
   DatabaseReference,
   DataSnapshot,
 } from 'firebase/database';
@@ -453,6 +454,7 @@ export async function getCurrentFirebaseIdToken(): Promise<string | null> {
  * Signs out of Firebase Authentication so RTDB listeners immediately lose access on logout.
  */
 export async function signOutFirebaseAuth(): Promise<void> {
+  clearPendingFirebaseWrites();
   try {
     await signOut(firebaseAuth);
   } catch {
@@ -989,7 +991,9 @@ export async function saveSingleBackupToFirebase(
   const path = `tenantsData/${tenantId}/backups/${safeKey}`;
   const backupRef = ref(rtdb, path);
   const trackKey = `${tenantId}::backups`;
-  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'in_flight' });
+  const backupSeq = (tenantWriteSeq.get(trackKey) || 0) + 1;
+  tenantWriteSeq.set(trackKey, backupSeq);
+  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'in_flight', seq: backupSeq });
 
   let lastErr: unknown = null;
   const maxAttempts = 3;
@@ -1012,6 +1016,7 @@ export async function saveSingleBackupToFirebase(
           startedAtMs: Date.now(),
           status: 'confirmed',
           confirmedAtMs: Date.now(),
+          seq: backupSeq,
         });
         return {
           verified: true,
@@ -1033,7 +1038,7 @@ export async function saveSingleBackupToFirebase(
     }
   }
 
-  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
+  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed', seq: backupSeq });
   const errMsg = lastErr instanceof Error ? lastErr.message : String(lastErr || 'Unknown Firebase error');
   return {
     verified: false,
@@ -1119,6 +1124,7 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
   if (!firebaseAuth.currentUser) {
     throw new Error('Firebase cloud authentication is not active. Flush aborted.');
   }
+  clearPendingFirebaseWrites(payload.tenantId);
   const {
     tenantId,
     isMasterTenant,
@@ -1265,6 +1271,7 @@ export async function atomicRestoreWorkspaceInFirebase(
   if (!firebaseAuth.currentUser) {
     throw new Error('Firebase cloud authentication is not active. Please log in again before restoring.');
   }
+  clearPendingFirebaseWrites(payload.tenantId);
   const { tenantId, isMasterTenant, restoreMeta, snapshot } = payload;
 
   const updates: Record<string, unknown> = {
@@ -1602,29 +1609,258 @@ function stripInternalConfigMirrors<T>(val: T): T {
   return changed ? (copy as T) : val;
 }
 
-// Tracks recent in-flight or failed Firebase writes per (tenantId, key) so stale/empty cloud snapshots
-// NEVER wipe newly created local Purchase Orders, GRNs, Repairs, or Serialized Units.
+// Tracks recent in-flight, queued, or failed Firebase writes per (tenantId, key) so stale/empty cloud snapshots
+// NEVER wipe newly created local Purchase Orders, GRNs, Repairs, or Serialized Units, and older retries
+// NEVER overwrite newer writes.
 interface PendingWriteState {
   startedAtMs: number;
-  status: 'in_flight' | 'failed' | 'confirmed';
+  status: 'in_flight' | 'queued' | 'failed' | 'confirmed';
   confirmedAtMs?: number;
+  seq: number;
 }
+interface QueuedCloudWrite {
+  tenantId: string;
+  key: string;
+  data: unknown;
+  seq: number;
+  queuedAtMs: number;
+}
+
+const MAX_QUEUED_WRITE_AGE_MS = 10 * 60 * 1000;
 const tenantWriteTracker = new Map<string, PendingWriteState>();
+const tenantWriteSeq = new Map<string, number>();
+const pendingCloudWrites = new Map<string, QueuedCloudWrite>();
+let isFlushingPendingWrites = false;
+
+export function clearPendingFirebaseWrites(tenantId?: string): void {
+  if (!tenantId) {
+    pendingCloudWrites.clear();
+    tenantWriteTracker.clear();
+    return;
+  }
+  const prefix = `${tenantId}::`;
+  for (const k of Array.from(pendingCloudWrites.keys())) {
+    if (k.startsWith(prefix)) {
+      pendingCloudWrites.delete(k);
+    }
+  }
+  for (const k of Array.from(tenantWriteTracker.keys())) {
+    if (k.startsWith(prefix)) {
+      // Bump sequence so any in-flight retry for this tenant aborts immediately
+      tenantWriteSeq.set(k, (tenantWriteSeq.get(k) || 0) + 1);
+      tenantWriteTracker.delete(k);
+    }
+  }
+}
+
+export function getPendingFirebaseWriteCount(tenantId?: string): number {
+  const now = Date.now();
+  let count = 0;
+  for (const [k, entry] of pendingCloudWrites.entries()) {
+    if (now - entry.queuedAtMs > MAX_QUEUED_WRITE_AGE_MS) {
+      pendingCloudWrites.delete(k);
+      continue;
+    }
+    if (!tenantId || entry.tenantId === tenantId) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function isFirebaseWritePendingOrInFlight(tenantId: string, key: string): boolean {
+  if (!tenantId || !key) return false;
+  const trackKey = `${tenantId}::${key}`;
+  const queued = pendingCloudWrites.get(trackKey);
+  if (queued) {
+    if (Date.now() - queued.queuedAtMs <= MAX_QUEUED_WRITE_AGE_MS) {
+      return true;
+    }
+    pendingCloudWrites.delete(trackKey);
+  }
+  const state = tenantWriteTracker.get(trackKey);
+  if (!state) return false;
+  const now = Date.now();
+  if (state.status === 'in_flight') {
+    return now - state.startedAtMs < 30_000;
+  }
+  if (state.status === 'queued') {
+    return now - state.startedAtMs < MAX_QUEUED_WRITE_AGE_MS;
+  }
+  return false;
+}
 
 export function hasUnconfirmedFirebaseWrite(tenantId: string, key: string): boolean {
   if (!tenantId || !key) return false;
+  if (isFirebaseWritePendingOrInFlight(tenantId, key)) return true;
   const state = tenantWriteTracker.get(`${tenantId}::${key}`);
   if (!state) return false;
   const now = Date.now();
-  if (state.status === 'failed') return true;
-  if (state.status === 'in_flight') {
-    return now - state.startedAtMs < 30_000;
+  if (state.status === 'failed') {
+    return now - state.startedAtMs < 60_000;
   }
   if (state.status === 'confirmed' && state.confirmedAtMs) {
     // Brief echo grace window right after local commit
     return now - state.confirmedAtMs < 1_500;
   }
   return false;
+}
+
+/**
+ * Subscribes to Firebase Realtime Database's live `.info/connected` socket status
+ * so mobile, tablet, and desktop clients know immediately when RTDB connects or drops.
+ */
+export function subscribeToFirebaseConnection(
+  onChange: (connected: boolean) => void
+): () => void {
+  try {
+    const connRef = ref(rtdb, '.info/connected');
+    return onValue(
+      connRef,
+      (snap: DataSnapshot) => {
+        onChange(snap.val() === true);
+      },
+      () => {
+        onChange(false);
+      }
+    );
+  } catch {
+    onChange(false);
+    return () => {};
+  }
+}
+
+/**
+ * Forces the Firebase RTDB SDK to resume its WebSocket connection immediately
+ * (essential after mobile browsers wake from background sleep or switch Wi-Fi/4G).
+ */
+export function reconnectFirebaseRealtime(): void {
+  try {
+    goOnline(rtdb);
+  } catch {
+    // ignore reconnect errors when SDK is already online
+  }
+}
+
+function getRecordRecencyMs(obj: any): number {
+  if (!obj || typeof obj !== 'object') return 0;
+  const fields = [
+    obj.updatedAt,
+    obj.lastEditedAt,
+    obj.deletedAt,
+    obj.acceptanceDate,
+    obj.approvalDate,
+    obj.timestamp,
+    obj.createdAt,
+  ];
+  let best = 0;
+  for (const val of fields) {
+    if (typeof val !== 'string' || !val) continue;
+    const ms = Date.parse(val);
+    if (!Number.isNaN(ms) && ms > best) best = ms;
+  }
+  return best;
+}
+
+function mergeOfflineArrayWithCloud(
+  localList: unknown[],
+  remoteList: unknown[],
+  deletedIds: Set<string>
+): unknown[] {
+  const byId = new Map<string, any>();
+  for (const rec of remoteList) {
+    if (rec && typeof rec === 'object' && typeof (rec as any).id === 'string' && (rec as any).id) {
+      if (!deletedIds.has((rec as any).id)) {
+        byId.set((rec as any).id, rec);
+      }
+    }
+  }
+  for (const rec of localList) {
+    if (rec && typeof rec === 'object' && typeof (rec as any).id === 'string' && (rec as any).id) {
+      const id = (rec as any).id;
+      if (deletedIds.has(id)) continue;
+      const existing = byId.get(id);
+      if (!existing) {
+        byId.set(id, rec);
+      } else {
+        const localMs = getRecordRecencyMs(rec);
+        const remoteMs = getRecordRecencyMs(existing);
+        byId.set(id, localMs >= remoteMs ? { ...existing, ...rec } : { ...rec, ...existing });
+      }
+    }
+  }
+  return Array.from(byId.values());
+}
+
+/**
+ * Safely flushes queued offline/deferred writes back to Firebase RTDB upon reconnect.
+ * For record arrays, merges queued offline records with the latest live cloud snapshot
+ * so a reconnecting mobile device never overwrites concurrent edits made on other devices.
+ */
+export async function flushPendingFirebaseWrites(tenantId?: string): Promise<number> {
+  if (isFlushingPendingWrites || !firebaseAuth.currentUser) return 0;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+
+  isFlushingPendingWrites = true;
+  let flushedCount = 0;
+  try {
+    const now = Date.now();
+    const entries = Array.from(pendingCloudWrites.entries()).filter(([, item]) => {
+      if (now - item.queuedAtMs > MAX_QUEUED_WRITE_AGE_MS) {
+        pendingCloudWrites.delete(`${item.tenantId}::${item.key}`);
+        return false;
+      }
+      return !tenantId || item.tenantId === tenantId;
+    });
+
+    for (const [trackKey, entry] of entries) {
+      if (!firebaseAuth.currentUser) break;
+      if (tenantWriteSeq.get(trackKey) !== entry.seq) {
+        pendingCloudWrites.delete(trackKey);
+        continue;
+      }
+      try {
+        let payloadToWrite = entry.data;
+        if (entry.key === 'deletedRecordIds' && Array.isArray(entry.data)) {
+          const remoteDeleted = await fetchTenantDataFromFirebase<string[]>(entry.tenantId, 'deletedRecordIds');
+          const mergedSet = new Set<string>([
+            ...(Array.isArray(remoteDeleted) ? remoteDeleted : []),
+            ...entry.data.filter((v): v is string => typeof v === 'string' && v.trim().length > 0),
+          ]);
+          payloadToWrite = Array.from(mergedSet);
+        } else if (Array.isArray(entry.data) && !TENANT_OBJECT_KEYS.has(entry.key) && entry.key !== 'backups') {
+          const [remoteFlush, remoteDeleted, remoteArr] = await Promise.all([
+            fetchTenantDataFromFirebase<FlushMeta>(entry.tenantId, 'flushMeta'),
+            fetchTenantDataFromFirebase<string[]>(entry.tenantId, 'deletedRecordIds'),
+            fetchTenantDataFromFirebase<unknown[]>(entry.tenantId, entry.key),
+          ]);
+          // Never resurrect pre-flush offline writes after another device flushed this workspace
+          if (remoteFlush && typeof remoteFlush.flushedAtMs === 'number' && remoteFlush.flushedAtMs > entry.queuedAtMs) {
+            pendingCloudWrites.delete(trackKey);
+            continue;
+          }
+          if (Array.isArray(remoteArr) && remoteArr.length > 0) {
+            const deletedSet = new Set<string>(Array.isArray(remoteDeleted) ? remoteDeleted : []);
+            payloadToWrite = mergeOfflineArrayWithCloud(entry.data, remoteArr, deletedSet);
+          }
+        }
+
+        if (tenantWriteSeq.get(trackKey) !== entry.seq) {
+          pendingCloudWrites.delete(trackKey);
+          continue;
+        }
+
+        pendingCloudWrites.delete(trackKey);
+        await writeTenantDataToFirebase(entry.tenantId, entry.key, payloadToWrite);
+        flushedCount += 1;
+      } catch (err) {
+        console.warn(`Deferred flush failed for ${trackKey}:`, err);
+      }
+    }
+  } finally {
+    isFlushingPendingWrites = false;
+  }
+  return flushedCount;
 }
 
 /**
@@ -1826,28 +2062,79 @@ export async function writeTenantDataToFirebase<T>(
   key: string,
   data: T
 ): Promise<void> {
-  if (!tenantId || !firebaseAuth.currentUser) return;
+  if (!tenantId) return;
   const trackKey = `${tenantId}::${key}`;
-  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'in_flight' });
+  const mySeq = (tenantWriteSeq.get(trackKey) || 0) + 1;
+  tenantWriteSeq.set(trackKey, mySeq);
+
+  const isSuperseded = () => tenantWriteSeq.get(trackKey) !== mySeq;
+
+  const queueForReconnect = () => {
+    if (isSuperseded()) return;
+    pendingCloudWrites.set(trackKey, {
+      tenantId,
+      key,
+      data,
+      seq: mySeq,
+      queuedAtMs: Date.now(),
+    });
+    tenantWriteTracker.set(trackKey, {
+      startedAtMs: Date.now(),
+      status: 'queued',
+      seq: mySeq,
+    });
+  };
+
+  if (!firebaseAuth.currentUser) {
+    queueForReconnect();
+    return;
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    queueForReconnect();
+    return;
+  }
+
+  tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'in_flight', seq: mySeq });
 
   const schemaSafe = enforceRtdbSchemaForKey(key, data);
   const payload = Array.isArray(schemaSafe) && schemaSafe.length === 0 ? null : sanitizeData(schemaSafe);
   const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[key];
 
+  const markConfirmed = () => {
+    if (isSuperseded()) return;
+    pendingCloudWrites.delete(trackKey);
+    tenantWriteTracker.set(trackKey, {
+      startedAtMs: Date.now(),
+      status: 'confirmed',
+      confirmedAtMs: Date.now(),
+      seq: mySeq,
+    });
+  };
+
   // For `config`, use update() so internal whitelisted mirror children (__cloudServiceRepairs / __cloudSerializedUnits) are never clobbered
   if (key === 'config' && payload && typeof payload === 'object' && !Array.isArray(payload)) {
     const configRef = ref(rtdb, `tenantsData/${tenantId}/config`);
     try {
+      if (isSuperseded()) return;
       await update(configRef, payload as Record<string, unknown>);
-      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+      markConfirmed();
       return;
-    } catch (updateErr) {
+    } catch {
       try {
+        if (isSuperseded()) return;
         await set(configRef, payload);
-        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+        markConfirmed();
         return;
-      } catch (err) {
-        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
+      } catch (err: any) {
+        const msg = String(err?.message || err || '');
+        if (msg.toUpperCase().includes('PERMISSION_DENIED')) {
+          if (!isSuperseded()) {
+            tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed', seq: mySeq });
+          }
+        } else {
+          queueForReconnect();
+        }
         console.warn(`Failed to write config for tenant ${tenantId} to Firebase:`, err);
         return;
       }
@@ -1861,6 +2148,7 @@ export async function writeTenantDataToFirebase<T>(
     const mirrorRef = ref(rtdb, `tenantsData/${tenantId}/config/${mirrorField}`);
     let nativeOk = false;
     try {
+      if (isSuperseded()) return;
       await set(nativeRef, payload);
       nativeOk = true;
     } catch (nativeErr) {
@@ -1868,20 +2156,28 @@ export async function writeTenantDataToFirebase<T>(
     }
 
     try {
+      if (isSuperseded()) return;
       // Always keep the whitelisted mirror synchronized when native fails (or clear stale mirror when native succeeds)
       if (!nativeOk) {
         await set(mirrorRef, payload);
       } else {
         await set(mirrorRef, null).catch(() => {});
       }
-      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+      markConfirmed();
       return;
-    } catch (mirrorErr) {
+    } catch (mirrorErr: any) {
       if (nativeOk) {
-        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+        markConfirmed();
         return;
       }
-      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
+      const msg = String(mirrorErr?.message || mirrorErr || '');
+      if (msg.toUpperCase().includes('PERMISSION_DENIED')) {
+        if (!isSuperseded()) {
+          tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed', seq: mySeq });
+        }
+      } else {
+        queueForReconnect();
+      }
       console.warn(`Failed to write ${key} (both native and cloud mirror) for tenant ${tenantId}:`, mirrorErr);
       return;
     }
@@ -1890,16 +2186,23 @@ export async function writeTenantDataToFirebase<T>(
   const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
   const maxAttempts = 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (isSuperseded()) return;
     try {
       await set(dataRef, payload);
-      tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'confirmed', confirmedAtMs: Date.now() });
+      markConfirmed();
       return;
     } catch (err: any) {
+      if (isSuperseded()) return;
       const msg = String(err?.message || err || '');
       const isPermDenied = msg.toUpperCase().includes('PERMISSION_DENIED');
-      if (isPermDenied || attempt === maxAttempts) {
-        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed' });
-        console.warn(`Failed to write ${key} for tenant ${tenantId} to Firebase (attempt ${attempt}/${maxAttempts}):`, err);
+      if (isPermDenied) {
+        tenantWriteTracker.set(trackKey, { startedAtMs: Date.now(), status: 'failed', seq: mySeq });
+        console.warn(`Permission denied writing ${key} for tenant ${tenantId} to Firebase:`, err);
+        return;
+      }
+      if (attempt === maxAttempts) {
+        queueForReconnect();
+        console.warn(`Queued ${key} for tenant ${tenantId} after ${maxAttempts} failed Firebase attempts:`, err);
         return;
       }
       await new Promise((r) => setTimeout(r, attempt * 1500));

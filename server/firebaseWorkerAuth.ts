@@ -100,7 +100,13 @@ export function isProductionRuntime(env: RuntimeEnv): boolean {
 }
 
 export function resolveFirebaseDatabaseUrl(env: RuntimeEnv): string {
-  const raw = String(env.FIREBASE_DATABASE_URL || '').trim().replace(/\/+$/, '');
+  let raw = String(env.FIREBASE_DATABASE_URL || '').trim().replace(/\/+$/, '');
+  if (!raw && hasFirebaseServiceAccountCredentials(env)) {
+    const derivedProjectId = resolveFirebaseProjectId(env);
+    if (derivedProjectId) {
+      raw = `https://${derivedProjectId}-default-rtdb.firebaseio.com`;
+    }
+  }
   if (!raw) {
     if (isProductionRuntime(env)) {
       throw new Error('FIREBASE_DATABASE_URL runtime secret is not configured.');
