@@ -1442,8 +1442,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
       ) : (
         <>
           {/* ==================== TOP "BUILT FOR" EXECUTIVE SPOTLIGHT BANNER ==================== */}
-          <section className="relative pt-5 pb-14 sm:pt-8 sm:pb-20 z-10">
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+          <section className="relative pt-5 pb-8 sm:pt-8 sm:pb-12 z-10">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
               {/* High-Contrast Dark Royal Sapphire & Gold Split Showcase */}
               <div className="relative rounded-2xl sm:rounded-[30px] bg-gradient-to-br from-[#040918] via-[#07122b] to-[#0a1b42] border border-white/15 shadow-[0_28px_70px_-18px_rgba(2,6,23,0.85)] overflow-hidden text-left">
                 {/* Refined Top Specular Highlight */}
@@ -1565,7 +1565,306 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                   </div>
                 </div>
               </div>
+            </div>
+          </section>
 
+          {/* ==================== SECTION 1: 11 INDUSTRIES 3D BOOK-FLIP / COVERFLOW SHOWCASE (#industries) ==================== */}
+          <section
+            id="industries"
+            className="min-h-[860px] sm:min-h-[930px] py-14 sm:py-20 relative z-10 industries-blueprint-grid text-slate-900 border-y border-slate-200/90 scroll-mt-20 overflow-hidden flex flex-col justify-between"
+          >
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full">
+              {/* Section Header */}
+              <div className="text-center max-w-4xl mx-auto mb-6 sm:mb-8">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#081024] text-amber-300 text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm mb-3">
+                  <Building2 className="w-3.5 h-3.5 text-amber-400" />
+                  <span>11 UTILITY, INFRASTRUCTURE &amp; FINISHING INDUSTRIES</span>
+                </div>
+                <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-black text-[#081024] tracking-tight text-balance leading-tight">
+                  See How ApexStox Fits Your Exact Field Workflow
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 font-semibold max-w-2xl mx-auto">
+                  Flip through all 11 specialized industry cards below—or click any industry tab—to inspect how your materials, Client FOC stock, offcuts, tools, and site teams are controlled.
+                </p>
+              </div>
+
+              {/* Quick-Jump Industry Selector Bar (All 11 Industries) */}
+              <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 mb-4 sm:mb-6 no-scrollbar">
+                {allElevenIndustries.map((ind, idx) => {
+                  const TabIcon = ind.icon;
+                  const isCurrent = selectedIndustryIdx === idx;
+                  return (
+                    <button
+                      key={ind.num}
+                      type="button"
+                      onClick={() => setSelectedIndustryIdx(idx)}
+                      className={`no-glass-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all duration-200 cursor-pointer border ${
+                        isCurrent
+                          ? 'bg-[#081024] text-amber-300 border-amber-400/80 shadow-[0_8px_20px_-6px_rgba(8,16,36,0.45)] -translate-y-0.5'
+                          : 'bg-white/90 hover:bg-white text-slate-700 hover:text-[#081024] border-slate-300/80 hover:border-amber-400/70 shadow-2xs'
+                      }`}
+                    >
+                      <span
+                        className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${
+                          isCurrent
+                            ? 'bg-amber-400 text-[#081024] font-black'
+                            : 'bg-slate-100 text-slate-600 font-bold'
+                        }`}
+                      >
+                        {ind.num}
+                      </span>
+                      <TabIcon className={`w-3.5 h-3.5 ${isCurrent ? 'text-amber-300' : 'text-amber-600'}`} />
+                      <span className="whitespace-nowrap">{ind.shortName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 3D Book-Flip / Coverflow Stacked Card Stage */}
+              <div
+                className="relative w-full max-w-6xl mx-auto pt-2 pb-12 sm:pb-14 select-none"
+                onTouchStart={(e) => {
+                  if (e.touches && e.touches[0]) {
+                    setIndustryTouchStartX(e.touches[0].clientX);
+                  }
+                }}
+                onTouchEnd={(e) => {
+                  if (industryTouchStartX === null || !e.changedTouches || !e.changedTouches[0]) return;
+                  const deltaX = e.changedTouches[0].clientX - industryTouchStartX;
+                  if (deltaX > 42) {
+                    handlePrevIndustry();
+                  } else if (deltaX < -42) {
+                    handleNextIndustry();
+                  }
+                  setIndustryTouchStartX(null);
+                }}
+              >
+                {/* Left & Right Floating Page-Turn Arrow Buttons */}
+                <button
+                  type="button"
+                  onClick={handlePrevIndustry}
+                  aria-label="Previous Industry Card"
+                  className="no-glass-btn absolute left-1 sm:left-3 lg:left-0 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#081024]/90 hover:bg-[#081024] text-amber-300 border border-amber-400/50 shadow-[0_14px_30px_-6px_rgba(8,16,36,0.55)] flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleNextIndustry}
+                  aria-label="Next Industry Card"
+                  className="no-glass-btn absolute right-1 sm:right-3 lg:right-0 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#081024]/90 hover:bg-[#081024] text-amber-300 border border-amber-400/50 shadow-[0_14px_30px_-6px_rgba(8,16,36,0.55)] flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+                </button>
+
+                {/* 3D Perspective Container Holding All 11 Cards */}
+                <div className="coverflow-stage-3d relative w-full h-[565px] sm:h-[605px] flex items-center justify-center">
+                  {allElevenIndustries.map((ind, idx) => {
+                    const IconComponent = ind.icon;
+                    let rawDiff = idx - selectedIndustryIdx;
+                    if (rawDiff > Math.floor(totalIndustriesCount / 2)) {
+                      rawDiff -= totalIndustriesCount;
+                    } else if (rawDiff < -Math.floor(totalIndustriesCount / 2)) {
+                      rawDiff += totalIndustriesCount;
+                    }
+
+                    const isCenter = rawDiff === 0;
+                    const posClass =
+                      rawDiff === 0
+                        ? 'coverflow-pos-0'
+                        : rawDiff === -1
+                        ? 'coverflow-pos-left-1'
+                        : rawDiff === 1
+                        ? 'coverflow-pos-right-1'
+                        : rawDiff === -2
+                        ? 'coverflow-pos-left-2'
+                        : rawDiff === 2
+                        ? 'coverflow-pos-right-2'
+                        : rawDiff < -2
+                        ? 'coverflow-pos-hidden-left'
+                        : 'coverflow-pos-hidden-right';
+
+                    const imgPosClass =
+                      ind.num === '09'
+                        ? 'object-left'
+                        : ind.num === '10'
+                        ? 'object-right'
+                        : 'object-center';
+
+                    return (
+                      <div
+                        key={ind.num}
+                        onClick={() => {
+                          if (!isCenter) {
+                            setSelectedIndustryIdx(idx);
+                          }
+                        }}
+                        className={`coverflow-card-3d absolute w-[92%] sm:w-[580px] md:w-[660px] h-[545px] sm:h-[580px] rounded-[24px] overflow-hidden flex flex-col justify-between select-none ${posClass} ${
+                          isCenter
+                            ? 'bg-[#071026] text-white border-2 border-amber-400/80 shadow-[0_32px_70px_-14px_rgba(8,16,36,0.62),0_0_32px_-8px_rgba(245,158,11,0.32)] cursor-default'
+                            : 'bg-[#0b1733] text-white border border-slate-300/70 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.42)] cursor-pointer hover:border-amber-400/60'
+                        }`}
+                      >
+                        {/* Top Frame Header Bar (Inspired by Reference Window Frame) */}
+                        <div className="relative z-20 flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#eef2f9] via-[#ffffff] to-[#e9eff8] text-[#081024] border-b border-slate-300/90 shrink-0">
+                          <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-full bg-rose-400 border border-rose-500/40" />
+                              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-500/40" />
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-500/40" />
+                            </div>
+                            <span className="ml-1.5 px-2.5 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[11px] font-bold tracking-wider">
+                              INDUSTRY {ind.num} / 11
+                            </span>
+                            <span className="hidden sm:inline-block text-xs font-bold text-slate-700 truncate">
+                              {ind.tierLabel}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300/90 px-2.5 py-0.5 rounded-full">
+                              {isCenter ? 'Active Field Blueprint' : 'Click to Flip Page'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Shaded High-Resolution Industry Photography Hero Zone */}
+                        <div className="relative w-full h-52 sm:h-60 shrink-0 overflow-hidden bg-[#071026]">
+                          <img
+                            src={ind.image}
+                            alt={ind.title}
+                            width={900}
+                            height={502}
+                            loading="lazy"
+                            decoding="async"
+                            fetchPriority="low"
+                            className={`w-full h-full object-cover ${imgPosClass} brightness-[1.02] contrast-[1.04] saturate-[1.06] transition-transform duration-700 ${
+                              isCenter ? 'scale-100' : 'scale-105'
+                            }`}
+                          />
+                          {/* Smooth Multi-Stop Dark Sapphire Gradient Shade Blending Image into Card Details */}
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#071026] via-[#071026]/55 to-transparent" />
+                          <div className="absolute inset-0 bg-gradient-to-r from-[#071026]/70 via-transparent to-[#071026]/35" />
+
+                          {/* Floating Sector Icon & Title Inside Shaded Image Bottom */}
+                          <div className="absolute bottom-3 inset-x-4 sm:inset-x-6 z-10 flex items-end justify-between gap-3">
+                            <div className="flex items-center gap-3.5">
+                              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-[#071026] flex items-center justify-center shadow-[0_10px_25px_-5px_rgba(245,158,11,0.55)] border border-white/50 shrink-0">
+                                <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
+                              </div>
+                              <div>
+                                <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-300">
+                                  {ind.badge}
+                                </div>
+                                <h3 className="text-lg sm:text-[22px] font-extrabold text-white leading-snug tracking-tight">
+                                  {ind.title}
+                                </h3>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Detailed Workflow Body (Razor-Sharp Typography on Deep Sapphire Backdrop) */}
+                        <div className="relative z-10 flex-1 px-4 sm:px-6 pt-2.5 pb-4 sm:pb-5 bg-gradient-to-b from-[#071026] via-[#0a1633] to-[#060d20] flex flex-col justify-between antialiased">
+                          <div>
+                            {/* Tracked Materials Strip & "Why It Fits" Callout */}
+                            <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+                              <span className="text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-lg bg-white/[0.09] text-amber-200 border border-white/15">
+                                <span className="text-amber-300 font-bold uppercase mr-1">Tracked Stock:</span>
+                                {ind.stockHighlight}
+                              </span>
+                            </div>
+
+                            <div className="px-3.5 py-2.5 rounded-xl bg-amber-400/14 border border-amber-300/45 text-amber-100 text-xs sm:text-[13px] font-semibold leading-snug">
+                              <span className="text-amber-300 font-extrabold uppercase tracking-wide mr-1.5">Why it fits:</span>
+                              {ind.fitLabel}
+                            </div>
+
+                            <p className="text-[13px] sm:text-[14px] text-slate-100 mt-3 leading-relaxed font-normal tracking-[0.005em]">
+                              {ind.desc}
+                            </p>
+                          </div>
+
+                          {/* 3 Checkmarked Workflow Capabilities */}
+                          <div className="mt-3.5 pt-3.5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            {ind.features.map((feat) => (
+                              <div
+                                key={feat}
+                                className="flex items-start gap-2 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2.5 text-xs font-semibold text-white leading-snug"
+                              >
+                                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                                <span>{feat}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Glossy Floor Reflection Shadow Under the 3D Card Stack */}
+                <div className="pointer-events-none mx-auto -mt-3 w-[82%] max-w-3xl h-7 rounded-full bg-gradient-to-r from-slate-400/20 via-[#081024]/30 to-slate-400/20 blur-xl" />
+
+                {/* Reference-Matched Raised White Pagination Control Dock (< 1 2 3 4 5 6 7 8 9 10 11 >) */}
+                <div className="relative z-40 -mt-5 flex flex-col items-center justify-center">
+                  <div className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-b from-white to-[#f1f5f9] border border-slate-300/90 shadow-[0_14px_32px_-8px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.95)]">
+                    <button
+                      type="button"
+                      onClick={handlePrevIndustry}
+                      aria-label="Previous Page"
+                      className="no-glass-btn w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#081024] hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+
+                    <div className="flex items-center gap-0.5 sm:gap-1 px-1">
+                      {allElevenIndustries.map((ind, idx) => {
+                        const isPageActive = selectedIndustryIdx === idx;
+                        return (
+                          <button
+                            key={ind.num}
+                            type="button"
+                            onClick={() => setSelectedIndustryIdx(idx)}
+                            title={`${ind.num}. ${ind.title}`}
+                            className={`no-glass-btn min-w-[26px] sm:min-w-[30px] h-7 sm:h-8 px-1.5 rounded-lg text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                              isPageActive
+                                ? 'bg-[#081024] text-amber-300 shadow-sm scale-105'
+                                : 'text-slate-500 hover:text-[#081024] hover:bg-slate-200/60'
+                            }`}
+                          >
+                            {idx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextIndustry}
+                      aria-label="Next Page"
+                      className="no-glass-btn w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#081024] hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center gap-2 text-[11px] font-extrabold text-slate-600">
+                    <span>
+                      Showing Page <strong className="text-[#081024]">{selectedIndustryIdx + 1}</strong> of{' '}
+                      <strong className="text-[#081024]">{totalIndustriesCount}</strong>:
+                    </span>
+                    <span className="text-amber-700 font-black">
+                      {allElevenIndustries[selectedIndustryIdx]?.title}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="relative pt-10 pb-14 sm:pt-14 sm:pb-20 z-10">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
               {/* Smoked Royal Sapphire Frosted Glass Stage */}
               <div className="relative rounded-2xl sm:rounded-[32px] landing-glass-card p-4 sm:p-10 lg:p-14 overflow-hidden text-center">
                 {/* Specular Top Gold-Sapphire Prism Highlight */}
@@ -2097,301 +2396,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                     </div>
                   );
                 })}
-              </div>
-            </div>
-          </section>
-
-          {/* ==================== SECTION 1: 11 INDUSTRIES 3D BOOK-FLIP / COVERFLOW SHOWCASE (#industries) ==================== */}
-          <section
-            id="industries"
-            className="min-h-[860px] sm:min-h-[930px] py-14 sm:py-20 relative z-10 industries-blueprint-grid text-slate-900 border-y border-slate-200/90 scroll-mt-20 overflow-hidden flex flex-col justify-between"
-          >
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full">
-              {/* Section Header */}
-              <div className="text-center max-w-4xl mx-auto mb-6 sm:mb-8">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#081024] text-amber-300 text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm mb-3">
-                  <Building2 className="w-3.5 h-3.5 text-amber-400" />
-                  <span>11 UTILITY, INFRASTRUCTURE &amp; FINISHING INDUSTRIES</span>
-                </div>
-                <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-black text-[#081024] tracking-tight text-balance leading-tight">
-                  See How ApexStox Fits Your Exact Field Workflow
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 font-semibold max-w-2xl mx-auto">
-                  Flip through all 11 specialized industry cards below—or click any industry tab—to inspect how your materials, Client FOC stock, offcuts, tools, and site teams are controlled.
-                </p>
-              </div>
-
-              {/* Quick-Jump Industry Selector Bar (All 11 Industries) */}
-              <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 mb-4 sm:mb-6 no-scrollbar">
-                {allElevenIndustries.map((ind, idx) => {
-                  const TabIcon = ind.icon;
-                  const isCurrent = selectedIndustryIdx === idx;
-                  return (
-                    <button
-                      key={ind.num}
-                      type="button"
-                      onClick={() => setSelectedIndustryIdx(idx)}
-                      className={`no-glass-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all duration-200 cursor-pointer border ${
-                        isCurrent
-                          ? 'bg-[#081024] text-amber-300 border-amber-400/80 shadow-[0_8px_20px_-6px_rgba(8,16,36,0.45)] -translate-y-0.5'
-                          : 'bg-white/90 hover:bg-white text-slate-700 hover:text-[#081024] border-slate-300/80 hover:border-amber-400/70 shadow-2xs'
-                      }`}
-                    >
-                      <span
-                        className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${
-                          isCurrent
-                            ? 'bg-amber-400 text-[#081024] font-black'
-                            : 'bg-slate-100 text-slate-600 font-bold'
-                        }`}
-                      >
-                        {ind.num}
-                      </span>
-                      <TabIcon className={`w-3.5 h-3.5 ${isCurrent ? 'text-amber-300' : 'text-amber-600'}`} />
-                      <span className="whitespace-nowrap">{ind.shortName}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 3D Book-Flip / Coverflow Stacked Card Stage */}
-              <div
-                className="relative w-full max-w-6xl mx-auto pt-2 pb-12 sm:pb-14 select-none"
-                onTouchStart={(e) => {
-                  if (e.touches && e.touches[0]) {
-                    setIndustryTouchStartX(e.touches[0].clientX);
-                  }
-                }}
-                onTouchEnd={(e) => {
-                  if (industryTouchStartX === null || !e.changedTouches || !e.changedTouches[0]) return;
-                  const deltaX = e.changedTouches[0].clientX - industryTouchStartX;
-                  if (deltaX > 42) {
-                    handlePrevIndustry();
-                  } else if (deltaX < -42) {
-                    handleNextIndustry();
-                  }
-                  setIndustryTouchStartX(null);
-                }}
-              >
-                {/* Left & Right Floating Page-Turn Arrow Buttons */}
-                <button
-                  type="button"
-                  onClick={handlePrevIndustry}
-                  aria-label="Previous Industry Card"
-                  className="no-glass-btn absolute left-1 sm:left-3 lg:left-0 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#081024]/90 hover:bg-[#081024] text-amber-300 border border-amber-400/50 shadow-[0_14px_30px_-6px_rgba(8,16,36,0.55)] flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                >
-                  <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleNextIndustry}
-                  aria-label="Next Industry Card"
-                  className="no-glass-btn absolute right-1 sm:right-3 lg:right-0 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#081024]/90 hover:bg-[#081024] text-amber-300 border border-amber-400/50 shadow-[0_14px_30px_-6px_rgba(8,16,36,0.55)] flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                >
-                  <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
-                </button>
-
-                {/* 3D Perspective Container Holding All 11 Cards */}
-                <div className="coverflow-stage-3d relative w-full h-[565px] sm:h-[605px] flex items-center justify-center">
-                  {allElevenIndustries.map((ind, idx) => {
-                    const IconComponent = ind.icon;
-                    let rawDiff = idx - selectedIndustryIdx;
-                    if (rawDiff > Math.floor(totalIndustriesCount / 2)) {
-                      rawDiff -= totalIndustriesCount;
-                    } else if (rawDiff < -Math.floor(totalIndustriesCount / 2)) {
-                      rawDiff += totalIndustriesCount;
-                    }
-
-                    const isCenter = rawDiff === 0;
-                    const posClass =
-                      rawDiff === 0
-                        ? 'coverflow-pos-0'
-                        : rawDiff === -1
-                        ? 'coverflow-pos-left-1'
-                        : rawDiff === 1
-                        ? 'coverflow-pos-right-1'
-                        : rawDiff === -2
-                        ? 'coverflow-pos-left-2'
-                        : rawDiff === 2
-                        ? 'coverflow-pos-right-2'
-                        : rawDiff < -2
-                        ? 'coverflow-pos-hidden-left'
-                        : 'coverflow-pos-hidden-right';
-
-                    const imgPosClass =
-                      ind.num === '09'
-                        ? 'object-left'
-                        : ind.num === '10'
-                        ? 'object-right'
-                        : 'object-center';
-
-                    return (
-                      <div
-                        key={ind.num}
-                        onClick={() => {
-                          if (!isCenter) {
-                            setSelectedIndustryIdx(idx);
-                          }
-                        }}
-                        className={`coverflow-card-3d absolute w-[92%] sm:w-[580px] md:w-[660px] h-[545px] sm:h-[580px] rounded-[24px] overflow-hidden flex flex-col justify-between select-none ${posClass} ${
-                          isCenter
-                            ? 'bg-[#071026] text-white border-2 border-amber-400/80 shadow-[0_32px_70px_-14px_rgba(8,16,36,0.62),0_0_32px_-8px_rgba(245,158,11,0.32)] cursor-default'
-                            : 'bg-[#0b1733] text-white border border-slate-300/70 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.42)] cursor-pointer hover:border-amber-400/60'
-                        }`}
-                      >
-                        {/* Top Frame Header Bar (Inspired by Reference Window Frame) */}
-                        <div className="relative z-20 flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#eef2f9] via-[#ffffff] to-[#e9eff8] text-[#081024] border-b border-slate-300/90 shrink-0">
-                          <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="w-2.5 h-2.5 rounded-full bg-rose-400 border border-rose-500/40" />
-                              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-500/40" />
-                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-500/40" />
-                            </div>
-                            <span className="ml-1.5 px-2.5 py-0.5 rounded-md bg-[#081024] text-amber-300 font-mono text-[11px] font-bold tracking-wider">
-                              INDUSTRY {ind.num} / 11
-                            </span>
-                            <span className="hidden sm:inline-block text-xs font-bold text-slate-700 truncate">
-                              {ind.tierLabel}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300/90 px-2.5 py-0.5 rounded-full">
-                              {isCenter ? 'Active Field Blueprint' : 'Click to Flip Page'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Shaded High-Resolution Industry Photography Hero Zone */}
-                        <div className="relative w-full h-52 sm:h-60 shrink-0 overflow-hidden bg-[#071026]">
-                          <img
-                            src={ind.image}
-                            alt={ind.title}
-                            width={900}
-                            height={502}
-                            loading="lazy"
-                            decoding="async"
-                            fetchPriority="low"
-                            className={`w-full h-full object-cover ${imgPosClass} brightness-[1.02] contrast-[1.04] saturate-[1.06] transition-transform duration-700 ${
-                              isCenter ? 'scale-100' : 'scale-105'
-                            }`}
-                          />
-                          {/* Smooth Multi-Stop Dark Sapphire Gradient Shade Blending Image into Card Details */}
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#071026] via-[#071026]/55 to-transparent" />
-                          <div className="absolute inset-0 bg-gradient-to-r from-[#071026]/70 via-transparent to-[#071026]/35" />
-
-                          {/* Floating Sector Icon & Title Inside Shaded Image Bottom */}
-                          <div className="absolute bottom-3 inset-x-4 sm:inset-x-6 z-10 flex items-end justify-between gap-3">
-                            <div className="flex items-center gap-3.5">
-                              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-[#071026] flex items-center justify-center shadow-[0_10px_25px_-5px_rgba(245,158,11,0.55)] border border-white/50 shrink-0">
-                                <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
-                              </div>
-                              <div>
-                                <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-300">
-                                  {ind.badge}
-                                </div>
-                                <h3 className="text-lg sm:text-[22px] font-extrabold text-white leading-snug tracking-tight">
-                                  {ind.title}
-                                </h3>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Detailed Workflow Body (Razor-Sharp Typography on Deep Sapphire Backdrop) */}
-                        <div className="relative z-10 flex-1 px-4 sm:px-6 pt-2.5 pb-4 sm:pb-5 bg-gradient-to-b from-[#071026] via-[#0a1633] to-[#060d20] flex flex-col justify-between antialiased">
-                          <div>
-                            {/* Tracked Materials Strip & "Why It Fits" Callout */}
-                            <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
-                              <span className="text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-lg bg-white/[0.09] text-amber-200 border border-white/15">
-                                <span className="text-amber-300 font-bold uppercase mr-1">Tracked Stock:</span>
-                                {ind.stockHighlight}
-                              </span>
-                            </div>
-
-                            <div className="px-3.5 py-2.5 rounded-xl bg-amber-400/14 border border-amber-300/45 text-amber-100 text-xs sm:text-[13px] font-semibold leading-snug">
-                              <span className="text-amber-300 font-extrabold uppercase tracking-wide mr-1.5">Why it fits:</span>
-                              {ind.fitLabel}
-                            </div>
-
-                            <p className="text-[13px] sm:text-[14px] text-slate-100 mt-3 leading-relaxed font-normal tracking-[0.005em]">
-                              {ind.desc}
-                            </p>
-                          </div>
-
-                          {/* 3 Checkmarked Workflow Capabilities */}
-                          <div className="mt-3.5 pt-3.5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            {ind.features.map((feat) => (
-                              <div
-                                key={feat}
-                                className="flex items-start gap-2 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2.5 text-xs font-semibold text-white leading-snug"
-                              >
-                                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                                <span>{feat}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Glossy Floor Reflection Shadow Under the 3D Card Stack */}
-                <div className="pointer-events-none mx-auto -mt-3 w-[82%] max-w-3xl h-7 rounded-full bg-gradient-to-r from-slate-400/20 via-[#081024]/30 to-slate-400/20 blur-xl" />
-
-                {/* Reference-Matched Raised White Pagination Control Dock (< 1 2 3 4 5 6 7 8 9 10 11 >) */}
-                <div className="relative z-40 -mt-5 flex flex-col items-center justify-center">
-                  <div className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-b from-white to-[#f1f5f9] border border-slate-300/90 shadow-[0_14px_32px_-8px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.95)]">
-                    <button
-                      type="button"
-                      onClick={handlePrevIndustry}
-                      aria-label="Previous Page"
-                      className="no-glass-btn w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#081024] hover:bg-slate-200/70 transition-colors cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
-                    </button>
-
-                    <div className="flex items-center gap-0.5 sm:gap-1 px-1">
-                      {allElevenIndustries.map((ind, idx) => {
-                        const isPageActive = selectedIndustryIdx === idx;
-                        return (
-                          <button
-                            key={ind.num}
-                            type="button"
-                            onClick={() => setSelectedIndustryIdx(idx)}
-                            title={`${ind.num}. ${ind.title}`}
-                            className={`no-glass-btn min-w-[26px] sm:min-w-[30px] h-7 sm:h-8 px-1.5 rounded-lg text-xs sm:text-sm font-black transition-all cursor-pointer ${
-                              isPageActive
-                                ? 'bg-[#081024] text-amber-300 shadow-sm scale-105'
-                                : 'text-slate-500 hover:text-[#081024] hover:bg-slate-200/60'
-                            }`}
-                          >
-                            {idx + 1}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleNextIndustry}
-                      aria-label="Next Page"
-                      className="no-glass-btn w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#081024] hover:bg-slate-200/70 transition-colors cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4 stroke-[2.5]" />
-                    </button>
-                  </div>
-
-                  <div className="mt-2.5 flex items-center gap-2 text-[11px] font-extrabold text-slate-600">
-                    <span>
-                      Showing Page <strong className="text-[#081024]">{selectedIndustryIdx + 1}</strong> of{' '}
-                      <strong className="text-[#081024]">{totalIndustriesCount}</strong>:
-                    </span>
-                    <span className="text-amber-700 font-black">
-                      {allElevenIndustries[selectedIndustryIdx]?.title}
-                    </span>
-                  </div>
-                </div>
               </div>
             </div>
           </section>
