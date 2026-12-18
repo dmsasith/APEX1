@@ -1490,17 +1490,117 @@ export function subscribeToFirebaseTenants(
   return unsubscribe;
 }
 
-export async function writeTenantsToFirebase(tenants: Tenant[]): Promise<void> {
+export interface WriteTenantsOptions {
+  /** Only these tenant IDs were modified locally; all other cloud tenants stay untouched. */
+  changedTenantIds?: string[];
+  /**
+   * When false (default for non-billing metadata edits like config/name/email updates),
+   * always preserve the live cloud `subscription` object so stale local state can never
+   * downgrade an active paid plan back to a free trial.
+   */
+  allowSubscriptionOverwrite?: boolean;
+  /**
+   * When true (used for global pricing sync), update only monthlyPrice/annualPrice on top
+   * of each cloud tenant's existing subscription plan/status/dates.
+   */
+  pricingSyncOnly?: boolean;
+}
+
+export async function writeTenantsToFirebase(
+  tenants: Tenant[],
+  options: WriteTenantsOptions = {}
+): Promise<Tenant[]> {
+  const { changedTenantIds, allowSubscriptionOverwrite = false, pricingSyncOnly = false } = options;
   try {
-    if (!isMasterOwnerFirebaseSession()) return;
-    const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', tenants));
+    if (!isMasterOwnerFirebaseSession()) return tenants;
+
+    // ALWAYS read live cloud saasTenants + saasDeletedTenants first so a stale device
+    // can NEVER wipe other registered tenants or clobber an upgraded paid subscription.
+    const [remoteList, remoteDeleted] = await Promise.all([
+      fetchTenantsFromFirebase(),
+      fetchDeletedTenantsFromFirebase(),
+    ]);
+
+    const deletedIds = new Set<string>(
+      Object.entries(remoteDeleted || {})
+        .filter(([id, val]) => Boolean(val) && id !== 'tenant-apex-main')
+        .map(([id]) => id)
+    );
+
+    const cloudMap = new Map<string, Tenant>();
+    remoteList.forEach((t) => {
+      if (t && t.id && (t.id === 'tenant-apex-main' || !deletedIds.has(t.id))) {
+        cloudMap.set(t.id, t);
+      }
+    });
+
+    const localMap = new Map<string, Tenant>();
+    tenants.forEach((t) => {
+      if (t && t.id && (t.id === 'tenant-apex-main' || !deletedIds.has(t.id))) {
+        localMap.set(t.id, t);
+      }
+    });
+
+    const targetIds =
+      changedTenantIds && changedTenantIds.length > 0
+        ? new Set<string>(changedTenantIds)
+        : null;
+
+    // Start from the authoritative cloud map so we never drop tenants created on other devices.
+    const mergedMap = new Map<string, Tenant>(cloudMap);
+
+    const idsToApply = targetIds ? Array.from(targetIds) : Array.from(localMap.keys());
+    for (const id of idsToApply) {
+      if (id !== 'tenant-apex-main' && deletedIds.has(id)) continue;
+      const localTenant = localMap.get(id);
+      if (!localTenant) continue;
+      const cloudTenant = cloudMap.get(id);
+
+      if (!cloudTenant) {
+        // Brand-new tenant not yet in cloud (only add when explicitly targeted or list is empty)
+        mergedMap.set(id, localTenant);
+        continue;
+      }
+
+      if (pricingSyncOnly) {
+        mergedMap.set(id, {
+          ...cloudTenant,
+          subscription: {
+            ...cloudTenant.subscription,
+            monthlyPrice: localTenant.subscription?.monthlyPrice ?? cloudTenant.subscription?.monthlyPrice,
+            annualPrice: localTenant.subscription?.annualPrice ?? cloudTenant.subscription?.annualPrice,
+          },
+        });
+      } else if (allowSubscriptionOverwrite) {
+        mergedMap.set(id, {
+          ...cloudTenant,
+          ...localTenant,
+          subscription: localTenant.subscription || cloudTenant.subscription,
+        });
+      } else {
+        // Metadata-only update (companyName, adminFullName, email, phone, industry, etc.):
+        // strictly preserve the live cloud subscription object.
+        mergedMap.set(id, {
+          ...cloudTenant,
+          ...localTenant,
+          subscription: cloudTenant.subscription || localTenant.subscription,
+        });
+      }
+    }
+
+    const mergedTenants = Array.from(mergedMap.values());
+    if (mergedTenants.length === 0) return tenants;
+
+    const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', mergedTenants));
     const updates: Record<string, unknown> = {
       saasTenants: cleanTenants,
       'tenantsData/tenant-apex-main/tenants': cleanTenants,
     };
     await update(ref(rtdb), updates);
+    return mergedTenants;
   } catch (err) {
     console.warn('Failed to write saasTenants to Firebase:', err);
+    return tenants;
   }
 }
 
@@ -2063,6 +2163,14 @@ export async function writeTenantDataToFirebase<T>(
   data: T
 ): Promise<void> {
   if (!tenantId) return;
+  // Never queue or blindly overwrite the global tenants registry via writeTenantDataToFirebase;
+  // always route tenant registry mutations through cloud-merged writeTenantsToFirebase().
+  if (key === 'tenants') {
+    if (isMasterOwnerFirebaseSession() && Array.isArray(data)) {
+      await writeTenantsToFirebase(data as unknown as Tenant[], { allowSubscriptionOverwrite: false });
+    }
+    return;
+  }
   const trackKey = `${tenantId}::${key}`;
   const mySeq = (tenantWriteSeq.get(trackKey) || 0) + 1;
   tenantWriteSeq.set(trackKey, mySeq);

@@ -1975,6 +1975,10 @@ export async function handleApiRequest(
     return handleAdminGetTenants(request, env);
   }
 
+  if (method === 'GET' && pathname === '/api/tenants/current') {
+    return handleGetCurrentTenant(request, env);
+  }
+
   return jsonResponse(request, env, { error: `API route not found: ${method} ${pathname}` }, 404);
 }
 
@@ -3008,6 +3012,32 @@ async function handleAdminGetTenants(request: Request, env: RuntimeEnv): Promise
     tenants,
     deletedTenants,
     cloudConnected: readOk,
+  });
+}
+
+async function handleGetCurrentTenant(request: Request, env: RuntimeEnv): Promise<Response> {
+  const caller = await resolveAuthenticatedWorkspaceCaller(request, env);
+  if (!caller || !caller.tenantId) {
+    return jsonResponse(
+      request,
+      env,
+      { error: 'Authentication session required.' },
+      401
+    );
+  }
+
+  const { tenants, readOk } = await fetchAllTenantsFromRtdbWithStatus(env);
+  if (!readOk) {
+    return jsonResponse(request, env, {
+      tenant: null,
+      cloudConnected: false,
+    });
+  }
+
+  const matched = tenants.find((t) => t.id === caller.tenantId) || null;
+  return jsonResponse(request, env, {
+    tenant: matched,
+    cloudConnected: true,
   });
 }
 

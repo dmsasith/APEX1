@@ -2847,6 +2847,41 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     if (!activeTenantId || !isAuthenticated || !isFirebaseSignedIn || !firebaseAuth.currentUser) return;
 
+    const upsertServerTenantLocally = (freshTenant?: Tenant | null) => {
+      if (!freshTenant || !freshTenant.id) return;
+      const baseList = tenantsRef.current.length > 0 ? tenantsRef.current : getAllSavedTenants();
+      const exists = baseList.some((t) => t.id === freshTenant.id);
+      const nextList = exists
+        ? baseList.map((t) => (t.id === freshTenant.id ? { ...t, ...freshTenant, subscription: freshTenant.subscription || t.subscription } : t))
+        : [...baseList, freshTenant];
+      const persisted = persistTenantsLocal(nextList);
+      tenantsRef.current = persisted;
+      setTenants(persisted);
+    };
+
+    const fetchLatestCurrentTenantFromServer = async () => {
+      try {
+        const token = (await getCurrentFirebaseIdToken()) || getApiSessionToken();
+        if (!token) return;
+        const res = await fetch('/api/tenants/current', {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) return;
+        const data = await res.json().catch(() => null);
+        if (data?.cloudConnected && data?.tenant) {
+          upsertServerTenantLocally(data.tenant as Tenant);
+        }
+      } catch {
+        // Ignore offline/preview network errors
+      }
+    };
+
     // Refresh in-memory Bearer token using the active Firebase Auth session ID token (never blind unauthenticated minting)
     if (
       !getApiSessionToken() &&
@@ -2863,7 +2898,17 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             firebaseIdToken,
           });
         })
+        .then((res) => {
+          if (res?.tenant) {
+            upsertServerTenantLocally(res.tenant);
+          } else {
+            void fetchLatestCurrentTenantFromServer();
+          }
+        })
         .catch(() => undefined);
+    } else if (currentUser?.id && currentUser.id !== 'usr-admin-1' && currentUser.username !== 'admin') {
+      // Always pull authoritative subscription status from backend for non-Master workspace sessions
+      void fetchLatestCurrentTenantFromServer();
     }
 
     // 1. One-time get() fetch for Master/Static/Heavy Reference collections (with 5-min session cache)
@@ -3250,14 +3295,14 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Auto-check and promote queued subscriptions when current plan period expires
   useEffect(() => {
-    let hasChanges = false;
+    const promotedTenantIds: string[] = [];
     const now = new Date();
     const updatedTenants = tenants.map((t) => {
       const sub = t.subscription;
       if (sub.queuedSubscription) {
         const subSummary = getSubscriptionStatusSummary(sub, now.getTime());
         if (!subSummary.isCanceled && subSummary.expiryMs > 0 && subSummary.msRemaining <= 0) {
-          hasChanges = true;
+          promotedTenantIds.push(t.id);
           const q = sub.queuedSubscription;
           const isAnnual = q.billingCycle === 'annual' || q.plan === 'pro_annual';
           const pricingMetrics = computePlatformPricingMetrics(platformPricing);
@@ -3284,28 +3329,30 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return t;
     });
 
-    if (hasChanges) {
+    if (promotedTenantIds.length > 0) {
       const persisted = persistTenantsLocal(updatedTenants);
       tenantsRef.current = persisted;
       setTenants(persisted);
       if (
         isFirebaseSignedIn &&
         isMasterOwnerRef.current &&
-        (hasHydratedRemoteTenantsRef.current || persisted.length > 1)
+        hasHydratedRemoteTenantsRef.current
       ) {
-        saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
-        writeTenantsToFirebase(persisted).catch(console.warn);
+        writeTenantsToFirebase(persisted, {
+          changedTenantIds: promotedTenantIds,
+          allowSubscriptionOverwrite: true,
+        }).catch(console.warn);
       }
     }
   }, [tenants, platformPricing, isFirebaseSignedIn]);
 
   // Enforce support@apexstox.com on master tenant and sanitize any lingering legacy emails
   useEffect(() => {
-    let modified = false;
+    const modifiedTenantIds: string[] = [];
     const sanitized = tenants.map((t) => {
       if (t.id === 'tenant-apex-main' || t.id === 'tenant-comtec-main' || t.id === DEFAULT_TENANT.id) {
         if (t.contactEmail !== 'support@apexstox.com' || t.companyName !== 'Apex Developer') {
-          modified = true;
+          modifiedTenantIds.push('tenant-apex-main');
           return {
             ...t,
             id: 'tenant-apex-main',
@@ -3322,7 +3369,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           t.contactEmail === 'admin@apexdeveloper.lk' ||
           t.contactEmail === 'admin@apexdeveloper.com')
       ) {
-        modified = true;
+        modifiedTenantIds.push(t.id);
         return {
           ...t,
           contactEmail: 'support@apexstox.com',
@@ -3331,17 +3378,19 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return t;
     });
 
-    if (modified) {
+    if (modifiedTenantIds.length > 0) {
       const persisted = persistTenantsLocal(sanitized);
       tenantsRef.current = persisted;
       setTenants(persisted);
       if (
         isFirebaseSignedIn &&
         isMasterOwnerRef.current &&
-        (hasHydratedRemoteTenantsRef.current || persisted.length > 1)
+        hasHydratedRemoteTenantsRef.current
       ) {
-        saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
-        writeTenantsToFirebase(persisted).catch(console.warn);
+        writeTenantsToFirebase(persisted, {
+          changedTenantIds: modifiedTenantIds,
+          allowSubscriptionOverwrite: false,
+        }).catch(console.warn);
       }
     }
   }, [tenants, isFirebaseSignedIn]);
@@ -3839,11 +3888,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           matchedUser = serverRes.user;
           serverSessionVerified = true;
           setIsFirebaseSignedIn(Boolean(firebaseAuth.currentUser));
-          if (!allTenants.some((t) => t.id === serverRes.tenant!.id)) {
-            allTenants = persistTenantsLocal([...allTenants, serverRes.tenant]);
-            tenantsRef.current = allTenants;
-            setTenants(allTenants);
-          }
+          // Always upsert fresh server tenant record (including authoritative subscription plan & dates)
+          const existsInLocal = allTenants.some((t) => t.id === serverRes.tenant!.id);
+          const upsertedTenants = existsInLocal
+            ? allTenants.map((t) =>
+                t.id === serverRes.tenant!.id
+                  ? { ...t, ...serverRes.tenant!, subscription: serverRes.tenant!.subscription || t.subscription }
+                  : t
+              )
+            : [...allTenants, serverRes.tenant];
+          allTenants = persistTenantsLocal(upsertedTenants);
+          tenantsRef.current = allTenants;
+          setTenants(allTenants);
         } else if (serverRes.backendAvailable) {
           return {
             success: false,
@@ -4182,7 +4238,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       tenantsRef.current = nextTenants;
       setTenants(nextTenants);
       if (isMasterAdminTarget) {
-        writeTenantsToFirebase(nextTenants).catch(console.warn);
+        // Cloud-merged metadata-only patch: preserves live cloud subscription & all other tenants
+        writeTenantsToFirebase(nextTenants, {
+          changedTenantIds: [matchedTenant.id],
+          allowSubscriptionOverwrite: false,
+        }).catch(console.warn);
       }
     }
 
@@ -4799,7 +4859,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       tenantsRef.current = updatedTenants;
       setTenants(updatedTenants);
       if (!serverReg.backendAvailable && isMasterOwnerRef.current) {
-        writeTenantsToFirebase(updatedTenants).catch(console.warn);
+        writeTenantsToFirebase(updatedTenants, {
+          changedTenantIds: [newTenant.id],
+          allowSubscriptionOverwrite: true,
+        }).catch(console.warn);
       }
 
       // Switch context to new tenant
@@ -5099,7 +5162,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
       tenantsRef.current = updated;
       if (isMasterOwnerRef.current) {
-        writeTenantsToFirebase(updated).catch(console.warn);
+        writeTenantsToFirebase(updated, {
+          changedTenantIds: [tenantId],
+          allowSubscriptionOverwrite: true,
+        }).catch(console.warn);
       }
       return updated;
     });
@@ -5169,7 +5235,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       tenantsRef.current = updatedTenants;
       setTenants(updatedTenants);
       if (hasHydratedRemoteTenantsRef.current || updatedTenants.length > 1) {
-        writeTenantsToFirebase(updatedTenants).catch(console.warn);
+        writeTenantsToFirebase(updatedTenants, {
+          allowSubscriptionOverwrite: false,
+          pricingSyncOnly: true,
+        }).catch(console.warn);
       }
     }
 
@@ -5231,7 +5300,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       );
       tenantsRef.current = updated;
       if (isMasterOwnerRef.current) {
-        writeTenantsToFirebase(updated).catch(console.warn);
+        writeTenantsToFirebase(updated, {
+          changedTenantIds: [tenantId],
+          allowSubscriptionOverwrite: false,
+        }).catch(console.warn);
       }
       return updated;
     });
@@ -7131,8 +7203,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const persisted = persistTenantsLocal(updated);
         tenantsRef.current = persisted;
         if (isMasterOwnerRef.current) {
-          saveTenantData(DEFAULT_TENANT.id, 'tenants', persisted);
-          writeTenantsToFirebase(persisted).catch(console.warn);
+          writeTenantsToFirebase(persisted, {
+            changedTenantIds: [currentTenantIdRef.current],
+            allowSubscriptionOverwrite: false,
+          }).catch(console.warn);
         }
         return persisted;
       });
@@ -10209,7 +10283,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         tenantsRef.current = nextTenants;
         setTenants(nextTenants);
         if (isMasterOwnerRef.current) {
-          writeTenantsToFirebase(nextTenants).catch(console.warn);
+          writeTenantsToFirebase(nextTenants, {
+            changedTenantIds: [activeTid],
+            allowSubscriptionOverwrite: false,
+          }).catch(console.warn);
         }
       }
     }
