@@ -1806,18 +1806,26 @@ const MAX_QUEUED_WRITE_AGE_MS = 10 * 60 * 1000;
 const tenantWriteTracker = new Map<string, PendingWriteState>();
 const tenantWriteSeq = new Map<string, number>();
 const pendingCloudWrites = new Map<string, QueuedCloudWrite>();
+const lastWritePayloadRef = new Map<string, { dataRef: unknown; startedAtMs: number }>();
+const activeCloudMirrorKeys = new Set<string>();
 let isFlushingPendingWrites = false;
 
 export function clearPendingFirebaseWrites(tenantId?: string): void {
   if (!tenantId) {
     pendingCloudWrites.clear();
     tenantWriteTracker.clear();
+    lastWritePayloadRef.clear();
     return;
   }
   const prefix = `${tenantId}::`;
   for (const k of Array.from(pendingCloudWrites.keys())) {
     if (k.startsWith(prefix)) {
       pendingCloudWrites.delete(k);
+    }
+  }
+  for (const k of Array.from(lastWritePayloadRef.keys())) {
+    if (k.startsWith(prefix)) {
+      lastWritePayloadRef.delete(k);
     }
   }
   for (const k of Array.from(tenantWriteTracker.keys())) {
@@ -2094,6 +2102,7 @@ export function subscribeToFirebaseTenantData<T>(
       }
     );
 
+    const mirrorTrackKey = `${tenantId}::${mirrorField}`;
     const unsubMirror = onValue(
       mirrorRef,
       (snapshot: DataSnapshot) => {
@@ -2103,6 +2112,11 @@ export function subscribeToFirebaseTenantData<T>(
           val !== null && val !== undefined && (Array.isArray(val) || typeof val === 'object')
             ? normalizeFirebaseList<any>(val)
             : [];
+        if (mirrorList.length > 0) {
+          activeCloudMirrorKeys.add(mirrorTrackKey);
+        } else {
+          activeCloudMirrorKeys.delete(mirrorTrackKey);
+        }
         emitBest();
       },
       (error) => {
@@ -2257,6 +2271,14 @@ export async function writeTenantDataToFirebase<T>(
     return;
   }
   const trackKey = `${tenantId}::${key}`;
+  // Deduplicate immediate back-to-back writes of the exact same object/array reference (DB-10)
+  const nowMs = Date.now();
+  const prevPayload = lastWritePayloadRef.get(trackKey);
+  if (prevPayload && prevPayload.dataRef === data && nowMs - prevPayload.startedAtMs < 500) {
+    return;
+  }
+  lastWritePayloadRef.set(trackKey, { dataRef: data, startedAtMs: nowMs });
+
   const mySeq = (tenantWriteSeq.get(trackKey) || 0) + 1;
   tenantWriteSeq.set(trackKey, mySeq);
 
@@ -2350,11 +2372,14 @@ export async function writeTenantDataToFirebase<T>(
 
     try {
       if (isSuperseded()) return;
-      // Always keep the whitelisted mirror synchronized when native fails (or clear stale mirror when native succeeds)
+      const mirrorTrackKey = `${tenantId}::${mirrorField}`;
+      // Persist to the whitelisted config mirror only when native fails, or clear it once if a stale mirror exists (DB-10)
       if (!nativeOk) {
         await set(mirrorRef, payload);
-      } else {
+        activeCloudMirrorKeys.add(mirrorTrackKey);
+      } else if (activeCloudMirrorKeys.has(mirrorTrackKey)) {
         await set(mirrorRef, null).catch(() => {});
+        activeCloudMirrorKeys.delete(mirrorTrackKey);
       }
       markConfirmed();
       return;

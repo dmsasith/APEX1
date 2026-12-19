@@ -26,10 +26,6 @@ import {
   isGenericSuperAdminName,
   stripSuperAdminSuffix,
 } from '../../types';
-import {
-  fetchDeletedTenantsFromFirebase,
-  subscribeToFirebaseTenants,
-} from '../../firebase';
 import { formatDateTime } from '../../utils/exportUtils';
 
 interface DeveloperPortalGatewayProps {
@@ -49,14 +45,11 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
     switchToMasterStock,
     platformPricing,
     authUser,
-    isMasterOwner,
     superAdminOperatorName,
     superAdminDisplayLabel,
   } = useStock();
   const pricingMetrics = computePlatformPricingMetrics(platformPricing);
   const [resetToast, setResetToast] = useState<string | null>(null);
-  const [liveFirebaseTenants, setLiveFirebaseTenants] = useState<Tenant[] | null>(null);
-  const [remoteDeletedIds, setRemoteDeletedIds] = useState<Set<string>>(() => getDeletedTenantIds());
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const notifPopoverRef = useRef<HTMLDivElement>(null);
 
@@ -82,34 +75,7 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
     return initialSeen;
   });
 
-  // Live Firebase subscription so new tenant signups appear immediately on the Gateway (Master Owner only)
-  useEffect(() => {
-    if (!isMasterOwner) return;
-    let active = true;
-    fetchDeletedTenantsFromFirebase()
-      .then((deletedMap) => {
-        if (!active || !deletedMap) return;
-        const nextSet = new Set(getDeletedTenantIds());
-        Object.keys(deletedMap).forEach((id) => {
-          if (deletedMap[id]) nextSet.add(id);
-        });
-        setRemoteDeletedIds(nextSet);
-      })
-      .catch(() => {});
-
-    const unsubscribe = subscribeToFirebaseTenants(
-      (remoteList) => {
-        if (!active) return;
-        setLiveFirebaseTenants(remoteList);
-      },
-      () => {}
-    );
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [isMasterOwner]);
+  // Tenants list is already synchronized in real time by StockContext's Master Owner subscription (DB-09).
 
   // Close notification popover on outside click
   useEffect(() => {
@@ -126,17 +92,13 @@ export const DeveloperPortalGateway: React.FC<DeveloperPortalGatewayProps> = ({
   const resolvedTenants = useMemo(() => {
     const map = new Map<string, Tenant>();
     const localDeleted = getDeletedTenantIds();
-    const isDeleted = (id: string) =>
-      id !== 'tenant-apex-main' && (localDeleted.has(id) || remoteDeletedIds.has(id));
+    const isDeleted = (id: string) => id !== 'tenant-apex-main' && localDeleted.has(id);
 
     tenants.forEach((t) => {
       if (t && t.id && !isDeleted(t.id)) map.set(t.id, t);
     });
-    (liveFirebaseTenants || []).forEach((t) => {
-      if (t && t.id && !isDeleted(t.id)) map.set(t.id, t);
-    });
     return Array.from(map.values());
-  }, [tenants, liveFirebaseTenants, remoteDeletedIds]);
+  }, [tenants]);
 
   const seenSet = useMemo(() => new Set(seenTenantIds), [seenTenantIds]);
 

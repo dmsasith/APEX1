@@ -2286,13 +2286,24 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
       if (!TENANT_ID_REGEX.test(effectiveTenantId)) {
         return jsonResponse(request, env, { error: 'Valid tenantId is required.' }, 400);
       }
-      if (!caller.isMasterOwner && caller.tenantId && caller.tenantId !== effectiveTenantId) {
-        return jsonResponse(
-          request,
-          env,
-          { error: 'Access denied: cannot upload assets to another workspace tenant.' },
-          403
-        );
+      if (!caller.isMasterOwner) {
+        const sanitizedCallerTenantId = String(caller.tenantId || '').trim();
+        if (!sanitizedCallerTenantId || !TENANT_ID_REGEX.test(sanitizedCallerTenantId)) {
+          return jsonResponse(
+            request,
+            env,
+            { error: 'Access denied: authenticated workspace tenant claim is required to upload assets.' },
+            403
+          );
+        }
+        if (sanitizedCallerTenantId !== effectiveTenantId) {
+          return jsonResponse(
+            request,
+            env,
+            { error: 'Access denied: cannot upload assets to another workspace tenant.' },
+            403
+          );
+        }
       }
       rawTenantId = effectiveTenantId;
     }

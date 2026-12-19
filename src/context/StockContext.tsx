@@ -188,7 +188,6 @@ import {
   flushPendingFirebaseWrites,
   clearPendingFirebaseWrites,
   writeItemsToFirebase,
-  writeStockRequestsToFirebase,
   writeMainStockEntriesToFirebase,
   writeSitesToFirebase,
   writeTeamsToFirebase,
@@ -13034,9 +13033,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setStockRequests((prev) => {
       const nextRequests = [newRequest, ...prev];
       saveTenantData(currentTenantIdRef.current, 'stockRequests', nextRequests);
-      if (isMasterWorkspaceActive()) {
-        writeStockRequestsToFirebase(nextRequests).catch(() => {});
-      }
       return nextRequests;
     });
 
@@ -13231,9 +13227,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setStockRequests((prev) => {
       const nextRequests = [newTransfer, ...prev];
       saveTenantData(currentTenantIdRef.current, 'stockRequests', nextRequests);
-      if (isMasterWorkspaceActive()) {
-        writeStockRequestsToFirebase(nextRequests).catch(() => {});
-      }
       return nextRequests;
     });
 
@@ -13329,8 +13322,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     approvalNotes?: string
   ) => {
     const targetTenantId = currentTenantIdRef.current;
-    const isTargetMaster =
-      targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     assertPermission('write');
     const targetReq = stockRequests.find((r) => r.id === requestId);
     if (!targetReq) {
@@ -13506,9 +13497,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         };
       });
       saveTenantData(targetTenantId, 'stockRequests', next);
-      if (isTargetMaster) {
-        writeStockRequestsToFirebase(next).catch(() => {});
-      }
       return next;
     });
 
@@ -13570,8 +13558,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const rejectStockRequest = (requestId: string, notes?: string) => {
     const targetTenantId = currentTenantIdRef.current;
-    const isTargetMaster =
-      targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     assertPermission('write');
     const nowIso = new Date().toISOString();
     const targetReq = stockRequests.find((r) => r.id === requestId);
@@ -13608,9 +13594,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         };
       });
       saveTenantData(targetTenantId, 'stockRequests', next);
-      if (isTargetMaster) {
-        writeStockRequestsToFirebase(next).catch(() => {});
-      }
       return next;
     });
 
@@ -13625,8 +13608,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const removeStockRequestItem = (requestId: string, itemId: string) => {
     const targetTenantId = currentTenantIdRef.current;
-    const isTargetMaster =
-      targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     const targetReq = stockRequests.find((r) => r.id === requestId);
     if (!targetReq || targetReq.status !== 'Pending Approval') return;
     const sourceSite = targetReq.sourceSiteId
@@ -13662,9 +13643,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         };
       });
       saveTenantData(targetTenantId, 'stockRequests', next);
-      if (isTargetMaster) {
-        writeStockRequestsToFirebase(next).catch(() => {});
-      }
       return next;
     });
 
@@ -13684,8 +13662,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     acceptanceNotes?: string
   ) => {
     const targetTenantId = currentTenantIdRef.current;
-    const isTargetMaster =
-      targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     const targetReq = stockRequests.find((r) => r.id === requestId);
     if (!targetReq) {
       throw new Error('Stock transfer request not found.');
@@ -13823,9 +13799,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         };
       });
       saveTenantData(targetTenantId, 'stockRequests', next);
-      if (isTargetMaster) {
-        writeStockRequestsToFirebase(next).catch(() => {});
-      }
       return next;
     });
 
@@ -13895,8 +13868,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     notes
   ) => {
     const targetTenantId = currentTenantIdRef.current;
-    const isTargetMaster =
-      targetTenantId === DEFAULT_TENANT.id || targetTenantId === 'tenant-apex-main';
     try {
       assertPermission('write');
     } catch (err: any) {
@@ -13960,9 +13931,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         };
       });
       saveTenantData(targetTenantId, 'stockRequests', next);
-      if (isTargetMaster) {
-        writeStockRequestsToFirebase(next).catch(() => {});
-      }
       return next;
     });
 
