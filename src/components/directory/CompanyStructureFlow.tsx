@@ -309,27 +309,117 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
   const branchAnchorRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const [curves, setCurves] = useState<ConnectorCurve[]>([]);
 
+  const [expandedSupSites, setExpandedSupSites] = useState<Record<string, boolean>>({});
+
+  const toggleSupervisorDropdown = (siteId: string) => {
+    setExpandedSupSites((prev) => ({ ...prev, [siteId]: !prev[siteId] }));
+  };
+
   const getSiteTeamsList = (siteId: string) => teams.filter((t) => t.assignedSiteId === siteId);
 
-  const resolveSiteSupervisor = (site: Site): { name: string; matchedUser?: AppUser } => {
+  const formatShortRoleLabel = (role?: string): string => {
+    if (!role) return 'Staff';
+    if (role === 'Super Admin Central') return 'Super Admin';
+    if (role === 'All Site Branch Admin') return 'All-Site Admin';
+    if (role === 'Branch Admin') return 'Branch Admin';
+    if (role === 'Branch System User') return 'Branch User';
+    return role;
+  };
+
+  const getRoleSortWeight = (role?: string): number => {
+    if (role === 'Super Admin Central') return 0;
+    if (role === 'All Site Branch Admin') return 1;
+    if (role === 'Branch Admin') return 2;
+    return 3;
+  };
+
+  type ResolvedSupervisorEntry = {
+    key: string;
+    name: string;
+    roleLabel: string;
+    isPrimary: boolean;
+    matchedUser?: AppUser;
+  };
+
+  const resolveSiteSupervisors = (site: Site): ResolvedSupervisorEntry[] => {
     const siteUsers = users.filter((u) => isUserAssignedToSite(u, site, sites));
     const rawSup = (site.supervisorName || '').trim();
+    const isValidRawSup =
+      Boolean(rawSup) &&
+      rawSup.toLowerCase() !== 'arthur vance' &&
+      rawSup.toLowerCase() !== 'unassigned';
+
     const matched = users.find(
       (u) =>
-        (site.supervisorUserId && u.id === site.supervisorUserId) ||
-        (rawSup &&
-          rawSup.toLowerCase() !== 'arthur vance' &&
-          rawSup.toLowerCase() !== 'unassigned' &&
-          u.fullName.trim().toLowerCase() === rawSup.toLowerCase())
+        !u.isDeleted &&
+        ((site.supervisorUserId && u.id === site.supervisorUserId) ||
+          (isValidRawSup && u.fullName.trim().toLowerCase() === rawSup.toLowerCase()))
     );
-    const resolvedUser = matched || siteUsers[0];
-    const displayName =
-      matched?.fullName ||
-      siteUsers[0]?.fullName ||
-      (rawSup && rawSup.toLowerCase() !== 'arthur vance' && rawSup.toLowerCase() !== 'unassigned'
-        ? rawSup
-        : 'Unassigned');
-    return { name: displayName, matchedUser: resolvedUser };
+
+    const list: ResolvedSupervisorEntry[] = [];
+    const seenUserIds = new Set<string>();
+    const seenNames = new Set<string>();
+
+    if (matched) {
+      seenUserIds.add(matched.id);
+      seenNames.add(matched.fullName.trim().toLowerCase());
+      list.push({
+        key: matched.id,
+        name: matched.fullName,
+        roleLabel: formatShortRoleLabel(matched.role),
+        isPrimary: true,
+        matchedUser: matched,
+      });
+    } else if (isValidRawSup) {
+      seenNames.add(rawSup.toLowerCase());
+      list.push({
+        key: `text-sup-${site.id}`,
+        name: rawSup,
+        roleLabel: 'Supervisor',
+        isPrimary: true,
+        matchedUser: undefined,
+      });
+    }
+
+    const additionalUsers = [...siteUsers]
+      .filter((u) => {
+        if (seenUserIds.has(u.id)) return false;
+        const normName = (u.fullName || '').trim().toLowerCase();
+        if (normName && seenNames.has(normName)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const wDiff = getRoleSortWeight(a.role) - getRoleSortWeight(b.role);
+        if (wDiff !== 0) return wDiff;
+        return (a.fullName || '').localeCompare(b.fullName || '');
+      });
+
+    additionalUsers.forEach((u) => {
+      seenUserIds.add(u.id);
+      const normName = (u.fullName || '').trim().toLowerCase();
+      if (normName) seenNames.add(normName);
+      list.push({
+        key: u.id,
+        name: u.fullName,
+        roleLabel: formatShortRoleLabel(u.role),
+        isPrimary: list.length === 0,
+        matchedUser: u,
+      });
+    });
+
+    if (list.length === 0) {
+      return [
+        {
+          key: `unassigned-${site.id}`,
+          name: 'Unassigned',
+          roleLabel: 'Unassigned',
+          isPrimary: false,
+          matchedUser: undefined,
+        },
+      ];
+    }
+
+    return list;
   };
 
   useLayoutEffect(() => {
@@ -381,7 +471,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
       ro.disconnect();
       window.removeEventListener('resize', computeCurves);
     };
-  }, [showFlow, regionalBranches.length, totalSubBranches, teams.length, selectedSiteId, sites]);
+  }, [showFlow, regionalBranches.length, totalSubBranches, teams.length, selectedSiteId, sites, expandedSupSites]);
 
   if (sites.length === 0) return null;
 
@@ -464,8 +554,224 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
     );
   };
 
+  const renderSupervisorControl = (
+    site: Site,
+    supervisors: ResolvedSupervisorEntry[],
+    variant: 'gradient-parent' | 'white-parent'
+  ) => {
+    const primarySup = supervisors[0];
+    const hasMultiple = supervisors.length > 1;
+    const isExpanded = Boolean(expandedSupSites[site.id]);
+    const extraCount = supervisors.length - 1;
+
+    if (!hasMultiple) {
+      if (variant === 'gradient-parent') {
+        return (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onInspectSupervisor(site, primarySup?.matchedUser);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            className="no-glass-btn org-shimmer-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/30 hover:bg-slate-950/45 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-left cursor-pointer"
+            title="Click to view Supervisor details & assignment history"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <UserCheck className="w-3 h-3 text-white shrink-0" />
+              <span className="text-[10px] font-semibold text-white/75 shrink-0">Sup:</span>
+              <span className="text-[11px] font-bold text-white truncate">
+                {primarySup?.name || 'Unassigned'}
+              </span>
+            </div>
+            <ChevronRight className="w-3 h-3 text-white/80 shrink-0" />
+          </button>
+        );
+      }
+
+      return (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onInspectSupervisor(site, primarySup?.matchedUser);
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          style={{ backgroundColor: palette.subSoftBg }}
+          className="no-glass-btn org-shimmer-btn org-shimmer-light w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/90 hover:border-slate-300 text-left cursor-pointer"
+          title="Click to view Sub-Site Supervisor details & history"
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <UserCheck className="w-3 h-3 shrink-0" style={{ color: palette.subAccent }} />
+            <span className="text-[10px] font-semibold text-slate-500 shrink-0">Sup:</span>
+            <span className="text-[11px] font-bold text-slate-900 truncate">
+              {primarySup?.name || 'Unassigned'}
+            </span>
+          </div>
+          <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+        </button>
+      );
+    }
+
+    if (variant === 'gradient-parent') {
+      return (
+        <div
+          className="rounded-lg bg-slate-950/30 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleSupervisorDropdown(site.id);
+            }}
+            className="no-glass-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1 hover:bg-slate-950/40 text-left cursor-pointer transition-colors"
+            title={`${supervisors.length} supervisors / staff assigned — click to view list`}
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <UserCheck className="w-3 h-3 text-white shrink-0" />
+              <span className="text-[10px] font-semibold text-white/75 shrink-0">Sup:</span>
+              <span className="text-[11px] font-bold text-white truncate">
+                {primarySup.name}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="px-1.5 py-0.5 rounded bg-white/20 text-[9.5px] font-mono tabular-nums font-extrabold text-white leading-tight">
+                +{extraCount}
+              </span>
+              <ChevronDown
+                className={`w-3 h-3 text-white/85 transition-transform duration-200 ${
+                  isExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {isExpanded && (
+            <div className="border-t border-white/15 bg-slate-950/25 divide-y divide-white/10 max-h-40 overflow-y-auto">
+              {supervisors.map((sup) => (
+                <button
+                  key={sup.key}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onInspectSupervisor(site, sup.matchedUser);
+                  }}
+                  className="no-glass-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 hover:bg-white/15 text-left cursor-pointer transition-colors"
+                  title={`Click to view ${sup.name} details & assignment history`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[11px] font-bold text-white truncate">
+                        {sup.name}
+                      </span>
+                      {sup.isPrimary && (
+                        <span className="px-1 py-0.5 rounded bg-white/20 text-[8.5px] font-extrabold uppercase tracking-wide text-white shrink-0 leading-tight">
+                          Lead
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[9px] font-medium text-white/70 truncate">
+                      {sup.roleLabel}
+                    </div>
+                  </div>
+                  <ChevronRight className="w-3 h-3 text-white/75 shrink-0" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        style={{ backgroundColor: palette.subSoftBg }}
+        className="rounded-lg border border-slate-200/90 hover:border-slate-300 overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleSupervisorDropdown(site.id);
+          }}
+          className="no-glass-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1 hover:bg-white/80 text-left cursor-pointer transition-colors"
+          title={`${supervisors.length} supervisors / staff assigned — click to view list`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <UserCheck className="w-3 h-3 shrink-0" style={{ color: palette.subAccent }} />
+            <span className="text-[10px] font-semibold text-slate-500 shrink-0">Sup:</span>
+            <span className="text-[11px] font-bold text-slate-900 truncate">
+              {primarySup.name}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <span
+              className="px-1.5 py-0.5 rounded text-[9.5px] font-mono tabular-nums font-extrabold leading-tight border border-slate-200/80 bg-white/90"
+              style={{ color: palette.subAccent }}
+            >
+              +{extraCount}
+            </span>
+            <ChevronDown
+              className={`w-3 h-3 text-slate-500 transition-transform duration-200 ${
+                isExpanded ? 'rotate-180' : ''
+              }`}
+            />
+          </div>
+        </button>
+
+        {isExpanded && (
+          <div className="border-t border-slate-200/80 bg-white/90 divide-y divide-slate-100 max-h-40 overflow-y-auto">
+            {supervisors.map((sup) => (
+              <button
+                key={sup.key}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInspectSupervisor(site, sup.matchedUser);
+                }}
+                className="no-glass-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 hover:bg-sky-50/90 text-left cursor-pointer transition-colors"
+                title={`Click to view ${sup.name} details & assignment history`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[11px] font-bold text-slate-900 truncate">
+                      {sup.name}
+                    </span>
+                    {sup.isPrimary && (
+                      <span
+                        className="px-1 py-0.5 rounded bg-sky-100 text-[8.5px] font-extrabold uppercase tracking-wide shrink-0 leading-tight"
+                        style={{ color: palette.subAccent }}
+                      >
+                        Lead
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[9px] font-medium text-slate-500 truncate">
+                    {sup.roleLabel}
+                  </div>
+                </div>
+                <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const hqTeams = hqNode ? getSiteTeamsList(hqNode.id) : [];
-  const hqSup = hqNode ? resolveSiteSupervisor(hqNode) : { name: 'Central Admin', matchedUser: undefined };
+  const hqSups: ResolvedSupervisorEntry[] = hqNode
+    ? resolveSiteSupervisors(hqNode)
+    : [{ key: 'central-admin', name: 'Central Admin', roleLabel: 'Super Admin', isPrimary: true }];
+  const hqSup = hqSups[0];
+  const hqHasMultipleSups = hqSups.length > 1;
+  const isHqSupDropdownOpen = Boolean(hqNode && expandedSupSites[hqNode.id]);
 
   return (
     <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden no-print">
@@ -636,23 +942,45 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                         {hqNode?.name || 'Main Warehouse'}
                       </div>
 
-                      {/* Distinct Clickable Supervisor Link */}
+                      {/* Distinct Clickable Supervisor Link / Dropdown Trigger */}
                       {hqNode && (
                         <button
                           type="button"
+                          aria-expanded={hqHasMultipleSups ? isHqSupDropdownOpen : undefined}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onInspectSupervisor(hqNode, hqSup.matchedUser);
+                            if (hqHasMultipleSups) {
+                              toggleSupervisorDropdown(hqNode.id);
+                            } else {
+                              onInspectSupervisor(hqNode, hqSup.matchedUser);
+                            }
                           }}
+                          onKeyDown={(e) => e.stopPropagation()}
                           className="no-glass-btn org-shimmer-btn org-shimmer-light mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200/70 text-[9.5px] font-bold cursor-pointer max-w-full"
                           style={{
                             backgroundColor: palette.hubSoftBg,
                             color: palette.hubPrimary,
                           }}
-                          title="Click to view HQ In-Charge / Supervisor details & history"
+                          title={
+                            hqHasMultipleSups
+                              ? `${hqSups.length} HQ supervisors / admins — click to view all`
+                              : 'Click to view HQ In-Charge / Supervisor details & history'
+                          }
                         >
                           <UserCheck className="w-2.5 h-2.5 shrink-0" />
                           <span className="truncate">{hqSup.name}</span>
+                          {hqHasMultipleSups && (
+                            <>
+                              <span className="font-mono tabular-nums text-[8.5px] font-extrabold opacity-85 shrink-0">
+                                +{hqSups.length - 1}
+                              </span>
+                              <ChevronDown
+                                className={`w-2.5 h-2.5 shrink-0 transition-transform duration-200 ${
+                                  isHqSupDropdownOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </>
+                          )}
                         </button>
                       )}
 
@@ -674,6 +1002,63 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                 />
               </div>
 
+              {/* Expanded HQ Supervisors Dropdown Card */}
+              {hqNode && hqHasMultipleSups && isHqSupDropdownOpen && (
+                <div
+                  className="mt-2 w-[196px] rounded-xl bg-white/95 border border-slate-200/90 shadow-md overflow-hidden"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div
+                    className="px-2.5 py-1.5 text-[9.5px] font-extrabold uppercase tracking-wider border-b border-slate-100 flex items-center justify-between"
+                    style={{ backgroundColor: palette.hubSoftBg, color: palette.hubPrimary }}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <UserCheck className="w-3 h-3" />
+                      <span>HQ Supervisors ({hqSups.length})</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleSupervisorDropdown(hqNode.id)}
+                      className="no-glass-btn p-0.5 rounded hover:bg-black/5 cursor-pointer"
+                      aria-label="Close HQ supervisors list"
+                    >
+                      <ChevronUp className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                    {hqSups.map((sup) => (
+                      <button
+                        key={sup.key}
+                        type="button"
+                        onClick={() => onInspectSupervisor(hqNode, sup.matchedUser)}
+                        className="no-glass-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 hover:bg-slate-50 text-left cursor-pointer transition-colors"
+                        title={`Click to view ${sup.name} details & assignment history`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="text-[11px] font-bold text-slate-900 truncate">
+                              {sup.name}
+                            </span>
+                            {sup.isPrimary && (
+                              <span
+                                className="px-1 py-0.5 rounded text-[8.5px] font-extrabold uppercase shrink-0 leading-tight"
+                                style={{ backgroundColor: palette.hubSoftBg, color: palette.hubPrimary }}
+                              >
+                                Lead
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[9px] font-medium text-slate-500 truncate">
+                            {sup.roleLabel}
+                          </div>
+                        </div>
+                        <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* HQ Direct Teams Bar if any teams sit directly under Central HQ */}
               {hqTeams.length > 0 && (
                 <div className="mt-2 flex flex-wrap justify-center gap-1 max-w-[196px]">
@@ -691,7 +1076,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
               ) : (
                 regionalBranches.map((reg, regIdx) => {
                   const regNum = formatIndexNumber(regIdx);
-                  const regSup = resolveSiteSupervisor(reg);
+                  const regSups = resolveSiteSupervisors(reg);
                   const regTeams = getSiteTeamsList(reg.id);
                   const subs = getChildSubSites(reg.id, sites);
                   const isRegSelected = selectedSiteId === reg.id;
@@ -767,27 +1152,8 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                               </div>
                             </div>
 
-                            {/* Single-Line Distinct Supervisor Enterprise Action Button */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onInspectSupervisor(reg, regSup.matchedUser);
-                              }}
-                              className="no-glass-btn org-shimmer-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/30 hover:bg-slate-950/45 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-left cursor-pointer"
-                              title="Click to view Supervisor details & assignment history"
-                            >
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <UserCheck className="w-3 h-3 text-white shrink-0" />
-                                <span className="text-[10px] font-semibold text-white/75 shrink-0">
-                                  Sup:
-                                </span>
-                                <span className="text-[11px] font-bold text-white truncate">
-                                  {regSup.name}
-                                </span>
-                              </div>
-                              <ChevronRight className="w-3 h-3 text-white/80 shrink-0" />
-                            </button>
+                            {/* Distinct Supervisor Action Button or Multi-Supervisor Dropdown */}
+                            {renderSupervisorControl(reg, regSups, 'gradient-parent')}
 
                             {/* Compact Inline Field Teams Row */}
                             <div className="flex flex-wrap items-center gap-1 pt-0.5">
@@ -819,7 +1185,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                         <div className="flex-1 min-w-0 flex flex-wrap items-center gap-y-2">
                           {subs.map((sub, subIdx) => {
                             const subCode = `${regNum}/${formatSubIndexSuffix(subIdx)}`;
-                            const subSup = resolveSiteSupervisor(sub);
+                            const subSups = resolveSiteSupervisors(sub);
                             const subTeams = getSiteTeamsList(sub.id);
                             const isSubSelected = selectedSiteId === sub.id;
 
@@ -898,31 +1264,8 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                       </div>
                                     </div>
 
-                                    {/* Single-Line Distinct Supervisor Enterprise Action Button */}
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onInspectSupervisor(sub, subSup.matchedUser);
-                                      }}
-                                      style={{ backgroundColor: palette.subSoftBg }}
-                                      className="no-glass-btn org-shimmer-btn org-shimmer-light w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/90 hover:border-slate-300 text-left cursor-pointer"
-                                      title="Click to view Sub-Site Supervisor details & history"
-                                    >
-                                      <div className="flex items-center gap-1.5 min-w-0">
-                                        <UserCheck
-                                          className="w-3 h-3 shrink-0"
-                                          style={{ color: palette.subAccent }}
-                                        />
-                                        <span className="text-[10px] font-semibold text-slate-500 shrink-0">
-                                          Sup:
-                                        </span>
-                                        <span className="text-[11px] font-bold text-slate-900 truncate">
-                                          {subSup.name}
-                                        </span>
-                                      </div>
-                                      <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
-                                    </button>
+                                    {/* Distinct Sub-Site Supervisor Button or Multi-Supervisor Dropdown */}
+                                    {renderSupervisorControl(sub, subSups, 'white-parent')}
 
                                     {/* Compact Inline Sub-Site Teams Row */}
                                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
@@ -993,10 +1336,16 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                     {hqNode && (
                       <button
                         type="button"
+                        aria-expanded={hqHasMultipleSups ? isHqSupDropdownOpen : undefined}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onInspectSupervisor(hqNode, hqSup.matchedUser);
+                          if (hqHasMultipleSups) {
+                            toggleSupervisorDropdown(hqNode.id);
+                          } else {
+                            onInspectSupervisor(hqNode, hqSup.matchedUser);
+                          }
                         }}
+                        onKeyDown={(e) => e.stopPropagation()}
                         className="no-glass-btn org-shimmer-btn org-shimmer-light inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200/70 text-[10px] font-bold cursor-pointer"
                         style={{
                           backgroundColor: palette.hubSoftBg,
@@ -1005,6 +1354,18 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                       >
                         <UserCheck className="w-2.5 h-2.5 shrink-0" />
                         <span>{hqSup.name}</span>
+                        {hqHasMultipleSups && (
+                          <>
+                            <span className="font-mono tabular-nums text-[9px] font-extrabold opacity-85">
+                              +{hqSups.length - 1}
+                            </span>
+                            <ChevronDown
+                              className={`w-2.5 h-2.5 shrink-0 transition-transform duration-200 ${
+                                isHqSupDropdownOpen ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </>
+                        )}
                       </button>
                     )}
                     <div className="text-[10px] font-mono tabular-nums font-semibold text-slate-500">
@@ -1012,6 +1373,39 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                     </div>
                   </div>
                 </div>
+                {hqNode && hqHasMultipleSups && isHqSupDropdownOpen && (
+                  <div
+                    className="mt-1 rounded-lg bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {hqSups.map((sup) => (
+                      <button
+                        key={sup.key}
+                        type="button"
+                        onClick={() => onInspectSupervisor(hqNode, sup.matchedUser)}
+                        className="no-glass-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 hover:bg-slate-50 text-left cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[11px] font-bold text-slate-900 truncate">
+                              {sup.name}
+                            </span>
+                            {sup.isPrimary && (
+                              <span
+                                className="px-1 py-0.5 rounded text-[8.5px] font-extrabold uppercase shrink-0"
+                                style={{ backgroundColor: palette.hubSoftBg, color: palette.hubPrimary }}
+                              >
+                                Lead
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[9px] text-slate-500 truncate">{sup.roleLabel}</div>
+                        </div>
+                        <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               {hqTeams.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap justify-center gap-1">
@@ -1030,7 +1424,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
 
               {regionalBranches.map((reg, regIdx) => {
                 const regNum = formatIndexNumber(regIdx);
-                const regSup = resolveSiteSupervisor(reg);
+                const regSups = resolveSiteSupervisors(reg);
                 const regTeams = getSiteTeamsList(reg.id);
                 const subs = getChildSubSites(reg.id, sites);
                 const isRegSelected = selectedSiteId === reg.id;
@@ -1066,21 +1460,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInspectSupervisor(reg, regSup.matchedUser);
-                        }}
-                        className="no-glass-btn org-shimmer-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/30 hover:bg-slate-950/45 border border-white/25 text-left cursor-pointer"
-                      >
-                        <div className="flex items-center gap-1 min-w-0">
-                          <UserCheck className="w-3 h-3 shrink-0" />
-                          <span className="text-[10px] text-white/75">Sup:</span>
-                          <span className="text-[11px] font-bold truncate">{regSup.name}</span>
-                        </div>
-                        <ChevronRight className="w-3 h-3 text-white/80 shrink-0" />
-                      </button>
+                      {renderSupervisorControl(reg, regSups, 'gradient-parent')}
 
                       <div className="flex flex-wrap items-center gap-1">
                         {regTeams.length === 0 ? (
@@ -1100,7 +1480,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                         />
                         {subs.map((sub, subIdx) => {
                           const subCode = `${regNum}/${formatSubIndexSuffix(subIdx)}`;
-                          const subSup = resolveSiteSupervisor(sub);
+                          const subSups = resolveSiteSupervisors(sub);
                           const subTeams = getSiteTeamsList(sub.id);
                           const isSubSelected = selectedSiteId === sub.id;
 
@@ -1144,27 +1524,7 @@ export const CompanyStructureFlow: React.FC<CompanyStructureFlowProps> = ({
                                 </span>
                               </div>
 
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onInspectSupervisor(sub, subSup.matchedUser);
-                                }}
-                                style={{ backgroundColor: palette.subSoftBg }}
-                                className="no-glass-btn org-shimmer-btn org-shimmer-light w-full flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/90 text-left cursor-pointer"
-                              >
-                                <div className="flex items-center gap-1 min-w-0">
-                                  <UserCheck
-                                    className="w-3 h-3 shrink-0"
-                                    style={{ color: palette.subAccent }}
-                                  />
-                                  <span className="text-[10px] text-slate-500">Sup:</span>
-                                  <span className="text-[11px] font-bold text-slate-900 truncate">
-                                    {subSup.name}
-                                  </span>
-                                </div>
-                                <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
-                              </button>
+                              {renderSupervisorControl(sub, subSups, 'white-parent')}
 
                               <div className="flex flex-wrap items-center gap-1">
                                 {subTeams.length === 0 ? (

@@ -30,9 +30,8 @@ import {
 } from 'lucide-react';
 import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow';
 import { useStock } from '../../context/StockContext';
-import { formatNumber, exportToCsv, formatDateTime } from '../../utils/exportUtils';
+import { formatNumber, exportToCsv } from '../../utils/exportUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
-import { resolveSignerInfo } from '../../utils/signatureUtils';
 import { SplitActionButton } from '../common/SplitActionButton';
 import {
   Site,
@@ -50,6 +49,7 @@ import { TeamTransferAndDetailsModal } from '../common/TeamTransferAndDetailsMod
 import { UserSiteHistoryModal } from '../common/UserSiteHistoryModal';
 import { CompanyStructureFlow } from './CompanyStructureFlow';
 import { SiteDetailsModal } from './SiteDetailsModal';
+import { BranchDirectoryPrintableDocument } from './BranchDirectoryPrintableDocument';
 import {
   canUserTransferTeamAtCurrentSite,
   extractBaseTeamName,
@@ -63,7 +63,6 @@ import { formatDate } from '../../utils/exportUtils';
 import { BranchMapViewerModal } from '../common/BranchMapViewerModal';
 import {
   hasSiteMapCoordinates,
-  resolveHqMapUrl,
   resolveSiteMapUrl,
 } from '../../utils/googleMapsUtils';
 
@@ -285,20 +284,46 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
     exportToCsv(filename, rows);
   };
 
+  const selectedSite = activeSites.find((s) => s.id === selectedSiteId);
+
+  const buildReportFilename = () => {
+    if (selectedSiteId === 'all') {
+      return 'Branch_Directory_Report_All_Branches';
+    }
+    const safeBranchName = (selectedSite?.name || 'Branch')
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return `Branch_Directory_Report_${safeBranchName || 'Branch'}`;
+  };
+
   const handlePrint = async () => {
-    const filename = `Branch_Directory_Report_${selectedSiteId === 'all' ? 'All_Branches' : 'Branch'}`;
-    await printHtmlElement('branch-directory-printable-area', filename);
+    await printHtmlElement('branch-directory-official-document', buildReportFilename());
   };
 
   const handleDownloadPdf = async () => {
-    const filename = `Branch_Directory_Report_${selectedSiteId === 'all' ? 'All_Branches' : 'Branch'}`;
-    await downloadElementAsPdf('branch-directory-printable-area', filename);
+    await downloadElementAsPdf('branch-directory-official-document', buildReportFilename());
   };
-
-  const selectedSite = activeSites.find((s) => s.id === selectedSiteId);
 
   return (
     <div id="branch-directory-printable-area" className="space-y-6">
+      {/* Dedicated Official Corporate Document Template (PDF Export & Print Output Only) */}
+      <BranchDirectoryPrintableDocument
+        documentId="branch-directory-official-document"
+        config={config}
+        activeTemplate={activeTemplate}
+        currentUser={currentUser}
+        activeSites={activeSites}
+        branchData={branchData}
+        projectTypes={projectTypes}
+        selectedSiteId={selectedSiteId}
+        selectedSite={selectedSite}
+        searchQuery={searchQuery}
+        digitalSignatures={digitalSignatures}
+        offDigitalSignature={offDigitalSignature}
+      />
+
+      {/* Interactive Screen View (Hidden during Print / PDF so modals & UI cards never leak) */}
+      <div className="space-y-6 print:hidden">
       {/* Top Banner / Header (Screen View) */}
       <div className="relative bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white rounded-2xl border border-slate-800 shadow-sm p-6 sm:p-7 overflow-hidden no-print">
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
@@ -829,36 +854,6 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
         }}
         onInspectTeam={(teamId) => setTeamModalState({ teamId, tab: 'details' })}
       />
-
-      {/* Printable Report Header (Shown only during Print) */}
-      <div className="hidden print:block mb-6 border-b-2 border-slate-800 pb-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
-              {config.companyName || 'Company Workspace'}
-            </h1>
-            <div className="text-xs text-slate-600 font-semibold mt-0.5">
-              Official Branch Organization Hierarchy &amp; Field Personnel Directory
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              {config.address && <span>{config.address} · </span>}
-              {config.phone && <span>Tel: {config.phone} · </span>}
-              {config.email && <span>Email: {config.email}</span>}
-            </div>
-            {resolveHqMapUrl(config, activeSites) && (
-              <div className="text-[10px] text-blue-700 mt-0.5 break-all">
-                HQ Map: <a href={resolveHqMapUrl(config, activeSites)} target="_blank" rel="noopener noreferrer" className="underline">{resolveHqMapUrl(config, activeSites)}</a>
-              </div>
-            )}
-          </div>
-          <div className="text-right text-xs text-slate-600 font-mono">
-            <div>Report Date: {formatDateTime(new Date().toISOString())}</div>
-            <div className="font-bold text-slate-900 mt-0.5">
-              Scope: {selectedSiteId === 'all' ? 'All Registered Branches' : selectedSite?.name}
-            </div>
-          </div>
-        </div>
-      </div>
 
       {/* Main Content: Branches List (Hierarchically Grouped with Arrow Tree Connectors) */}
       {branchData.length === 0 ? (
@@ -1556,99 +1551,7 @@ export const BranchDirectoryView: React.FC<BranchDirectoryViewProps> = ({ onNavi
         );
       })()}
 
-      {/* Official Sign-Off Section (Printed on Report Bottom) */}
-      {(() => {
-        const prepSigner = resolveSignerInfo(
-          digitalSignatures,
-          activeTemplate?.preparedBy || currentUser?.fullName,
-          'prepared',
-          offDigitalSignature,
-          currentUser?.fullName
-        );
-        const revSigner = resolveSignerInfo(
-          digitalSignatures,
-          activeTemplate?.reviewedBy || selectedSite?.supervisorName || currentUser?.fullName,
-          'reviewed',
-          offDigitalSignature,
-          selectedSite?.supervisorName || currentUser?.fullName
-        );
-        const apprSigner = resolveSignerInfo(
-          digitalSignatures,
-          activeTemplate?.approvedBy || currentUser?.fullName,
-          'approved',
-          offDigitalSignature,
-          currentUser?.fullName
-        );
-        return (
-          <div className="hidden print:block print-keep-together avoid-break mt-12 pt-8 border-t-2 border-slate-300 break-inside-avoid">
-            <div className="grid grid-cols-3 gap-8 text-center text-xs">
-              <div>
-                {prepSigner.signature ? (
-                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
-                    <img
-                      src={prepSigner.signature.signatureDataUrl}
-                      alt="Prepared Signature"
-                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                    />
-                  </div>
-                ) : (
-                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
-                    Hand Signature
-                  </div>
-                )}
-                {prepSigner.displayName && (
-                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{prepSigner.displayName}</div>
-                )}
-                <div className="font-bold text-slate-800 mt-0.5">Prepared By</div>
-                <div className="text-[11px] text-slate-500">Branch Operations Officer</div>
-                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
-              </div>
-              <div>
-                {revSigner.signature ? (
-                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
-                    <img
-                      src={revSigner.signature.signatureDataUrl}
-                      alt="Verified Signature"
-                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                    />
-                  </div>
-                ) : (
-                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
-                    Hand Signature
-                  </div>
-                )}
-                {revSigner.displayName && (
-                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{revSigner.displayName}</div>
-                )}
-                <div className="font-bold text-slate-800 mt-0.5">Branch Manager / Supervisor</div>
-                <div className="text-[11px] text-slate-500">Site Branch Verification</div>
-                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
-              </div>
-              <div>
-                {apprSigner.signature ? (
-                  <div className="h-14 flex items-end justify-center pb-1 border-b border-slate-400">
-                    <img
-                      src={apprSigner.signature.signatureDataUrl}
-                      alt="Approved Signature"
-                      className="max-h-12 max-w-[140px] object-contain mix-blend-multiply"
-                    />
-                  </div>
-                ) : (
-                  <div className="h-16 flex items-end justify-center pb-1 border-b border-dashed border-slate-400 text-[11px] text-slate-400 italic">
-                    Hand Signature &amp; Stamp
-                  </div>
-                )}
-                {apprSigner.displayName && (
-                  <div className="font-extrabold text-slate-950 text-[13px] mt-1.5">{apprSigner.displayName}</div>
-                )}
-                <div className="font-bold text-slate-800 mt-0.5">Central Operations Super Admin</div>
-                <div className="text-[11px] text-slate-500">Headquarters Audit Approval</div>
-                <div className="text-[11px] text-slate-500 font-mono mt-0.5">Date: ________________</div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      </div>
 
       {/* Toast Notification */}
       {toastMsg && (
