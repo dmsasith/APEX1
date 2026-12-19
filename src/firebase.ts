@@ -19,6 +19,7 @@ import {
   set,
   get,
   update,
+  runTransaction,
   goOnline,
   DatabaseReference,
   DataSnapshot,
@@ -1191,39 +1192,22 @@ export async function atomicFlushWorkspaceInFirebase(payload: AtomicFlushPayload
     [`tenantsData/${tenantId}/clients`]: null,
     [`tenantsData/${tenantId}/purchaseOrders`]: null,
     [`tenantsData/${tenantId}/supplierReturns`]: null,
+    [`tenantsData/${tenantId}/serviceRepairs`]: null,
+    [`tenantsData/${tenantId}/serializedUnits`]: null,
+    [`tenantsData/${tenantId}/serializedAssets`]: null,
   };
 
   // Legacy un-scoped root collections are locked down (.write: false) under multi-tenant RTDB rules.
-  // All atomic flush updates are strictly scoped to tenantsData/${tenantId}/* so rules never reject the transaction.
+  // All atomic flush updates are strictly scoped to tenantsData/${tenantId}/* and committed in a single
+  // all-or-nothing multi-path update() so the workspace can never be left half-flushed (DB-06).
   void isMasterTenant;
 
-  try {
-    await update(ref(rtdb), updates);
-  } catch (atomicErr) {
-    console.warn('Atomic multi-path flush failed, falling back to per-path Firebase writes:', atomicErr);
-    // Write flushMeta FIRST so connected devices enforce the flush barrier immediately
-    await set(ref(rtdb, `tenantsData/${tenantId}/flushMeta`), sanitizeData(flushMeta));
-    const remainingEntries = Object.entries(updates).filter(
-      ([path]) => !path.endsWith('/flushMeta')
-    );
-    const results = await Promise.allSettled(
-      remainingEntries.map(([path, value]) => set(ref(rtdb, path), value))
-    );
-    const failedPaths = remainingEntries
-      .filter((_, idx) => results[idx].status === 'rejected')
-      .map(([path]) => path);
-    if (failedPaths.length > 0) {
-      throw new Error(`Cloud flush failed on ${failedPaths.length} collection(s): ${failedPaths.slice(0, 3).join(', ')}`);
+  await update(ref(rtdb), updates);
+  for (const key of Array.from(activeCloudMirrorKeys)) {
+    if (key.startsWith(`${tenantId}::`)) {
+      activeCloudMirrorKeys.delete(key);
     }
   }
-
-  // Best-effort clear of newer native maintenance/serial nodes without letting older deployed RTDB rules abort the flush
-  const optionalClearPaths = [
-    `tenantsData/${tenantId}/serviceRepairs`,
-    `tenantsData/${tenantId}/serializedUnits`,
-    `tenantsData/${tenantId}/serializedAssets`,
-  ];
-  await Promise.allSettled(optionalClearPaths.map((path) => set(ref(rtdb, path), null)));
 }
 
 export interface AtomicRestorePayload {
@@ -1368,17 +1352,11 @@ export async function atomicRestoreWorkspaceInFirebase(
     updates[`tenantsData/${tenantId}/${key}`] = sanitized;
   };
 
-  const restoredRepairs = filterValidIdList(snapshot.serviceRepairs);
-  const restoredSerialized = filterValidIdList(snapshot.serializedUnits ?? snapshot.serializedAssets);
-  // Embed compact whitelisted mirror copies inside stampedConfig so repairs & serialized units restore across devices
-  // even if live Firebase RTDB rules have not yet been redeployed with top-level serviceRepairs/serializedUnits rules.
-  const stampedConfigWithMirrors: Record<string, unknown> = {
-    ...stampedConfig,
-    ...(restoredRepairs && restoredRepairs.length > 0 ? { __cloudServiceRepairs: sanitizeData(restoredRepairs) } : {}),
-    ...(restoredSerialized && restoredSerialized.length > 0 ? { __cloudSerializedUnits: sanitizeData(restoredSerialized) } : {}),
-  };
+  const restoredRepairs = filterValidIdList(snapshot.serviceRepairs) || [];
+  const restoredSerialized = filterValidIdList(snapshot.serializedUnits ?? snapshot.serializedAssets) || [];
+  const restoredAssets = filterValidIdList(snapshot.serializedAssets) || [];
 
-  setKey('config', stampedConfigWithMirrors);
+  setKey('config', stampedConfig);
   setKey('sites', cleanSites);
   setKey('users', cleanUsers);
   setKey('items', cleanItems);
@@ -1398,30 +1376,21 @@ export async function atomicRestoreWorkspaceInFirebase(
   setKey('clients', filterValidIdList(snapshot.clients));
   setKey('purchaseOrders', filterValidIdList(snapshot.purchaseOrders));
   setKey('supplierReturns', filterValidIdList(snapshot.supplierReturns));
+  setKey('serviceRepairs', restoredRepairs);
+  setKey('serializedUnits', restoredSerialized);
+  setKey('serializedAssets', restoredAssets);
   setKey('letterheadTemplates', filterValidIdList(snapshot.letterheadTemplates));
   setKey('digitalSignatures', filterValidIdList(snapshot.digitalSignatures));
   setKey('auditLogs', cleanAuditLogs);
 
-  try {
-    await update(ref(rtdb), updates);
-  } catch (atomicErr) {
-    console.warn('Atomic multi-path restore failed, falling back to per-path Firebase writes:', atomicErr);
-    // Clear flushMeta first so listeners on other devices immediately unlock
-    await clearFlushMetaInFirebase(tenantId, isMasterTenant);
-    await set(ref(rtdb, `tenantsData/${tenantId}/deletedRecordIds`), null).catch(() => {});
-    const entries = Object.entries(updates).filter(
-      ([path]) => !path.endsWith('/flushMeta') && path !== 'flushMeta' && !path.endsWith('/deletedRecordIds')
-    );
-    await Promise.allSettled(
-      entries.map(([path, value]) => set(ref(rtdb, path), value))
-    );
+  // Commit ALL restored collections (including serviceRepairs & serializedUnits) in one single
+  // all-or-nothing multi-path update() so a restore can never leave the workspace partially restored (DB-06).
+  await update(ref(rtdb), updates);
+  for (const key of Array.from(activeCloudMirrorKeys)) {
+    if (key.startsWith(`${tenantId}::`)) {
+      activeCloudMirrorKeys.delete(key);
+    }
   }
-
-  // Best-effort sync to native repair/serialized nodes (automatically falls back to config mirror if older rules are deployed)
-  await Promise.allSettled([
-    writeTenantDataToFirebase(tenantId, 'serviceRepairs', restoredRepairs || []),
-    writeTenantDataToFirebase(tenantId, 'serializedUnits', restoredSerialized || []),
-  ]);
 }
 
 /**
@@ -1803,20 +1772,73 @@ interface QueuedCloudWrite {
 }
 
 const MAX_QUEUED_WRITE_AGE_MS = 10 * 60 * 1000;
+const TRANSACTIONAL_ARRAY_COLLECTIONS = new Set<string>([
+  'stockRequests',
+  'mainStockEntries',
+  'teamIssues',
+  'teamReturns',
+  'projectUsages',
+  'crossProjectRequests',
+  'clientFreeIssues',
+  'branchReturns',
+  'damagedRestorations',
+  'purchaseOrders',
+  'supplierReturns',
+  'serviceRepairs',
+  'serializedUnits',
+  'serializedAssets',
+  'auditLogs',
+]);
 const tenantWriteTracker = new Map<string, PendingWriteState>();
 const tenantWriteSeq = new Map<string, number>();
 const pendingCloudWrites = new Map<string, QueuedCloudWrite>();
 const lastWritePayloadRef = new Map<string, { dataRef: unknown; startedAtMs: number }>();
 const activeCloudMirrorKeys = new Set<string>();
+const knownDeletedRecordIdsByTenant = new Map<string, Set<string>>();
+const pendingAtomicBatches = new Map<string, Map<string, unknown>>();
+const atomicBatchTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let isFlushingPendingWrites = false;
+
+function recordKnownDeletedIds(tenantId: string, ids: unknown): void {
+  if (!tenantId) return;
+  if (!Array.isArray(ids)) return;
+  const set = knownDeletedRecordIdsByTenant.get(tenantId) || new Set<string>();
+  for (const id of ids) {
+    if (typeof id === 'string' && id.trim().length > 0) {
+      set.add(id.trim());
+    }
+  }
+  knownDeletedRecordIdsByTenant.set(tenantId, set);
+}
+
+function getKnownDeletedIdsSet(tenantId: string, extraDeleted?: Set<string>): Set<string> {
+  const merged = new Set<string>(knownDeletedRecordIdsByTenant.get(tenantId) || []);
+  if (extraDeleted) {
+    for (const id of extraDeleted) merged.add(id);
+  }
+  return merged;
+}
 
 export function clearPendingFirebaseWrites(tenantId?: string): void {
   if (!tenantId) {
+    for (const timer of atomicBatchTimers.values()) {
+      clearTimeout(timer);
+    }
+    atomicBatchTimers.clear();
+    pendingAtomicBatches.clear();
     pendingCloudWrites.clear();
     tenantWriteTracker.clear();
     lastWritePayloadRef.clear();
+    knownDeletedRecordIdsByTenant.clear();
     return;
   }
+  const pendingTimer = atomicBatchTimers.get(tenantId);
+  if (pendingTimer) {
+    clearTimeout(pendingTimer);
+    atomicBatchTimers.delete(tenantId);
+  }
+  pendingAtomicBatches.delete(tenantId);
+  knownDeletedRecordIdsByTenant.delete(tenantId);
   const prefix = `${tenantId}::`;
   for (const k of Array.from(pendingCloudWrites.keys())) {
     if (k.startsWith(prefix)) {
@@ -1976,10 +1998,50 @@ function mergeOfflineArrayWithCloud(
   return Array.from(byId.values());
 }
 
+function mergeTransactionalArray(
+  key: string,
+  localList: unknown[],
+  remoteRaw: unknown,
+  deletedIds: Set<string>
+): unknown[] | null {
+  const remoteList = normalizeFirebaseList<any>(remoteRaw);
+  const merged = mergeOfflineArrayWithCloud(localList, remoteList, deletedIds);
+  // Preserve newest-first ordering from localList, followed by concurrent records added by other devices
+  const mergedById = new Map<string, any>();
+  for (const rec of merged) {
+    if (rec && typeof rec === 'object' && typeof (rec as any).id === 'string' && (rec as any).id) {
+      mergedById.set((rec as any).id, rec);
+    }
+  }
+  const ordered: any[] = [];
+  const emitted = new Set<string>();
+  for (const rec of localList) {
+    const id = rec && typeof rec === 'object' && typeof (rec as any).id === 'string' ? (rec as any).id : '';
+    if (!id || emitted.has(id) || !mergedById.has(id)) continue;
+    ordered.push(mergedById.get(id));
+    emitted.add(id);
+  }
+  for (const [id, rec] of mergedById.entries()) {
+    if (!emitted.has(id)) {
+      ordered.push(rec);
+    }
+  }
+
+  let finalList = ordered;
+  if (key === 'auditLogs') {
+    finalList = finalList
+      .sort((a, b) => getRecordRecencyMs(b) - getRecordRecencyMs(a))
+      .slice(0, 2500);
+  }
+
+  const schemaSafe = enforceRtdbSchemaForKey(key, finalList);
+  return Array.isArray(schemaSafe) && schemaSafe.length > 0 ? sanitizeData(schemaSafe) : null;
+}
+
 /**
  * Safely flushes queued offline/deferred writes back to Firebase RTDB upon reconnect.
- * For record arrays, merges queued offline records with the latest live cloud snapshot
- * so a reconnecting mobile device never overwrites concurrent edits made on other devices.
+ * Uses Firebase RTDB runTransaction() for deletedRecordIds and array collections so concurrent
+ * reconnecting devices merge atomically without read-modify-write races (DB-07).
  */
 export async function flushPendingFirebaseWrites(tenantId?: string): Promise<number> {
   if (isFlushingPendingWrites || !firebaseAuth.currentUser) return 0;
@@ -2004,38 +2066,65 @@ export async function flushPendingFirebaseWrites(tenantId?: string): Promise<num
         continue;
       }
       try {
-        let payloadToWrite = entry.data;
         if (entry.key === 'deletedRecordIds' && Array.isArray(entry.data)) {
-          const remoteDeleted = await fetchTenantDataFromFirebase<string[]>(entry.tenantId, 'deletedRecordIds');
-          // If cloud read failed transiently (null), keep queued for next retry instead of overwriting cloud tombstones
-          if (remoteDeleted === null) {
-            continue;
+          const cleanLocalIds = entry.data.filter(
+            (v): v is string => typeof v === 'string' && v.trim().length > 0
+          );
+          recordKnownDeletedIds(entry.tenantId, cleanLocalIds);
+          const delRef = ref(rtdb, `tenantsData/${entry.tenantId}/deletedRecordIds`);
+          await runTransaction(delRef, (currentRemote) => {
+            const remoteIds = normalizeFirebaseList<string>(currentRemote).filter(
+              (v): v is string => typeof v === 'string' && v.trim().length > 0
+            );
+            const mergedIds = Array.from(new Set<string>([...remoteIds, ...cleanLocalIds]));
+            return mergedIds.length > 0 ? mergedIds : null;
+          });
+          if (tenantWriteSeq.get(trackKey) === entry.seq) {
+            pendingCloudWrites.delete(trackKey);
+            tenantWriteTracker.set(trackKey, {
+              startedAtMs: entry.queuedAtMs,
+              status: 'confirmed',
+              confirmedAtMs: Date.now(),
+              seq: entry.seq,
+            });
           }
-          const mergedSet = new Set<string>([
-            ...(Array.isArray(remoteDeleted) ? remoteDeleted : []),
-            ...entry.data.filter((v): v is string => typeof v === 'string' && v.trim().length > 0),
-          ]);
-          payloadToWrite = Array.from(mergedSet);
-        } else if (Array.isArray(entry.data) && !TENANT_OBJECT_KEYS.has(entry.key) && entry.key !== 'backups') {
-          const [remoteFlush, remoteDeleted, remoteArr] = await Promise.all([
+          flushedCount += 1;
+          continue;
+        }
+
+        if (Array.isArray(entry.data) && !TENANT_OBJECT_KEYS.has(entry.key) && entry.key !== 'backups') {
+          const [remoteFlush, remoteDeleted] = await Promise.all([
             fetchTenantDataFromFirebase<FlushMeta>(entry.tenantId, 'flushMeta'),
             fetchTenantDataFromFirebase<string[]>(entry.tenantId, 'deletedRecordIds'),
-            fetchTenantDataFromFirebase<unknown[]>(entry.tenantId, entry.key),
           ]);
           // Never resurrect pre-flush offline writes after another device flushed this workspace
           if (remoteFlush && typeof remoteFlush.flushedAtMs === 'number' && remoteFlush.flushedAtMs > entry.queuedAtMs) {
             pendingCloudWrites.delete(trackKey);
             continue;
           }
-          // BUG-14: If the pre-merge cloud read failed transiently (null vs empty []), defer flush
-          // rather than blindly overwriting live cloud records with an unmerged stale offline array.
-          if (remoteArr === null) {
+          if (Array.isArray(remoteDeleted)) {
+            recordKnownDeletedIds(entry.tenantId, remoteDeleted);
+          }
+          if (tenantWriteSeq.get(trackKey) !== entry.seq) {
+            pendingCloudWrites.delete(trackKey);
             continue;
           }
-          if (Array.isArray(remoteArr) && remoteArr.length > 0) {
-            const deletedSet = new Set<string>(Array.isArray(remoteDeleted) ? remoteDeleted : []);
-            payloadToWrite = mergeOfflineArrayWithCloud(entry.data, remoteArr, deletedSet);
+          const deletedSet = getKnownDeletedIdsSet(entry.tenantId);
+          const targetRef = ref(rtdb, `tenantsData/${entry.tenantId}/${entry.key}`);
+          await runTransaction(targetRef, (currentRemote) =>
+            mergeTransactionalArray(entry.key, entry.data as unknown[], currentRemote, deletedSet)
+          );
+          if (tenantWriteSeq.get(trackKey) === entry.seq) {
+            pendingCloudWrites.delete(trackKey);
+            tenantWriteTracker.set(trackKey, {
+              startedAtMs: entry.queuedAtMs,
+              status: 'confirmed',
+              confirmedAtMs: Date.now(),
+              seq: entry.seq,
+            });
           }
+          flushedCount += 1;
+          continue;
         }
 
         if (tenantWriteSeq.get(trackKey) !== entry.seq) {
@@ -2044,7 +2133,7 @@ export async function flushPendingFirebaseWrites(tenantId?: string): Promise<num
         }
 
         pendingCloudWrites.delete(trackKey);
-        await writeTenantDataToFirebase(entry.tenantId, entry.key, payloadToWrite);
+        await writeTenantDataToFirebase(entry.tenantId, entry.key, entry.data, { bypassDedup: true });
         flushedCount += 1;
       } catch (err) {
         console.warn(`Deferred flush failed for ${trackKey}:`, err);
@@ -2154,6 +2243,9 @@ export function subscribeToFirebaseTenantData<T>(
       }
       if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
         const normalized = normalizeFirebaseList<any>(val);
+        if (key === 'deletedRecordIds') {
+          recordKnownDeletedIds(tenantId, normalized);
+        }
         onData((key === 'backups' ? sortAndDedupeBackups(normalized) : normalized) as T);
       } else {
         onData(val as T);
@@ -2259,7 +2351,8 @@ function enforceRtdbSchemaForKey(key: string, data: unknown): unknown {
 export async function writeTenantDataToFirebase<T>(
   tenantId: string,
   key: string,
-  data: T
+  data: T,
+  options?: { bypassDedup?: boolean }
 ): Promise<void> {
   if (!tenantId) return;
   // Never queue or blindly overwrite the global tenants registry via writeTenantDataToFirebase;
@@ -2273,11 +2366,13 @@ export async function writeTenantDataToFirebase<T>(
   const trackKey = `${tenantId}::${key}`;
   // Deduplicate immediate back-to-back writes of the exact same object/array reference (DB-10)
   const nowMs = Date.now();
-  const prevPayload = lastWritePayloadRef.get(trackKey);
-  if (prevPayload && prevPayload.dataRef === data && nowMs - prevPayload.startedAtMs < 500) {
-    return;
+  if (!options?.bypassDedup) {
+    const prevPayload = lastWritePayloadRef.get(trackKey);
+    if (prevPayload && prevPayload.dataRef === data && nowMs - prevPayload.startedAtMs < 500) {
+      return;
+    }
+    lastWritePayloadRef.set(trackKey, { dataRef: data, startedAtMs: nowMs });
   }
-  lastWritePayloadRef.set(trackKey, { dataRef: data, startedAtMs: nowMs });
 
   const mySeq = (tenantWriteSeq.get(trackKey) || 0) + 1;
   tenantWriteSeq.set(trackKey, mySeq);
@@ -2356,15 +2451,26 @@ export async function writeTenantDataToFirebase<T>(
     }
   }
 
+  if (key === 'deletedRecordIds' && Array.isArray(data)) {
+    recordKnownDeletedIds(tenantId, data);
+  }
+
   // For collections with a whitelisted cloud mirror (serviceRepairs, serializedUnits):
-  // Try native path first; if rejected by older deployed RTDB rules (PERMISSION_DENIED), persist directly to the whitelisted config mirror!
+  // Use runTransaction() on native path so concurrent serial/repair updates never suffer last-write-wins overwrites (DB-04).
   if (mirrorField) {
     const nativeRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
     const mirrorRef = ref(rtdb, `tenantsData/${tenantId}/config/${mirrorField}`);
+    const deletedSet = getKnownDeletedIdsSet(tenantId);
     let nativeOk = false;
     try {
       if (isSuperseded()) return;
-      await set(nativeRef, payload);
+      if (Array.isArray(data) && TRANSACTIONAL_ARRAY_COLLECTIONS.has(key)) {
+        await runTransaction(nativeRef, (currentRemote) =>
+          mergeTransactionalArray(key, data, currentRemote, deletedSet)
+        );
+      } else {
+        await set(nativeRef, payload);
+      }
       nativeOk = true;
     } catch (nativeErr) {
       console.warn(`Native RTDB path tenantsData/${tenantId}/${key} rejected (using whitelisted cloud mirror fallback):`, nativeErr);
@@ -2402,11 +2508,31 @@ export async function writeTenantDataToFirebase<T>(
   }
 
   const dataRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
+  const useTransactionalMerge = Array.isArray(data) && TRANSACTIONAL_ARRAY_COLLECTIONS.has(key);
+  const useDeletedIdsUnion = key === 'deletedRecordIds' && Array.isArray(data);
+  const deletedSet = useTransactionalMerge ? getKnownDeletedIdsSet(tenantId) : undefined;
   const maxAttempts = 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (isSuperseded()) return;
     try {
-      await set(dataRef, payload);
+      if (useDeletedIdsUnion) {
+        const cleanLocalIds = (data as unknown[]).filter(
+          (v): v is string => typeof v === 'string' && v.trim().length > 0
+        );
+        await runTransaction(dataRef, (currentRemote) => {
+          const remoteIds = normalizeFirebaseList<string>(currentRemote).filter(
+            (v): v is string => typeof v === 'string' && v.trim().length > 0
+          );
+          const mergedIds = Array.from(new Set<string>([...remoteIds, ...cleanLocalIds]));
+          return mergedIds.length > 0 ? mergedIds : null;
+        });
+      } else if (useTransactionalMerge) {
+        await runTransaction(dataRef, (currentRemote) =>
+          mergeTransactionalArray(key, data as unknown[], currentRemote, deletedSet!)
+        );
+      } else {
+        await set(dataRef, payload);
+      }
       markConfirmed();
       return;
     } catch (err: any) {
@@ -2425,6 +2551,241 @@ export async function writeTenantDataToFirebase<T>(
       }
       await new Promise((r) => setTimeout(r, attempt * 1500));
     }
+  }
+}
+
+/**
+ * Commits multiple tenant collections (e.g., stockRequests/teamIssues/projectUsages + serializedUnits + auditLogs)
+ * in ONE single atomic multi-path Firebase RTDB update() so stock ledgers, serial custody, and audit trails
+ * either succeed together or fail together (DB-05).
+ */
+export async function writeTenantBatchToFirebase(
+  tenantId: string,
+  entries: Array<[string, unknown]>
+): Promise<void> {
+  if (!tenantId || entries.length === 0) return;
+  if (entries.length === 1) {
+    const [singleKey, singleData] = entries[0];
+    await writeTenantDataToFirebase(tenantId, singleKey, singleData, { bypassDedup: true });
+    return;
+  }
+
+  const batchMeta = entries.map(([key, data]) => {
+    const trackKey = `${tenantId}::${key}`;
+    const mySeq = (tenantWriteSeq.get(trackKey) || 0) + 1;
+    tenantWriteSeq.set(trackKey, mySeq);
+    return { key, data, trackKey, mySeq };
+  });
+
+  const queueAllForReconnect = () => {
+    const now = Date.now();
+    for (const item of batchMeta) {
+      if (tenantWriteSeq.get(item.trackKey) !== item.mySeq) continue;
+      pendingCloudWrites.set(item.trackKey, {
+        tenantId,
+        key: item.key,
+        data: item.data,
+        seq: item.mySeq,
+        queuedAtMs: now,
+      });
+      tenantWriteTracker.set(item.trackKey, {
+        startedAtMs: now,
+        status: 'queued',
+        seq: item.mySeq,
+      });
+    }
+  };
+
+  if (!firebaseAuth.currentUser || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    queueAllForReconnect();
+    return;
+  }
+
+  const startedAtMs = Date.now();
+  for (const item of batchMeta) {
+    tenantWriteTracker.set(item.trackKey, { startedAtMs, status: 'in_flight', seq: item.mySeq });
+  }
+
+  const buildUpdates = async (): Promise<{
+    updates: Record<string, unknown>;
+    activeItems: typeof batchMeta;
+    mirrorsToClear: string[];
+  }> => {
+    const updates: Record<string, unknown> = {};
+    const activeItems: typeof batchMeta = [];
+    const mirrorsToClear: string[] = [];
+
+    for (const item of batchMeta) {
+      if (item.key === 'deletedRecordIds' && Array.isArray(item.data)) {
+        recordKnownDeletedIds(tenantId, item.data);
+      }
+    }
+
+    // Fetch live remote snapshots for any transactional stock/serial collections in this batch
+    // so concurrent edits from other devices are merged before the atomic multi-path update() (DB-04 + DB-05).
+    const transactionalItems = batchMeta.filter(
+      (item) =>
+        tenantWriteSeq.get(item.trackKey) === item.mySeq &&
+        Array.isArray(item.data) &&
+        TRANSACTIONAL_ARRAY_COLLECTIONS.has(item.key)
+    );
+    const liveRemoteByKey = new Map<string, unknown>();
+    if (transactionalItems.length > 0) {
+      await Promise.all(
+        transactionalItems.map(async (item) => {
+          try {
+            const snap = await get(ref(rtdb, `tenantsData/${tenantId}/${item.key}`));
+            if (snap.exists()) {
+              liveRemoteByKey.set(item.key, snap.val());
+            }
+          } catch {
+            // Proceed with local payload if live pre-read transiently fails
+          }
+        })
+      );
+    }
+
+    const deletedSet = getKnownDeletedIdsSet(tenantId);
+
+    for (const item of batchMeta) {
+      if (tenantWriteSeq.get(item.trackKey) !== item.mySeq) continue;
+
+      let payload: unknown;
+      if (
+        Array.isArray(item.data) &&
+        TRANSACTIONAL_ARRAY_COLLECTIONS.has(item.key) &&
+        liveRemoteByKey.has(item.key)
+      ) {
+        payload = mergeTransactionalArray(item.key, item.data, liveRemoteByKey.get(item.key), deletedSet);
+      } else {
+        const schemaSafe = enforceRtdbSchemaForKey(item.key, item.data);
+        payload =
+          Array.isArray(schemaSafe) && schemaSafe.length === 0 ? null : sanitizeData(schemaSafe);
+      }
+
+      if (item.key === 'config' && payload && typeof payload === 'object' && !Array.isArray(payload)) {
+        for (const [cfgField, cfgVal] of Object.entries(payload as Record<string, unknown>)) {
+          updates[`tenantsData/${tenantId}/config/${cfgField}`] = cfgVal;
+        }
+      } else {
+        updates[`tenantsData/${tenantId}/${item.key}`] = payload;
+      }
+
+      const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[item.key];
+      if (mirrorField) {
+        const mirrorTrackKey = `${tenantId}::${mirrorField}`;
+        if (activeCloudMirrorKeys.has(mirrorTrackKey)) {
+          updates[`tenantsData/${tenantId}/config/${mirrorField}`] = null;
+          mirrorsToClear.push(mirrorTrackKey);
+        }
+      }
+      activeItems.push(item);
+    }
+
+    return { updates, activeItems, mirrorsToClear };
+  };
+
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const { updates, activeItems, mirrorsToClear } = await buildUpdates();
+    if (activeItems.length === 0 || Object.keys(updates).length === 0) return;
+
+    try {
+      await update(ref(rtdb), updates);
+      const confirmedAtMs = Date.now();
+      for (const mirrorTrackKey of mirrorsToClear) {
+        activeCloudMirrorKeys.delete(mirrorTrackKey);
+      }
+      for (const item of activeItems) {
+        if (tenantWriteSeq.get(item.trackKey) !== item.mySeq) continue;
+        pendingCloudWrites.delete(item.trackKey);
+        tenantWriteTracker.set(item.trackKey, {
+          startedAtMs,
+          status: 'confirmed',
+          confirmedAtMs,
+          seq: item.mySeq,
+        });
+      }
+      return;
+    } catch (err: any) {
+      const msg = String(err?.message || err || '');
+      if (msg.toUpperCase().includes('PERMISSION_DENIED')) {
+        for (const item of activeItems) {
+          if (tenantWriteSeq.get(item.trackKey) !== item.mySeq) continue;
+          tenantWriteTracker.set(item.trackKey, { startedAtMs, status: 'failed', seq: item.mySeq });
+        }
+        console.warn(`Permission denied on atomic multi-path write for tenant ${tenantId}:`, err);
+        return;
+      }
+      if (attempt === maxAttempts) {
+        queueAllForReconnect();
+        console.warn(
+          `Queued atomic batch (${activeItems.map((i) => i.key).join(', ')}) for tenant ${tenantId} after ${maxAttempts} failed attempts:`,
+          err
+        );
+        return;
+      }
+      await new Promise((r) => setTimeout(r, attempt * 1500));
+    }
+  }
+}
+
+function flushAtomicTenantBatch(tenantId: string): void {
+  const timer = atomicBatchTimers.get(tenantId);
+  if (timer) {
+    clearTimeout(timer);
+    atomicBatchTimers.delete(tenantId);
+  }
+  const batchMap = pendingAtomicBatches.get(tenantId);
+  if (!batchMap || batchMap.size === 0) return;
+  pendingAtomicBatches.delete(tenantId);
+  const entries = Array.from(batchMap.entries());
+  void writeTenantBatchToFirebase(tenantId, entries);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    for (const tid of Array.from(pendingAtomicBatches.keys())) {
+      flushAtomicTenantBatch(tid);
+    }
+  });
+}
+
+/**
+ * Coalesces multi-collection writes executed within the same UI operation / React commit frame
+ * (e.g., stockRequests + serializedUnits + auditLogs) into a single atomic RTDB multi-path update() (DB-05).
+ */
+export function enqueueAtomicTenantWrite<T>(tenantId: string, key: string, data: T): void {
+  if (!tenantId) return;
+  if (key === 'tenants') {
+    void writeTenantDataToFirebase(tenantId, key, data);
+    return;
+  }
+
+  const trackKey = `${tenantId}::${key}`;
+  const nowMs = Date.now();
+  const prevPayload = lastWritePayloadRef.get(trackKey);
+  if (prevPayload && prevPayload.dataRef === data && nowMs - prevPayload.startedAtMs < 500) {
+    return;
+  }
+  lastWritePayloadRef.set(trackKey, { dataRef: data, startedAtMs: nowMs });
+
+  // Mark in-flight immediately so incoming real-time snapshots during the 0ms batch window never overwrite local optimistic state
+  const currentSeq = tenantWriteSeq.get(trackKey) || 0;
+  tenantWriteTracker.set(trackKey, { startedAtMs: nowMs, status: 'in_flight', seq: currentSeq });
+
+  let batchMap = pendingAtomicBatches.get(tenantId);
+  if (!batchMap) {
+    batchMap = new Map<string, unknown>();
+    pendingAtomicBatches.set(tenantId, batchMap);
+  }
+  batchMap.set(key, data);
+
+  if (!atomicBatchTimers.has(tenantId)) {
+    const timer = setTimeout(() => {
+      flushAtomicTenantBatch(tenantId);
+    }, 0);
+    atomicBatchTimers.set(tenantId, timer);
   }
 }
 

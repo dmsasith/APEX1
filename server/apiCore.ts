@@ -1483,95 +1483,74 @@ export async function handleApiRequest(
       },
     };
 
-    // Provision workspace data in RTDB using authenticated Service Account token
-    const writes: Array<Promise<unknown>> = [
-      firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/users`, {
-        method: 'PUT',
-        body: [securedAdminUser],
-        timeoutMs: 5000,
-      }),
-    ];
+    // Atomically reserve the new tenant ID (create-only via If-Match: null_etag) so concurrent
+    // registrations can never overwrite an existing tenant, then commit all workspace collections
+    // in ONE single atomic multi-path RTDB PATCH with rollback on failure (DB-07).
+    const safeTenantKey = encodeURIComponent(sanitizedTenant.id);
+    const reserveRes = await firebaseRtdbFetch(env, `saasTenants/${safeTenantKey}`, {
+      method: 'PUT',
+      body: sanitizedTenant,
+      headers: { 'If-Match': 'null_etag' },
+      timeoutMs: 5000,
+    });
+    if (reserveRes.status === 412) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, message: 'This workspace ID already exists. Please retry signup.' },
+        409
+      );
+    }
+
+    const provisionUpdates: Record<string, unknown> = {
+      [`tenantsData/${sanitizedTenant.id}/users`]: [securedAdminUser],
+      [`tenantsData/tenant-apex-main/tenants/${safeTenantKey}`]: sanitizedTenant,
+    };
     if (tenantConfig) {
-      const sanitizedConfig: Record<string, unknown> = {
+      provisionUpdates[`tenantsData/${sanitizedTenant.id}/config`] = {
         ...tenantConfig,
         industryType: sanitizedTenant.industryType,
         industryLabel: sanitizedTenant.industryLabel,
       };
-      writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/config`, {
-          method: 'PUT',
-          body: sanitizedConfig,
-          timeoutMs: 5000,
-        })
-      );
     }
     if (initialSite) {
-      writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/sites`, {
-          method: 'PUT',
-          body: [initialSite],
-          timeoutMs: 5000,
-        })
-      );
+      provisionUpdates[`tenantsData/${sanitizedTenant.id}/sites`] = [initialSite];
     }
     if (initialAuditLog) {
-      writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/auditLogs`, {
-          method: 'PUT',
-          body: [initialAuditLog],
-          timeoutMs: 5000,
-        })
-      );
+      provisionUpdates[`tenantsData/${sanitizedTenant.id}/auditLogs`] = [initialAuditLog];
     }
     if (initialTemplate) {
-      writes.push(
-        firebaseRtdbFetch(env, `tenantsData/${sanitizedTenant.id}/letterheadTemplates`, {
-          method: 'PUT',
-          body: [initialTemplate],
-          timeoutMs: 5000,
-        })
-      );
+      provisionUpdates[`tenantsData/${sanitizedTenant.id}/letterheadTemplates`] = [initialTemplate];
     }
 
-    // Write ONLY the new tenant node keyed by tenantId so concurrent registrations or payment webhooks
-    // never overwrite each other via full-array read-modify-write races.
-    const safeTenantKey = encodeURIComponent(sanitizedTenant.id);
-    const saasWriteIdx = writes.length;
-    writes.push(
-      firebaseRtdbFetch(env, `saasTenants/${safeTenantKey}`, {
-        method: 'PUT',
-        body: sanitizedTenant,
-        timeoutMs: 5000,
-      }),
-      firebaseRtdbFetch(env, `tenantsData/tenant-apex-main/tenants/${safeTenantKey}`, {
-        method: 'PUT',
-        body: sanitizedTenant,
-        timeoutMs: 5000,
-      })
-    );
+    let patchRes: { ok: boolean; status: number } = { ok: false, status: 503 };
+    if (reserveRes.ok) {
+      patchRes = await firebaseRtdbFetch(env, '', {
+        method: 'PATCH',
+        body: provisionUpdates,
+        timeoutMs: 6000,
+      }).catch(() => ({ ok: false, status: 503 }));
 
-    const writeResults = await Promise.allSettled(writes);
-    if (isProductionRuntime(env)) {
-      const usersRes = writeResults[0];
-      const saasRes = writeResults[saasWriteIdx];
-      const usersOk =
-        usersRes?.status === 'fulfilled' &&
-        Boolean((usersRes.value as { ok?: boolean } | null)?.ok);
-      const saasOk =
-        saasRes?.status === 'fulfilled' &&
-        Boolean((saasRes.value as { ok?: boolean } | null)?.ok);
-      if (!usersOk || !saasOk) {
-        return jsonResponse(
-          request,
-          env,
-          {
-            success: false,
-            message:
-              'Could not finish provisioning your cloud workspace right now. Please try again.',
-          },
-          503
-        );
+      if (!patchRes.ok) {
+        // Roll back the reserved saasTenants entry so no half-provisioned workspace remains
+        await firebaseRtdbFetch(env, `saasTenants/${safeTenantKey}`, {
+          method: 'DELETE',
+          timeoutMs: 4000,
+        }).catch(() => undefined);
       }
+    }
+
+    if (isProductionRuntime(env) && (!reserveRes.ok || !patchRes.ok)) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: false,
+          message:
+            'Could not finish provisioning your cloud workspace right now. Please try again.',
+        },
+        503
+      );
     }
 
     const token = await signSessionToken(env, {

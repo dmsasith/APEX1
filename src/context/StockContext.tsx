@@ -180,6 +180,7 @@ import {
   fetchPlatformPricingFromFirebase,
   subscribeToFirebaseTenantData,
   writeTenantDataToFirebase,
+  enqueueAtomicTenantWrite,
   fetchTenantDataFromFirebase,
   hasUnconfirmedFirebaseWrite,
   isFirebaseWritePendingOrInFlight,
@@ -1797,8 +1798,8 @@ function saveTenantData<T>(tenantId: string, key: string, data: T) {
     }
 
     saveTenantDataLocalOnly(tenantId, key, data);
-    // Realtime sync to Firebase for all tenants (users, sites, config, items, teams, etc.)
-    writeTenantDataToFirebase(tenantId, key, data).catch(() => {});
+    // Coalesce multi-collection updates in the same operation into one atomic multi-path RTDB update() (DB-05)
+    enqueueAtomicTenantWrite(tenantId, key, data);
   } catch (err) {
     console.error(`Failed to save ${key} for tenant ${tenantId}:`, err);
   }
