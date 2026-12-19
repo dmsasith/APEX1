@@ -443,9 +443,9 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenPendingRequests
             )}
           </div>
 
-          {/* Zone 2: Theme-Synchronized 3D Folded Ribbon Action Buttons (Always visible on Desktop PC/Laptop) */}
+          {/* Zone 2: Theme-Synchronized Gradient Triangle-Pill Action Buttons (Always visible on Desktop PC/Laptop) */}
           {!isMobileDevice && (
-          <div className="relative z-10 flex flex-wrap items-center justify-end gap-2 text-xs min-w-0">
+          <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 xl:gap-2 text-xs min-w-0">
             {onReturnToGateway && authUser.username === 'admin' && (
               <RibbonButton
                 surface="header"
