@@ -92,6 +92,7 @@ export async function claimMasterAdminPasscode(passcode: string): Promise<{
   try {
     const res = await fetch('/api/auth/master/claim', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -148,6 +149,7 @@ export async function verifyMasterAdminPasscode(
   try {
     const res = await fetch('/api/auth/master/verify', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -229,6 +231,7 @@ export async function issueWorkspaceSessionToken(
 
     const res = await fetch('/api/auth/workspace-session', {
       method: 'POST',
+      credentials: 'same-origin',
       headers,
       body: JSON.stringify(params),
     });
@@ -290,6 +293,7 @@ export async function registerTenantWithServer(payload: {
   try {
     const res = await fetch('/api/auth/register-tenant', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',

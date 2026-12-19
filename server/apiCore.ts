@@ -212,7 +212,7 @@ function buildAssetSessionCookieHeader(
     forwardedProto.includes('https');
   const attrs = [
     `${ASSET_SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
-    'Path=/api/assets/file',
+    'Path=/api',
     'HttpOnly',
     `Max-Age=${maxAgeSeconds}`,
     isHttps ? 'SameSite=None' : 'SameSite=Lax',
@@ -1058,9 +1058,12 @@ export async function handleApiRequest(
       );
     }
 
-    // Require at least one real authentication proof: password, firebaseIdToken, or existing valid Bearer token
+    // Require at least one real authentication proof: password, firebaseIdToken, or existing valid Bearer/Cookie session
     const existingBearer = extractBearerToken(request);
-    const existingSession = existingBearer ? await verifySessionToken(env, existingBearer) : null;
+    const existingCookieToken = extractCookieValue(request, ASSET_SESSION_COOKIE_NAME);
+    const existingSession =
+      (existingBearer ? await verifySessionToken(env, existingBearer) : null) ||
+      (existingCookieToken ? await verifySessionToken(env, existingCookieToken) : null);
 
     if (!password && !firebaseIdToken && !existingSession) {
       return jsonResponse(

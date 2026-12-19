@@ -442,10 +442,10 @@ export function onFirebaseAuthStateChanged(
 /**
  * Returns the currently signed-in Firebase Auth user's ID token (if any) for verified session refresh.
  */
-export async function getCurrentFirebaseIdToken(): Promise<string | null> {
+export async function getCurrentFirebaseIdToken(forceRefresh = false): Promise<string | null> {
   try {
     if (!firebaseAuth.currentUser) return null;
-    return await firebaseAuth.currentUser.getIdToken();
+    return await firebaseAuth.currentUser.getIdToken(forceRefresh);
   } catch {
     return null;
   }

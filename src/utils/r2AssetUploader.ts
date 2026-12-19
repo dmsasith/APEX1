@@ -326,9 +326,15 @@ export async function uploadImageAssetToR2({
 
   let res = await performUploadRequest(fileOrBlob, tenantId, category, primaryToken, masterPasscode);
 
-  // If Firebase ID token returned 401/403, retry with verified HMAC session token
+  // If Firebase ID token returned 401/403, retry with verified HMAC session token or a force-refreshed Firebase token
   if ((res.status === 401 || res.status === 403) && sessionToken && sessionToken !== primaryToken) {
     res = await performUploadRequest(fileOrBlob, tenantId, category, sessionToken, masterPasscode);
+  }
+  if (res.status === 401 && idToken === undefined) {
+    const refreshedFbToken = await getCurrentFirebaseIdToken(true);
+    if (refreshedFbToken && refreshedFbToken !== primaryToken) {
+      res = await performUploadRequest(fileOrBlob, tenantId, category, refreshedFbToken, masterPasscode);
+    }
   }
 
   const data = (await res.json().catch(() => null)) as {
@@ -341,6 +347,11 @@ export async function uploadImageAssetToR2({
   } | null;
 
   if (!res.ok || !data?.url) {
+    if (res.status === 401) {
+      throw new Error(
+        'Upload session expired. Please log out and sign in again to continue uploading images.'
+      );
+    }
     throw new Error(data?.error || `Image upload failed (HTTP ${res.status}).`);
   }
 
@@ -401,6 +412,7 @@ async function performDeleteRequest(
 
   return fetch('/api/assets/delete', {
     method: 'POST',
+    credentials: 'same-origin',
     headers,
     body: JSON.stringify({ url, ...(tenantId ? { tenantId } : {}) }),
   });
