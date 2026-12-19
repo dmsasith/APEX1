@@ -55,6 +55,7 @@ import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
 import { SerialUnitSelector } from '../common/SerialUnitSelector';
 import { computeAvailableFocDrums } from '../../utils/focReconciliationUtils';
+import { getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 
 export const StockRequestsView: React.FC = () => {
   const {
@@ -4176,7 +4177,7 @@ export const StockRequestsView: React.FC = () => {
                             currentLocationType: 'HQ' as const,
                             currentLocationId: 'MAIN',
                             currentLocationName: 'In-Transit',
-                            receivedDate: new Date().toISOString().split('T')[0],
+                            receivedDate: getCountryTodayIsoDate(),
                             createdAt: new Date().toISOString(),
                           }
                         );

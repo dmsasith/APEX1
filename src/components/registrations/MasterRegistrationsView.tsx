@@ -84,6 +84,7 @@ import {
   STANDARD_MACHINERY_CATEGORIES,
   STANDARD_MACHINERY_UNITS,
 } from '../../utils/itemTypeUtils';
+import { isDiscreteUnit } from '../../utils/quantityUnitUtils';
 import {
   getAllowedItemCategoriesForIndustry,
   getAllowedClientCategoriesForIndustry,
@@ -551,25 +552,57 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     }
 
     const finalUnit = itemUnit === 'custom' ? customUnit.trim() || 'units' : itemUnit;
-    const openingQty = itemIsSerialized ? 0 : (initialReceivedQty ? Number(initialReceivedQty) : 0);
+    const parsedPrice = itemPrice === '' || itemPrice === undefined ? 0 : Number(itemPrice);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      showToast('Unit Price must be a valid non-negative number.', 'warning');
+      return;
+    }
+    const parsedThreshold =
+      itemThreshold === '' || itemThreshold === undefined
+        ? config.defaultLowStockThreshold
+        : Number(itemThreshold);
+    if (!Number.isFinite(parsedThreshold) || parsedThreshold < 0) {
+      showToast('Low Stock Threshold must be a valid number (0 or greater).', 'warning');
+      return;
+    }
+    const openingQty = itemIsSerialized ? 0 : initialReceivedQty ? Number(initialReceivedQty) : 0;
+    if (!Number.isFinite(openingQty) || openingQty < 0) {
+      showToast('Opening stock quantity cannot be negative.', 'warning');
+      return;
+    }
+    if (openingQty > 0 && isDiscreteUnit(finalUnit) && !Number.isInteger(openingQty)) {
+      showToast(
+        `Opening quantity (${openingQty} ${finalUnit}) must be a whole integer number for discrete unit "${finalUnit}".`,
+        'warning'
+      );
+      return;
+    }
 
-    addItem(
-      {
-        itemCode: upperCode,
-        clientItemCode: itemClientCode.trim() ? itemClientCode.trim().toUpperCase() : undefined,
-        barcode: itemBarcode.trim() || undefined,
-        itemName: itemName.trim(),
-        category: itemCategory.trim(),
-        itemType: itemClassification,
-        unit: finalUnit,
-        unitPrice: Number(itemPrice) || 0,
-        lowStockThreshold: Number(itemThreshold) || config.defaultLowStockThreshold,
-        imageUrl: itemImageUrl,
-        imageSizeKb: itemImageSizeKb,
-        isSerialized: itemIsSerialized,
-      },
-      openingQty
-    );
+    try {
+      addItem(
+        {
+          itemCode: upperCode,
+          clientItemCode: itemClientCode.trim() ? itemClientCode.trim().toUpperCase() : undefined,
+          barcode: itemBarcode.trim() || undefined,
+          itemName: itemName.trim(),
+          category: itemCategory.trim(),
+          itemType: itemClassification,
+          unit: finalUnit,
+          unitPrice: parsedPrice,
+          lowStockThreshold: parsedThreshold,
+          imageUrl: itemImageUrl,
+          imageSizeKb: itemImageSizeKb,
+          isSerialized: itemIsSerialized,
+        },
+        openingQty
+      );
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error ? err.message : 'Could not register master item.',
+        'warning'
+      );
+      return;
+    }
 
     discardUnsavedItemImages(unsavedCreateItemImagesRef, itemImageUrl);
     showToast(
@@ -1106,6 +1139,20 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   const handleSaveItemEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
+    if (!editingItem.itemName.trim()) {
+      showToast('Item Name cannot be empty.', 'warning');
+      return;
+    }
+    const parsedEditPrice = Number(editingItem.unitPrice ?? 0);
+    if (!Number.isFinite(parsedEditPrice) || parsedEditPrice < 0) {
+      showToast('Unit Price must be a valid non-negative number.', 'warning');
+      return;
+    }
+    const parsedEditThreshold = Number(editingItem.lowStockThreshold ?? 0);
+    if (!Number.isFinite(parsedEditThreshold) || parsedEditThreshold < 0) {
+      showToast('Low Stock Threshold must be 0 or greater.', 'warning');
+      return;
+    }
     const originalItem = activeItems.find((i) => i.id === editingItem.id);
     const flowLock = getItemFlowLockStatus(editingItem.id);
     if (
@@ -1130,8 +1177,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           flowLock.isLocked && originalItem
             ? originalItem.itemName
             : editingItem.itemName.trim(),
-        unitPrice: Math.max(0, Number(editingItem.unitPrice || 0)),
-        lowStockThreshold: Math.max(1, Number(editingItem.lowStockThreshold || 1)),
+        unitPrice: parsedEditPrice,
+        lowStockThreshold: parsedEditThreshold,
       });
       discardUnsavedItemImages(unsavedEditItemImagesRef, editingItem.imageUrl);
       showToast(`Item ${editingItem.itemCode} updated successfully.`);

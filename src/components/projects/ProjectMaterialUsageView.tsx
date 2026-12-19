@@ -70,6 +70,7 @@ import {
 } from '../../utils/countryTimezoneUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { resolveSignerInfo } from '../../utils/signatureUtils';
+import { isDiscreteUnit } from '../../utils/quantityUnitUtils';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
 import { SplitActionButton } from '../common/SplitActionButton';
 import { RibbonButton } from '../common/RibbonButton';
@@ -194,6 +195,16 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   const [selectedSiteId, setSelectedSiteId] = useState<string>(initialSiteId);
   const [isSubmittingUsage, setIsSubmittingUsage] = useState(false);
   const usageSubmitLockRef = React.useRef(false);
+  const editSubmitLockRef = React.useRef(false);
+  const printDoneTimerRef = React.useRef<number | null>(null);
+  const printNoticeTimerRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (printDoneTimerRef.current !== null) window.clearTimeout(printDoneTimerRef.current);
+      if (printNoticeTimerRef.current !== null) window.clearTimeout(printNoticeTimerRef.current);
+    };
+  }, []);
 
   // All active Project Sections (INITIAL_PROJECT_TYPES is empty, so every active section is user/backup-registered)
   const registeredSections = React.useMemo(
@@ -1744,7 +1755,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
 
   const handleSaveVoucherEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingVoucher) return;
+    if (!editingVoucher || editSubmitLockRef.current) return;
     setEditError('');
 
     const validRows: ProjectUsageItemRow[] = [];
@@ -1757,15 +1768,24 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         return;
       }
       seenIds.add(r.itemId);
-      const q = Number(r.quantity) || 0;
-      const wq = Number(r.wastageQuantity) || 0;
-      if (q < 0 || wq < 0) {
-        setEditError(`Row #${i + 1}: Quantities cannot be negative.`);
+      const q = Number(r.quantity || 0);
+      const wq = Number(r.wastageQuantity || 0);
+      if (!Number.isFinite(q) || !Number.isFinite(wq) || q < 0 || wq < 0) {
+        setEditError(`Row #${i + 1}: Quantities must be valid non-negative numbers.`);
         return;
       }
       if (q <= 0 && wq <= 0) {
         setEditError(`Row #${i + 1}: Please enter a valid quantity greater than 0.`);
         return;
+      }
+      const catItem = items.find((c) => c.id === r.itemId);
+      if (catItem && isDiscreteUnit(catItem.unit)) {
+        if ((q > 0 && !Number.isInteger(q)) || (wq > 0 && !Number.isInteger(wq))) {
+          setEditError(
+            `Row #${i + 1} (${catItem.itemName}): Quantity and wastage must be whole integers for "${catItem.unit}".`
+          );
+          return;
+        }
       }
       const cleanRemark = (r.remark || '').trim();
       validRows.push({
@@ -1782,6 +1802,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     }
 
     const tObj = teams.find((t) => t.id === editTeamId);
+    editSubmitLockRef.current = true;
     try {
       updateProjectUsage(
         editingVoucher.id,
@@ -1805,6 +1826,10 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       setEditError(
         err instanceof Error ? err.message : 'Unable to update usage voucher due to team stock custody limits.'
       );
+    } finally {
+      window.setTimeout(() => {
+        editSubmitLockRef.current = false;
+      }, 350);
     }
   };
 
@@ -5851,9 +5876,15 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                         console.error('Report print/PDF error:', err);
                       }
                     } finally {
-                      setTimeout(() => {
+                      if (printDoneTimerRef.current !== null) window.clearTimeout(printDoneTimerRef.current);
+                      if (printNoticeTimerRef.current !== null) window.clearTimeout(printNoticeTimerRef.current);
+                      printDoneTimerRef.current = window.setTimeout(() => {
+                        printDoneTimerRef.current = null;
                         setIsPrintingFullReport(false);
-                        setTimeout(() => setFullReportPrintNotice(null), 3500);
+                        printNoticeTimerRef.current = window.setTimeout(() => {
+                          printNoticeTimerRef.current = null;
+                          setFullReportPrintNotice(null);
+                        }, 3500);
                       }, 700);
                     }
                   }}
@@ -5882,9 +5913,15 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                       console.error('Report PDF download error:', err);
                       setFullReportPrintNotice('PDF download encountered an issue. Please use Print Report.');
                     } finally {
-                      setTimeout(() => {
+                      if (printDoneTimerRef.current !== null) window.clearTimeout(printDoneTimerRef.current);
+                      if (printNoticeTimerRef.current !== null) window.clearTimeout(printNoticeTimerRef.current);
+                      printDoneTimerRef.current = window.setTimeout(() => {
+                        printDoneTimerRef.current = null;
                         setIsPrintingFullReport(false);
-                        setTimeout(() => setFullReportPrintNotice(null), 3500);
+                        printNoticeTimerRef.current = window.setTimeout(() => {
+                          printNoticeTimerRef.current = null;
+                          setFullReportPrintNotice(null);
+                        }, 3500);
                       }, 700);
                     }
                   }}

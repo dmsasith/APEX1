@@ -424,7 +424,10 @@ export function getCountryOffsetIsoDate(offsetDays: number, countryOrTz?: string
       day: '2-digit',
     }).format(target);
   } catch {
-    return target.toISOString().split('T')[0];
+    const y = target.getFullYear();
+    const m = String(target.getMonth() + 1).padStart(2, '0');
+    const day = String(target.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
   }
 }
 

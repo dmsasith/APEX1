@@ -440,11 +440,28 @@ export const FloatingTableScrollbar: React.FC = () => {
 
     return () => {
       document.body.style.userSelect = prevUserSelect;
+      if (dragStateRef.current?.rafId !== null && dragStateRef.current?.rafId !== undefined) {
+        window.cancelAnimationFrame(dragStateRef.current.rafId);
+        dragStateRef.current.rafId = null;
+      }
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
   }, [isDragging, paintThumbFromScrollLeft]);
+
+  useEffect(() => {
+    return () => {
+      if (holdPanRafRef.current !== null) {
+        window.cancelAnimationFrame(holdPanRafRef.current);
+        holdPanRafRef.current = null;
+      }
+      if (dragStateRef.current?.rafId !== null && dragStateRef.current?.rafId !== undefined) {
+        window.cancelAnimationFrame(dragStateRef.current.rafId);
+        dragStateRef.current.rafId = null;
+      }
+    };
+  }, []);
 
   if (!activeContainer || !isVisible) {
     return null;

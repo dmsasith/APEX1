@@ -137,34 +137,45 @@ export const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
   if (!isOpen) return null;
 
   const handleSendVerificationEmail = async () => {
+    if (isSendingLink) return;
     setErrorMsg(null);
     setStatusMessage(null);
 
-    if (!emailInput.trim() || !emailInput.includes('@')) {
+    const cleanedEmail = emailInput.trim();
+    if (!cleanedEmail || !cleanedEmail.includes('@')) {
       setErrorMsg('Please enter a valid email address (e.g. support@apexstox.com).');
       return;
     }
 
     setIsSendingLink(true);
-    const res = await sendRealFirebaseVerificationEmail(
-      emailInput.trim(),
-      currentUser?.password
-    );
-    setIsSendingLink(false);
+    try {
+      const res = await sendRealFirebaseVerificationEmail(
+        cleanedEmail,
+        currentUser?.password
+      );
 
-    if (res.status === 'already_verified') {
-      setStatusMessage(res.message);
-      markWorkspaceEmailVerified(emailInput.trim());
-      return;
+      if (res.status === 'already_verified') {
+        setStatusMessage(res.message);
+        markWorkspaceEmailVerified(cleanedEmail);
+        return;
+      }
+
+      if (res.status === 'sent') {
+        setVerificationLinkSent(true);
+        setStatusMessage(res.message);
+        return;
+      }
+
+      setErrorMsg(res.message);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Unable to send verification email right now. Please try again.'
+      );
+    } finally {
+      setIsSendingLink(false);
     }
-
-    if (res.status === 'sent') {
-      setVerificationLinkSent(true);
-      setStatusMessage(res.message);
-      return;
-    }
-
-    setErrorMsg(res.message);
   };
 
   return (

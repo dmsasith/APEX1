@@ -28,6 +28,7 @@ import { useStock } from '../../context/StockContext';
 import { StockBackup, isSuperAdmin } from '../../types';
 import { OfflineBackupViewerModal } from './OfflineBackupViewerModal';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 
 interface SystemBackupModalProps {
   isOpen: boolean;
@@ -317,7 +318,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
     const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', url);
-    downloadAnchor.setAttribute('download', `${currentTenant.slug.toUpperCase()}_Full_Offline_Backup_${new Date().toISOString().split('T')[0]}.json`);
+    downloadAnchor.setAttribute('download', `${currentTenant.slug.toUpperCase()}_Full_Offline_Backup_${getCountryTodayIsoDate()}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -377,7 +378,7 @@ export const SystemBackupModal: React.FC<SystemBackupModalProps> = ({ isOpen, on
       };
 
       const jsonStr = JSON.stringify(liveSnapshot, null, 2);
-      const filename = `${currentTenant.slug.toUpperCase()}_HardDrive_Backup_${new Date().toISOString().split('T')[0]}.json`;
+      const filename = `${currentTenant.slug.toUpperCase()}_HardDrive_Backup_${getCountryTodayIsoDate()}.json`;
 
       // Check if modern File System Access API is supported
       if ('showSaveFilePicker' in window) {

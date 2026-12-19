@@ -37,7 +37,7 @@ import {
 import { ClusterFlowArrow, ClusterArrowColor } from '../common/ClusterFlowArrow';
 import { useStock } from '../../context/StockContext';
 import { formatNumber, exportToCsv, formatDateTime, formatDate } from '../../utils/exportUtils';
-import { pickBestTimestamp } from '../../utils/countryTimezoneUtils';
+import { pickBestTimestamp, getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 import { StockBalanceCell } from '../common/LowStockIndicator';
 import {
   Item,
@@ -3955,7 +3955,7 @@ export const SiteInventoriesView: React.FC<SiteInventoriesViewProps> = ({
                             currentLocationType: 'HQ' as const,
                             currentLocationId: 'MAIN',
                             currentLocationName: 'In-Transit',
-                            receivedDate: new Date().toISOString().split('T')[0],
+                            receivedDate: getCountryTodayIsoDate(),
                             createdAt: new Date().toISOString(),
                           }
                         );

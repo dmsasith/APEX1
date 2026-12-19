@@ -33,6 +33,7 @@ import {
 } from '../../types';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { PrintableDocumentModal } from '../common/PrintableDocumentModal';
+import { getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { enforceCountryPhoneInput, detectActivePhoneCountry } from '../../utils/phoneCountryUtils';
 import { PhoneCountryBadge } from '../common/PhoneCountryBadge';
@@ -2533,7 +2534,7 @@ export const LetterheadTemplatesView: React.FC = () => {
                           <div className="px-1.5 py-1 flex items-center justify-between gap-1">
                             <span className="font-bold text-slate-600">DATE:</span>
                             <span className="font-mono font-bold">
-                              {new Date().toISOString().split('T')[0]}
+                              {getCountryTodayIsoDate()}
                             </span>
                           </div>
                         </div>

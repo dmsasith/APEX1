@@ -17,6 +17,7 @@ import { printHtmlElement, downloadElementAsPdf } from '../../utils/printUtils';
 import { isMachineryItem } from '../../utils/itemTypeUtils';
 import { COMPANY_FORMAT_GROUPS, deriveCompanyMonogram } from '../../utils/formatAnalyzerUtils';
 import { resolveHqMapUrl, resolveSiteMapUrl } from '../../utils/googleMapsUtils';
+import { formatIsoToCountryYyyyMmDd, getCountryTodayIsoDate } from '../../utils/countryTimezoneUtils';
 
 type DocType =
   | { type: 'REQUEST_NOTE'; data: StockTransferRequest }
@@ -224,7 +225,11 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
       switch (document.type) {
         case 'REQUEST_NOTE': {
           setCustomDocNumber(document.data.requestNoteNumber);
-          setCustomDate(document.data.requestedDate ? document.data.requestedDate.split('T')[0] : new Date().toISOString().split('T')[0]);
+          setCustomDate(
+            document.data.requestedDate
+              ? formatIsoToCountryYyyyMmDd(document.data.requestedDate)
+              : getCountryTodayIsoDate()
+          );
           const reqSite = sites.find((s) => s.id === document.data.siteId);
           if (reqSite) {
             setCustomSiteLocation(reqSite.name.toUpperCase());
@@ -239,7 +244,11 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
         }
         case 'ISSUE_NOTE': {
           setCustomDocNumber(document.data.issueNoteNumber);
-          setCustomDate(document.data.issueDate ? document.data.issueDate.split('T')[0] : new Date().toISOString().split('T')[0]);
+          setCustomDate(
+            document.data.issueDate
+              ? formatIsoToCountryYyyyMmDd(document.data.issueDate)
+              : getCountryTodayIsoDate()
+          );
           const issSite = sites.find((s) => s.id === document.data.siteId);
           if (issSite) {
             setCustomSiteLocation(issSite.name.toUpperCase());
@@ -251,7 +260,11 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
         }
         case 'RETURN_VOUCHER': {
           setCustomDocNumber(document.data.returnVoucherNumber);
-          setCustomDate(document.data.returnDate ? document.data.returnDate.split('T')[0] : new Date().toISOString().split('T')[0]);
+          setCustomDate(
+            document.data.returnDate
+              ? formatIsoToCountryYyyyMmDd(document.data.returnDate)
+              : getCountryTodayIsoDate()
+          );
           const retSite = sites.find((s) => s.id === document.data.siteId);
           if (retSite) {
             setCustomSiteLocation(retSite.name.toUpperCase());
@@ -263,7 +276,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
         }
         case 'TEAM_STOCK_REPORT': {
           setCustomDocNumber(`TSR-${Date.now().toString().slice(-4)}`);
-          setCustomDate(new Date().toISOString().split('T')[0]);
+          setCustomDate(getCountryTodayIsoDate());
           setCustomSiteLocation(document.data.site.name.toUpperCase());
           setCustomPreparedBy(document.data.team.teamLeaderName);
           break;
@@ -271,7 +284,9 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
       }
     } else {
       setCustomDocNumber(documentNumber || 'DOC-2026-0001');
-      setCustomDate(documentDate ? documentDate.split('T')[0] : new Date().toISOString().split('T')[0]);
+      setCustomDate(
+        documentDate ? formatIsoToCountryYyyyMmDd(documentDate) : getCountryTodayIsoDate()
+      );
       setCustomProjectCode(effectiveFormat.formRefCode || 'ISO-9001-QMS');
     }
   }, [document, documentNumber, documentDate, sites, effectiveFormat.formRefCode]);
@@ -1571,7 +1586,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                       <div className="px-2.5 py-1.5 flex items-center justify-between gap-1">
                         <span className="font-bold text-slate-700 uppercase">Effective Date:</span>
                         <span className="font-mono font-bold text-black">
-                          {customDate || new Date().toISOString().split('T')[0]}
+                          {customDate || getCountryTodayIsoDate()}
                         </span>
                       </div>
                       <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 bg-emerald-50/60">
@@ -1592,7 +1607,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                 <div className="border border-black flex items-stretch text-xs divide-x divide-black bg-slate-50/40">
                 <div className="w-1/3 p-2 flex items-center justify-between gap-1">
                   <span className="font-bold text-xs uppercase">DATE OF DOCUMENT:</span>
-                  <span className="font-mono font-bold text-[13px]">{customDate || new Date().toISOString().split('T')[0]}</span>
+                  <span className="font-mono font-bold text-[13px]">{customDate || getCountryTodayIsoDate()}</span>
                 </div>
                 <div className="w-1/3 p-2 text-center flex items-center justify-center font-bold gap-1">
                   <span className="text-xs uppercase">VOUCHER / DOC NO:</span>
@@ -1618,7 +1633,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                   <tr className="border-b border-black">
                     <td className="w-1/4 p-2 font-bold border-r border-black">
                       <div className="text-[11px] text-slate-600 font-sans">Date</div>
-                      <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || new Date().toISOString().split('T')[0]}</div>
+                      <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || getCountryTodayIsoDate()}</div>
                     </td>
                     <td className="w-1/4 p-2 border-r border-black align-top">
                       <div className="text-[11px] text-slate-700 font-bold">
@@ -1660,7 +1675,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                   <tr className={effectiveFormat.showIsoRevisionFooter !== false ? 'border-b border-black' : ''}>
                     <td className="w-1/4 p-2 font-bold border-r border-black align-top">
                       <div className="text-[11px] text-slate-600 font-sans">Date</div>
-                      <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || new Date().toISOString().split('T')[0]}</div>
+                      <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || getCountryTodayIsoDate()}</div>
                     </td>
                     <td className="w-1/4 p-2 border-r border-black align-top">
                       <div className="text-[11px] text-slate-700 font-bold">
@@ -1703,7 +1718,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                     <tr>
                       <td className="w-1/4 p-2 font-bold border-r border-black align-top">
                         <div className="text-[11px] text-slate-600 font-sans">Date</div>
-                        <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || new Date().toISOString().split('T')[0]}</div>
+                        <div className="font-mono font-bold text-[13px] mt-0.5">{customDate || getCountryTodayIsoDate()}</div>
                       </td>
                       <td className="w-1/4 p-2 border-r border-black align-top">
                         <div className="text-[11px] text-slate-700 font-bold">
@@ -1737,7 +1752,7 @@ export const PrintableDocumentModal: React.FC<PrintableDocumentModalProps> = ({
                             Revision No: <strong className="font-mono">{customRevisionNo || activeTemplate.revisionNo || '00'}</strong>
                           </div>
                           <div>
-                            Effective: <span className="font-mono">{customDate || new Date().toISOString().split('T')[0]}</span>
+                            Effective: <span className="font-mono">{customDate || getCountryTodayIsoDate()}</span>
                           </div>
                         </div>
                       </td>
