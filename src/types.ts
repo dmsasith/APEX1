@@ -997,9 +997,14 @@ export function isTelecomNewConnectionSection(
 
 export type ProjectScope = 'individual' | 'main' | 'sub';
 
-export type ProjectApprovalStage = 'Approved' | 'Passed' | 'Ready to Implement';
+export type ProjectApprovalStage = 'Client Approved' | 'Approved' | 'Passed' | 'Ready to Implement';
 
 export const PROJECT_APPROVAL_STAGES: ProjectApprovalStage[] = [
+  'Client Approved',
+];
+
+export const ALL_ACCEPTED_APPROVAL_STAGES: ProjectApprovalStage[] = [
+  'Client Approved',
   'Approved',
   'Passed',
   'Ready to Implement',

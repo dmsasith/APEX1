@@ -50,6 +50,7 @@ import {
   ProjectType,
   ProjectApprovalStage,
   PROJECT_APPROVAL_STAGES,
+  ALL_ACCEPTED_APPROVAL_STAGES,
   Team,
   Item,
   isSuperAdmin,
@@ -967,9 +968,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       setErrorMsg('Please enter the Main Project Name.');
       return;
     }
-    if (!quickNcMainApprovalStage || !PROJECT_APPROVAL_STAGES.includes(quickNcMainApprovalStage)) {
+    if (!quickNcMainApprovalStage || !ALL_ACCEPTED_APPROVAL_STAGES.includes(quickNcMainApprovalStage)) {
       setErrorMsg(
-        'Only Approved, Passed, or Ready to Implement projects can be registered. Please select the Approval Stage.'
+        'Only Client Approved projects can be registered. Please select the Approval Stage.'
       );
       return;
     }
@@ -1274,9 +1275,9 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
         entryApprovalStage || (newProjectScope === 'sub' ? chosenParentForNew?.approvalStage : '') || '';
       const effectiveNewRef =
         entryReferenceNo.trim() || (newProjectScope === 'sub' ? chosenParentForNew?.referenceNo?.trim() : '') || '';
-      if (!effectiveNewStage || !PROJECT_APPROVAL_STAGES.includes(effectiveNewStage as ProjectApprovalStage)) {
+      if (!effectiveNewStage || !ALL_ACCEPTED_APPROVAL_STAGES.includes(effectiveNewStage as ProjectApprovalStage)) {
         setErrorMsg(
-          'Approval Stage is mandatory: Only projects in "Approved", "Passed", or "Ready to Implement" stage can be registered.'
+          'Approval Stage is mandatory: Only "Client Approved" projects can be registered.'
         );
         return;
       }
@@ -3087,7 +3088,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                             🏢 Quick Add Approved Main Project ({targetSection?.name || 'New Connections'})
                           </div>
                           <span className="text-[10.5px] font-bold text-amber-300">
-                            Only Approved / Passed / Ready to Implement with Official Ref No
+                            Only Client Approved projects with Official Ref No
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
@@ -3366,7 +3367,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                       <div className="text-[11px] font-bold text-amber-950 flex items-center gap-1.5">
                         <Shield className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                         <span>
-                          Register <strong>only</strong> Approved / Passed / Ready to Implement projects with a verified Official Reference No.
+                          Register <strong>only</strong> Client Approved projects with a verified Official Reference No.
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

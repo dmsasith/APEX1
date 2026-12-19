@@ -25,6 +25,7 @@ import {
   ProjectFocReconciliationStatus,
   ProjectFocReturnedItem,
   PROJECT_APPROVAL_STAGES,
+  ALL_ACCEPTED_APPROVAL_STAGES,
   ProjectMaterialUsage,
   ProjectUsageItemRow,
   BranchReturn,
@@ -9358,9 +9359,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const effectiveStage = projectData.approvalStage || parentProj?.approvalStage;
     const effectiveRef = (projectData.referenceNo || parentProj?.referenceNo || '').trim();
 
-    if (!effectiveStage || !PROJECT_APPROVAL_STAGES.includes(effectiveStage)) {
+    if (!effectiveStage || !ALL_ACCEPTED_APPROVAL_STAGES.includes(effectiveStage)) {
       throw new Error(
-        'APPROVED_PROJECT_ONLY: Only projects in "Approved", "Passed", or "Ready to Implement" stage can be registered.'
+        'APPROVED_PROJECT_ONLY: Only "Client Approved" projects can be registered.'
       );
     }
     if (!effectiveRef || effectiveRef.length < 2) {
@@ -9440,7 +9441,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const pId = (r.projectId || '').trim().toUpperCase();
         if (!pId) return;
         const cleanRef = (r.referenceNo || '').trim();
-        if (!r.approvalStage || !PROJECT_APPROVAL_STAGES.includes(r.approvalStage) || cleanRef.length < 2) {
+        if (!r.approvalStage || !ALL_ACCEPTED_APPROVAL_STAGES.includes(r.approvalStage) || cleanRef.length < 2) {
           return;
         }
         const rowSiteId = resolveProjectEffectiveSiteId(r);
@@ -11337,10 +11338,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     if (
       updates.approvalStage !== undefined &&
-      (!updates.approvalStage || !PROJECT_APPROVAL_STAGES.includes(updates.approvalStage))
+      (!updates.approvalStage || !ALL_ACCEPTED_APPROVAL_STAGES.includes(updates.approvalStage))
     ) {
       throw new Error(
-        'APPROVED_PROJECT_ONLY: Only projects in "Approved", "Passed", or "Ready to Implement" stage are permitted.'
+        'APPROVED_PROJECT_ONLY: Only "Client Approved" projects are permitted.'
       );
     }
     if (updates.referenceNo !== undefined && updates.referenceNo.trim().length < 2) {

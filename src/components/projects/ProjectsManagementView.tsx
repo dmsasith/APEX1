@@ -65,6 +65,7 @@ import {
   ProjectScope,
   ProjectApprovalStage,
   PROJECT_APPROVAL_STAGES,
+  ALL_ACCEPTED_APPROVAL_STAGES,
   ProjectType,
   ProjectTypeTemplateItem,
   SectionIndustryPreset,
@@ -921,7 +922,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setSiteIdentifier('');
       setProjectTypeId(candidateMain?.projectTypeId ?? targetSec);
       setReferenceNo(candidateMain?.referenceNo || '');
-      setApprovalStage(candidateMain?.approvalStage || '');
+      setApprovalStage('Client Approved');
       setApprovalConfirmed(false);
       setProjectStatus('Active');
       setShowStatusCompletionFocPrompt(false);
@@ -949,7 +950,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setExchangeArea('');
       setProjectTypeId(targetSec);
       setReferenceNo('');
-      setApprovalStage('');
+      setApprovalStage('Client Approved');
       setApprovalConfirmed(false);
       setProjectStatus('Active');
       setShowStatusCompletionFocPrompt(false);
@@ -972,7 +973,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       setExchangeArea('');
       setProjectTypeId(targetSec);
       setReferenceNo('');
-      setApprovalStage('');
+      setApprovalStage('Client Approved');
       setApprovalConfirmed(false);
       setProjectStatus('Active');
       setShowStatusCompletionFocPrompt(false);
@@ -1022,7 +1023,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
             : autoSub.districtName || parentObj.district || ''
         );
         if (parentObj.referenceNo) setReferenceNo(parentObj.referenceNo);
-        if (parentObj.approvalStage) setApprovalStage(parentObj.approvalStage);
+        if (parentObj.approvalStage) setApprovalStage('Client Approved');
       }
     }
   };
@@ -1049,7 +1050,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     setExchangeArea(p.exchangeArea || p.subArea || '');
     setProjectTypeId(p.projectTypeId || '');
     setReferenceNo(p.referenceNo || '');
-    setApprovalStage(p.approvalStage || '');
+    setApprovalStage(p.approvalStage ? 'Client Approved' : 'Client Approved');
     setApprovalConfirmed(p.approvalConfirmed ?? Boolean(p.approvalStage && p.referenceNo?.trim()));
     setProjectStatus(p.status || 'Active');
     setShowStatusCompletionFocPrompt(false);
@@ -1194,10 +1195,10 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
     if (effectiveProjectId !== projectId) setProjectId(effectiveProjectId);
     if (effectiveProjectName !== projectName) setProjectName(effectiveProjectName);
 
-    // STRICT APPROVAL GATE: Only Approved / Passed / Ready to Implement projects with Official Reference No allowed
-    if (!approvalStage || !PROJECT_APPROVAL_STAGES.includes(approvalStage)) {
+    // STRICT APPROVAL GATE: Only Client Approved projects with Official Reference No allowed
+    if (!approvalStage || !ALL_ACCEPTED_APPROVAL_STAGES.includes(approvalStage)) {
       setFormError(
-        'Approval Stage is mandatory: Only projects in "Approved", "Passed", or "Ready to Implement" stage can be registered.'
+        'Approval Stage is mandatory: Only "Client Approved" projects can be registered.'
       );
       return;
     }
@@ -1212,7 +1213,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
     if (!editingProject && !approvalConfirmed) {
       setFormError(
-        'Please tick the confirmation checkbox verifying that this project is officially Approved / Passed / Ready to Implement with a valid Reference No.'
+        'Please tick the confirmation checkbox verifying that this project is officially Client Approved with a valid Reference No.'
       );
       return;
     }
@@ -1576,11 +1577,11 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
   // Download Sample CSV Template
   const handleDownloadSampleCsv = () => {
     const csvContent =
-      'Project ID,Project Name,Section Name,Reference No,District,Sub Area,Scope (individual/main/sub),Parent Project ID,Approval Stage (Approved/Passed/Ready to Implement)\n' +
-      'MAJ-2026-100,Kandy District Fiber Rollout Phase 1,Telecom Cable Development,WO-2026-8800,Kandy,Kandy Metro,main,,Approved\n' +
-      'MAJ-2026-100-SUB-01,Peradeniya Feeder Sector A,Telecom Cable Development,WO-2026-8800,Kandy,Peradeniya,sub,MAJ-2026-100,Ready to Implement\n' +
-      'MAJ-2026-100-SUB-02,Katugastota Spur Sector B,Telecom Cable Development,WO-2026-8800,Kandy,Katugastota,sub,MAJ-2026-100,Passed\n' +
-      'PRJ-2026-104,Dehiwala Standalone Rectification,Maintenance & Fault Rectification,EST-APP-9210,Colombo,Dehiwala Base,individual,,Approved';
+      'Project ID,Project Name,Section Name,Reference No,District,Sub Area,Scope (individual/main/sub),Parent Project ID,Approval Stage (Client Approved)\n' +
+      'MAJ-2026-100,Kandy District Fiber Rollout Phase 1,Telecom Cable Development,WO-2026-8800,Kandy,Kandy Metro,main,,Client Approved\n' +
+      'MAJ-2026-100-SUB-01,Peradeniya Feeder Sector A,Telecom Cable Development,WO-2026-8800,Kandy,Peradeniya,sub,MAJ-2026-100,Client Approved\n' +
+      'MAJ-2026-100-SUB-02,Katugastota Spur Sector B,Telecom Cable Development,WO-2026-8800,Kandy,Katugastota,sub,MAJ-2026-100,Client Approved\n' +
+      'PRJ-2026-104,Dehiwala Standalone Rectification,Maintenance & Fault Rectification,EST-APP-9210,Colombo,Dehiwala Base,individual,,Client Approved';
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1653,10 +1654,16 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
       const normalizeStage = (raw: string): ProjectApprovalStage | null => {
         const lower = raw.trim().toLowerCase();
-        if (lower === 'approved') return 'Approved';
-        if (lower === 'passed') return 'Passed';
-        if (lower === 'ready to implement' || lower === 'ready_to_implement' || lower === 'ready') {
-          return 'Ready to Implement';
+        if (
+          lower === 'client approved' ||
+          lower === 'client_approved' ||
+          lower === 'approved' ||
+          lower === 'passed' ||
+          lower === 'ready to implement' ||
+          lower === 'ready_to_implement' ||
+          lower === 'ready'
+        ) {
+          return 'Client Approved';
         }
         return null;
       };
@@ -1750,7 +1757,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
       if (parsedRows.length === 0) {
         showToast(
-          'No valid rows imported. Every CSV row must include a registered Section Name, Official Reference No, and Approval Stage (Approved / Passed / Ready to Implement).'
+          'No valid rows imported. Every CSV row must include a registered Section Name, Official Reference No, and Approval Stage (Client Approved).'
         );
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
@@ -1759,7 +1766,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       const result = bulkImportProjects(parsedRows);
       showToast(
         skippedCount > 0
-          ? `Imported ${result.added} new / updated ${result.updated} projects. Skipped ${skippedCount} row(s) missing valid Section, Reference No, or Approved/Passed/Ready to Implement stage.`
+          ? `Imported ${result.added} new / updated ${result.updated} projects. Skipped ${skippedCount} row(s) missing valid Section, Reference No, or Client Approved stage.`
           : `Imported ${result.added} new projects, updated ${result.updated} existing.`
       );
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -4482,7 +4489,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                               Official Approval &amp; Reference <span className="text-rose-500">*</span>
                             </h4>
                             <p className="text-[11px] text-slate-500">
-                              Register only officially Approved, Passed, or Ready to Implement projects with a verified Reference No.
+                              Register only officially Client Approved projects with a verified Reference No.
                             </p>
                           </div>
                         </div>
@@ -4491,9 +4498,9 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-2">
-                          Official Approval / Implementation Stage <span className="text-rose-500">*</span>
+                          Official Approval Stage <span className="text-rose-500">*</span>
                         </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="flex flex-wrap gap-2.5">
                           {PROJECT_APPROVAL_STAGES.map((stage) => {
                             const isSelected = approvalStage === stage;
                             return (
@@ -4501,7 +4508,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                                 key={stage}
                                 type="button"
                                 onClick={() => setApprovalStage(stage)}
-                                className={`px-3.5 py-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer flex items-center justify-between gap-2 ${
+                                className={`w-full sm:w-auto sm:min-w-[220px] px-4 py-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer flex items-center justify-between gap-3 ${
                                   isSelected
                                     ? 'bg-emerald-50/70 text-emerald-950 border-emerald-600 ring-2 ring-emerald-600/15 shadow-2xs'
                                     : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
@@ -4581,7 +4588,7 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
                           <span className="text-xs text-slate-700 leading-relaxed">
                             I confirm this project is officially{' '}
                             <strong className="font-semibold text-emerald-800">
-                              {approvalStage || 'Approved / Passed / Ready to Implement'}
+                              {approvalStage || 'Client Approved'}
                             </strong>{' '}
                             and the Reference Number entered above is valid for field material usage tracking.{' '}
                             <span className="text-rose-500">*</span>
