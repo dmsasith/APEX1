@@ -1441,8 +1441,487 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
         />
       ) : (
         <>
-          {/* ==================== TOP "BUILT FOR" EXECUTIVE SPOTLIGHT BANNER ==================== */}
+          {/* ==================== TOP HERO STAGE: COMPLETE INVENTORY CONTROL ==================== */}
           <section className="relative pt-5 pb-8 sm:pt-8 sm:pb-12 z-10">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+              {/* Smoked Royal Sapphire Frosted Glass Stage */}
+              <div className="relative rounded-2xl sm:rounded-[32px] landing-glass-card overflow-hidden text-center">
+                {/* Specular Top Gold-Sapphire Prism Highlight */}
+                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/85 to-transparent z-20" />
+
+                {/* Upper Hero Stage — Blended Industrial Photo Canvas strictly contained above the video */}
+                <div className="relative px-4 pt-6 pb-9 sm:px-10 sm:pt-10 sm:pb-12 lg:px-14 lg:pt-14 lg:pb-14 overflow-hidden">
+                  {/* Full-Bleed Blended Mix Industrial Hero Canvas */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"
+                  >
+                  {/* 3 High-Resolution Scenes Seamlessly Feathered Together via Overlapping Alpha Masks */}
+                  <div className="relative w-full h-full">
+                    {/* Left Blended Wing: Telecom & Underground Cable Drum Field Crew */}
+                    <div
+                      className="absolute inset-y-0 left-0 w-full md:w-[44%] h-full"
+                      style={{
+                        WebkitMaskImage:
+                          'linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                        maskImage:
+                          'linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                      }}
+                    >
+                      <img
+                        src={indTelecomFtthFiberImg}
+                        alt=""
+                        width={1376}
+                        height={768}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center opacity-[0.84] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
+                      />
+                    </div>
+
+                    {/* Center Blended Core: Central HQ Warehouse & Engineering Blueprints */}
+                    <div
+                      className="hidden md:block absolute inset-y-0 left-[26%] w-[48%] h-full"
+                      style={{
+                        WebkitMaskImage:
+                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.94) 24%, rgba(0,0,0,0.94) 76%, rgba(0,0,0,0) 100%)',
+                        maskImage:
+                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.94) 24%, rgba(0,0,0,0.94) 76%, rgba(0,0,0,0) 100%)',
+                      }}
+                    >
+                      <img
+                        src={heroWarehouseBlueprintImg}
+                        alt=""
+                        width={1376}
+                        height={768}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center opacity-[0.78] brightness-[1.06] contrast-105 saturate-110 scale-[1.03]"
+                      />
+                    </div>
+
+                    {/* Right Blended Wing: Civil Construction, Tower Cranes & Site Engineers */}
+                    <div
+                      className="hidden md:block absolute inset-y-0 right-0 w-[44%] h-full"
+                      style={{
+                        WebkitMaskImage:
+                          'linear-gradient(to left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                        maskImage:
+                          'linear-gradient(to left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
+                      }}
+                    >
+                      <img
+                        src={heroCivilCraneImg}
+                        alt=""
+                        width={1376}
+                        height={768}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center opacity-[0.86] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Editorial Dim & Warm-Sapphire Cinematic Color Grade (Brighter visible background + crisp white/gold headline contrast) */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 54% 44% at 50% 36%, rgba(5, 14, 38, 0.50) 0%, rgba(5, 14, 38, 0.24) 58%, rgba(4, 11, 29, 0.08) 100%)',
+                    }}
+                  />
+                  {/* Top, side, and bottom smooth transition into the Royal Sapphire card */}
+                  <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#050f29]/55 via-[#050f29]/15 to-transparent" />
+                  <div className="absolute inset-y-0 left-0 w-10 sm:w-16 bg-gradient-to-r from-[#050f29]/48 to-transparent" />
+                  <div className="absolute inset-y-0 right-0 w-10 sm:w-16 bg-gradient-to-l from-[#050f29]/48 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#06122e] via-[#06122e]/78 to-transparent" />
+                </div>
+
+                <div className="absolute -top-24 left-1/5 w-96 h-96 rounded-full bg-gradient-to-br from-sky-400/14 via-blue-400/6 to-transparent blur-3xl pointer-events-none z-0" />
+                <div className="absolute -bottom-24 right-1/5 w-96 h-96 rounded-full bg-gradient-to-tl from-amber-400/14 via-yellow-300/6 to-transparent blur-3xl pointer-events-none z-0" />
+
+                {/* Platform Overview Display Headline */}
+                <h1 className="landing-hero-h1 relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance drop-shadow-[0_4px_24px_rgba(2,6,23,0.9)]">
+                  Complete Inventory Control Across All Your{' '}
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
+                    Warehouses, Project Sites & Field Teams
+                  </span>
+                </h1>
+
+                {/* Clear Subtitle */}
+                <p className="relative z-10 mt-3.5 sm:mt-5 text-xs sm:text-base lg:text-lg text-slate-100 max-w-3xl mx-auto leading-relaxed font-medium drop-shadow-[0_2px_14px_rgba(2,6,23,0.95)]">
+                  Stop losing track of construction materials, tools, and site stock across spreadsheets. Manage your{' '}
+                  <strong className="text-white font-bold">Central Warehouse</strong>,{' '}
+                  <strong className="text-white font-bold">Regional &amp; Sub-Site Branches</strong>,{' '}
+                  <strong className="text-amber-300 font-bold">Client-Supplied Free Materials</strong>,{' '}
+                  <strong className="text-white font-bold">Heavy Machinery Fleets</strong>, and{' '}
+                  <strong className="text-white font-bold">Daily Crew Dispatches</strong> in one real-time cloud workspace.
+                </p>
+
+                {/* Eye-Catching Unlimited Capacity Showcase Dock (Users · Sites · Teams) */}
+                <div className="relative z-10 mt-7 sm:mt-8 max-w-4xl mx-auto rounded-2xl bg-gradient-to-r from-[#07132f]/90 via-[#0d2252]/88 to-[#07132f]/90 backdrop-blur-md border border-amber-300/40 shadow-[0_18px_40px_-14px_rgba(251,191,36,0.28),inset_0_1px_0_rgba(255,255,255,0.2)] overflow-hidden">
+                  {/* Top Gold Specular Hairline */}
+                  <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-amber-300/90 to-transparent" />
+                  <div className="px-4 py-2 border-b border-white/10 bg-white/[0.03] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold text-amber-200 tracking-wide">
+                    <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>Zero Per-Seat Fees — Unlimited Users &amp; Teams + {pricingMetrics.includedSiteBranches} Site Branches &amp; HQ Included</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/12 text-left">
+                    {/* Pillar 1: Unlimited Users */}
+                    <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center gap-3.5 hover:bg-white/[0.03] transition-colors">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300/20 to-amber-500/10 border border-amber-300/40 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
+                        <Users2 className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <InfinityIcon className="w-4 h-4 text-amber-300 stroke-[2.5] shrink-0" />
+                          <span className="text-sm sm:text-[15px] font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-yellow-200 tracking-tight whitespace-nowrap">
+                            Unlimited Users
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
+                          Storekeepers, admins &amp; supervisors at {displayZeroPrice} extra
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Pillar 2: 20 Site Branches + HQ */}
+                    <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center gap-3.5 hover:bg-white/[0.03] transition-colors">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-300/20 to-blue-500/10 border border-sky-300/40 flex items-center justify-center text-sky-300 shrink-0 shadow-inner">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded-md bg-sky-400/20 border border-sky-300/40 text-[11px] font-black font-mono text-sky-200 leading-none shrink-0">
+                            {pricingMetrics.includedSiteBranches}
+                          </span>
+                          <span className="text-sm sm:text-[15px] font-extrabold text-sky-100 tracking-tight whitespace-nowrap">
+                            Site Branches + HQ
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
+                          Regional &amp; Sub-Site hierarchy (+{displayExtraSiteMonthly}/mo extra)
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Pillar 3: Unlimited Teams */}
+                    <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center gap-3.5 hover:bg-white/[0.03] transition-colors">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-300/20 to-teal-500/10 border border-emerald-300/40 flex items-center justify-center text-emerald-300 shrink-0 shadow-inner">
+                        <HardHat className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <InfinityIcon className="w-4 h-4 text-emerald-300 stroke-[2.5] shrink-0" />
+                          <span className="text-sm sm:text-[15px] font-extrabold text-emerald-200 tracking-tight whitespace-nowrap">
+                            Unlimited Teams
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
+                          Field crews, tool custody &amp; daily issue logs
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4 Core Operational Pillars (Balanced Single Row on Desktop, 2x2 on Tablet) */}
+                <div className="relative z-10 mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-white/12 max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center lg:justify-center gap-y-2.5 gap-x-4 xl:gap-x-6 text-[11px] sm:text-xs font-bold text-slate-200">
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <Warehouse className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+                    <span>Central &amp; Branch Warehouses</span>
+                  </span>
+                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <Gift className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
+                    <span>Client-Supplied Free Materials</span>
+                  </span>
+                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <Users2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+                    <span>Field Crew In-Hand Tracking</span>
+                  </span>
+                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
+                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <FolderKanban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
+                    <span>Project Usage Reconciliation</span>
+                  </span>
+                </div>
+
+                {/* Hero CTAs (Clear Primary Focal CTA + Sleek Glass Secondary Actions) */}
+                <div className="relative z-10 mt-6 sm:mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
+                  <SplitActionButton
+                    tone="amber"
+                    size="lg"
+                    icon={ArrowRight}
+                    onClick={() => openSignupWithPlan('trial')}
+                    className="w-full sm:w-auto"
+                  >
+                    Start {pricingMetrics.trialDays}-Day Free Trial ({displayZeroPrice} Today)
+                  </SplitActionButton>
+
+                  <button
+                    type="button"
+                    onClick={onOpenLogin}
+                    className="w-full sm:w-auto px-5 py-3 rounded-full bg-white/[0.10] hover:bg-white/[0.18] text-white font-bold text-xs sm:text-[13px] border border-white/25 backdrop-blur-xl flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                  >
+                    <LogIn className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span>Client Sign In</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenGuideTab}
+                    className="w-full sm:w-auto px-5 py-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-slate-100 font-bold text-xs sm:text-[13px] border border-white/18 backdrop-blur-xl flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <BookOpen className="w-4 h-4 text-sky-300 shrink-0" />
+                    <span>User Guide &amp; PDF</span>
+                  </button>
+
+                  <PWAInstallButton variant="landing-chip" />
+                </div>
+                </div>
+
+                {/* Lower Stage — Video Showcase & Operations Preview cleanly separated below hero canvas */}
+                <div className="relative z-10 px-4 pt-6 pb-6 sm:px-10 sm:pt-8 sm:pb-10 lg:px-14 lg:pt-8 lg:pb-14 bg-[#06122e] border-t border-white/10">
+                {/* Official Landscape Video Showcase with Master-Managed Tabs */}
+                <div
+                  id="intro-video"
+                  className="relative z-10 w-full max-w-4xl mx-auto rounded-2xl sm:rounded-[26px] bg-white/[0.06] backdrop-blur-xl p-2 sm:p-3 border border-white/20 shadow-[0_24px_60px_-14px_rgba(2,6,18,0.8),inset_0_1px_0_rgba(255,255,255,0.22)] scroll-mt-24"
+                >
+                  {/* Video Selector Tabs Above Video Frame (Center Aligned) */}
+                  <div className="px-1 pb-2.5 flex flex-wrap items-center justify-center gap-2">
+                    {landingVideos.map((vTab, vIdx) => {
+                      const isTabActive = activeVideoTab?.id === vTab.id;
+                      const hasValidYt = Boolean(extractYouTubeVideoInfo(vTab.youtubeUrl));
+                      return (
+                        <button
+                          key={vTab.id}
+                          type="button"
+                          onClick={() => {
+                            const switchingTab = activeVideoTab?.id !== vTab.id;
+                            setSelectedVideoTabId(vTab.id);
+                            if (switchingTab) {
+                              setIsIntroVideoPlaying(hasValidYt);
+                            }
+                          }}
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                            isTabActive
+                              ? 'bg-gradient-to-r from-amber-300 via-amber-400 to-amber-300 text-[#071026] shadow-[0_6px_18px_-4px_rgba(251,191,36,0.55)]'
+                              : 'bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 border border-white/12'
+                          }`}
+                        >
+                          <Play
+                            className={`w-3 h-3 shrink-0 ${
+                              isTabActive ? 'fill-[#071026] text-[#071026]' : 'text-amber-300'
+                            }`}
+                          />
+                          <span>
+                            {vIdx + 1}. {vTab.tabName}
+                          </span>
+                          {!hasValidYt && (
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                isTabActive
+                                  ? 'bg-[#071026]/15 text-[#071026]'
+                                  : 'bg-white/10 text-slate-300'
+                              }`}
+                            >
+                              Soon
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="bg-[#060c1d]/95 rounded-xl sm:rounded-[20px] border border-white/12 overflow-hidden">
+                    {/* Video Frame Top Header Bar */}
+                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 bg-white/[0.04] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-left">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] shrink-0">
+                          <Play className="w-3.5 h-3.5 fill-[#071026]" />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="text-xs sm:text-sm font-extrabold text-white tracking-tight">
+                            {activeVideoTab?.tabName || 'Introduction'}
+                          </span>
+                          {activeVideoTab?.subtitle && (
+                            <span className="hidden sm:inline text-xs text-slate-300 ml-2">
+                              · {activeVideoTab.subtitle}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300 shrink-0">
+                        {activeYoutubeInfo ? 'YouTube HD · 16:9' : 'Walkthrough Coming Soon'}
+                      </span>
+                    </div>
+
+                    {/* 16:9 Landscape Video Container */}
+                    <div className="relative aspect-video w-full bg-[#040814] overflow-hidden">
+                      {!activeYoutubeInfo ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#071026] via-[#0b1838] to-[#050a18]">
+                          <div className="w-16 h-16 rounded-2xl bg-white/[0.08] border border-amber-300/30 text-amber-300 flex items-center justify-center mb-3 shadow-lg">
+                            <Video className="w-8 h-8" />
+                          </div>
+                          <h3 className="text-base sm:text-lg font-semibold text-white">
+                            {activeVideoTab?.tabName} Walkthrough Coming Soon
+                          </h3>
+                          <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-md leading-relaxed">
+                            {activeVideoTab?.subtitle ||
+                              'Our narrated walkthrough for this module is being prepared. Explore the interactive User Guide or launch your free trial to test it live.'}
+                          </p>
+                          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={handleOpenGuideTab}
+                              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#071026] font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              <span>Open User Guide</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openSignupWithPlan('trial')}
+                              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <span>Start Free Trial</span>
+                              <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : !isIntroVideoPlaying ? (
+                        <button
+                          type="button"
+                          onClick={() => setIsIntroVideoPlaying(true)}
+                          className="group relative w-full h-full block cursor-pointer text-left focus:outline-none"
+                          aria-label={`Play ${activeVideoTab?.tabName || 'System'} Video`}
+                        >
+                          {videoThumbFailedId === activeYoutubeInfo.videoId ? (
+                            <div className="w-full h-full bg-gradient-to-br from-[#071433] via-[#0e2252] to-[#060d22] flex items-center justify-center" />
+                          ) : (
+                            <img
+                              src={activeYoutubeInfo.thumbnailUrl}
+                              loading="lazy"
+                              decoding="async"
+                              fetchPriority="low"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                const target = e.currentTarget;
+                                if (!target.src.includes('hqdefault.jpg')) {
+                                  target.src = activeYoutubeInfo.fallbackThumbnailUrl;
+                                } else {
+                                  setVideoThumbFailedId(activeYoutubeInfo.videoId);
+                                }
+                              }}
+                              alt={`ApexStox ${activeVideoTab?.tabName || 'Introduction'} Video`}
+                              className="w-full h-full object-cover opacity-85 group-hover:scale-[1.02] group-hover:opacity-95 transition-all duration-300"
+                            />
+                          )}
+
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#040814]/85 via-[#09132c]/35 to-[#040814]/40 transition-opacity group-hover:opacity-75" />
+
+                          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 group-hover:from-amber-200 group-hover:to-amber-400 text-[#071026] flex items-center justify-center shadow-[0_0_45px_rgba(251,191,36,0.5)] ring-4 ring-white/35 group-hover:scale-110 transition-all duration-200">
+                              <Play className="w-7 h-7 sm:w-9 sm:h-9 fill-[#071026] text-[#071026] ml-1" />
+                            </div>
+                            <span className="mt-3 sm:mt-4 px-4 py-1.5 rounded-full bg-[#060c1d]/80 backdrop-blur-xl border border-amber-300/40 text-white text-xs sm:text-sm font-extrabold tracking-wide shadow-lg">
+                              Click to Play {activeVideoTab?.tabName || 'Introduction'} Video
+                            </span>
+                          </div>
+                        </button>
+                      ) : (
+                        <iframe
+                          key={`${activeVideoTab.id}-${activeYoutubeInfo.videoId}`}
+                          className="w-full h-full border-0"
+                          src={activeYoutubeInfo.embedUrl}
+                          title={`ApexStox ${activeVideoTab?.tabName || 'Introduction'} Video`}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          allowFullScreen
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Executive Site Operations Preview Console (Frosted Royal Sapphire Glass) */}
+                <div className="relative z-10 mt-6 sm:mt-8 rounded-2xl sm:rounded-[24px] bg-white/[0.06] backdrop-blur-xl p-2 sm:p-3 border border-white/18 shadow-[0_24px_56px_-14px_rgba(2,6,18,0.75),inset_0_1px_0_rgba(255,255,255,0.2)] max-w-5xl mx-auto">
+                  <div className="bg-gradient-to-br from-[#071026]/95 via-[#0b1838]/95 to-[#060d20]/95 rounded-xl sm:rounded-[18px] border border-white/10 p-3.5 sm:p-6 text-left relative overflow-hidden">
+                    <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+                    {/* Top window bar */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 sm:pb-4 border-b border-white/10 mb-4 sm:mb-5 relative z-10">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2.5 h-2.5 rounded-full bg-white/25" />
+                        <div className="w-2.5 h-2.5 rounded-full bg-sky-300/60" />
+                        <div className="w-2.5 h-2.5 rounded-full bg-amber-400/85" />
+                        <span className="text-[11px] sm:text-xs text-slate-300 font-mono ml-1.5 sm:ml-2 truncate max-w-[200px] sm:max-w-none">
+                          apexstox-cloud / site-operations-control
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] font-semibold text-slate-300">
+                        <span>Client Stock Synced</span>
+                        <span aria-hidden="true" className="text-slate-500">·</span>
+                        <span className="text-amber-300">Multi-Site Active</span>
+                      </div>
+                    </div>
+
+                    {/* Live Preview KPIs */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mb-3.5 sm:mb-4 relative z-10">
+                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
+                        <div className="text-[11px] text-slate-300 font-semibold">Central Warehouse Stock</div>
+                        <div className="text-lg sm:text-xl font-black text-white mt-0.5 font-mono tabular-nums">
+                          24,580 <span className="text-xs font-normal text-slate-300">units</span>
+                        </div>
+                        <div className="text-[10px] text-amber-300 font-semibold mt-1">Materials & Machinery Fleet</div>
+                      </div>
+                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
+                        <div className="text-[11px] text-slate-300 font-semibold">Client-Supplied Stock</div>
+                        <div className="text-lg sm:text-xl font-black text-amber-300 mt-0.5 font-mono tabular-nums">12,400 m</div>
+                        <div className="text-[10px] text-slate-300 mt-1">Free-Issue Project Materials</div>
+                      </div>
+                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
+                        <div className="text-[11px] text-slate-300 font-semibold">Active Sites & Crews</div>
+                        <div className="text-lg sm:text-xl font-black text-white mt-0.5 font-mono tabular-nums">6 Sites · 18 Crews</div>
+                        <div className="text-[10px] text-sky-300 font-semibold mt-1">Live In-Hand Custody</div>
+                      </div>
+                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
+                        <div className="text-[11px] text-slate-300 font-semibold">Project Reconciliations</div>
+                        <div className="text-lg sm:text-xl font-black text-amber-300 mt-0.5 font-mono tabular-nums">100% Audited</div>
+                        <div className="text-[10px] text-slate-300 mt-1">Multi-Crew BOQ & WBS</div>
+                      </div>
+                    </div>
+
+                    {/* Smart Priority Strip */}
+                    <div className="bg-white/[0.045] border border-amber-400/25 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 text-xs relative z-10">
+                      <div className="flex items-start sm:items-center gap-2">
+                        <span className="text-[11px] font-extrabold text-amber-300 shrink-0">
+                          Smart Stock Deduction:
+                        </span>
+                        <span className="text-slate-200 text-[11px]">
+                          Project <strong>HIGHWAY-SEC-04</strong> consumes Client-Supplied Free Materials first
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-emerald-400 shrink-0">
+                        Zero Discrepancy ✓
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ==================== "BUILT FOR" EXECUTIVE SPOTLIGHT BANNER ==================== */}
+          <section className="relative pt-2 pb-10 sm:pt-4 sm:pb-14 z-10">
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
               {/* High-Contrast Dark Royal Sapphire & Gold Split Showcase */}
               <div className="relative rounded-2xl sm:rounded-[30px] bg-gradient-to-br from-[#040918] via-[#07122b] to-[#0a1b42] border border-white/15 shadow-[0_28px_70px_-18px_rgba(2,6,23,0.85)] overflow-hidden text-left">
@@ -1489,9 +1968,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                       <span className="text-amber-300/95">11 Industries Supported</span>
                     </div>
 
-                    <h1 className="text-[30px] sm:text-[42px] lg:text-[48px] font-black tracking-tight leading-[1.08] text-balance bg-gradient-to-r from-amber-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">
+                    <h2 className="text-[30px] sm:text-[42px] lg:text-[48px] font-black tracking-tight leading-[1.08] text-balance bg-gradient-to-r from-amber-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">
                       Built for Construction, EPC, Telecom &amp; Multi-Site Contractors
-                    </h1>
+                    </h2>
 
                     <p className="text-base sm:text-lg font-bold text-white leading-snug max-w-xl">
                       One unified command workspace from Central Warehouse to every regional site and field crew.
@@ -1857,478 +2336,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
                     <span className="text-amber-700 font-black">
                       {allElevenIndustries[selectedIndustryIdx]?.title}
                     </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="relative pt-10 pb-14 sm:pt-14 sm:pb-20 z-10">
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-              {/* Smoked Royal Sapphire Frosted Glass Stage */}
-              <div className="relative rounded-2xl sm:rounded-[32px] landing-glass-card p-4 sm:p-10 lg:p-14 overflow-hidden text-center">
-                {/* Specular Top Gold-Sapphire Prism Highlight */}
-                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/85 to-transparent z-20" />
-
-                {/* Full-Bleed Blended Mix Industrial Hero Canvas (Fills Top Hero Stage with Soft Dimming & Seamless Edge Feathering) */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none select-none absolute inset-x-0 top-0 h-[590px] sm:h-[670px] lg:h-[710px] z-0 overflow-hidden"
-                >
-                  {/* 3 High-Resolution Scenes Seamlessly Feathered Together via Overlapping Alpha Masks */}
-                  <div className="relative w-full h-full">
-                    {/* Left Blended Wing: Telecom & Underground Cable Drum Field Crew */}
-                    <div
-                      className="absolute inset-y-0 left-0 w-full md:w-[44%] h-full"
-                      style={{
-                        WebkitMaskImage:
-                          'linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
-                        maskImage:
-                          'linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
-                      }}
-                    >
-                      <img
-                        src={indTelecomFtthFiberImg}
-                        alt=""
-                        width={1376}
-                        height={768}
-                        loading="eager"
-                        decoding="async"
-                        fetchPriority="high"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center opacity-[0.84] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
-                      />
-                    </div>
-
-                    {/* Center Blended Core: Central HQ Warehouse & Engineering Blueprints */}
-                    <div
-                      className="hidden md:block absolute inset-y-0 left-[26%] w-[48%] h-full"
-                      style={{
-                        WebkitMaskImage:
-                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.94) 24%, rgba(0,0,0,0.94) 76%, rgba(0,0,0,0) 100%)',
-                        maskImage:
-                          'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0.94) 24%, rgba(0,0,0,0.94) 76%, rgba(0,0,0,0) 100%)',
-                      }}
-                    >
-                      <img
-                        src={heroWarehouseBlueprintImg}
-                        alt=""
-                        width={1376}
-                        height={768}
-                        loading="eager"
-                        decoding="async"
-                        fetchPriority="high"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center opacity-[0.78] brightness-[1.06] contrast-105 saturate-110 scale-[1.03]"
-                      />
-                    </div>
-
-                    {/* Right Blended Wing: Civil Construction, Tower Cranes & Site Engineers */}
-                    <div
-                      className="hidden md:block absolute inset-y-0 right-0 w-[44%] h-full"
-                      style={{
-                        WebkitMaskImage:
-                          'linear-gradient(to left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
-                        maskImage:
-                          'linear-gradient(to left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)',
-                      }}
-                    >
-                      <img
-                        src={heroCivilCraneImg}
-                        alt=""
-                        width={1376}
-                        height={768}
-                        loading="eager"
-                        decoding="async"
-                        fetchPriority="high"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center opacity-[0.86] brightness-[1.10] contrast-105 saturate-110 scale-[1.03]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Editorial Dim & Warm-Sapphire Cinematic Color Grade (Brighter visible background + crisp white/gold headline contrast) */}
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse 54% 44% at 50% 36%, rgba(5, 14, 38, 0.50) 0%, rgba(5, 14, 38, 0.24) 58%, rgba(4, 11, 29, 0.08) 100%)',
-                    }}
-                  />
-                  {/* Top, side, and bottom smooth transition into the Royal Sapphire card */}
-                  <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#050f29]/55 via-[#050f29]/15 to-transparent" />
-                  <div className="absolute inset-y-0 left-0 w-10 sm:w-16 bg-gradient-to-r from-[#050f29]/48 to-transparent" />
-                  <div className="absolute inset-y-0 right-0 w-10 sm:w-16 bg-gradient-to-l from-[#050f29]/48 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#06122e] via-[#06122e]/78 to-transparent" />
-                </div>
-
-                <div className="absolute -top-24 left-1/5 w-96 h-96 rounded-full bg-gradient-to-br from-sky-400/14 via-blue-400/6 to-transparent blur-3xl pointer-events-none z-0" />
-                <div className="absolute -bottom-24 right-1/5 w-96 h-96 rounded-full bg-gradient-to-tl from-amber-400/14 via-yellow-300/6 to-transparent blur-3xl pointer-events-none z-0" />
-
-                {/* Platform Overview Display Headline */}
-                <h2 className="landing-hero-h1 relative z-10 text-2xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.18] sm:leading-[1.13] max-w-4xl mx-auto text-balance drop-shadow-[0_4px_24px_rgba(2,6,23,0.9)]">
-                  Complete Inventory Control Across All Your{' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-200">
-                    Warehouses, Project Sites & Field Teams
-                  </span>
-                </h2>
-
-                {/* Clear Subtitle */}
-                <p className="relative z-10 mt-3.5 sm:mt-5 text-xs sm:text-base lg:text-lg text-slate-100 max-w-3xl mx-auto leading-relaxed font-medium drop-shadow-[0_2px_14px_rgba(2,6,23,0.95)]">
-                  Stop losing track of construction materials, tools, and site stock across spreadsheets. Manage your{' '}
-                  <strong className="text-white font-bold">Central Warehouse</strong>,{' '}
-                  <strong className="text-white font-bold">Regional &amp; Sub-Site Branches</strong>,{' '}
-                  <strong className="text-amber-300 font-bold">Client-Supplied Free Materials</strong>,{' '}
-                  <strong className="text-white font-bold">Heavy Machinery Fleets</strong>, and{' '}
-                  <strong className="text-white font-bold">Daily Crew Dispatches</strong> in one real-time cloud workspace.
-                </p>
-
-                {/* Eye-Catching Unlimited Capacity Showcase Dock (Users · Sites · Teams) */}
-                <div className="relative z-10 mt-7 sm:mt-8 max-w-4xl mx-auto rounded-2xl bg-gradient-to-r from-[#07132f]/90 via-[#0d2252]/88 to-[#07132f]/90 backdrop-blur-md border border-amber-300/40 shadow-[0_18px_40px_-14px_rgba(251,191,36,0.28),inset_0_1px_0_rgba(255,255,255,0.2)] overflow-hidden">
-                  {/* Top Gold Specular Hairline */}
-                  <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-amber-300/90 to-transparent" />
-                  <div className="px-4 py-2 border-b border-white/10 bg-white/[0.03] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold text-amber-200 tracking-wide">
-                    <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span>Zero Per-Seat Fees — Unlimited Users &amp; Teams + {pricingMetrics.includedSiteBranches} Site Branches &amp; HQ Included</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/12 text-left">
-                    {/* Pillar 1: Unlimited Users */}
-                    <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center gap-3.5 hover:bg-white/[0.03] transition-colors">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300/20 to-amber-500/10 border border-amber-300/40 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
-                        <Users2 className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <InfinityIcon className="w-4 h-4 text-amber-300 stroke-[2.5] shrink-0" />
-                          <span className="text-sm sm:text-[15px] font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-yellow-200 tracking-tight whitespace-nowrap">
-                            Unlimited Users
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
-                          Storekeepers, admins &amp; supervisors at {displayZeroPrice} extra
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Pillar 2: 20 Site Branches + HQ */}
-                    <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center gap-3.5 hover:bg-white/[0.03] transition-colors">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-300/20 to-blue-500/10 border border-sky-300/40 flex items-center justify-center text-sky-300 shrink-0 shadow-inner">
-                        <Building2 className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 rounded-md bg-sky-400/20 border border-sky-300/40 text-[11px] font-black font-mono text-sky-200 leading-none shrink-0">
-                            {pricingMetrics.includedSiteBranches}
-                          </span>
-                          <span className="text-sm sm:text-[15px] font-extrabold text-sky-100 tracking-tight whitespace-nowrap">
-                            Site Branches + HQ
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
-                          Regional &amp; Sub-Site hierarchy (+{displayExtraSiteMonthly}/mo extra)
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Pillar 3: Unlimited Teams */}
-                    <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center gap-3.5 hover:bg-white/[0.03] transition-colors">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-300/20 to-teal-500/10 border border-emerald-300/40 flex items-center justify-center text-emerald-300 shrink-0 shadow-inner">
-                        <HardHat className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <InfinityIcon className="w-4 h-4 text-emerald-300 stroke-[2.5] shrink-0" />
-                          <span className="text-sm sm:text-[15px] font-extrabold text-emerald-200 tracking-tight whitespace-nowrap">
-                            Unlimited Teams
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-300 font-medium mt-0.5 leading-snug">
-                          Field crews, tool custody &amp; daily issue logs
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4 Core Operational Pillars (Balanced Single Row on Desktop, 2x2 on Tablet) */}
-                <div className="relative z-10 mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-white/12 max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center lg:justify-center gap-y-2.5 gap-x-4 xl:gap-x-6 text-[11px] sm:text-xs font-bold text-slate-200">
-                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                    <Warehouse className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
-                    <span>Central &amp; Branch Warehouses</span>
-                  </span>
-                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
-                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                    <Gift className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
-                    <span>Client-Supplied Free Materials</span>
-                  </span>
-                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
-                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                    <Users2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
-                    <span>Field Crew In-Hand Tracking</span>
-                  </span>
-                  <span aria-hidden="true" className="hidden lg:block h-3.5 w-px bg-white/20 shrink-0" />
-                  <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                    <FolderKanban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
-                    <span>Project Usage Reconciliation</span>
-                  </span>
-                </div>
-
-                {/* Hero CTAs (Clear Primary Focal CTA + Sleek Glass Secondary Actions) */}
-                <div className="relative z-10 mt-6 sm:mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
-                  <SplitActionButton
-                    tone="amber"
-                    size="lg"
-                    icon={ArrowRight}
-                    onClick={() => openSignupWithPlan('trial')}
-                    className="w-full sm:w-auto"
-                  >
-                    Start {pricingMetrics.trialDays}-Day Free Trial ({displayZeroPrice} Today)
-                  </SplitActionButton>
-
-                  <button
-                    type="button"
-                    onClick={onOpenLogin}
-                    className="w-full sm:w-auto px-5 py-3 rounded-full bg-white/[0.10] hover:bg-white/[0.18] text-white font-bold text-xs sm:text-[13px] border border-white/25 backdrop-blur-xl flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
-                  >
-                    <LogIn className="w-4 h-4 text-amber-300 shrink-0" />
-                    <span>Client Sign In</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenGuideTab}
-                    className="w-full sm:w-auto px-5 py-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-slate-100 font-bold text-xs sm:text-[13px] border border-white/18 backdrop-blur-xl flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
-                  >
-                    <BookOpen className="w-4 h-4 text-sky-300 shrink-0" />
-                    <span>User Guide &amp; PDF</span>
-                  </button>
-
-                  <PWAInstallButton variant="landing-chip" />
-                </div>
-
-                {/* Official Landscape Video Showcase with Master-Managed Tabs */}
-                <div
-                  id="intro-video"
-                  className="relative z-10 mt-8 sm:mt-10 rounded-2xl sm:rounded-[26px] bg-white/[0.06] backdrop-blur-xl p-2 sm:p-3 border border-white/20 shadow-[0_24px_60px_-14px_rgba(2,6,18,0.8),inset_0_1px_0_rgba(255,255,255,0.22)] max-w-4xl mx-auto scroll-mt-24"
-                >
-                  {/* Video Selector Tabs Above Video Frame */}
-                  <div className="px-1 pb-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-thin">
-                    {landingVideos.map((vTab, vIdx) => {
-                      const isTabActive = activeVideoTab?.id === vTab.id;
-                      const hasValidYt = Boolean(extractYouTubeVideoInfo(vTab.youtubeUrl));
-                      return (
-                        <button
-                          key={vTab.id}
-                          type="button"
-                          onClick={() => {
-                            const switchingTab = activeVideoTab?.id !== vTab.id;
-                            setSelectedVideoTabId(vTab.id);
-                            if (switchingTab) {
-                              setIsIntroVideoPlaying(hasValidYt);
-                            }
-                          }}
-                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                            isTabActive
-                              ? 'bg-gradient-to-r from-amber-300 via-amber-400 to-amber-300 text-[#071026] shadow-[0_6px_18px_-4px_rgba(251,191,36,0.55)]'
-                              : 'bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 border border-white/12'
-                          }`}
-                        >
-                          <Play
-                            className={`w-3 h-3 shrink-0 ${
-                              isTabActive ? 'fill-[#071026] text-[#071026]' : 'text-amber-300'
-                            }`}
-                          />
-                          <span>
-                            {vIdx + 1}. {vTab.tabName}
-                          </span>
-                          {!hasValidYt && (
-                            <span
-                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                isTabActive
-                                  ? 'bg-[#071026]/15 text-[#071026]'
-                                  : 'bg-white/10 text-slate-300'
-                              }`}
-                            >
-                              Soon
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="bg-[#060c1d]/95 rounded-xl sm:rounded-[20px] border border-white/12 overflow-hidden">
-                    {/* Video Frame Top Header Bar */}
-                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 bg-white/[0.04] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-left">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-[#071026] shrink-0">
-                          <Play className="w-3.5 h-3.5 fill-[#071026]" />
-                        </span>
-                        <div className="min-w-0">
-                          <span className="text-xs sm:text-sm font-extrabold text-white tracking-tight">
-                            {activeVideoTab?.tabName || 'Introduction'}
-                          </span>
-                          {activeVideoTab?.subtitle && (
-                            <span className="hidden sm:inline text-xs text-slate-300 ml-2">
-                              · {activeVideoTab.subtitle}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300 shrink-0">
-                        {activeYoutubeInfo ? 'YouTube HD · 16:9' : 'Walkthrough Coming Soon'}
-                      </span>
-                    </div>
-
-                    {/* 16:9 Landscape Video Container */}
-                    <div className="relative aspect-video w-full bg-[#040814] overflow-hidden">
-                      {!activeYoutubeInfo ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#071026] via-[#0b1838] to-[#050a18]">
-                          <div className="w-16 h-16 rounded-2xl bg-white/[0.08] border border-amber-300/30 text-amber-300 flex items-center justify-center mb-3 shadow-lg">
-                            <Video className="w-8 h-8" />
-                          </div>
-                          <h3 className="text-base sm:text-lg font-semibold text-white">
-                            {activeVideoTab?.tabName} Walkthrough Coming Soon
-                          </h3>
-                          <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-md leading-relaxed">
-                            {activeVideoTab?.subtitle ||
-                              'Our narrated walkthrough for this module is being prepared. Explore the interactive User Guide or launch your free trial to test it live.'}
-                          </p>
-                          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                            <button
-                              type="button"
-                              onClick={handleOpenGuideTab}
-                              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#071026] font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <BookOpen className="w-3.5 h-3.5" />
-                              <span>Open User Guide</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openSignupWithPlan('trial')}
-                              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <span>Start Free Trial</span>
-                              <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
-                            </button>
-                          </div>
-                        </div>
-                      ) : !isIntroVideoPlaying ? (
-                        <button
-                          type="button"
-                          onClick={() => setIsIntroVideoPlaying(true)}
-                          className="group relative w-full h-full block cursor-pointer text-left focus:outline-none"
-                          aria-label={`Play ${activeVideoTab?.tabName || 'System'} Video`}
-                        >
-                          {videoThumbFailedId === activeYoutubeInfo.videoId ? (
-                            <div className="w-full h-full bg-gradient-to-br from-[#071433] via-[#0e2252] to-[#060d22] flex items-center justify-center" />
-                          ) : (
-                            <img
-                              src={activeYoutubeInfo.thumbnailUrl}
-                              loading="lazy"
-                              decoding="async"
-                              fetchPriority="low"
-                              referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                const target = e.currentTarget;
-                                if (!target.src.includes('hqdefault.jpg')) {
-                                  target.src = activeYoutubeInfo.fallbackThumbnailUrl;
-                                } else {
-                                  setVideoThumbFailedId(activeYoutubeInfo.videoId);
-                                }
-                              }}
-                              alt={`ApexStox ${activeVideoTab?.tabName || 'Introduction'} Video`}
-                              className="w-full h-full object-cover opacity-85 group-hover:scale-[1.02] group-hover:opacity-95 transition-all duration-300"
-                            />
-                          )}
-
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#040814]/85 via-[#09132c]/35 to-[#040814]/40 transition-opacity group-hover:opacity-75" />
-
-                          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 group-hover:from-amber-200 group-hover:to-amber-400 text-[#071026] flex items-center justify-center shadow-[0_0_45px_rgba(251,191,36,0.5)] ring-4 ring-white/35 group-hover:scale-110 transition-all duration-200">
-                              <Play className="w-7 h-7 sm:w-9 sm:h-9 fill-[#071026] text-[#071026] ml-1" />
-                            </div>
-                            <span className="mt-3 sm:mt-4 px-4 py-1.5 rounded-full bg-[#060c1d]/80 backdrop-blur-xl border border-amber-300/40 text-white text-xs sm:text-sm font-extrabold tracking-wide shadow-lg">
-                              Click to Play {activeVideoTab?.tabName || 'Introduction'} Video
-                            </span>
-                          </div>
-                        </button>
-                      ) : (
-                        <iframe
-                          key={`${activeVideoTab.id}-${activeYoutubeInfo.videoId}`}
-                          className="w-full h-full border-0"
-                          src={activeYoutubeInfo.embedUrl}
-                          title={`ApexStox ${activeVideoTab?.tabName || 'Introduction'} Video`}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          allowFullScreen
-                        />
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Executive Site Operations Preview Console (Frosted Royal Sapphire Glass) */}
-                <div className="relative z-10 mt-6 sm:mt-8 rounded-2xl sm:rounded-[24px] bg-white/[0.06] backdrop-blur-xl p-2 sm:p-3 border border-white/18 shadow-[0_24px_56px_-14px_rgba(2,6,18,0.75),inset_0_1px_0_rgba(255,255,255,0.2)] max-w-5xl mx-auto">
-                  <div className="bg-gradient-to-br from-[#071026]/95 via-[#0b1838]/95 to-[#060d20]/95 rounded-xl sm:rounded-[18px] border border-white/10 p-3.5 sm:p-6 text-left relative overflow-hidden">
-                    <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
-                    {/* Top window bar */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 sm:pb-4 border-b border-white/10 mb-4 sm:mb-5 relative z-10">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2.5 h-2.5 rounded-full bg-white/25" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-sky-300/60" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-amber-400/85" />
-                        <span className="text-[11px] sm:text-xs text-slate-300 font-mono ml-1.5 sm:ml-2 truncate max-w-[200px] sm:max-w-none">
-                          apexstox-cloud / site-operations-control
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] font-semibold text-slate-300">
-                        <span>Client Stock Synced</span>
-                        <span aria-hidden="true" className="text-slate-500">·</span>
-                        <span className="text-amber-300">Multi-Site Active</span>
-                      </div>
-                    </div>
-
-                    {/* Live Preview KPIs */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mb-3.5 sm:mb-4 relative z-10">
-                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-                        <div className="text-[11px] text-slate-300 font-semibold">Central Warehouse Stock</div>
-                        <div className="text-lg sm:text-xl font-black text-white mt-0.5 font-mono tabular-nums">
-                          24,580 <span className="text-xs font-normal text-slate-300">units</span>
-                        </div>
-                        <div className="text-[10px] text-amber-300 font-semibold mt-1">Materials & Machinery Fleet</div>
-                      </div>
-                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-                        <div className="text-[11px] text-slate-300 font-semibold">Client-Supplied Stock</div>
-                        <div className="text-lg sm:text-xl font-black text-amber-300 mt-0.5 font-mono tabular-nums">12,400 m</div>
-                        <div className="text-[10px] text-slate-300 mt-1">Free-Issue Project Materials</div>
-                      </div>
-                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-                        <div className="text-[11px] text-slate-300 font-semibold">Active Sites & Crews</div>
-                        <div className="text-lg sm:text-xl font-black text-white mt-0.5 font-mono tabular-nums">6 Sites · 18 Crews</div>
-                        <div className="text-[10px] text-sky-300 font-semibold mt-1">Live In-Hand Custody</div>
-                      </div>
-                      <div className="bg-white/[0.06] border border-white/12 rounded-xl p-3 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-                        <div className="text-[11px] text-slate-300 font-semibold">Project Reconciliations</div>
-                        <div className="text-lg sm:text-xl font-black text-amber-300 mt-0.5 font-mono tabular-nums">100% Audited</div>
-                        <div className="text-[10px] text-slate-300 mt-1">Multi-Crew BOQ & WBS</div>
-                      </div>
-                    </div>
-
-                    {/* Smart Priority Strip */}
-                    <div className="bg-white/[0.045] border border-amber-400/25 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 text-xs relative z-10">
-                      <div className="flex items-start sm:items-center gap-2">
-                        <span className="text-[11px] font-extrabold text-amber-300 shrink-0">
-                          Smart Stock Deduction:
-                        </span>
-                        <span className="text-slate-200 text-[11px]">
-                          Project <strong>HIGHWAY-SEC-04</strong> consumes Client-Supplied Free Materials first
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-mono font-bold text-emerald-400 shrink-0">
-                        Zero Discrepancy ✓
-                      </span>
-                    </div>
                   </div>
                 </div>
               </div>
