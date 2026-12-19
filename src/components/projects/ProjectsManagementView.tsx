@@ -48,6 +48,8 @@ import {
   ChevronRight,
   ShieldCheck,
   ClipboardCheck,
+  Globe,
+  Check,
 } from 'lucide-react';
 import { useStock } from '../../context/StockContext';
 import {
@@ -3800,841 +3802,1194 @@ export const ProjectsManagementView: React.FC<ProjectsManagementViewProps> = ({ 
       )}
 
       {/* CREATE / EDIT PROJECT MODAL */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 border border-slate-200 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-              <div className="flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-emerald-700" />
-                <h3 className="font-bold text-base text-slate-900">
-                  {editingProject ? 'Edit Project & Hierarchy Details' : 'Register Project (Individual / Main / Sub-Project)'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {showAddModal && (() => {
+        const step1Done = Boolean(projectTypeId);
+        const step2Done = Boolean(
+          projectScope === 'main' ||
+            projectScope === 'individual' ||
+            (projectScope === 'sub' && parentProjectId)
+        );
+        const step3Done = Boolean(assignedSiteId);
+        const step4Done = Boolean(
+          approvalStage &&
+            projectId.trim() &&
+            referenceNo.trim() &&
+            (editingProject || approvalConfirmed)
+        );
+        const step5Done = Boolean(projectName.trim());
 
-            {editingProject && (
-              <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-start gap-2">
-                <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-bold">Zero-Data-Loss Guarantee:</span> You can safely change a project&apos;s structure type, link it under a Main Project, or move it to another section. All logged material usages and vouchers remain 100% intact.
-                </div>
-              </div>
-            )}
+        const modalSteps = [
+          { num: 1, label: 'Section', done: step1Done },
+          { num: 2, label: 'Structure', done: step1Done && step2Done },
+          { num: 3, label: 'Branch Area', done: step1Done && step3Done },
+          { num: 4, label: 'Approval', done: step1Done && step4Done },
+          { num: 5, label: 'Details', done: step1Done && step5Done },
+        ];
 
-            {existingMatchesInModal.length > 0 && (
-              <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-bold">Existing Record Notice:</span> Found {existingMatchesInModal.length} existing project(s) with matching Site ID, Phone, or Name:
-                  <div className="mt-1 font-semibold text-amber-900">
-                    {existingMatchesInModal.map((m) => `"${m.projectName}" (${m.projectId})`).join(' | ')}
+        const scopeSummaryLabel =
+          projectScope === 'main'
+            ? isModalNewConnection
+              ? 'Main Project (New Connections)'
+              : 'Major / Main Project'
+            : projectScope === 'sub'
+            ? 'Sub-Project (Site Area)'
+            : isModalNewConnection
+            ? 'Standalone Area Project'
+            : 'Individual Project';
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+            <div className="bg-white rounded-2xl shadow-[0_24px_64px_-16px_rgba(15,23,42,0.32)] max-w-3xl w-full border border-slate-200/90 max-h-[92vh] flex flex-col overflow-hidden">
+              {/* STICKY MODAL HEADER */}
+              <div className="px-6 pt-5 pb-4 bg-white border-b border-slate-200/80 shrink-0">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shrink-0">
+                      <Briefcase className="w-5 h-5 text-emerald-700" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-base sm:text-[17px] font-bold text-slate-900 tracking-tight truncate">
+                        {editingProject ? 'Edit Project & Hierarchy Details' : 'Register New Project'}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {editingProject
+                          ? 'Update project structure, assigned site branch, or approval details safely.'
+                          : 'Follow the 5 quick steps below to register an approved Main, Sub, or Individual project.'}
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddModal(false)}
+                    aria-label="Close modal"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-4.5 h-4.5" />
+                  </button>
                 </div>
-              </div>
-            )}
 
-            {formError && (
-              <div className="mb-4 p-2.5 bg-rose-50 border border-rose-200 rounded text-xs text-rose-700 font-semibold">
-                {formError}
-              </div>
-            )}
-
-            <form onSubmit={handleSaveProject} className="space-y-4">
-              {/* STEP 1: PROMINENT PROJECT SECTION / TYPE SELECTOR AT TOP */}
-              <div
-                className={`p-4 rounded-xl space-y-2.5 transition-all ${
-                  !projectTypeId
-                    ? 'bg-gradient-to-r from-emerald-50 via-teal-50/80 to-white border-2 border-emerald-500 shadow-md ring-2 ring-emerald-500/20'
-                    : 'bg-emerald-50/50 border-2 border-emerald-300'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
-                        !projectTypeId
-                          ? 'bg-emerald-600 text-white shadow-2xs'
-                          : 'bg-emerald-700 text-white'
-                      }`}
-                    >
-                      {!projectTypeId ? 'Step 1 · Select First' : '✓ Step 1 · Section Selected'}
-                    </span>
-                    <label className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <Layers className="w-4 h-4 text-emerald-700" />
-                      <span>Project Section / Type *</span>
-                    </label>
-                  </div>
-                  {isMainAdmin && (
-                    <div className="flex items-center gap-3">
-                      {selectedModalSection && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAddModal(false);
-                            handleOpenEditSectionModal(selectedModalSection);
-                          }}
-                          className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                {/* COMPACT STEP PROGRESS BAR */}
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+                  {modalSteps.map((st, idx) => (
+                    <React.Fragment key={st.num}>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-colors ${
+                            st.done
+                              ? 'bg-emerald-600 text-white'
+                              : st.num === 1 || step1Done
+                              ? 'bg-slate-100 text-slate-700 border border-slate-300/80'
+                              : 'bg-slate-100 text-slate-400'
+                          }`}
                         >
-                          Edit Section Fields
-                        </button>
+                          {st.done ? <Check className="w-3 h-3 stroke-[2.5]" /> : st.num}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold transition-colors ${
+                            st.done
+                              ? 'text-emerald-800'
+                              : st.num === 1 || step1Done
+                              ? 'text-slate-700'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {st.label}
+                        </span>
+                      </div>
+                      {idx < modalSteps.length - 1 && (
+                        <div
+                          className={`flex-1 min-w-3 h-px transition-colors ${
+                            st.done ? 'bg-emerald-300' : 'bg-slate-200'
+                          }`}
+                        />
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowAddModal(false);
-                          handleOpenAddSectionModal();
-                        }}
-                        className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
-                      >
-                        + Add New Section
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <select
-                  required
-                  value={projectTypeId}
-                  onChange={(e) => {
-                    const prevSecId = projectTypeId;
-                    const nextSecId = e.target.value;
-                    setProjectTypeId(nextSecId);
-                    const nextSecObj = activeProjectTypes.find((pt) => pt.id === nextSecId);
-                    if (!editingProject && !prevSecId && nextSecObj && isTelecomNewConnectionSection(nextSecObj)) {
-                      setProjectScope('main');
-                      const nextMain = getNextMainProjectSeq();
-                      setParentProjectId('');
-                      setProjectId(nextMain.projectId);
-                      setAssignedSiteId(
-                        isAllSitesAdmin
-                          ? 'ALL_AREAS'
-                          : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
-                      );
-                      setDistrict('');
-                      setSubArea('');
-                    } else if (projectScope === 'sub') {
-                      const matchingMain = activeProjects.find((p) => {
-                        if (p.parentProjectId || p.projectScope === 'sub') return false;
-                        if (p.ncNumber && getEffectiveScope(p) !== 'main') return false;
-                        if (editingProject && p.id === editingProject.id) return false;
-                        if (!nextSecId) return true;
-                        if (p.projectTypeId) return p.projectTypeId === nextSecId;
-                        if (p.projectTypeName && nextSecObj) {
-                          return p.projectTypeName.trim().toLowerCase() === nextSecObj.name.trim().toLowerCase();
-                        }
-                        return false;
-                      });
-                      setParentProjectId(matchingMain?.id || '');
-                    }
-                  }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none cursor-pointer transition-all ${
-                    !projectTypeId
-                      ? 'border-2 border-emerald-500 text-emerald-950 shadow-xs'
-                      : 'border border-emerald-400 text-slate-900'
-                  }`}
-                >
-                  <option value="">-- Select Section --</option>
-                  {activeProjectTypes.map((pt) => (
-                    <option key={pt.id} value={pt.id}>
-                      {pt.name} {pt.code ? `(${pt.code})` : ''}
-                    </option>
+                    </React.Fragment>
                   ))}
-                </select>
-                {!projectTypeId && (
-                  <p className="text-[11px] font-semibold text-emerald-900 flex items-center gap-1.5">
-                    <span>
-                      {activeProjectTypes.length === 0
-                        ? isMainAdmin
-                          ? 'No sections found yet — click "+ Add New Section" above to create a section first.'
-                          : 'No project sections configured yet — please contact the Main Admin to create a Project Section first.'
-                        : 'Select a Project Section first above, then fill in the remaining project details below.'}
-                    </span>
-                  </p>
-                )}
+                </div>
               </div>
 
-              <div
-                aria-disabled={!projectTypeId}
-                className={`space-y-4 transition-opacity ${
-                  !projectTypeId ? 'opacity-45 pointer-events-none select-none' : ''
-                }`}
-              >
-              {/* STEP 2: SELECT PROJECT STRUCTURE TYPE (AVAILABLE FOR BOTH NEW CONNECTIONS & STANDARD PROJECTS) */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
-                <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  2. Select Project Structure Type *
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProjectScope('main');
-                      if (!editingProject) {
-                        const nextMain = getNextMainProjectSeq();
-                        setParentProjectId('');
-                        setProjectId(nextMain.projectId);
-                        setAssignedSiteId(
-                          isAllSitesAdmin
-                            ? 'ALL_AREAS'
-                            : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
-                        );
-                        setDistrict('');
-                        setSubArea('');
-                      }
-                    }}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                      projectScope === 'main'
-                        ? 'bg-indigo-950 text-white border-indigo-900 shadow-xs ring-2 ring-indigo-500/40'
-                        : 'bg-white hover:bg-indigo-50/50 text-slate-800 border-slate-200'
-                    }`}
-                  >
-                    <div className="text-xs font-extrabold flex items-center gap-1.5">
-                      <span>{isModalNewConnection ? '🏢 Main Project (For New Connections)' : '🏢 Major / Main Project'}</span>
-                    </div>
-                    <div className={`text-[11px] mt-1 leading-snug ${projectScope === 'main' ? 'text-indigo-200' : 'text-slate-500'}`}>
-                      {isModalNewConnection
-                        ? 'Enter Main Project Name & select ALL AREAS (or specific Area). Receives bulk Client FOC Free Stock.'
-                        : 'Umbrella project that receives bulk Free Stock for multiple Sub-Projects.'}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProjectScope('sub');
-                      if (!editingProject) {
-                        setAssignedSiteId(
-                          isAllSitesAdmin
-                            ? 'ALL_AREAS'
-                            : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
-                        );
-                        setDistrict('');
-                        setSubArea('');
-                        if (!parentProjectId) {
-                          const subCount = activeProjects.filter((p) => getEffectiveScope(p) === 'sub').length;
-                          const year = new Date().getFullYear();
-                          setProjectId(`SUB-${year}-${String(subCount + 1).padStart(4, '0')}`);
-                          setProjectName('');
-                        }
-                      }
-                    }}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                      projectScope === 'sub'
-                        ? 'bg-teal-950 text-white border-teal-900 shadow-xs ring-2 ring-teal-500/40'
-                        : 'bg-white hover:bg-teal-50/50 text-slate-800 border-slate-200'
-                    }`}
-                  >
-                    <div className="text-xs font-extrabold flex items-center gap-1.5">
-                      <span>{isModalNewConnection ? '↳ Sub-Project (Site Area Under Main)' : '↳ Sub-Project'}</span>
-                    </div>
-                    <div className={`text-[11px] mt-1 leading-snug ${projectScope === 'sub' ? 'text-teal-200' : 'text-slate-500'}`}>
-                      {isModalNewConnection
-                        ? 'Auto-selects the Site Area where New Connections are done under the Main Project (no Customer/DP fields).'
-                        : "Operates under a Main Project & deducts from the Main Project's Free Stock."}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProjectScope('individual');
-                      if (!editingProject) {
-                        const nextInd = getNextIndividualProjectSeq();
-                        setParentProjectId('');
-                        setProjectId(nextInd.projectId);
-                        setAssignedSiteId(
-                          isAllSitesAdmin
-                            ? 'ALL_AREAS'
-                            : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
-                        );
-                        setDistrict('');
-                        setSubArea('');
-                      }
-                    }}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                      projectScope === 'individual'
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs ring-2 ring-emerald-500/40'
-                        : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
-                    }`}
-                  >
-                    <div className="text-xs font-extrabold flex items-center gap-1.5">
-                      <span>{isModalNewConnection ? '📄 Standalone Area Project' : '📄 Individual Project'}</span>
-                    </div>
-                    <div className={`text-[11px] mt-1 leading-snug ${projectScope === 'individual' ? 'text-slate-300' : 'text-slate-500'}`}>
-                      {isModalNewConnection
-                        ? 'Single standalone New Connection project for an Area using Company Stock.'
-                        : 'Single standalone project with its own direct stock & usage.'}
-                    </div>
-                  </button>
-                </div>
-
-                {/* If Sub-Project / Under Main Project is selected, show Parent Main Project selector */}
-                {projectScope === 'sub' && (
-                  <div className="pt-2 border-t border-slate-200 mt-2">
-                    <label className="block text-xs font-bold text-teal-900 mb-1">
-                      {isModalNewConnection
-                        ? 'Select Parent Main Project (Main Project → Site Area Sub-Project) *'
-                        : 'Select Parent Major / Main Project (Under Main Project) *'}
-                    </label>
-                    {selectableParentProjects.length === 0 ? (
-                      <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
-                        No Main Project registered yet for this section. Please click <strong>🏢 Main Project</strong> above to register your Main Project first.
+              {/* SCROLLABLE FORM BODY + STICKY FOOTER */}
+              <form onSubmit={handleSaveProject} className="flex flex-col flex-1 min-h-0">
+                <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 bg-slate-50/50 space-y-5">
+                  {/* NOTICES & VALIDATION FEEDBACK */}
+                  {editingProject && (
+                    <div className="px-4 py-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-xs text-emerald-950 flex items-start gap-2.5 leading-relaxed">
+                      <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-semibold">Zero-Data-Loss Guarantee:</span> You can safely change a project&apos;s structure type, link it under a Main Project, or move it to another section. All logged material usages and vouchers remain 100% intact.
                       </div>
-                    ) : (
-                      <select
-                        value={parentProjectId}
-                        onChange={(e) => handleParentProjectChange(e.target.value)}
-                        required
-                        className="w-full px-3 py-2 border border-teal-300 rounded-lg text-xs font-bold text-slate-900 bg-teal-50/50 focus:bg-white focus:ring-2 focus:ring-teal-600 focus:outline-none"
-                      >
-                        <option value="">-- Choose Parent Main Project --</option>
-                        {selectableParentProjects.map((mp) => {
-                          const mpSite = resolveProjectSite(mp);
-                          const mpFoc = getProjectFreeStockList(mp.id);
-                          const mpClients = Array.from(
-                            new Set(mpFoc.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : [])))
-                          ).join(', ') || mp.customerName || '';
-                          return (
-                            <option key={mp.id} value={mp.id}>
-                              [{mp.projectId}] {mp.projectName}
-                              {mpSite.siteName ? ` — Area: ${mpSite.siteName}` : ''}
-                              {mpClients ? ` — Client: ${mpClients}` : ''}
-                              {mpFoc.length > 0 ? ` — 🎁 Client FOC Stock (${mpFoc.length} items)` : ''}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    )}
-                    {(() => {
-                      const chosenParent = selectableParentProjects.find((mp) => mp.id === parentProjectId);
-                      const chosenParentFoc = chosenParent ? getProjectFreeStockList(chosenParent.id) : [];
-                      const chosenClients = Array.from(
-                        new Set(chosenParentFoc.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : [])))
-                      ).join(', ') || chosenParent?.customerName || '';
-                      if (chosenParent && chosenParentFoc.length > 0) {
-                        return (
-                          <p className="text-[11px] text-purple-900 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1.5 mt-1.5 font-semibold">
-                            🎁 Client FOC Free Stock Available on [{chosenParent.projectId}]{chosenClients ? ` (Client: ${chosenClients})` : ''} ({chosenParentFoc.length} material item{chosenParentFoc.length > 1 ? 's' : ''}). Any FOC usage in this Site Area Sub-Project will automatically deduct from the Main Project&apos;s FOC balance.
-                          </p>
-                        );
-                      }
-                      return (
-                        <p className="text-[11px] text-teal-700 mt-1 font-medium">
-                          ✓ Your Site Area is automatically linked as a Sub-Project under this Main Project so the entire area usage flow &amp; Main Project balance reconcile automatically.
-                        </p>
-                      );
-                    })()}
-                  </div>
-                )}
-              </div>
-
-              {/* CLEAN PROJECT & SITE AREA FORM (ZERO CUSTOMER DETAILS / DP CLUTTER FOR NEW CONNECTION MAIN & SUB-PROJECTS) */}
-              <>
-                {/* MANDATORY ASSIGNED SITE BRANCH / AREA SELECTOR (AUTO-SELECTS SITE AREA FOR SUB-PROJECTS) */}
-                <div className="p-3.5 bg-emerald-50/80 border-2 border-emerald-300 rounded-xl space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-extrabold text-emerald-950 flex items-center gap-1.5 uppercase tracking-wide">
-                      <Building2 className="w-4 h-4 text-emerald-700" />
-                      <span>
-                        {projectScope === 'sub'
-                          ? 'Sub-Project Site Area (Auto-Selected Site Branch) *'
-                          : 'Assigned Site Branch / Area *'}
-                      </span>
-                    </label>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-700 text-white uppercase">
-                      {assignedSiteId === 'ALL_AREAS'
-                        ? '🌐 All Areas (Open to All Sites)'
-                        : projectScope === 'sub'
-                        ? '✓ Site Area Sub-Project'
-                        : 'Mandatory Branch Link'}
-                    </span>
-                  </div>
-                  <select
-                    required
-                    value={assignedSiteId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setAssignedSiteId(nextId);
-                      if (nextId === 'ALL_AREAS') {
-                        return;
-                      }
-                      const chosenSite = branchSites.find((b) => b.id === nextId);
-                      if (chosenSite) {
-                        // If registering a Sub-Project, auto-update Sub-Project ID & Sub-Project Name to match the selected Site Area!
-                        if (projectScope === 'sub' && !editingProject) {
-                          const parentObj = activeProjects.find((p) => p.id === parentProjectId);
-                          const autoSub = buildAutoAreaSubProjectFields(parentObj, nextId);
-                          setProjectId(autoSub.subProjectId);
-                          setProjectName(autoSub.subProjectName);
-                        }
-                      }
-                    }}
-                    className="w-full px-3.5 py-2.5 border-2 border-emerald-400 rounded-xl text-xs sm:text-sm font-bold text-slate-900 bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none shadow-2xs cursor-pointer"
-                  >
-                    <option value="">-- Select Assigned Site Branch / Area * --</option>
-                    {isAllSitesAdmin && (
-                      <option value="ALL_AREAS">
-                        🌐 ALL AREAS (All Site Branches — Any Site Can Request FOC &amp; Log Usage)
-                      </option>
-                    )}
-                    {accessibleBranchSites.map((bs) => (
-                      <option key={bs.id} value={bs.id}>
-                        🏢 {bs.name} {bs.location ? `(${bs.location})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  {assignedSiteId === 'ALL_AREAS' ? (
-                    <p className="text-[11px] text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5 font-semibold leading-snug">
-                      🌐 <strong>ALL AREAS Active:</strong> When Client Free-Issue (FOC) stock is received for this Main Project, <strong>ANY Site Branch</strong> can request FOC stock from Central Stock and log New Connection usage — each Site Area will automatically appear as a Sub-Project under this Main Project!
-                    </p>
-                  ) : projectScope === 'sub' ? (
-                    <p className="text-[11px] text-teal-900 bg-teal-50 border border-teal-200 rounded-lg px-2.5 py-1.5 font-semibold leading-snug">
-                      ✓ <strong>Site Area Auto-Selected:</strong> This Site Area (<strong>{branchSites.find((b) => b.id === assignedSiteId)?.name || 'Selected Area'}</strong>) operates as a Sub-Project under the selected Main Project. Even if you don&apos;t manually add a Sub-Project here, logging usage in <strong>Material Usage</strong> at any Site Area automatically creates and links that Site Area&apos;s Sub-Project flow!
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-emerald-800 font-medium leading-snug">
-                      ✓ When Client Free-Issue (FOC) stock is logged for this project, it enters <strong>Main Central Warehouse</strong> first and is <strong>allocated to this Site Branch</strong> (or choose <strong>🌐 ALL AREAS</strong> above to allow all Site Areas to work as Sub-Projects under it).
-                    </p>
+                    </div>
                   )}
-                </div>
 
-                {/* MANDATORY APPROVAL / IMPLEMENTATION READINESS GATE & OFFICIAL REFERENCE */}
-                <div className="p-3.5 bg-amber-50/75 border-2 border-amber-300 rounded-xl space-y-3">
-                  <div className="flex items-start gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                    <div className="text-xs text-amber-950 leading-snug">
-                      <span className="font-extrabold">Approved Projects Only Policy:</span> Register{' '}
-                      <strong>only</strong> projects that are officially{' '}
-                      <strong>Approved</strong>, <strong>Passed</strong>, or{' '}
-                      <strong>Ready to Implement</strong> with a verified{' '}
-                      <strong>Official Reference No</strong>. Do not register draft or unapproved jobs — this keeps Material Usage selection accurate and transparent.
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-1.5">
-                      Official Approval / Implementation Stage *
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {PROJECT_APPROVAL_STAGES.map((stage) => {
-                        const isSelected = approvalStage === stage;
-                        return (
-                          <button
-                            key={stage}
-                            type="button"
-                            onClick={() => setApprovalStage(stage)}
-                            className={`px-3 py-2 rounded-lg border text-left transition cursor-pointer flex items-center gap-2 ${
-                              isSelected
-                                ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs ring-2 ring-emerald-500/30'
-                                : 'bg-white hover:bg-amber-50 text-slate-800 border-amber-200'
-                            }`}
-                          >
-                            <CheckCircle2
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                isSelected ? 'text-emerald-200' : 'text-slate-300'
-                              }`}
-                            />
-                            <span className="text-xs font-extrabold">{stage}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-800 mb-1">
-                        {projectScope === 'main'
-                          ? 'Main Project ID *'
-                          : projectScope === 'sub'
-                          ? 'Sub-Project (Area) ID *'
-                          : 'Project ID *'}
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={projectId}
-                        onChange={(e) => setProjectId(e.target.value.toUpperCase())}
-                        placeholder="e.g. MAJ-2026-0001"
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none uppercase"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-extrabold text-amber-950 mb-1">
-                        Official Reference / Approval No *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={referenceNo}
-                        onChange={(e) => setReferenceNo(e.target.value)}
-                        placeholder="e.g. WO-2026-0412, PO/EST/884"
-                        className="w-full px-3 py-2 border-2 border-amber-400 rounded-lg text-xs font-mono font-bold bg-white text-slate-900 focus:ring-2 focus:ring-amber-600 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {!editingProject && (
-                    <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={approvalConfirmed}
-                        onChange={(e) => setApprovalConfirmed(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded border-amber-400 text-emerald-700 focus:ring-emerald-600 cursor-pointer"
-                      />
-                      <span className="text-[11px] font-bold text-slate-800 leading-snug">
-                        I confirm this project is officially{' '}
-                        <span className="text-emerald-800">
-                          {approvalStage || 'Approved / Passed / Ready to Implement'}
-                        </span>{' '}
-                        and the Reference Number entered above is valid for field material usage tracking. *
-                      </span>
-                    </label>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {projectScope === 'main'
-                      ? 'Major / Main Project Name * (Umbrella Name for Free Stock Issue)'
-                      : projectScope === 'sub'
-                      ? 'Sub-Project / Site Area Name * (Auto-Filled from Selected Site Area)'
-                      : 'Project Name *'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={projectName}
-                    onChange={(e) => setProjectName(e.target.value)}
-                    placeholder={
-                      projectScope === 'main'
-                        ? 'e.g. FTTH NEW CONNECTION PROJECT - ALL AREA'
-                        : projectScope === 'sub'
-                        ? 'e.g. KALUTHARA — FTTH NEW CONNECTION PROJECT'
-                        : 'e.g. Regional New Connection Project'
-                    }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                  />
-                </div>
-
-                {/* Registered Client / Principal Selector + FOC Reconciliation Stage & Client PM */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Registered Client / Free-Stock Principal (Optional)
-                    </label>
-                    <select
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                    >
-                      <option value="">Custom / Direct Project Owner</option>
-                      {activeClients.map((c) => (
-                        <option key={c.id} value={c.name}>
-                          {c.name} ({c.clientCode} — {c.category || 'Client'})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {getProjectManagerLabel(isSriLankaTenant)} (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={clientProjectManager}
-                      onChange={(e) => setClientProjectManager(e.target.value)}
-                      placeholder={isSriLankaTenant ? 'e.g. Eng. S. Bandara' : 'e.g. Client Project Manager'}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {editingProject && (() => {
-                  const editingFocList = getProjectFreeStockList(editingProject.id);
-                  const hasFocLinked = editingFocList.length > 0;
-                  return (
-                    <>
-                      <div className={`grid grid-cols-1 ${hasFocLinked ? 'sm:grid-cols-2' : ''} gap-3`}>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            General Project Status
-                          </label>
-                          <select
-                            value={projectStatus}
-                            onChange={(e) => {
-                              const nextStatus = e.target.value as 'Active' | 'Completed' | 'On-Hold';
-                              setProjectStatus(nextStatus);
-                              const effectiveCurrentStage =
-                                reconciliationStage || 'UNISSUED_STORE';
-                              if (
-                                nextStatus === 'Completed' &&
-                                hasFocLinked &&
-                                (effectiveCurrentStage === 'UNISSUED_STORE' ||
-                                  effectiveCurrentStage === 'WIP_PAT_PENDING')
-                              ) {
-                                setShowStatusCompletionFocPrompt(true);
-                              } else {
-                                setShowStatusCompletionFocPrompt(false);
-                              }
-                            }}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                          >
-                            <option value="Active">Active</option>
-                            <option value="Completed">Completed</option>
-                            <option value="On-Hold">On-Hold</option>
-                          </select>
+                  {existingMatchesInModal.length > 0 && (
+                    <div className="px-4 py-3 bg-amber-50/80 border border-amber-200 rounded-xl text-xs text-amber-950 flex items-start gap-2.5 leading-relaxed">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-semibold">Existing Record Notice:</span> Found {existingMatchesInModal.length} existing project(s) with matching Site ID, Phone, or Name:
+                        <div className="mt-1 font-semibold text-amber-900 font-mono text-[11px]">
+                          {existingMatchesInModal.map((m) => `"${m.projectName}" (${m.projectId})`).join(' | ')}
                         </div>
+                      </div>
+                    </div>
+                  )}
 
-                        {hasFocLinked && (
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                              FOC Reconciliation / PAT Stage
-                            </label>
-                            <select
-                              value={reconciliationStage || 'UNISSUED_STORE'}
-                              onChange={(e) => {
-                                const nextStage = e.target.value as ProjectReconciliationStage;
-                                if (
-                                  nextStage === 'EXCESS_RETURNED' &&
-                                  editingProject?.reconciliationStage !== 'EXCESS_RETURNED'
-                                ) {
-                                  setExcessModalProjectId(editingProject.parentProjectId || editingProject.id);
-                                  return;
-                                }
-                                setReconciliationStage(nextStage);
-                                if (
-                                  nextStage === 'PAT_COMPLETED_INV_PENDING' ||
-                                  nextStage === 'EXCESS_RETURNED' ||
-                                  nextStage === 'INVOICED_CLOSED'
-                                ) {
-                                  setShowStatusCompletionFocPrompt(false);
-                                }
-                              }}
-                              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                            >
-                              {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => {
-                                const isStep5LockedInEdit =
-                                  opt.value === 'INVOICED_CLOSED' &&
-                                  editingProject?.reconciliationStage !== 'EXCESS_RETURNED' &&
-                                  editingProject?.reconciliationStage !== 'INVOICED_CLOSED';
-                                return (
-                                  <option
-                                    key={opt.value}
-                                    value={opt.value}
-                                    disabled={isStep5LockedInEdit}
-                                  >
-                                    {opt.label}
-                                    {isStep5LockedInEdit ? ' (Locked — Complete Step 4 Excess Resolved first)' : ''}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                            {editingProject?.reconciliationStage === 'PAT_COMPLETED_INV_PENDING' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExcessModalProjectId(editingProject.parentProjectId || editingProject.id)
-                                }
-                                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-teal-800 hover:text-teal-950 underline cursor-pointer"
-                              >
-                                Resolve Excess (Step 4) to unlock Invoiced / Closed →
-                              </button>
-                            )}
-                          </div>
-                        )}
+                  {formError && (
+                    <div className="px-4 py-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>{formError}</span>
+                    </div>
+                  )}
+
+                  {/* STEP 1: PROJECT SECTION / TYPE */}
+                  <section
+                    className={`bg-white rounded-xl border p-5 transition-all duration-150 ${
+                      !projectTypeId
+                        ? 'border-emerald-400/90 ring-4 ring-emerald-500/10 shadow-xs'
+                        : 'border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                            step1Done
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-900 text-white'
+                          }`}
+                        >
+                          {step1Done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : '1'}
+                        </span>
+                        <div>
+                          <label className="text-[13px] font-bold text-slate-900 tracking-tight flex items-center gap-1.5">
+                            <span>Project Section / Type</span>
+                            <span className="text-rose-500">*</span>
+                          </label>
+                          <p className="text-[11px] text-slate-500">
+                            Select the department or operational category for this project
+                          </p>
+                        </div>
                       </div>
 
-                      {hasFocLinked && showStatusCompletionFocPrompt && (
-                        <div className="p-3 rounded-xl border border-indigo-300 bg-indigo-50/90 text-indigo-950 text-xs space-y-2 shadow-2xs">
-                          <div className="flex items-start gap-2">
-                            <ClipboardCheck className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
-                            <div className="leading-snug">
-                              <span className="font-extrabold">Advance Client FOC Reconciliation Stage?</span>{' '}
-                              You marked this project as <strong>Completed</strong> while it has Client FOC materials and its FOC stage is currently{' '}
-                              <strong>{getStageDisplayLabel((reconciliationStage || 'UNISSUED_STORE') as ProjectReconciliationStage)}</strong>. Would you like to advance its FOC stage to{' '}
-                              <strong>PAT Completed (Invoice HQ Submission Pending)</strong> now?
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setShowStatusCompletionFocPrompt(false)}
-                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
-                            >
-                              Keep as {getStageDisplayLabel((reconciliationStage || 'UNISSUED_STORE') as ProjectReconciliationStage)}
-                            </button>
+                      {isMainAdmin && (
+                        <div className="flex items-center gap-1.5">
+                          {selectedModalSection && (
                             <button
                               type="button"
                               onClick={() => {
-                                setReconciliationStage('PAT_COMPLETED_INV_PENDING');
-                                setShowStatusCompletionFocPrompt(false);
+                                setShowAddModal(false);
+                                handleOpenEditSectionModal(selectedModalSection);
                               }}
-                              className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                             >
-                              Yes, Advance to PAT Completed →
+                              <SlidersHorizontal className="w-3 h-3" />
+                              <span>Edit Fields</span>
                             </button>
-                          </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAddModal(false);
+                              handleOpenAddSectionModal();
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>New Section</span>
+                          </button>
                         </div>
                       )}
-                    </>
-                  );
-                })()}
+                    </div>
 
-                {/* Only show extra standard fields (Phone, Site ID, District, Sub Area, Technical Fields) when NOT in a New Connection section and NOT creating a Main/Sub Project */}
-                {!isModalNewConnection && projectScope === 'individual' && (
-                  <>
-                    <div className="grid grid-cols-2 gap-3">
-                      {(() => {
-                        const stdPhoneAnalysis = analyzeCountryPhone(customerPhone, {
-                          tenantCountry: phoneCountry || currentTenant?.country,
-                          currencySymbol: config?.currencySymbol || currentTenant?.currencySymbol,
-                        });
-                        return (
+                    <div className="relative">
+                      <Layers className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <select
+                        required
+                        value={projectTypeId}
+                        onChange={(e) => {
+                          const prevSecId = projectTypeId;
+                          const nextSecId = e.target.value;
+                          setProjectTypeId(nextSecId);
+                          const nextSecObj = activeProjectTypes.find((pt) => pt.id === nextSecId);
+                          if (!editingProject && !prevSecId && nextSecObj && isTelecomNewConnectionSection(nextSecObj)) {
+                            setProjectScope('main');
+                            const nextMain = getNextMainProjectSeq();
+                            setParentProjectId('');
+                            setProjectId(nextMain.projectId);
+                            setAssignedSiteId(
+                              isAllSitesAdmin
+                                ? 'ALL_AREAS'
+                                : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                            );
+                            setDistrict('');
+                            setSubArea('');
+                          } else if (projectScope === 'sub') {
+                            const matchingMain = activeProjects.find((p) => {
+                              if (p.parentProjectId || p.projectScope === 'sub') return false;
+                              if (p.ncNumber && getEffectiveScope(p) !== 'main') return false;
+                              if (editingProject && p.id === editingProject.id) return false;
+                              if (!nextSecId) return true;
+                              if (p.projectTypeId) return p.projectTypeId === nextSecId;
+                              if (p.projectTypeName && nextSecObj) {
+                                return p.projectTypeName.trim().toLowerCase() === nextSecObj.name.trim().toLowerCase();
+                              }
+                              return false;
+                            });
+                            setParentProjectId(matchingMain?.id || '');
+                          }
+                        }}
+                        className={`w-full h-11 pl-10 pr-10 rounded-xl text-sm font-semibold bg-white appearance-none cursor-pointer transition-all focus:outline-none focus:ring-4 focus:ring-emerald-600/10 focus:border-emerald-600 ${
+                          !projectTypeId
+                            ? 'border border-emerald-400 text-slate-600'
+                            : 'border border-slate-300 hover:border-slate-400 text-slate-900'
+                        }`}
+                      >
+                        <option value="">Select a Project Section...</option>
+                        {activeProjectTypes.map((pt) => (
+                          <option key={pt.id} value={pt.id}>
+                            {pt.name} {pt.code ? `(${pt.code})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+
+                    {!projectTypeId && (
+                      <p className="mt-2.5 text-xs text-slate-600 flex items-center gap-1.5">
+                        <Info className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>
+                          {activeProjectTypes.length === 0
+                            ? isMainAdmin
+                              ? 'No sections found yet — click "New Section" above to create your first section.'
+                              : 'No project sections configured yet — please contact the Main Admin to create a Project Section first.'
+                            : 'Choose a Project Section first to unlock the remaining steps below.'}
+                        </span>
+                      </p>
+                    )}
+                  </section>
+
+                  <div
+                    aria-disabled={!projectTypeId}
+                    className={`space-y-5 transition-opacity duration-200 ${
+                      !projectTypeId ? 'opacity-45 pointer-events-none select-none' : ''
+                    }`}
+                  >
+                    {/* STEP 2: PROJECT STRUCTURE TYPE */}
+                    <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                      <div className="flex items-center gap-2.5 mb-3.5">
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                            step1Done && step2Done
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-100 text-slate-700 border border-slate-300/80'
+                          }`}
+                        >
+                          {step1Done && step2Done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : '2'}
+                        </span>
+                        <div>
+                          <label className="text-[13px] font-bold text-slate-900 tracking-tight">
+                            Project Structure Type <span className="text-rose-500">*</span>
+                          </label>
+                          <p className="text-[11px] text-slate-500">
+                            Choose how stock allocation and area sub-projects are organized
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {/* MAIN PROJECT CARD */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProjectScope('main');
+                            if (!editingProject) {
+                              const nextMain = getNextMainProjectSeq();
+                              setParentProjectId('');
+                              setProjectId(nextMain.projectId);
+                              setAssignedSiteId(
+                                isAllSitesAdmin
+                                  ? 'ALL_AREAS'
+                                  : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                              );
+                              setDistrict('');
+                              setSubArea('');
+                            }
+                          }}
+                          className={`group p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer flex flex-col justify-between ${
+                            projectScope === 'main'
+                              ? 'bg-emerald-50/55 border-emerald-600 ring-2 ring-emerald-600/15 shadow-xs'
+                              : 'bg-white hover:bg-slate-50/80 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
                           <div>
-                            <div className="flex items-center justify-between gap-1 mb-1">
-                              <label className="block text-xs font-semibold text-slate-700">
-                                Customer / Contact Phone
-                              </label>
-                              <PhoneCountryBadge
-                                value={customerPhone}
-                                countryOverride={phoneCountry}
-                                currencyOverride={config?.currencySymbol}
-                              />
-                            </div>
-                            <div className="flex items-stretch gap-1.5">
-                              <select
-                                value={stdPhoneAnalysis.country.name}
-                                onChange={(e) => {
-                                  const chosenCountry = e.target.value;
-                                  setPhoneCountry(chosenCountry);
-                                  setCustomerPhone((prev) =>
-                                    enforceCountryPhoneInput(prev, {
-                                      tenantCountry: chosenCountry,
-                                      currencySymbol: config?.currencySymbol,
-                                    })
-                                  );
-                                }}
-                                title="Select Country for Phone Digit Counting"
-                                className="px-2 py-2 border border-slate-300 rounded-lg bg-slate-50 text-slate-900 text-xs font-bold focus:ring-2 focus:ring-slate-900 focus:outline-none shrink-0 cursor-pointer"
+                            <div className="flex items-center justify-between gap-2 mb-2.5">
+                              <span
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                                  projectScope === 'main'
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200/70'
+                                }`}
                               >
-                                {COUNTRY_PHONE_RULES.map((rule) => (
-                                  <option key={rule.code} value={rule.name}>
-                                    {rule.flag} {rule.dialCode} ({rule.code})
-                                  </option>
-                                ))}
-                              </select>
-                              <div className="relative flex-1">
-                                <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                                <input
-                                  type="tel"
-                                  value={customerPhone}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    const dialedRule = matchCountryByDialPrefix(raw);
-                                    const activeCountryName = dialedRule ? dialedRule.name : phoneCountry;
-                                    if (dialedRule && dialedRule.name !== phoneCountry) {
-                                      setPhoneCountry(dialedRule.name);
-                                    }
-                                    setCustomerPhone(
-                                      enforceCountryPhoneInput(raw, {
-                                        tenantCountry: activeCountryName || currentTenant?.country,
-                                        currencySymbol: config?.currencySymbol || currentTenant?.currencySymbol,
-                                      })
-                                    );
-                                  }}
-                                  placeholder={stdPhoneAnalysis.country.localPlaceholder}
-                                  className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                                />
-                              </div>
+                                <Building2 className="w-4 h-4" />
+                              </span>
+                              <span
+                                className={`w-4.5 h-4.5 rounded-full flex items-center justify-center border transition-colors ${
+                                  projectScope === 'main'
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'border-slate-300 bg-white'
+                                }`}
+                              >
+                                {projectScope === 'main' && <Check className="w-3 h-3 stroke-[2.75]" />}
+                              </span>
                             </div>
+                            <div className="text-[13px] font-bold text-slate-900 leading-snug">
+                              {isModalNewConnection ? 'Main Project' : 'Major / Main Project'}
+                            </div>
+                            <div className="text-[11.5px] text-slate-500 mt-1 leading-relaxed">
+                              {isModalNewConnection
+                                ? 'Umbrella project for New Connections across ALL AREAS or a specific branch. Receives bulk Client FOC stock.'
+                                : 'Umbrella project that receives bulk Free Stock for multiple Sub-Projects.'}
+                            </div>
+                          </div>
+                        </button>
+
+                        {/* SUB-PROJECT CARD */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProjectScope('sub');
+                            if (!editingProject) {
+                              setAssignedSiteId(
+                                isAllSitesAdmin
+                                  ? 'ALL_AREAS'
+                                  : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                              );
+                              setDistrict('');
+                              setSubArea('');
+                              if (!parentProjectId) {
+                                const subCount = activeProjects.filter((p) => getEffectiveScope(p) === 'sub').length;
+                                const year = new Date().getFullYear();
+                                setProjectId(`SUB-${year}-${String(subCount + 1).padStart(4, '0')}`);
+                                setProjectName('');
+                              }
+                            }
+                          }}
+                          className={`group p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer flex flex-col justify-between ${
+                            projectScope === 'sub'
+                              ? 'bg-emerald-50/55 border-emerald-600 ring-2 ring-emerald-600/15 shadow-xs'
+                              : 'bg-white hover:bg-slate-50/80 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-2.5">
+                              <span
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                                  projectScope === 'sub'
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200/70'
+                                }`}
+                              >
+                                <CornerDownRight className="w-4 h-4" />
+                              </span>
+                              <span
+                                className={`w-4.5 h-4.5 rounded-full flex items-center justify-center border transition-colors ${
+                                  projectScope === 'sub'
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'border-slate-300 bg-white'
+                                }`}
+                              >
+                                {projectScope === 'sub' && <Check className="w-3 h-3 stroke-[2.75]" />}
+                              </span>
+                            </div>
+                            <div className="text-[13px] font-bold text-slate-900 leading-snug">
+                              {isModalNewConnection ? 'Sub-Project (Site Area)' : 'Sub-Project'}
+                            </div>
+                            <div className="text-[11.5px] text-slate-500 mt-1 leading-relaxed">
+                              {isModalNewConnection
+                                ? 'Auto-links a Site Area under an existing Main Project without extra customer/DP clutter.'
+                                : "Operates under a Main Project and deducts from the Main Project's Free Stock."}
+                            </div>
+                          </div>
+                        </button>
+
+                        {/* INDIVIDUAL PROJECT CARD */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProjectScope('individual');
+                            if (!editingProject) {
+                              const nextInd = getNextIndividualProjectSeq();
+                              setParentProjectId('');
+                              setProjectId(nextInd.projectId);
+                              setAssignedSiteId(
+                                isAllSitesAdmin
+                                  ? 'ALL_AREAS'
+                                  : userDefaultBranchSiteId || accessibleBranchSites[0]?.id || ''
+                              );
+                              setDistrict('');
+                              setSubArea('');
+                            }
+                          }}
+                          className={`group p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer flex flex-col justify-between ${
+                            projectScope === 'individual'
+                              ? 'bg-emerald-50/55 border-emerald-600 ring-2 ring-emerald-600/15 shadow-xs'
+                              : 'bg-white hover:bg-slate-50/80 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-2.5">
+                              <span
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                                  projectScope === 'individual'
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200/70'
+                                }`}
+                              >
+                                <FileText className="w-4 h-4" />
+                              </span>
+                              <span
+                                className={`w-4.5 h-4.5 rounded-full flex items-center justify-center border transition-colors ${
+                                  projectScope === 'individual'
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'border-slate-300 bg-white'
+                                }`}
+                              >
+                                {projectScope === 'individual' && <Check className="w-3 h-3 stroke-[2.75]" />}
+                              </span>
+                            </div>
+                            <div className="text-[13px] font-bold text-slate-900 leading-snug">
+                              {isModalNewConnection ? 'Standalone Area Project' : 'Individual Project'}
+                            </div>
+                            <div className="text-[11.5px] text-slate-500 mt-1 leading-relaxed">
+                              {isModalNewConnection
+                                ? 'Single standalone New Connection project for an area using Company Stock.'
+                                : 'Single standalone project with its own direct stock & usage tracking.'}
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+
+                      {/* PARENT MAIN PROJECT SELECTOR (WHEN SUB-PROJECT IS SELECTED) */}
+                      {projectScope === 'sub' && (
+                        <div className="mt-4 pt-4 border-t border-slate-100">
+                          <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                            {isModalNewConnection
+                              ? 'Parent Main Project (Main Project → Site Area Sub-Project) *'
+                              : 'Parent Major / Main Project *'}
+                          </label>
+                          {selectableParentProjects.length === 0 ? (
+                            <div className="px-3.5 py-2.5 bg-amber-50/80 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2 leading-relaxed">
+                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                              <span>
+                                No Main Project registered yet for this section. Select{' '}
+                                <strong className="font-semibold">Main Project</strong> above to register your Main Project first.
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="relative">
+                              <GitBranch className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <select
+                                value={parentProjectId}
+                                onChange={(e) => handleParentProjectChange(e.target.value)}
+                                required
+                                className="w-full h-10.5 pl-10 pr-10 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-semibold text-slate-900 bg-white appearance-none cursor-pointer focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                              >
+                                <option value="">Choose Parent Main Project...</option>
+                                {selectableParentProjects.map((mp) => {
+                                  const mpSite = resolveProjectSite(mp);
+                                  const mpFoc = getProjectFreeStockList(mp.id);
+                                  const mpClients = Array.from(
+                                    new Set(mpFoc.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : [])))
+                                  ).join(', ') || mp.customerName || '';
+                                  return (
+                                    <option key={mp.id} value={mp.id}>
+                                      [{mp.projectId}] {mp.projectName}
+                                      {mpSite.siteName ? ` — Area: ${mpSite.siteName}` : ''}
+                                      {mpClients ? ` — Client: ${mpClients}` : ''}
+                                      {mpFoc.length > 0 ? ` — Client FOC Stock (${mpFoc.length} items)` : ''}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            </div>
+                          )}
+                          {(() => {
+                            const chosenParent = selectableParentProjects.find((mp) => mp.id === parentProjectId);
+                            const chosenParentFoc = chosenParent ? getProjectFreeStockList(chosenParent.id) : [];
+                            const chosenClients = Array.from(
+                              new Set(chosenParentFoc.flatMap((f) => f.clientNames || (f.clientName ? [f.clientName] : [])))
+                            ).join(', ') || chosenParent?.customerName || '';
+                            if (chosenParent && chosenParentFoc.length > 0) {
+                              return (
+                                <div className="mt-2.5 px-3 py-2 bg-purple-50/70 border border-purple-200/80 rounded-lg text-[11.5px] text-purple-900 flex items-start gap-2 leading-relaxed">
+                                  <Gift className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
+                                  <span>
+                                    <strong className="font-semibold">Client FOC Free Stock Available</strong> on{' '}
+                                    <span className="font-mono font-semibold">[{chosenParent.projectId}]</span>
+                                    {chosenClients ? ` (${chosenClients})` : ''} — {chosenParentFoc.length} material item{chosenParentFoc.length > 1 ? 's' : ''}. Usage logged in this Site Area automatically deducts from the Main Project&apos;s FOC balance.
+                                  </span>
+                                </div>
+                              );
+                            }
+                            return (
+                              <p className="mt-2 text-[11.5px] text-slate-500 flex items-start gap-1.5 leading-relaxed">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                <span>
+                                  Your Site Area is automatically linked as a Sub-Project under this Main Project so area usage and Main Project balances reconcile automatically.
+                                </span>
+                              </p>
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </section>
+
+                    {/* STEP 3: ASSIGNED SITE BRANCH / AREA */}
+                    <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                              step1Done && step3Done
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-100 text-slate-700 border border-slate-300/80'
+                            }`}
+                          >
+                            {step1Done && step3Done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : '3'}
+                          </span>
+                          <div>
+                            <label className="text-[13px] font-bold text-slate-900 tracking-tight">
+                              {projectScope === 'sub'
+                                ? 'Sub-Project Site Area'
+                                : 'Assigned Site Branch / Area'}{' '}
+                              <span className="text-rose-500">*</span>
+                            </label>
+                            <p className="text-[11px] text-slate-500">
+                              {projectScope === 'sub'
+                                ? 'Selecting a site branch automatically fills the Sub-Project ID and name'
+                                : 'Link this project to a specific branch or open it to all site areas'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                          {assignedSiteId === 'ALL_AREAS' ? (
+                            <>
+                              <Globe className="w-3.5 h-3.5" />
+                              <span>Open to All Sites</span>
+                            </>
+                          ) : projectScope === 'sub' ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Site Area Auto-Link</span>
+                            </>
+                          ) : (
+                            <>
+                              <Building2 className="w-3.5 h-3.5" />
+                              <span>Branch Link Required</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="relative">
+                        {assignedSiteId === 'ALL_AREAS' ? (
+                          <Globe className="w-4 h-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        ) : (
+                          <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        )}
+                        <select
+                          required
+                          value={assignedSiteId}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            setAssignedSiteId(nextId);
+                            if (nextId === 'ALL_AREAS') {
+                              return;
+                            }
+                            const chosenSite = branchSites.find((b) => b.id === nextId);
+                            if (chosenSite) {
+                              if (projectScope === 'sub' && !editingProject) {
+                                const parentObj = activeProjects.find((p) => p.id === parentProjectId);
+                                const autoSub = buildAutoAreaSubProjectFields(parentObj, nextId);
+                                setProjectId(autoSub.subProjectId);
+                                setProjectName(autoSub.subProjectName);
+                              }
+                            }
+                          }}
+                          className="w-full h-11 pl-10 pr-10 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 bg-white appearance-none cursor-pointer focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                        >
+                          <option value="">Select Assigned Site Branch / Area...</option>
+                          {isAllSitesAdmin && (
+                            <option value="ALL_AREAS">
+                              ALL AREAS — All Site Branches (Any Site Can Request FOC &amp; Log Usage)
+                            </option>
+                          )}
+                          {accessibleBranchSites.map((bs) => (
+                            <option key={bs.id} value={bs.id}>
+                              {bs.name} {bs.location ? `(${bs.location})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+
+                      <div className="mt-3 px-3.5 py-2.5 bg-slate-50 border border-slate-200/75 rounded-lg text-[11.5px] text-slate-600 flex items-start gap-2 leading-relaxed">
+                        {assignedSiteId === 'ALL_AREAS' ? (
+                          <>
+                            <Globe className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
+                            <span>
+                              <strong className="text-slate-800">All Areas Active:</strong> When Client Free-Issue (FOC) stock is received for this Main Project, <strong className="text-slate-800">any Site Branch</strong> can request FOC stock from Central Stock and log usage — each Site Area will appear automatically as a Sub-Project under this Main Project.
+                            </span>
+                          </>
+                        ) : projectScope === 'sub' ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>
+                              <strong className="text-slate-800">Site Area Auto-Selected:</strong>{' '}
+                              <strong className="text-slate-800">
+                                {branchSites.find((b) => b.id === assignedSiteId)?.name || 'Selected Area'}
+                              </strong>{' '}
+                              operates as a Sub-Project under the selected Main Project. Logging usage in Material Usage at any Site Area also auto-creates and links that Site Area&apos;s Sub-Project flow.
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Info className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                            <span>
+                              Client Free-Issue (FOC) stock enters <strong className="text-slate-800">Main Central Warehouse</strong> first and is allocated to this Site Branch (or select <strong className="text-slate-800">ALL AREAS</strong> above to let all Site Areas work as Sub-Projects under it).
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </section>
+
+                    {/* STEP 4: OFFICIAL APPROVAL & REFERENCE */}
+                    <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                              step1Done && step4Done
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-100 text-slate-700 border border-slate-300/80'
+                            }`}
+                          >
+                            {step1Done && step4Done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : '4'}
+                          </span>
+                          <div>
+                            <h4 className="text-[13px] font-bold text-slate-900 tracking-tight">
+                              Official Approval &amp; Reference <span className="text-rose-500">*</span>
+                            </h4>
+                            <p className="text-[11px] text-slate-500">
+                              Register only officially Approved, Passed, or Ready to Implement projects with a verified Reference No.
+                            </p>
+                          </div>
+                        </div>
+                        <ShieldCheck className="w-4.5 h-4.5 text-emerald-600 shrink-0 mt-0.5" />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-2">
+                          Official Approval / Implementation Stage <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {PROJECT_APPROVAL_STAGES.map((stage) => {
+                            const isSelected = approvalStage === stage;
+                            return (
+                              <button
+                                key={stage}
+                                type="button"
+                                onClick={() => setApprovalStage(stage)}
+                                className={`px-3.5 py-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer flex items-center justify-between gap-2 ${
+                                  isSelected
+                                    ? 'bg-emerald-50/70 text-emerald-950 border-emerald-600 ring-2 ring-emerald-600/15 shadow-2xs'
+                                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                                }`}
+                              >
+                                <span className="text-xs font-semibold">{stage}</span>
+                                <span
+                                  className={`w-4 h-4 rounded-full flex items-center justify-center border shrink-0 transition-colors ${
+                                    isSelected
+                                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                                      : 'border-slate-300 bg-white'
+                                  }`}
+                                >
+                                  {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            {projectScope === 'main'
+                              ? 'Main Project ID'
+                              : projectScope === 'sub'
+                              ? 'Sub-Project (Area) ID'
+                              : 'Project ID'}{' '}
+                            <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <Hash className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="text"
+                              required
+                              value={projectId}
+                              onChange={(e) => setProjectId(e.target.value.toUpperCase())}
+                              placeholder="e.g. MAJ-2026-0001"
+                              className="w-full h-10.5 pl-9 pr-3 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-mono tabular-nums font-semibold text-slate-900 bg-white uppercase focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Official Reference / Approval No <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <FileText className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="text"
+                              required
+                              value={referenceNo}
+                              onChange={(e) => setReferenceNo(e.target.value)}
+                              placeholder="e.g. WO-2026-0412, PO/EST/884"
+                              className="w-full h-10.5 pl-9 pr-3 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-mono tabular-nums font-semibold text-slate-900 bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {!editingProject && (
+                        <label
+                          className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer select-none transition-colors ${
+                            approvalConfirmed
+                              ? 'bg-emerald-50/60 border-emerald-300'
+                              : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={approvalConfirmed}
+                            onChange={(e) => setApprovalConfirmed(e.target.checked)}
+                            className="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 cursor-pointer shrink-0"
+                          />
+                          <span className="text-xs text-slate-700 leading-relaxed">
+                            I confirm this project is officially{' '}
+                            <strong className="font-semibold text-emerald-800">
+                              {approvalStage || 'Approved / Passed / Ready to Implement'}
+                            </strong>{' '}
+                            and the Reference Number entered above is valid for field material usage tracking.{' '}
+                            <span className="text-rose-500">*</span>
+                          </span>
+                        </label>
+                      )}
+                    </section>
+
+                    {/* STEP 5: PROJECT DETAILS & METADATA */}
+                    <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                            step1Done && step5Done
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-100 text-slate-700 border border-slate-300/80'
+                          }`}
+                        >
+                          {step1Done && step5Done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : '5'}
+                        </span>
+                        <div>
+                          <h4 className="text-[13px] font-bold text-slate-900 tracking-tight">
+                            Project Details &amp; Ownership
+                          </h4>
+                          <p className="text-[11px] text-slate-500">
+                            Enter the project display name, client principal, and manager information
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          {projectScope === 'main'
+                            ? 'Major / Main Project Name'
+                            : projectScope === 'sub'
+                            ? 'Sub-Project / Site Area Name'
+                            : 'Project Name'}{' '}
+                          <span className="text-rose-500">*</span>
+                          <span className="font-normal text-slate-400 ml-1.5">
+                            {projectScope === 'main'
+                              ? '(Umbrella name for Free Stock issue)'
+                              : projectScope === 'sub'
+                              ? '(Auto-filled from selected Site Area)'
+                              : ''}
+                          </span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={projectName}
+                          onChange={(e) => setProjectName(e.target.value)}
+                          placeholder={
+                            projectScope === 'main'
+                              ? 'e.g. FTTH NEW CONNECTION PROJECT - ALL AREA'
+                              : projectScope === 'sub'
+                              ? 'e.g. KALUTHARA — FTTH NEW CONNECTION PROJECT'
+                              : 'e.g. Regional New Connection Project'
+                          }
+                          className="w-full h-10.5 px-3.5 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-semibold text-slate-900 bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                        />
+                      </div>
+
+                      {/* Registered Client / Principal Selector + Client PM */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Registered Client / Principal{' '}
+                            <span className="font-normal text-slate-400">(Optional)</span>
+                          </label>
+                          <div className="relative">
+                            <select
+                              value={customerName}
+                              onChange={(e) => setCustomerName(e.target.value)}
+                              className="w-full h-10.5 pl-3.5 pr-9 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-medium text-slate-900 bg-white appearance-none cursor-pointer focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                            >
+                              <option value="">Custom / Direct Project Owner</option>
+                              {activeClients.map((c) => (
+                                <option key={c.id} value={c.name}>
+                                  {c.name} ({c.clientCode} — {c.category || 'Client'})
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            {getProjectManagerLabel(isSriLankaTenant)}{' '}
+                            <span className="font-normal text-slate-400">(Optional)</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={clientProjectManager}
+                            onChange={(e) => setClientProjectManager(e.target.value)}
+                            placeholder={isSriLankaTenant ? 'e.g. Eng. S. Bandara' : 'e.g. Client Project Manager'}
+                            className="w-full h-10.5 px-3.5 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-medium text-slate-900 bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                          />
+                        </div>
+                      </div>
+
+                      {editingProject && (() => {
+                        const editingFocList = getProjectFreeStockList(editingProject.id);
+                        const hasFocLinked = editingFocList.length > 0;
+                        return (
+                          <div className="pt-4 border-t border-slate-100 space-y-3.5">
+                            <div className={`grid grid-cols-1 ${hasFocLinked ? 'sm:grid-cols-2' : ''} gap-3.5`}>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                  General Project Status
+                                </label>
+                                <div className="relative">
+                                  <select
+                                    value={projectStatus}
+                                    onChange={(e) => {
+                                      const nextStatus = e.target.value as 'Active' | 'Completed' | 'On-Hold';
+                                      setProjectStatus(nextStatus);
+                                      const effectiveCurrentStage =
+                                        reconciliationStage || 'UNISSUED_STORE';
+                                      if (
+                                        nextStatus === 'Completed' &&
+                                        hasFocLinked &&
+                                        (effectiveCurrentStage === 'UNISSUED_STORE' ||
+                                          effectiveCurrentStage === 'WIP_PAT_PENDING')
+                                      ) {
+                                        setShowStatusCompletionFocPrompt(true);
+                                      } else {
+                                        setShowStatusCompletionFocPrompt(false);
+                                      }
+                                    }}
+                                    className="w-full h-10.5 pl-3.5 pr-9 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-semibold text-slate-900 bg-white appearance-none cursor-pointer focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                                  >
+                                    <option value="Active">Active</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="On-Hold">On-Hold</option>
+                                  </select>
+                                  <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                </div>
+                              </div>
+
+                              {hasFocLinked && (
+                                <div>
+                                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    FOC Reconciliation / PAT Stage
+                                  </label>
+                                  <div className="relative">
+                                    <select
+                                      value={reconciliationStage || 'UNISSUED_STORE'}
+                                      onChange={(e) => {
+                                        const nextStage = e.target.value as ProjectReconciliationStage;
+                                        if (
+                                          nextStage === 'EXCESS_RETURNED' &&
+                                          editingProject?.reconciliationStage !== 'EXCESS_RETURNED'
+                                        ) {
+                                          setExcessModalProjectId(editingProject.parentProjectId || editingProject.id);
+                                          return;
+                                        }
+                                        setReconciliationStage(nextStage);
+                                        if (
+                                          nextStage === 'PAT_COMPLETED_INV_PENDING' ||
+                                          nextStage === 'EXCESS_RETURNED' ||
+                                          nextStage === 'INVOICED_CLOSED'
+                                        ) {
+                                          setShowStatusCompletionFocPrompt(false);
+                                        }
+                                      }}
+                                      className="w-full h-10.5 pl-3.5 pr-9 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] font-semibold text-slate-900 bg-white appearance-none cursor-pointer focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                                    >
+                                      {PROJECT_RECONCILIATION_STAGE_OPTIONS.map((opt) => {
+                                        const isStep5LockedInEdit =
+                                          opt.value === 'INVOICED_CLOSED' &&
+                                          editingProject?.reconciliationStage !== 'EXCESS_RETURNED' &&
+                                          editingProject?.reconciliationStage !== 'INVOICED_CLOSED';
+                                        return (
+                                          <option
+                                            key={opt.value}
+                                            value={opt.value}
+                                            disabled={isStep5LockedInEdit}
+                                          >
+                                            {opt.label}
+                                            {isStep5LockedInEdit ? ' (Locked — Complete Step 4 Excess Resolved first)' : ''}
+                                          </option>
+                                        );
+                                      })}
+                                    </select>
+                                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                  </div>
+                                  {editingProject?.reconciliationStage === 'PAT_COMPLETED_INV_PENDING' && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExcessModalProjectId(editingProject.parentProjectId || editingProject.id)
+                                      }
+                                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                                    >
+                                      Resolve Excess (Step 4) to unlock Invoiced / Closed →
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            {hasFocLinked && showStatusCompletionFocPrompt && (
+                              <div className="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-950 text-xs space-y-2.5">
+                                <div className="flex items-start gap-2.5">
+                                  <ClipboardCheck className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
+                                  <div className="leading-relaxed">
+                                    <span className="font-semibold">Advance Client FOC Reconciliation Stage?</span>{' '}
+                                    You marked this project as <strong>Completed</strong> while it has Client FOC materials and its FOC stage is currently{' '}
+                                    <strong>{getStageDisplayLabel((reconciliationStage || 'UNISSUED_STORE') as ProjectReconciliationStage)}</strong>. Would you like to advance its FOC stage to{' '}
+                                    <strong>PAT Completed (Invoice HQ Submission Pending)</strong> now?
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowStatusCompletionFocPrompt(false)}
+                                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Keep as {getStageDisplayLabel((reconciliationStage || 'UNISSUED_STORE') as ProjectReconciliationStage)}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReconciliationStage('PAT_COMPLETED_INV_PENDING');
+                                      setShowStatusCompletionFocPrompt(false);
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Yes, Advance to PAT Completed →
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         );
                       })()}
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Site ID / Order Reference (Optional)
-                        </label>
-                        <div className="relative">
-                          <Hash className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            value={siteIdentifier}
-                            onChange={(e) => setSiteIdentifier(e.target.value)}
-                            placeholder="e.g. SITE-0891, SO-4421"
-                            className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-lg text-xs font-mono uppercase focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                          />
+                      {/* Standard Individual Project Extra Fields (Phone, Site ID, District, Sub Area) */}
+                      {!isModalNewConnection && projectScope === 'individual' && (
+                        <div className="pt-4 border-t border-slate-100 space-y-3.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            {(() => {
+                              const stdPhoneAnalysis = analyzeCountryPhone(customerPhone, {
+                                tenantCountry: phoneCountry || currentTenant?.country,
+                                currencySymbol: config?.currencySymbol || currentTenant?.currencySymbol,
+                              });
+                              return (
+                                <div>
+                                  <div className="flex items-center justify-between gap-1 mb-1.5">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                      Customer / Contact Phone
+                                    </label>
+                                    <PhoneCountryBadge
+                                      value={customerPhone}
+                                      countryOverride={phoneCountry}
+                                      currencyOverride={config?.currencySymbol}
+                                    />
+                                  </div>
+                                  <div className="flex items-stretch gap-1.5">
+                                    <select
+                                      value={stdPhoneAnalysis.country.name}
+                                      onChange={(e) => {
+                                        const chosenCountry = e.target.value;
+                                        setPhoneCountry(chosenCountry);
+                                        setCustomerPhone((prev) =>
+                                          enforceCountryPhoneInput(prev, {
+                                            tenantCountry: chosenCountry,
+                                            currencySymbol: config?.currencySymbol,
+                                          })
+                                        );
+                                      }}
+                                      title="Select Country for Phone Digit Counting"
+                                      className="h-10.5 px-2.5 border border-slate-300 hover:border-slate-400 rounded-xl bg-slate-50 text-slate-900 text-xs font-semibold focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none shrink-0 cursor-pointer"
+                                    >
+                                      {COUNTRY_PHONE_RULES.map((rule) => (
+                                        <option key={rule.code} value={rule.name}>
+                                          {rule.flag} {rule.dialCode} ({rule.code})
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <div className="relative flex-1">
+                                      <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                      <input
+                                        type="tel"
+                                        value={customerPhone}
+                                        onChange={(e) => {
+                                          const raw = e.target.value;
+                                          const dialedRule = matchCountryByDialPrefix(raw);
+                                          const activeCountryName = dialedRule ? dialedRule.name : phoneCountry;
+                                          if (dialedRule && dialedRule.name !== phoneCountry) {
+                                            setPhoneCountry(dialedRule.name);
+                                          }
+                                          setCustomerPhone(
+                                            enforceCountryPhoneInput(raw, {
+                                              tenantCountry: activeCountryName || currentTenant?.country,
+                                              currencySymbol: config?.currencySymbol || currentTenant?.currencySymbol,
+                                            })
+                                          );
+                                        }}
+                                        placeholder={stdPhoneAnalysis.country.localPlaceholder}
+                                        className="w-full h-10.5 pl-9 pr-3 border border-slate-300 hover:border-slate-400 rounded-xl text-xs font-mono tabular-nums text-slate-900 bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Site ID / Order Reference{' '}
+                                <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <div className="relative">
+                                <Hash className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  value={siteIdentifier}
+                                  onChange={(e) => setSiteIdentifier(e.target.value)}
+                                  placeholder="e.g. SITE-0891, SO-4421"
+                                  className="w-full h-10.5 pl-9 pr-3 border border-slate-300 hover:border-slate-400 rounded-xl text-xs font-mono tabular-nums uppercase text-slate-900 bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                District <span className="text-rose-500">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={district}
+                                onChange={(e) => setDistrict(e.target.value)}
+                                placeholder="e.g. Colombo, Kandy, Galle"
+                                className="w-full h-10.5 px-3.5 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] text-slate-900 bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Sub Area <span className="text-rose-500">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={subArea}
+                                onChange={(e) => setSubArea(e.target.value)}
+                                placeholder="e.g. Kollupitiya, Sector 4"
+                                className="w-full h-10.5 px-3.5 border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-[13px] text-slate-900 bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 focus:outline-none transition-all"
+                              />
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      )}
+                    </section>
+                  </div>
+                </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">District *</label>
-                        <input
-                          type="text"
-                          required
-                          value={district}
-                          onChange={(e) => setDistrict(e.target.value)}
-                          placeholder="e.g. Colombo, Kandy, Galle"
-                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Sub Area *</label>
-                        <input
-                          type="text"
-                          required
-                          value={subArea}
-                          onChange={(e) => setSubArea(e.target.value)}
-                          placeholder="e.g. Kollupitiya, Sector 4"
-                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-              </>
-
-              </div>
-
-              <div className="flex justify-end gap-2 pt-4 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <SplitActionButton
-                  type="submit"
-                  tone="emerald"
-                  icon={CheckCircle2}
-                  disabled={!projectTypeId}
-                >
-                  {editingProject
-                    ? 'Save Changes'
-                    : projectScope === 'main'
-                    ? 'Register Major / Main Project'
-                    : projectScope === 'sub'
-                    ? 'Register Sub-Project (Site Area)'
-                    : 'Register Project'}
-                </SplitActionButton>
-              </div>
-            </form>
+                {/* STICKY MODAL FOOTER */}
+                <div className="px-6 py-3.5 bg-white border-t border-slate-200/80 shrink-0 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-500 hidden sm:flex items-center gap-2">
+                    {!projectTypeId ? (
+                      <span>Select a project section in Step 1 to continue</span>
+                    ) : (
+                      <>
+                        <span className="font-semibold text-slate-700">{scopeSummaryLabel}</span>
+                        {projectId && (
+                          <>
+                            <span className="text-slate-300">·</span>
+                            <span className="font-mono tabular-nums text-[11px] text-slate-500">{projectId}</span>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-end gap-2.5 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddModal(false)}
+                      className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <SplitActionButton
+                      type="submit"
+                      tone="emerald"
+                      icon={CheckCircle2}
+                      disabled={!projectTypeId}
+                    >
+                      {editingProject
+                        ? 'Save Changes'
+                        : projectScope === 'main'
+                        ? 'Register Major / Main Project'
+                        : projectScope === 'sub'
+                        ? 'Register Sub-Project (Site Area)'
+                        : 'Register Project'}
+                    </SplitActionButton>
+                  </div>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* CREATE / EDIT PROJECT SECTION MODAL (MAIN ADMIN ONLY) */}
       {isMainAdmin && showSectionModal && (
