@@ -2068,7 +2068,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin, onOpenSig
               </div>
 
               {/* Quick-Jump Industry Selector Bar (All 11 Industries) */}
-              <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 mb-4 sm:mb-6 no-scrollbar">
+              <div className="flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible px-1 pb-2 mb-4 sm:mb-6 no-scrollbar">
                 {allElevenIndustries.map((ind, idx) => {
                   const TabIcon = ind.icon;
                   const isCurrent = selectedIndustryIdx === idx;
