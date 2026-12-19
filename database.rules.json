@@ -6,172 +6,230 @@
       ".read": false,
       ".write": false,
       "$tenantId": {
-        ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
-        ".write": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+        ".read": "auth != null && auth.token.isMasterOwner === true",
+        ".write": "auth != null && auth.token.isMasterOwner === true",
         ".validate": "!newData.exists() || ($tenantId.matches(/^tenant-[a-zA-Z0-9_-]+$/) && newData.hasChildren())",
         "items": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id", "itemCode", "barcode"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'itemCode', 'itemName']) && newData.child('id').isString() && newData.child('itemCode').isString() && newData.child('itemCode').val().length <= 80 && newData.child('itemName').isString() && newData.child('itemName').val().length <= 240)"
           }
         },
         "stockRequests": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "siteId", "status"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "mainStockEntries": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id", "itemId", "entryType"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "sites": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id", "name"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name']) && newData.child('id').isString() && newData.child('name').isString() && newData.child('name').val().length <= 160)"
           }
         },
         "teams": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "assignedSiteId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'teamName']) && newData.child('id').isString() && newData.child('teamName').isString() && newData.child('teamName').val().length <= 160)"
           }
         },
         "users": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && auth.token.role === 'Super Admin Central'))",
           ".indexOn": ["id", "username", "role"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'username', 'role']) && newData.child('id').isString() && newData.child('username').isString() && newData.child('username').val().length <= 160 && newData.child('role').isString())"
           }
         },
         "teamIssues": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "teamId", "siteId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "teamReturns": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "teamId", "siteId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "projects": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "siteId", "status"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "projectTypes": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "projectUsages": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "projectId", "siteId", "teamId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "crossProjectRequests": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "status"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "clientFreeIssues": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "clientId", "projectId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "branchReturns": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "siteId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "damagedRestorations": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id", "itemId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "backups": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && auth.token.role === 'Super Admin Central'))",
           ".indexOn": ["id", "backupNumber"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "auditLogs": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "timestamp", "action"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'action']) && newData.child('id').isString() && newData.child('action').isString() && (!newData.child('details').exists() || (newData.child('details').isString() && newData.child('details').val().length <= 4000)))"
           }
         },
         "config": {
-          ".validate": "!newData.exists() || (newData.hasChildren(['companyName']) && newData.child('companyName').isString() && newData.child('companyName').val().length <= 200)"
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['companyName']) && newData.child('companyName').isString() && newData.child('companyName').val().length <= 200 && (auth.token.isMasterOwner === true || auth.token.role === 'Super Admin Central' || !data.exists() || ((!data.child('companyName').exists() || newData.child('companyName').val() === data.child('companyName').val()) && (!data.child('currencySymbol').exists() || newData.child('currencySymbol').val() === data.child('currencySymbol').val()))))"
         },
         "letterheadTemplates": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && auth.token.role === 'Super Admin Central'))",
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "digitalSignatures": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && auth.token.role === 'Super Admin Central'))",
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "suppliers": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "clients": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "purchaseOrders": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id", "supplierId", "status"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "supplierReturns": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin')))",
           ".indexOn": ["id", "supplierId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "serviceRepairs": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "itemId", "assetId", "status", "originLocationId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id']) && newData.child('id').isString())"
           }
         },
         "serializedAssets": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "serialNumber", "itemId", "status"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString() && newData.child('serialNumber').isString() && newData.child('itemId').isString())"
           }
         },
         "serializedUnits": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           ".indexOn": ["id", "serialNumber", "itemId", "status", "currentLocationId"],
           "$idx": {
             ".validate": "!newData.exists() || (newData.hasChildren(['id', 'serialNumber', 'itemId']) && newData.child('id').isString() && newData.child('serialNumber').isString() && newData.child('itemId').isString())"
           }
         },
         "deletedRecordIds": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && (auth.token.role === 'Super Admin Central' || auth.token.role === 'All Site Branch Admin' || auth.token.role === 'Branch Admin' || auth.token.role === 'Branch System User')))",
           "$idx": {
             ".validate": "!newData.exists() || newData.isString()"
           }
         },
         "flushMeta": {
+          ".read": "auth != null && (auth.token.tenantId === $tenantId || auth.token.isMasterOwner === true)",
+          ".write": "auth != null && (auth.token.isMasterOwner === true || (auth.token.tenantId === $tenantId && auth.token.role === 'Super Admin Central'))",
           ".validate": "!newData.exists() || (newData.hasChildren(['flushId', 'flushedAtMs']) && newData.child('flushId').isString() && newData.child('flushedAtMs').isNumber())"
         },
         "tenants": {
