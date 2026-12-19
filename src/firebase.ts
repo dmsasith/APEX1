@@ -1506,6 +1506,36 @@ export interface WriteTenantsOptions {
   pricingSyncOnly?: boolean;
 }
 
+async function readRawTenantEntriesAtPath(
+  path: string
+): Promise<{ ok: boolean; entries: Array<{ key: string; tenant: Tenant }> }> {
+  try {
+    const snap = await get(ref(rtdb, path));
+    if (!snap.exists()) return { ok: true, entries: [] };
+    const val = snap.val();
+    if (Array.isArray(val)) {
+      const entries = val
+        .map((t, idx) => (t && typeof t === 'object' && (t as Tenant).id ? { key: String(idx), tenant: t as Tenant } : null))
+        .filter((x): x is { key: string; tenant: Tenant } => Boolean(x));
+      return { ok: true, entries };
+    }
+    if (val && typeof val === 'object') {
+      const entries = Object.entries(val as Record<string, Tenant>)
+        .map(([key, t]) => (t && typeof t === 'object' && t.id ? { key, tenant: t } : null))
+        .filter((x): x is { key: string; tenant: Tenant } => Boolean(x));
+      return { ok: true, entries };
+    }
+    return { ok: true, entries: [] };
+  } catch (err) {
+    console.warn(`Failed reading raw tenant map at ${path}:`, err);
+    return { ok: false, entries: [] };
+  }
+}
+
+function toSafeTenantRtdbKey(tenantId: string): string {
+  return tenantId.replace(/[.#$[\]/]/g, '_');
+}
+
 export async function writeTenantsToFirebase(
   tenants: Tenant[],
   options: WriteTenantsOptions = {}
@@ -1514,12 +1544,17 @@ export async function writeTenantsToFirebase(
   try {
     if (!isMasterOwnerFirebaseSession()) return tenants;
 
-    // ALWAYS read live cloud saasTenants + saasDeletedTenants first so a stale device
-    // can NEVER wipe other registered tenants or clobber an upgraded paid subscription.
-    const [remoteList, remoteDeleted] = await Promise.all([
-      fetchTenantsFromFirebase(),
+    // Read live cloud saasTenants + mirror + saasDeletedTenants preserving exact child keys
+    // so concurrent tenant signups and payment webhooks at other keys are NEVER overwritten.
+    const [primarySnap, mirrorSnap, remoteDeleted] = await Promise.all([
+      readRawTenantEntriesAtPath('saasTenants'),
+      readRawTenantEntriesAtPath('tenantsData/tenant-apex-main/tenants'),
       fetchDeletedTenantsFromFirebase(),
     ]);
+
+    if (!primarySnap.ok && !mirrorSnap.ok) {
+      return tenants;
+    }
 
     const deletedIds = new Set<string>(
       Object.entries(remoteDeleted || {})
@@ -1527,12 +1562,24 @@ export async function writeTenantsToFirebase(
         .map(([id]) => id)
     );
 
+    const primaryKeyById = new Map<string, string>();
+    const mirrorKeyById = new Map<string, string>();
     const cloudMap = new Map<string, Tenant>();
-    remoteList.forEach((t) => {
-      if (t && t.id && (t.id === 'tenant-apex-main' || !deletedIds.has(t.id))) {
-        cloudMap.set(t.id, t);
+
+    for (const entry of mirrorSnap.entries) {
+      const id = entry.tenant.id;
+      if (id === 'tenant-apex-main' || !deletedIds.has(id)) {
+        if (!mirrorKeyById.has(id)) mirrorKeyById.set(id, entry.key);
+        cloudMap.set(id, entry.tenant);
       }
-    });
+    }
+    for (const entry of primarySnap.entries) {
+      const id = entry.tenant.id;
+      if (id === 'tenant-apex-main' || !deletedIds.has(id)) {
+        if (!primaryKeyById.has(id)) primaryKeyById.set(id, entry.key);
+        cloudMap.set(id, entry.tenant);
+      }
+    }
 
     const localMap = new Map<string, Tenant>();
     tenants.forEach((t) => {
@@ -1546,8 +1593,8 @@ export async function writeTenantsToFirebase(
         ? new Set<string>(changedTenantIds)
         : null;
 
-    // Start from the authoritative cloud map so we never drop tenants created on other devices.
     const mergedMap = new Map<string, Tenant>(cloudMap);
+    const updates: Record<string, unknown> = {};
 
     const idsToApply = targetIds ? Array.from(targetIds) : Array.from(localMap.keys());
     for (const id of idsToApply) {
@@ -1556,46 +1603,48 @@ export async function writeTenantsToFirebase(
       if (!localTenant) continue;
       const cloudTenant = cloudMap.get(id);
 
+      let nextTenant: Tenant;
       if (!cloudTenant) {
-        // Brand-new tenant not yet in cloud (only add when explicitly targeted or list is empty)
-        mergedMap.set(id, localTenant);
-        continue;
-      }
-
-      if (pricingSyncOnly) {
-        mergedMap.set(id, {
+        nextTenant = localTenant;
+      } else if (pricingSyncOnly) {
+        nextTenant = {
           ...cloudTenant,
           subscription: {
             ...cloudTenant.subscription,
             monthlyPrice: localTenant.subscription?.monthlyPrice ?? cloudTenant.subscription?.monthlyPrice,
             annualPrice: localTenant.subscription?.annualPrice ?? cloudTenant.subscription?.annualPrice,
           },
-        });
+        };
       } else if (allowSubscriptionOverwrite) {
-        mergedMap.set(id, {
+        nextTenant = {
           ...cloudTenant,
           ...localTenant,
           subscription: localTenant.subscription || cloudTenant.subscription,
-        });
+        };
       } else {
-        // Metadata-only update (companyName, adminFullName, email, phone, industry, etc.):
-        // strictly preserve the live cloud subscription object.
-        mergedMap.set(id, {
+        // Metadata-only update: strictly preserve the live cloud subscription object.
+        nextTenant = {
           ...cloudTenant,
           ...localTenant,
           subscription: cloudTenant.subscription || localTenant.subscription,
-        });
+        };
       }
+
+      mergedMap.set(id, nextTenant);
+      const sanitizedList = sanitizeData(enforceRtdbSchemaForKey('tenants', [nextTenant])) as Tenant[];
+      const cleanSingle = sanitizedList?.[0];
+      if (!cleanSingle || !cleanSingle.id) continue;
+
+      const safeKey = toSafeTenantRtdbKey(id);
+      const primaryKey = primaryKeyById.get(id) || safeKey;
+      const mirrorKey = mirrorKeyById.get(id) || safeKey;
+      updates[`saasTenants/${primaryKey}`] = cleanSingle;
+      updates[`tenantsData/tenant-apex-main/tenants/${mirrorKey}`] = cleanSingle;
     }
 
     const mergedTenants = Array.from(mergedMap.values());
-    if (mergedTenants.length === 0) return tenants;
+    if (Object.keys(updates).length === 0) return mergedTenants.length > 0 ? mergedTenants : tenants;
 
-    const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', mergedTenants));
-    const updates: Record<string, unknown> = {
-      saasTenants: cleanTenants,
-      'tenantsData/tenant-apex-main/tenants': cleanTenants,
-    };
     await update(ref(rtdb), updates);
     return mergedTenants;
   } catch (err) {
@@ -1667,43 +1716,45 @@ export async function fetchDeletedTenantsFromFirebase(): Promise<Record<string, 
 
 export async function deleteTenantInFirebase(
   tenantId: string,
-  updatedTenants: Tenant[]
+  _updatedTenants: Tenant[]
 ): Promise<void> {
   try {
     if (!isMasterOwnerFirebaseSession()) return;
     if (!tenantId || tenantId === 'tenant-apex-main') return;
 
-    // Fetch live cloud tenants & tombstones first so deleting one tenant can NEVER erase
-    // newly registered tenants or revert upgraded paid subscriptions from another device.
-    const [remoteList, remoteDeleted] = await Promise.all([
-      fetchTenantsFromFirebase(),
-      fetchDeletedTenantsFromFirebase(),
+    // Delete only the exact matching child keys at saasTenants and its mirror so concurrent
+    // signups or live subscription upgrades for other tenants are never overwritten.
+    const [primarySnap, mirrorSnap] = await Promise.all([
+      readRawTenantEntriesAtPath('saasTenants'),
+      readRawTenantEntriesAtPath('tenantsData/tenant-apex-main/tenants'),
     ]);
 
-    const deletedIds = new Set<string>(
-      Object.entries(remoteDeleted || {})
-        .filter(([id, val]) => Boolean(val) && id !== 'tenant-apex-main')
-        .map(([id]) => id)
-    );
-    deletedIds.add(tenantId);
-
-    const sourceList = remoteList.length > 0 ? remoteList : updatedTenants;
-    const remainingMap = new Map<string, Tenant>();
-    sourceList.forEach((t) => {
-      if (t && t.id && (t.id === 'tenant-apex-main' || !deletedIds.has(t.id))) {
-        remainingMap.set(t.id, t);
-      }
-    });
-
-    const cleanTenants = sanitizeData(
-      enforceRtdbSchemaForKey('tenants', Array.from(remainingMap.values()))
-    );
     const updates: Record<string, unknown> = {
-      saasTenants: cleanTenants,
-      'tenantsData/tenant-apex-main/tenants': cleanTenants,
       [`saasDeletedTenants/${tenantId}`]: Date.now(),
       [`tenantsData/${tenantId}`]: null,
     };
+
+    if (primarySnap.ok) {
+      const remainingPrimaryCount = primarySnap.entries.filter((e) => e.tenant.id !== tenantId).length;
+      if (remainingPrimaryCount > 0) {
+        for (const entry of primarySnap.entries) {
+          if (entry.tenant.id === tenantId) {
+            updates[`saasTenants/${entry.key}`] = null;
+          }
+        }
+      }
+    }
+    if (mirrorSnap.ok) {
+      const remainingMirrorCount = mirrorSnap.entries.filter((e) => e.tenant.id !== tenantId).length;
+      if (remainingMirrorCount > 0) {
+        for (const entry of mirrorSnap.entries) {
+          if (entry.tenant.id === tenantId) {
+            updates[`tenantsData/tenant-apex-main/tenants/${entry.key}`] = null;
+          }
+        }
+      }
+    }
+
     await update(ref(rtdb), updates);
   } catch (err) {
     console.warn(`Failed to atomically delete tenant ${tenantId} from Firebase:`, err);
@@ -1948,6 +1999,10 @@ export async function flushPendingFirebaseWrites(tenantId?: string): Promise<num
         let payloadToWrite = entry.data;
         if (entry.key === 'deletedRecordIds' && Array.isArray(entry.data)) {
           const remoteDeleted = await fetchTenantDataFromFirebase<string[]>(entry.tenantId, 'deletedRecordIds');
+          // If cloud read failed transiently (null), keep queued for next retry instead of overwriting cloud tombstones
+          if (remoteDeleted === null) {
+            continue;
+          }
           const mergedSet = new Set<string>([
             ...(Array.isArray(remoteDeleted) ? remoteDeleted : []),
             ...entry.data.filter((v): v is string => typeof v === 'string' && v.trim().length > 0),
@@ -1962,6 +2017,11 @@ export async function flushPendingFirebaseWrites(tenantId?: string): Promise<num
           // Never resurrect pre-flush offline writes after another device flushed this workspace
           if (remoteFlush && typeof remoteFlush.flushedAtMs === 'number' && remoteFlush.flushedAtMs > entry.queuedAtMs) {
             pendingCloudWrites.delete(trackKey);
+            continue;
+          }
+          // BUG-14: If the pre-merge cloud read failed transiently (null vs empty []), defer flush
+          // rather than blindly overwriting live cloud records with an unmerged stale offline array.
+          if (remoteArr === null) {
             continue;
           }
           if (Array.isArray(remoteArr) && remoteArr.length > 0) {

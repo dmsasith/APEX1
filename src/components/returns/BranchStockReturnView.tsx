@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   RotateCcw,
   CheckCircle2,
@@ -66,6 +66,8 @@ export const BranchStockReturnView: React.FC = () => {
   const [filterBranchId, setFilterBranchId] = useState('all');
   const [openDropdownRowIdx, setOpenDropdownRowIdx] = useState<number | null>(null);
   const [dropdownSearch, setDropdownSearch] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const isAllSitesAdmin =
     isCentralAdmin || isCentralOrAllSiteAdmin(currentUser?.role) || isUserAllSites(currentUser);
@@ -256,6 +258,7 @@ export const BranchStockReturnView: React.FC = () => {
 
   const handleProcessReturn = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMsg('');
 
     if (!selectedSiteId) {
@@ -331,6 +334,8 @@ export const BranchStockReturnView: React.FC = () => {
 
     const currentBranch = sites.find((s) => s.id === selectedSiteId);
 
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       const createdReturns = returnMultipleStockFromBranchToMain({
         siteId: selectedSiteId,
@@ -372,6 +377,11 @@ export const BranchStockReturnView: React.FC = () => {
       setReason('');
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : `Failed to return stock to ${returnDestinationName}.`);
+    } finally {
+      window.setTimeout(() => {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
+      }, 350);
     }
   };
 
@@ -840,10 +850,11 @@ export const BranchStockReturnView: React.FC = () => {
                 type="submit"
                 tone="indigo"
                 icon={RotateCcw}
-                disabled={availableStockItems.length === 0}
+                disabled={isSubmitting || availableStockItems.length === 0}
               >
-                Process Return ({returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length}{' '}
-                Item{returnRows.length === 1 ? '' : 's'}) to {returnDestinationName} &amp; Print Note
+                {isSubmitting
+                  ? 'Processing Branch Return...'
+                  : `Process Return (${returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length} Item${returnRows.length === 1 ? '' : 's'}) to ${returnDestinationName} & Print Note`}
               </SplitActionButton>
             </div>
           </form>

@@ -192,6 +192,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     activeSites[0]?.id ||
     '';
   const [selectedSiteId, setSelectedSiteId] = useState<string>(initialSiteId);
+  const [isSubmittingUsage, setIsSubmittingUsage] = useState(false);
+  const usageSubmitLockRef = React.useRef(false);
 
   // All active Project Sections (INITIAL_PROJECT_TYPES is empty, so every active section is user/backup-registered)
   const registeredSections = React.useMemo(
@@ -1191,6 +1193,7 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
   // Submission
   const handleSubmitUsage = (e: React.FormEvent) => {
     e.preventDefault();
+    if (usageSubmitLockRef.current || isSubmittingUsage) return;
     setErrorMsg('');
 
     const cleanedCustomValues: Record<string, string> = {};
@@ -1424,6 +1427,8 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
     const targetTeam = teams.find((t) => t.id === selectedTeamId) || activeTeams.find((t) => t.id === selectedTeamId);
     const activeSec = activeProjectTypes.find((pt) => pt.id === selectedSectionId);
 
+    usageSubmitLockRef.current = true;
+    setIsSubmittingUsage(true);
     try {
       let finalProjectId = selectedProjectId;
       let finalProjectName = targetProject?.projectName || 'Project';
@@ -1710,6 +1715,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to log project material usage.');
+    } finally {
+      window.setTimeout(() => {
+        usageSubmitLockRef.current = false;
+        setIsSubmittingUsage(false);
+      }, 350);
     }
   };
 
@@ -4367,9 +4377,11 @@ export const ProjectMaterialUsageView: React.FC<ProjectMaterialUsageViewProps> =
                   tone={isProjectSiteLocked ? 'coral' : 'emerald'}
                   size="lg"
                   icon={isProjectSiteLocked ? Lock : FolderKanban}
-                  disabled={eligibleItems.length === 0 || isProjectSiteLocked}
+                  disabled={isSubmittingUsage || eligibleItems.length === 0 || isProjectSiteLocked}
                 >
-                  {isProjectSiteLocked
+                  {isSubmittingUsage
+                    ? 'Recording Material Usage...'
+                    : isProjectSiteLocked
                     ? `Locked — Selected project not under ${currentUser?.fullName || 'User'}'s site (${userSiteLabel})`
                     : 'Record Material Usage & Deduct In-Hand Stock'}
                 </SplitActionButton>

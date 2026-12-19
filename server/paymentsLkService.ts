@@ -940,17 +940,30 @@ export async function createRecurringSubscriptionForTenant(
     }
   );
 
-  const subscriptionPatch = mapGatewaySubscriptionToPatch(subscription, params.billingCycle, {
-    usdToLkrRate: fxMulti.usdToLkrRate,
-    lkrAmountCents,
-    extraSiteSlots,
-    selectedCurrency,
-    selectedCurrencyAmount,
-    fxRateToSelectedCurrency,
-  });
-  subscriptionPatch.pendingProratedAddon = undefined;
+  const hasActiveExistingSub =
+    tenant?.subscription?.status === 'active' &&
+    Boolean(tenant.subscription.paymentsLkSubscriptionId) &&
+    tenant.subscription.paymentsLkSubscriptionId !== subscription.id;
 
-  // Save pending/created gateway linkage in Firebase RTDB so return callback always finds it
+  const subscriptionPatch: Partial<TenantSubscription> =
+    hasActiveExistingSub && subscription.status !== 'active'
+      ? {
+          preferredPaymentCurrency: selectedCurrency,
+          pendingProratedAddon: undefined,
+        }
+      : {
+          ...mapGatewaySubscriptionToPatch(subscription, params.billingCycle, {
+            usdToLkrRate: fxMulti.usdToLkrRate,
+            lkrAmountCents,
+            extraSiteSlots,
+            selectedCurrency,
+            selectedCurrencyAmount,
+            fxRateToSelectedCurrency,
+          }),
+          pendingProratedAddon: undefined,
+        };
+
+  // Save pending/created gateway linkage in Firebase RTDB without clobbering an existing active plan
   await patchTenantSubscriptionInRtdb(
     params.tenantId,
     subscriptionPatch,

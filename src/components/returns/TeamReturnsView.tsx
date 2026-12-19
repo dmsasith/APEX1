@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   RotateCcw,
   CheckCircle2,
@@ -64,6 +64,8 @@ export const TeamReturnsView: React.FC = () => {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [openDropdownRowIdx, setOpenDropdownRowIdx] = useState<number | null>(null);
   const [dropdownSearch, setDropdownSearch] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const isAllSitesUser = isUserAllSites(currentUser) || isCentralOrAllSiteAdmin(currentUser.role);
   const isSiteRestricted = !isAllSitesUser;
@@ -274,6 +276,7 @@ export const TeamReturnsView: React.FC = () => {
 
   const handleProcessReturn = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMsg('');
 
     if (!selectedTeamId) {
@@ -364,6 +367,8 @@ export const TeamReturnsView: React.FC = () => {
       ? 'Damaged item returned to site branch.'
       : 'Work completed, remaining balance returned to site branch.';
 
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       const createdReturns = returnMultipleStockFromTeam({
         siteId: selectedSiteId,
@@ -402,6 +407,11 @@ export const TeamReturnsView: React.FC = () => {
       setReason('');
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to process return.');
+    } finally {
+      window.setTimeout(() => {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
+      }, 350);
     }
   };
 
@@ -930,11 +940,12 @@ export const TeamReturnsView: React.FC = () => {
               tone="purple"
               size="lg"
               icon={RotateCcw}
-              disabled={eligibleItems.length === 0}
+              disabled={isSubmitting || eligibleItems.length === 0}
               className="w-full"
             >
-              Record Return ({returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length}{' '}
-              Item{returnRows.length === 1 ? '' : 's'}) &amp; Generate Return Voucher
+              {isSubmitting
+                ? 'Processing Return...'
+                : `Record Return (${returnRows.filter((r) => r.itemId && Number(r.quantity) > 0).length || returnRows.length} Item${returnRows.length === 1 ? '' : 's'}) & Generate Return Voucher`}
             </SplitActionButton>
           </form>
         </div>

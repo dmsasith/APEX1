@@ -1237,21 +1237,56 @@ export async function handleApiRequest(
       return null;
     });
 
-    // Transparently upgrade legacy $sha256$ hash to PBKDF2 in RTDB if password was verified
+    // Transparently upgrade legacy $sha256$ hash to PBKDF2 in RTDB if password was verified.
+    // Uses ETag-guarded single-child update so concurrent user edits/additions are never overwritten.
     if (password && matchedUser.password && !isStrongPbkdf2Hash(matchedUser.password)) {
       hashPasswordPbkdf2(password)
         .then(async (upgradedHash) => {
-          const allU = await fetchTenantUsersFromRtdb(env, matchedTenant.id);
-          const nextU = allU.map((u) =>
-            u.id === matchedUser.id
-              ? { ...u, password: upgradedHash, updatedAt: new Date().toISOString() }
-              : u
-          );
-          await firebaseRtdbFetch(env, `tenantsData/${matchedTenant.id}/users`, {
-            method: 'PUT',
-            body: nextU,
-            timeoutMs: 4000,
-          });
+          const usersPath = `tenantsData/${matchedTenant.id}/users`;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const listRes = await firebaseRtdbFetch<User[] | Record<string, User>>(env, usersPath, {
+              timeoutMs: 4000,
+            });
+            if (!listRes.ok || !listRes.data) return;
+
+            let targetKey: string | null = null;
+            if (Array.isArray(listRes.data)) {
+              const idx = listRes.data.findIndex((u) => u && u.id === matchedUser.id);
+              if (idx >= 0) targetKey = String(idx);
+            } else if (typeof listRes.data === 'object') {
+              for (const [k, u] of Object.entries(listRes.data)) {
+                if (u && u.id === matchedUser.id) {
+                  targetKey = k;
+                  break;
+                }
+              }
+            }
+            if (targetKey === null) return;
+
+            const childPath = `${usersPath}/${encodeURIComponent(targetKey)}`;
+            const liveChild = await firebaseRtdbFetch<User>(env, childPath, {
+              timeoutMs: 4000,
+              headers: { 'X-Firebase-ETag': 'true' },
+            });
+            if (!liveChild.ok || !liveChild.data || liveChild.data.id !== matchedUser.id || !liveChild.etag) {
+              continue;
+            }
+            if (liveChild.data.password && isStrongPbkdf2Hash(liveChild.data.password)) {
+              return;
+            }
+            const writeRes = await firebaseRtdbFetch(env, childPath, {
+              method: 'PUT',
+              body: {
+                ...liveChild.data,
+                password: upgradedHash,
+                updatedAt: new Date().toISOString(),
+              },
+              headers: { 'If-Match': liveChild.etag },
+              timeoutMs: 4000,
+            });
+            if (writeRes.ok) return;
+            if (writeRes.status !== 412) return;
+          }
         })
         .catch(() => undefined);
     }

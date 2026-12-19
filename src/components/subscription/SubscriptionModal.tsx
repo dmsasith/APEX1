@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Crown,
   Check,
@@ -97,12 +97,27 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const [isQrZoomOpen, setIsQrZoomOpen] = useState(false);
   const [gatewayStatus, setGatewayStatus] = useState<PaymentsLkGatewayStatus | null>(null);
   const [gatewayBusy, setGatewayBusy] = useState(false);
+  const gatewayBusyRef = useRef(false);
+  const bankCloseTimerRef = useRef<number | null>(null);
+  const [pendingGatewaySubId, setPendingGatewaySubId] = useState<string | null>(null);
   const [gatewayError, setGatewayError] = useState<string | null>(null);
   const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
   const [fallbackCheckoutUrl, setFallbackCheckoutUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !currentTenant) return;
+    return () => {
+      if (bankCloseTimerRef.current !== null) {
+        window.clearTimeout(bankCloseTimerRef.current);
+        bankCloseTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen || !currentTenant) {
+      setPendingGatewaySubId(null);
+      return;
+    }
     setSelectedCurrency(detectDefaultPaymentCurrency(currentTenant));
   }, [isOpen, currentTenant?.id]);
 
@@ -237,7 +252,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const handleSubmitBankPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedRef = txnRef.trim();
-    if (!cleanedRef || gatewayBusy) return;
+    if (!cleanedRef || gatewayBusyRef.current || gatewayBusy) return;
 
     const noteText =
       bankNotes.trim() ||
@@ -250,6 +265,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       }`;
     const safeSlipName = slipFileName || 'Bank_Transfer_Slip.pdf';
 
+    gatewayBusyRef.current = true;
     setGatewayError(null);
     setGatewayBusy(true);
     try {
@@ -268,14 +284,15 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         appliedPatch = res.subscriptionPatch;
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : '';
-        // If backend is explicitly rejecting permission/validation (400/403), show error and abort
+        const isOfflineBrowser = typeof navigator !== 'undefined' && navigator.onLine === false;
+        // Abort and surface error whenever backend explicitly rejects or fails (4xx/5xx) while online
         if (
-          msg.includes('Super Admin') ||
-          msg.includes('reference number') ||
-          msg.includes('HTTP 400') ||
-          msg.includes('HTTP 403')
+          !isOfflineBrowser &&
+          (msg.includes('Super Admin') ||
+            msg.includes('reference number') ||
+            /HTTP\s+[45]\d\d/.test(msg))
         ) {
-          setGatewayError(msg);
+          setGatewayError(msg || 'Unable to submit bank transfer reference to server. Please try again.');
           return;
         }
         // In offline/local-only mode without backend, proceed with local workspace state update
@@ -310,11 +327,16 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       );
 
       setSubmittedBankSlip(true);
-      setTimeout(() => {
+      if (bankCloseTimerRef.current !== null) {
+        window.clearTimeout(bankCloseTimerRef.current);
+      }
+      bankCloseTimerRef.current = window.setTimeout(() => {
+        bankCloseTimerRef.current = null;
         setSubmittedBankSlip(false);
         onClose();
       }, 2500);
     } finally {
+      gatewayBusyRef.current = false;
       setGatewayBusy(false);
     }
   };
@@ -328,6 +350,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   })();
 
   const handleStartAutoSubscription = async () => {
+    if (gatewayBusyRef.current || gatewayBusy) return;
+    gatewayBusyRef.current = true;
     setGatewayError(null);
     setGatewayNotice(null);
     setFallbackCheckoutUrl(null);
@@ -345,6 +369,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
       if (res.fxRates) {
         setFxRates((prev) => mergeFxRates({ ...prev, ...res.fxRates }, res.usdToLkrRate));
+      }
+      if (!res.isProratedAddon && res.subscriptionId && res.status !== 'active') {
+        setPendingGatewaySubId(res.subscriptionId);
+      } else if (res.status === 'active') {
+        setPendingGatewaySubId(null);
       }
       updateTenantSubscription(currentTenant.id, res.subscriptionPatch);
 
@@ -387,18 +416,21 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     } catch (err: unknown) {
       setGatewayError(err instanceof Error ? err.message : 'Failed to initiate Payments.lk checkout.');
     } finally {
+      gatewayBusyRef.current = false;
       setGatewayBusy(false);
     }
   };
 
   const handleVerifyGatewayStatus = async () => {
+    if (gatewayBusyRef.current || gatewayBusy) return;
+    gatewayBusyRef.current = true;
     setGatewayError(null);
     setGatewayNotice(null);
     setGatewayBusy(true);
     try {
       const res = await verifyPaymentsLkSubscription({
         tenantId: currentTenant.id,
-        subscriptionId: sub.paymentsLkSubscriptionId,
+        subscriptionId: pendingGatewaySubId || sub.paymentsLkSubscriptionId,
         currentUser,
       });
       if (res.subscriptionPatch || res.clearPendingProratedAddon) {
@@ -408,6 +440,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         });
       }
       if (res.verified) {
+        setPendingGatewaySubId(null);
         setFallbackCheckoutUrl(null);
         setGatewayNotice(res.message);
       } else {
@@ -417,11 +450,14 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     } catch (err: unknown) {
       setGatewayError(err instanceof Error ? err.message : 'Unable to verify subscription status.');
     } finally {
+      gatewayBusyRef.current = false;
       setGatewayBusy(false);
     }
   };
 
   const handleOpenBillingPortal = async () => {
+    if (gatewayBusyRef.current || gatewayBusy) return;
+    gatewayBusyRef.current = true;
     setGatewayError(null);
     setGatewayNotice(null);
     setGatewayBusy(true);
@@ -441,11 +477,14 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     } catch (err: unknown) {
       setGatewayError(err instanceof Error ? err.message : 'Unable to open Payments.lk Customer Portal.');
     } finally {
+      gatewayBusyRef.current = false;
       setGatewayBusy(false);
     }
   };
 
   const handleToggleAutoRenew = async (action: 'cancel' | 'resume') => {
+    if (gatewayBusyRef.current || gatewayBusy) return;
+    gatewayBusyRef.current = true;
     setGatewayError(null);
     setGatewayNotice(null);
     setGatewayBusy(true);
@@ -464,6 +503,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     } catch (err: unknown) {
       setGatewayError(err instanceof Error ? err.message : 'Unable to update auto-renewal setting.');
     } finally {
+      gatewayBusyRef.current = false;
       setGatewayBusy(false);
     }
   };

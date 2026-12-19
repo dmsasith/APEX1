@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Lock,
@@ -61,6 +61,8 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -105,6 +107,7 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
 
   const handleHandoverSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     if (!handoverRefNo.trim()) {
@@ -117,6 +120,8 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
       );
       return;
     }
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       submitProjectFocReconciliationAndReturnBalance(rootProject.id, {
         handoverRefNo: handoverRefNo.trim(),
@@ -128,11 +133,17 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
       setMode('complete-stage');
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to submit FOC reconciliation.');
+    } finally {
+      window.setTimeout(() => {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
+      }, 350);
     }
   };
 
   const handleCompleteStageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     if (!checkHandover || !checkBalanceReturned || !checkZeroFieldStock) {
@@ -143,6 +154,8 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
       setErrorMsg('Please enter the Client / Principal Sign-off Officer Name.');
       return;
     }
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       completeProjectReconciliationStage(rootProject.id, {
         clientSignoffName: clientSignoffName.trim(),
@@ -159,6 +172,11 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
       setMode('summary');
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to complete reconciliation stage.');
+    } finally {
+      window.setTimeout(() => {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
+      }, 350);
     }
   };
 
@@ -484,11 +502,11 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
                 </button>
                 <button
                   type="submit"
-                  disabled={preview.blockingRequests.length > 0}
+                  disabled={isSubmitting || preview.blockingRequests.length > 0}
                   className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-extrabold shadow-md inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Lock className="w-4 h-4" />
-                  <span>Submit Reconciliation, Return Balance &amp; Lock Materials</span>
+                  <span>{isSubmitting ? 'Submitting...' : 'Submit Reconciliation, Return Balance & Lock Materials'}</span>
                 </button>
               </div>
             </form>
@@ -589,10 +607,11 @@ export const FocReconciliationClosureModal: React.FC<FocReconciliationClosureMod
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-md inline-flex items-center gap-1.5 cursor-pointer"
+                    disabled={isSubmitting}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-extrabold shadow-md inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <PackageCheck className="w-4 h-4" />
-                    <span>Complete Reconciliation Stage &amp; Close Project</span>
+                    <span>{isSubmitting ? 'Completing...' : 'Complete Reconciliation Stage & Close Project'}</span>
                   </button>
                 </div>
               </div>
