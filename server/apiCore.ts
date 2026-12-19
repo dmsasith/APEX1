@@ -176,6 +176,53 @@ function extractBearerToken(request: Request): string | undefined {
   return auth.slice(7).trim();
 }
 
+const ASSET_SESSION_COOKIE_NAME = 'apex_asset_session';
+
+function extractCookieValue(request: Request, name: string): string | undefined {
+  const cookieHeader = request.headers.get('cookie');
+  if (!cookieHeader) return undefined;
+  const parts = cookieHeader.split(';');
+  for (const rawPart of parts) {
+    const eqIdx = rawPart.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = rawPart.slice(0, eqIdx).trim();
+    if (key === name) {
+      const val = rawPart.slice(eqIdx + 1).trim();
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    }
+  }
+  return undefined;
+}
+
+function buildAssetSessionCookieHeader(
+  request: Request,
+  env: RuntimeEnv,
+  token: string,
+  maxAgeSeconds = 86400
+): string {
+  const url = new URL(request.url);
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || '').toLowerCase();
+  const isHttps =
+    isProductionRuntime(env) ||
+    url.protocol === 'https:' ||
+    forwardedProto.includes('https');
+  const attrs = [
+    `${ASSET_SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/api/assets/file',
+    'HttpOnly',
+    `Max-Age=${maxAgeSeconds}`,
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (isHttps) {
+    attrs.push('Secure');
+  }
+  return attrs.join('; ');
+}
+
 function getClientIp(request: Request): string {
   const cfIp = request.headers.get('cf-connecting-ip');
   if (cfIp) return cfIp.trim();
@@ -386,11 +433,17 @@ function jsonResponse(
   request: Request,
   env: RuntimeEnv,
   data: unknown,
-  status = 200
+  status = 200,
+  extraHeaders?: Record<string, string>
 ): Response {
   const headers = buildSecurityHeaders(request, env);
   headers.set('Content-Type', 'application/json; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
+  if (extraHeaders) {
+    for (const [k, v] of Object.entries(extraHeaders)) {
+      headers.set(k, v);
+    }
+  }
   return new Response(JSON.stringify(data), { status, headers });
 }
 
@@ -826,12 +879,18 @@ export async function handleApiRequest(
       isMasterOwner: true,
     }).catch(() => null);
 
-    return jsonResponse(request, env, {
-      success: true,
-      token,
-      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
-      message: 'Master Admin security passcode claimed and PBKDF2-hashed in development memory.',
-    });
+    return jsonResponse(
+      request,
+      env,
+      {
+        success: true,
+        token,
+        ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+        message: 'Master Admin security passcode claimed and PBKDF2-hashed in development memory.',
+      },
+      200,
+      token ? { 'Set-Cookie': buildAssetSessionCookieHeader(request, env, token) } : undefined
+    );
   }
 
   if (method === 'POST' && pathname === '/api/auth/master/verify') {
@@ -945,11 +1004,17 @@ export async function handleApiRequest(
       return null;
     });
 
-    return jsonResponse(request, env, {
-      valid: true,
-      token,
-      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
-    });
+    return jsonResponse(
+      request,
+      env,
+      {
+        valid: true,
+        token,
+        ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+      },
+      200,
+      { 'Set-Cookie': buildAssetSessionCookieHeader(request, env, token) }
+    );
   }
 
   // =========================================================================
@@ -1291,12 +1356,18 @@ export async function handleApiRequest(
         .catch(() => undefined);
     }
 
-    return jsonResponse(request, env, {
-      token,
-      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
-      tenant: matchedTenant,
-      user: sanitizePublicUser(matchedUser),
-    });
+    return jsonResponse(
+      request,
+      env,
+      {
+        token,
+        ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+        tenant: matchedTenant,
+        user: sanitizePublicUser(matchedUser),
+      },
+      200,
+      { 'Set-Cookie': buildAssetSessionCookieHeader(request, env, token) }
+    );
   }
 
   // =========================================================================
@@ -1578,12 +1649,29 @@ export async function handleApiRequest(
       isMasterOwner: false,
     }).catch(() => null);
 
-    return jsonResponse(request, env, {
-      success: true,
-      token,
-      ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
-      tenantId: tenant.id,
-    });
+    return jsonResponse(
+      request,
+      env,
+      {
+        success: true,
+        token,
+        ...(firebaseCustomToken ? { firebaseCustomToken } : {}),
+        tenantId: tenant.id,
+      },
+      200,
+      { 'Set-Cookie': buildAssetSessionCookieHeader(request, env, token) }
+    );
+  }
+
+  // Clear HttpOnly asset session cookie on logout (DB-03)
+  if (method === 'POST' && pathname === '/api/auth/logout') {
+    return jsonResponse(
+      request,
+      env,
+      { success: true },
+      200,
+      { 'Set-Cookie': buildAssetSessionCookieHeader(request, env, '', 0) }
+    );
   }
 
   // =========================================================================
@@ -2330,11 +2418,14 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
       : `tenants/${sanitizedTenantId}/${rawCategory}/${Date.now()}-${randomId}.${ext}`;
 
     // 5. Persist to Cloudflare R2 bucket (or local dev fallback in non-production preview)
+    const isPrivateTenantCategory = !isMasterAsset && rawCategory === 'signature';
     if (env.ASSETS_BUCKET) {
       await env.ASSETS_BUCKET.put(key, fileBytes, {
         httpMetadata: {
           contentType: finalMime,
-          cacheControl: 'public, max-age=31536000, immutable',
+          cacheControl: isPrivateTenantCategory
+            ? 'private, max-age=3600'
+            : 'public, max-age=31536000, immutable',
         },
         customMetadata: {
           tenantId: isMasterAsset ? 'master' : sanitizedTenantId,
@@ -2344,9 +2435,11 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
       });
 
       const publicBase = resolveR2PublicBaseUrl(env);
+      const authenticatedServeUrl = `/api/assets/file/${key}`;
       return jsonResponse(request, env, {
-        url: `${publicBase}/${key}`,
-        fallbackUrl: `/api/assets/file/${key}`,
+        // Private tenant digital signatures are always served via the authenticated tenant-checked endpoint (DB-03)
+        url: isPrivateTenantCategory ? authenticatedServeUrl : `${publicBase}/${key}`,
+        fallbackUrl: authenticatedServeUrl,
         key,
         contentType: finalMime,
         sizeBytes: fileBytes.byteLength,
@@ -2404,6 +2497,40 @@ async function handleR2AssetServe(
     return new Response('Invalid asset key.', { status: 400 });
   }
 
+  // Enforce authentication & tenant isolation for all tenant-scoped R2 assets (DB-03).
+  // Master platform assets (e.g. master/qr/* payment QR codes) remain accessible to app clients.
+  const tenantKeyMatch = decodedKey.match(/^tenants\/(tenant-[a-zA-Z0-9_-]{1,100})\//);
+  const isTenantAsset = Boolean(tenantKeyMatch);
+  if (tenantKeyMatch) {
+    const keyTenantId = tenantKeyMatch[1];
+    let caller: VerifiedUploadCaller | null = await verifyAssetUploadCaller(request, env);
+    if (!caller) {
+      const cookieToken = extractCookieValue(request, ASSET_SESSION_COOKIE_NAME);
+      if (cookieToken) {
+        const cookieSession = await verifySessionToken(env, cookieToken);
+        if (cookieSession) {
+          caller = {
+            uid: cookieSession.sub,
+            tenantId: cookieSession.tenantId,
+            isMasterOwner: Boolean(cookieSession.isMasterOwner || cookieSession.scope === 'master'),
+          };
+        }
+      }
+    }
+    if (!caller) {
+      return new Response('Authentication required to access workspace assets.', {
+        status: 401,
+        headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+      });
+    }
+    if (!caller.isMasterOwner && String(caller.tenantId || '').trim() !== keyTenantId) {
+      return new Response('Access denied: cannot access assets belonging to another workspace tenant.', {
+        status: 403,
+        headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+      });
+    }
+  }
+
   const extMatch = decodedKey.match(/\.(webp|png|jpg)$/);
   const fallbackMime = extMatch ? EXT_TO_SAFE_MIME[extMatch[1]] : 'application/octet-stream';
 
@@ -2411,10 +2538,15 @@ async function handleR2AssetServe(
     const safeContentType = ALLOWED_IMAGE_MIME_TO_EXT[contentType] ? contentType : fallbackMime;
     const headers = new Headers();
     headers.set('Content-Type', safeContentType);
-    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    headers.set(
+      'Cache-Control',
+      isTenantAsset ? 'private, max-age=3600' : 'public, max-age=31536000, immutable'
+    );
+    if (isTenantAsset) {
+      headers.set('Vary', 'Cookie, Authorization');
+    }
     headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
-    headers.set('Access-Control-Allow-Origin', '*');
+    headers.set('Cross-Origin-Resource-Policy', 'same-origin');
     if (etag) {
       headers.set('ETag', etag);
     }

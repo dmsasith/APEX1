@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import { toPng } from 'html-to-image';
 import html2canvas from 'html2canvas';
+import { getApiSessionToken } from './securityUtils';
 
 const TRANSPARENT_PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -334,10 +335,18 @@ async function fetchUrlAsDataUrl(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const headers: Record<string, string> = {};
+    if (mode === 'same-origin' && url.includes('/api/assets/file/')) {
+      const token = getApiSessionToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    }
     const res = await fetch(url, {
       mode,
       credentials,
       cache: 'no-cache',
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
       signal: controller.signal,
     });
     if (!res.ok) return null;

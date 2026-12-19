@@ -22,7 +22,11 @@ import { DEFAULT_PAGE_SIZE, TablePaginationBar, usePagination } from '../common/
 import { SplitActionButton } from '../common/SplitActionButton';
 
 export const AuditTrailReportsView: React.FC = () => {
-  const { auditLogs, sites, config, activeTemplate, digitalSignatures, currentUser } = useStock();
+  const { auditLogs, refreshAuditLogsFromCloud, sites, config, activeTemplate, digitalSignatures, currentUser } = useStock();
+
+  useEffect(() => {
+    void refreshAuditLogsFromCloud();
+  }, []);
 
   const [offDigitalSignature, setOffDigitalSignature] = useState<boolean>(
     Boolean(config?.offDigitalSignature)

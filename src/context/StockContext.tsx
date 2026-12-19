@@ -846,6 +846,7 @@ interface StockContextType {
 
   // Versioned Pre-Flush Backups & Admin System Flush
   refreshBackupsFromCloud: () => Promise<StockBackup[]>;
+  refreshAuditLogsFromCloud: () => Promise<AuditLogEntry[]>;
   saveBackupToCloud: (backup: StockBackup) => Promise<{ success: boolean; message: string; backup?: StockBackup }>;
   restoreBackup: (backupOrId: string | StockBackup) => Promise<void>;
   deleteBackup: (backupId: string) => void;
@@ -2776,29 +2777,37 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         syncCollection<AuditLogEntry>('auditLogs', setAuditLogs),
         syncCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates),
         syncCollection<DigitalSignature>('digitalSignatures', setDigitalSignatures),
-        // ALWAYS fetch cloud backups on every login/reload so saved pre-flush archives are immediately available
-        fetchTenantBackupsFromFirebase(targetTenantId).then((remoteBackups) => {
-          if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
-          if (remoteBackups === null) return;
-          const cleanRemote = sortAndDedupeBackups(
-            filterPostFlushRecords(targetTenantId, 'backups', remoteBackups)
-          );
-          runWithRemoteGuard(() => {
-            setBackups((prev) => {
-              if (
-                !effectiveReplaceFromCloud &&
-                cleanRemote.length === 0 &&
-                Array.isArray(prev) &&
-                prev.length > 0 &&
-                hasUnconfirmedFirebaseWrite(targetTenantId, 'backups')
-              ) {
-                return sortAndDedupeBackups(prev);
-              }
-              saveTenantDataLocalOnly(targetTenantId, 'backups', cleanRemote);
-              return cleanRemote;
-            });
-          });
-        }),
+        // Only download multi-MB backup archives on mount for Central Super Admins / Master Owner or forced full sync (DB-08);
+        // SystemBackupModal also calls refreshBackupsFromCloud() on demand whenever opened.
+        ...(effectiveForceFullRefresh ||
+        !currentUser ||
+        isSuperAdmin(currentUser.role) ||
+        currentUser.username === 'admin'
+          ? [
+              fetchTenantBackupsFromFirebase(targetTenantId).then((remoteBackups) => {
+                if (currentTenantIdRef.current !== targetTenantId || isFlushingRef.current) return;
+                if (remoteBackups === null) return;
+                const cleanRemote = sortAndDedupeBackups(
+                  filterPostFlushRecords(targetTenantId, 'backups', remoteBackups)
+                );
+                runWithRemoteGuard(() => {
+                  setBackups((prev) => {
+                    if (
+                      !effectiveReplaceFromCloud &&
+                      cleanRemote.length === 0 &&
+                      Array.isArray(prev) &&
+                      prev.length > 0 &&
+                      hasUnconfirmedFirebaseWrite(targetTenantId, 'backups')
+                    ) {
+                      return sortAndDedupeBackups(prev);
+                    }
+                    saveTenantDataLocalOnly(targetTenantId, 'backups', cleanRemote);
+                    return cleanRemote;
+                  });
+                });
+              }),
+            ]
+          : []),
       ];
 
       // Clean up legacy daily auto-backup artifacts & inactive tenant caches without erasing active tenant's backups
@@ -3163,8 +3172,10 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return normalizeSerializedUnitsList(resolved);
       })
     );
-    const unsubAuditLogs = subscribeOperationalCollection<AuditLogEntry>('auditLogs', setAuditLogs);
-    const unsubBackups = subscribeOperationalCollection<StockBackup>('backups', setBackups);
+    // Heavy archival collections (`auditLogs` up to 2,500 records and multi-MB `backups` snapshots)
+    // are intentionally excluded from permanent full-array onValue listeners to prevent massive RTDB egress (DB-08).
+    // They hydrate via one-time get() in syncTenantCollectionsFromFirebase() and refresh on-demand via
+    // refreshAuditLogsFromCloud() (Audit Trail view) and refreshBackupsFromCloud() (System Backup modal).
     const unsubTemplates = subscribeOperationalCollection<LetterheadTemplate>('letterheadTemplates', setLetterheadTemplates);
     const unsubSignatures = subscribeOperationalCollection<DigitalSignature>('digitalSignatures', setDigitalSignatures);
 
@@ -3193,8 +3204,6 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (unsubSupplierReturns) unsubSupplierReturns();
       if (unsubServiceRepairs) unsubServiceRepairs();
       if (unsubSerializedUnits) unsubSerializedUnits();
-      if (unsubAuditLogs) unsubAuditLogs();
-      if (unsubBackups) unsubBackups();
       if (unsubTemplates) unsubTemplates();
       if (unsubSignatures) unsubSignatures();
     };
@@ -18479,6 +18488,31 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return cleanRemote;
   };
 
+  const refreshAuditLogsFromCloud = async (): Promise<AuditLogEntry[]> => {
+    const targetTenantId = currentTenantIdRef.current || currentTenantId;
+    if (!targetTenantId || !firebaseAuth.currentUser) {
+      return auditLogs;
+    }
+    if (isFirebaseWritePendingOrInFlight(targetTenantId, 'auditLogs')) {
+      return auditLogs;
+    }
+    const remoteLogs = await fetchTenantDataFromFirebase<AuditLogEntry[]>(targetTenantId, 'auditLogs');
+    if (remoteLogs === null) {
+      return auditLogs;
+    }
+    const cleanRemote = Array.isArray(remoteLogs)
+      ? filterPostFlushRecords(targetTenantId, 'auditLogs', remoteLogs)
+      : [];
+    if (cleanRemote.length === 0 && auditLogs.length > 0 && hasUnconfirmedFirebaseWrite(targetTenantId, 'auditLogs')) {
+      return auditLogs;
+    }
+    runWithRemoteGuard(() => {
+      setAuditLogs(cleanRemote);
+      saveTenantDataLocalOnly(targetTenantId, 'auditLogs', cleanRemote);
+    });
+    return cleanRemote;
+  };
+
   const saveBackupToCloud = async (
     backup: StockBackup
   ): Promise<{ success: boolean; message: string; backup?: StockBackup }> => {
@@ -20840,6 +20874,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       markServiceRepairDoneReady,
       completeServiceRepairReturn,
       refreshBackupsFromCloud,
+      refreshAuditLogsFromCloud,
       saveBackupToCloud,
       restoreBackup,
       deleteBackup,

@@ -27,6 +27,13 @@ export function getApiSessionToken(): string | null {
 
 export function clearApiSessionToken(): void {
   inMemoryApiToken = null;
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    }).catch(() => {});
+  }
 }
 
 export async function hashPasswordForStorage(plainPassword: string): Promise<string> {

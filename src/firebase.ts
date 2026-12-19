@@ -2158,65 +2158,88 @@ export function subscribeToFirebaseTenantData<T>(
 
   const mirrorField = CONFIG_CLOUD_MIRROR_KEYS[key];
   if (mirrorField) {
-    let nativeResolved = false;
-    let mirrorResolved = false;
+    let disposed = false;
+    let mirrorCheckedOnce = false;
+    let unsubMirror: (() => void) | null = null;
     let nativeList: any[] = [];
     let mirrorList: any[] = [];
 
+    const nativeRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
+    const mirrorRef = ref(rtdb, `tenantsData/${tenantId}/config/${mirrorField}`);
+    const mirrorTrackKey = `${tenantId}::${mirrorField}`;
+
     const emitBest = () => {
-      // Wait until at least one path has reported; prefer whichever source has records (native first)
-      if (!nativeResolved && !mirrorResolved) return;
+      if (disposed) return;
       const chosen = nativeList.length > 0 ? nativeList : mirrorList;
       onData(chosen as unknown as T);
     };
 
-    const nativeRef = ref(rtdb, `tenantsData/${tenantId}/${key}`);
-    const mirrorRef = ref(rtdb, `tenantsData/${tenantId}/config/${mirrorField}`);
+    const attachFallbackMirrorListener = () => {
+      if (disposed || unsubMirror) return;
+      unsubMirror = onValue(
+        mirrorRef,
+        (snapshot: DataSnapshot) => {
+          const val = snapshot.val();
+          mirrorList =
+            val !== null && val !== undefined && (Array.isArray(val) || typeof val === 'object')
+              ? normalizeFirebaseList<any>(val)
+              : [];
+          if (mirrorList.length > 0) {
+            activeCloudMirrorKeys.add(mirrorTrackKey);
+          } else {
+            activeCloudMirrorKeys.delete(mirrorTrackKey);
+          }
+          emitBest();
+        },
+        (error) => {
+          console.warn(`Firebase tenant ${tenantId}/config/${mirrorField} mirror subscription notice:`, error);
+        }
+      );
+    };
 
     const unsubNative = onValue(
       nativeRef,
       (snapshot: DataSnapshot) => {
-        nativeResolved = true;
         const val = snapshot.val();
         nativeList =
           val !== null && val !== undefined && (Array.isArray(val) || typeof val === 'object')
             ? normalizeFirebaseList<any>(val)
             : [];
-        emitBest();
-      },
-      (error) => {
-        console.warn(`Firebase tenant ${tenantId}/${key} native subscription notice:`, error);
-        nativeResolved = true;
-        if (onError) onError(error);
-      }
-    );
-
-    const mirrorTrackKey = `${tenantId}::${mirrorField}`;
-    const unsubMirror = onValue(
-      mirrorRef,
-      (snapshot: DataSnapshot) => {
-        mirrorResolved = true;
-        const val = snapshot.val();
-        mirrorList =
-          val !== null && val !== undefined && (Array.isArray(val) || typeof val === 'object')
-            ? normalizeFirebaseList<any>(val)
-            : [];
-        if (mirrorList.length > 0) {
-          activeCloudMirrorKeys.add(mirrorTrackKey);
-        } else {
-          activeCloudMirrorKeys.delete(mirrorTrackKey);
+        if (nativeList.length === 0 && !mirrorCheckedOnce && !unsubMirror) {
+          mirrorCheckedOnce = true;
+          get(mirrorRef)
+            .then((mirrorSnap) => {
+              if (disposed) return;
+              const mVal = mirrorSnap.val();
+              mirrorList =
+                mVal !== null && mVal !== undefined && (Array.isArray(mVal) || typeof mVal === 'object')
+                  ? normalizeFirebaseList<any>(mVal)
+                  : [];
+              if (mirrorList.length > 0) {
+                activeCloudMirrorKeys.add(mirrorTrackKey);
+              } else {
+                activeCloudMirrorKeys.delete(mirrorTrackKey);
+              }
+              emitBest();
+            })
+            .catch(() => {
+              emitBest();
+            });
+          return;
         }
         emitBest();
       },
       (error) => {
-        console.warn(`Firebase tenant ${tenantId}/config/${mirrorField} mirror subscription notice:`, error);
-        mirrorResolved = true;
+        console.warn(`Firebase tenant ${tenantId}/${key} native subscription notice:`, error);
+        attachFallbackMirrorListener();
+        if (onError) onError(error);
       }
     );
 
     return () => {
+      disposed = true;
       unsubNative();
-      unsubMirror();
+      if (unsubMirror) unsubMirror();
     };
   }
 
