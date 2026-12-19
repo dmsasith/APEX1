@@ -1672,7 +1672,32 @@ export async function deleteTenantInFirebase(
   try {
     if (!isMasterOwnerFirebaseSession()) return;
     if (!tenantId || tenantId === 'tenant-apex-main') return;
-    const cleanTenants = sanitizeData(enforceRtdbSchemaForKey('tenants', updatedTenants));
+
+    // Fetch live cloud tenants & tombstones first so deleting one tenant can NEVER erase
+    // newly registered tenants or revert upgraded paid subscriptions from another device.
+    const [remoteList, remoteDeleted] = await Promise.all([
+      fetchTenantsFromFirebase(),
+      fetchDeletedTenantsFromFirebase(),
+    ]);
+
+    const deletedIds = new Set<string>(
+      Object.entries(remoteDeleted || {})
+        .filter(([id, val]) => Boolean(val) && id !== 'tenant-apex-main')
+        .map(([id]) => id)
+    );
+    deletedIds.add(tenantId);
+
+    const sourceList = remoteList.length > 0 ? remoteList : updatedTenants;
+    const remainingMap = new Map<string, Tenant>();
+    sourceList.forEach((t) => {
+      if (t && t.id && (t.id === 'tenant-apex-main' || !deletedIds.has(t.id))) {
+        remainingMap.set(t.id, t);
+      }
+    });
+
+    const cleanTenants = sanitizeData(
+      enforceRtdbSchemaForKey('tenants', Array.from(remainingMap.values()))
+    );
     const updates: Record<string, unknown> = {
       saasTenants: cleanTenants,
       'tenantsData/tenant-apex-main/tenants': cleanTenants,

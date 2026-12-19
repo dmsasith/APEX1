@@ -369,11 +369,12 @@ export async function firebaseRtdbFetch<T = unknown>(
     method?: 'GET' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     timeoutMs?: number;
+    headers?: Record<string, string>;
   }
-): Promise<{ ok: boolean; status: number; data: T | null }> {
+): Promise<{ ok: boolean; status: number; data: T | null; etag?: string | null }> {
   const baseUrl = resolveFirebaseDatabaseUrl(env);
   if (!baseUrl) {
-    return { ok: false, status: 503, data: null };
+    return { ok: false, status: 503, data: null, etag: null };
   }
 
   const cleanPath = relativePath.replace(/^\/+/, '').replace(/\.json$/, '');
@@ -393,28 +394,37 @@ export async function firebaseRtdbFetch<T = unknown>(
     ? `${baseUrl}/${cleanPath}.json?access_token=${encodeURIComponent(accessToken)}`
     : `${baseUrl}/${cleanPath}.json`;
 
+  const reqHeaders: Record<string, string> = {
+    ...(options?.headers || {}),
+  };
+
   const init: RequestInit = {
     method,
     signal: AbortSignal.timeout(timeoutMs),
   };
 
   if (options?.body !== undefined && method !== 'GET') {
-    init.headers = { 'Content-Type': 'application/json' };
+    reqHeaders['Content-Type'] = 'application/json';
     init.body = JSON.stringify(options.body);
   }
 
+  if (Object.keys(reqHeaders).length > 0) {
+    init.headers = reqHeaders;
+  }
+
   const res = await fetch(url, init);
+  const etag = res.headers.get('etag');
   if (!res.ok) {
-    return { ok: false, status: res.status, data: null };
+    return { ok: false, status: res.status, data: null, etag };
   }
   const text = await res.text().catch(() => '');
   if (!text) {
-    return { ok: true, status: res.status, data: null };
+    return { ok: true, status: res.status, data: null, etag };
   }
   try {
-    return { ok: true, status: res.status, data: JSON.parse(text) as T };
+    return { ok: true, status: res.status, data: JSON.parse(text) as T, etag };
   } catch {
-    return { ok: true, status: res.status, data: null };
+    return { ok: true, status: res.status, data: null, etag };
   }
 }
 

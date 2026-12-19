@@ -241,8 +241,11 @@ interface TenantRecordEntry {
   tenant: Tenant;
 }
 
-async function loadFirebaseTenants(env: RuntimeEnv): Promise<TenantRecordEntry[]> {
-  const res = await firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(env, SAAS_TENANTS_PATH, {
+async function loadTenantEntriesAtPath(
+  path: string,
+  env: RuntimeEnv
+): Promise<TenantRecordEntry[]> {
+  const res = await firebaseRtdbFetch<Tenant[] | Record<string, Tenant>>(env, path, {
     timeoutMs: 5000,
   }).catch(() => ({ ok: false, status: 0, data: null }));
   const raw = res.data;
@@ -258,6 +261,10 @@ async function loadFirebaseTenants(env: RuntimeEnv): Promise<TenantRecordEntry[]
       .filter((x): x is TenantRecordEntry => Boolean(x));
   }
   return [];
+}
+
+async function loadFirebaseTenants(env: RuntimeEnv): Promise<TenantRecordEntry[]> {
+  return loadTenantEntriesAtPath(SAAS_TENANTS_PATH, env);
 }
 
 async function findTenantEntry(
@@ -330,68 +337,148 @@ function parseAddonReference(reference: string | null | undefined): {
   return {};
 }
 
+async function patchTenantSubscriptionAtPath(
+  basePath: string,
+  lookup: {
+    tenantId?: string | null;
+    subscriptionId?: string | null;
+    customerId?: string | null;
+  },
+  subPatch: Partial<TenantSubscription>,
+  clearPendingBankPayment: boolean,
+  env: RuntimeEnv,
+  required: boolean
+): Promise<{ tenantId: string; subscription: TenantSubscription } | null> {
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const entries = await loadTenantEntriesAtPath(basePath, env);
+    let entry: TenantRecordEntry | null = null;
+    if (lookup.tenantId) {
+      entry = entries.find((e) => e.tenant.id === lookup.tenantId) || null;
+    }
+    if (!entry && lookup.subscriptionId) {
+      entry =
+        entries.find(
+          (e) => e.tenant.subscription?.paymentsLkSubscriptionId === lookup.subscriptionId
+        ) || null;
+    }
+    if (!entry && lookup.customerId) {
+      entry =
+        entries.find(
+          (e) => e.tenant.subscription?.paymentsLkCustomerId === lookup.customerId
+        ) || null;
+    }
+    if (!entry) return null;
+
+    const safeKey = encodeURIComponent(entry.key);
+    const liveRes = await firebaseRtdbFetch<Tenant>(env, `${basePath}/${safeKey}`, {
+      timeoutMs: 4500,
+      headers: { 'X-Firebase-ETag': 'true' },
+    }).catch(() => ({ ok: false, status: 0, data: null, etag: null }));
+
+    // If the record shifted or was deleted concurrently between scan and read, retry lookup
+    if (!liveRes.ok || !liveRes.data || liveRes.data.id !== entry.tenant.id) {
+      if (attempt < maxAttempts) continue;
+      if (required) {
+        throw new Error(
+          `Concurrent tenant list change prevented verifying ${entry.tenant.id} at ${basePath}.`
+        );
+      }
+      return null;
+    }
+
+    const liveTenant = liveRes.data;
+    const existingSub: TenantSubscription = liveTenant.subscription || {
+      plan: 'free_trial',
+      status: 'trialing',
+      trialStartedAt: new Date().toISOString(),
+      trialEndsAt: new Date().toISOString(),
+      monthlyPrice: 19.9,
+      currency: 'USD',
+    };
+
+    const mergedRaw: TenantSubscription = {
+      ...existingSub,
+      ...subPatch,
+    };
+    if (clearPendingBankPayment) {
+      delete mergedRaw.pendingBankPayment;
+    }
+    const cleanSub = stripUndefinedDeep(mergedRaw);
+    const updatedTenant = stripUndefinedDeep({
+      ...liveTenant,
+      subscription: cleanSub,
+    });
+
+    const writeHeaders: Record<string, string> = {};
+    if (liveRes.etag) {
+      writeHeaders['If-Match'] = liveRes.etag;
+    }
+
+    const writeRes = await firebaseRtdbFetch(env, `${basePath}/${safeKey}`, {
+      method: 'PUT',
+      body: updatedTenant,
+      timeoutMs: 5000,
+      headers: writeHeaders,
+    }).catch((err) => {
+      console.warn(`[Payments.lk] Failed updating ${basePath}/${safeKey}:`, err);
+      return { ok: false, status: 0, data: null, etag: null };
+    });
+
+    if (writeRes.status === 412 && attempt < maxAttempts) {
+      // Precondition failed (concurrent write/index shift) — re-locate the exact tenant key and retry
+      continue;
+    }
+
+    if (writeRes.ok) {
+      return { tenantId: liveTenant.id, subscription: cleanSub };
+    }
+
+    if (attempt === maxAttempts && required) {
+      throw new Error(
+        `Failed persisting subscription update for tenant ${liveTenant.id} to ${basePath} (HTTP ${writeRes.status}).`
+      );
+    }
+  }
+
+  return null;
+}
+
 async function patchTenantSubscriptionInRtdb(
   tenantId: string,
   subPatch: Partial<TenantSubscription>,
   clearPendingBankPayment = false,
   env: RuntimeEnv = getNodeRuntimeEnv()
 ): Promise<TenantSubscription | null> {
-  const entry = await findTenantEntry(
+  const primaryResult = await patchTenantSubscriptionAtPath(
+    SAAS_TENANTS_PATH,
     {
       tenantId,
       subscriptionId: subPatch.paymentsLkSubscriptionId,
       customerId: subPatch.paymentsLkCustomerId,
     },
-    env
+    subPatch,
+    clearPendingBankPayment,
+    env,
+    true
   );
-  if (!entry) return null;
+  if (!primaryResult) return null;
 
-  const existingSub: TenantSubscription = entry.tenant.subscription || {
-    plan: 'free_trial',
-    status: 'trialing',
-    trialStartedAt: new Date().toISOString(),
-    trialEndsAt: new Date().toISOString(),
-    monthlyPrice: 19.9,
-    currency: 'USD',
-  };
-
-  const mergedRaw: TenantSubscription = {
-    ...existingSub,
-    ...subPatch,
-  };
-  if (clearPendingBankPayment) {
-    delete mergedRaw.pendingBankPayment;
-  }
-  const cleanSub = stripUndefinedDeep(mergedRaw);
-
-  const safeKey = encodeURIComponent(entry.key);
-  await firebaseRtdbFetch(env, `saasTenants/${safeKey}/subscription`, {
-    method: 'PUT',
-    body: cleanSub,
-    timeoutMs: 5000,
-  }).catch((err) => {
-    console.warn('[Payments.lk] Failed updating saasTenants subscription:', err);
+  // Independently locate and update the exact matching tenant in tenantsData/tenant-apex-main/tenants
+  // even if its key/index differs from saasTenants.
+  await patchTenantSubscriptionAtPath(
+    'tenantsData/tenant-apex-main/tenants',
+    { tenantId: primaryResult.tenantId },
+    subPatch,
+    clearPendingBankPayment,
+    env,
+    false
+  ).catch((err) => {
+    console.warn('[Payments.lk] Failed mirroring subscription to master tenants list:', err);
   });
 
-  // Also mirror to tenantsData/tenant-apex-main/tenants if same index matches tenant.id
-  const mirrorRes = await firebaseRtdbFetch<{ id?: string }>(
-    env,
-    `tenantsData/tenant-apex-main/tenants/${safeKey}`,
-    { timeoutMs: 3500 }
-  ).catch(() => ({ ok: false, status: 0, data: null }));
-  if (mirrorRes.data?.id === entry.tenant.id) {
-    await firebaseRtdbFetch(
-      env,
-      `tenantsData/tenant-apex-main/tenants/${safeKey}/subscription`,
-      {
-        method: 'PUT',
-        body: cleanSub,
-        timeoutMs: 4500,
-      }
-    ).catch(() => undefined);
-  }
-
-  return cleanSub;
+  return primaryResult.subscription;
 }
 
 function normalizeSriLankanPhone(rawPhone?: string | null): string | undefined {
@@ -1183,6 +1270,7 @@ export async function processPaymentsLkWebhook(
         env
       );
       if (entry) {
+        resolvedTenantId = entry.tenant.id;
         const patch = mapGatewaySubscriptionToPatch(sub, refParsed.billingCycle, {
           extraSiteSlots: refParsed.extraSiteSlots,
         });
@@ -1211,6 +1299,7 @@ export async function processPaymentsLkWebhook(
           env
         );
         if (entry) {
+          resolvedTenantId = entry.tenant.id;
           const patch = mapGatewaySubscriptionToPatch(sub, refParsed.billingCycle, {
             lkrAmountCents: inv.amountPaidCents || inv.totalCents,
             extraSiteSlots: refParsed.extraSiteSlots,
@@ -1234,6 +1323,7 @@ export async function processPaymentsLkWebhook(
         env
       );
       if (entry) {
+        resolvedTenantId = entry.tenant.id;
         await patchTenantSubscriptionInRtdb(
           entry.tenant.id,
           {
@@ -1255,6 +1345,7 @@ export async function processPaymentsLkWebhook(
       if (addonRef.tenantId && typeof addonRef.extraSiteSlots === 'number') {
         const entry = await findTenantEntry({ tenantId: addonRef.tenantId }, env);
         if (entry) {
+          resolvedTenantId = entry.tenant.id;
           await finalizeProratedAddonCheckout(
             lk,
             entry.tenant,
@@ -1277,32 +1368,41 @@ export async function processPaymentsLkWebhook(
       }
 
       if (payment.invoiceId) {
+        let inv: GatewayInvoice | null = null;
         try {
-          const inv = await lk.invoices.retrieve(payment.invoiceId);
-          if (inv.subscriptionId) {
-            const sub = await lk.subscriptions.retrieve(inv.subscriptionId);
-            const refParsed = parseReference(sub.reference);
-            const entry = await findTenantEntry(
-              {
-                tenantId: refParsed.tenantId,
-                subscriptionId: sub.id,
-                customerId: inv.customerId,
-              },
-              env
-            );
-            if (entry) {
-              const patch = mapGatewaySubscriptionToPatch(sub, refParsed.billingCycle, {
-                lkrAmountCents: payment.amountCents,
-                extraSiteSlots: refParsed.extraSiteSlots,
-              });
-              patch.lastBillingDate = payment.succeededAt || new Date().toISOString();
-              patch.lastInvoiceId = inv.id;
-              patch.lastWebhookEventId = event.id;
-              await patchTenantSubscriptionInRtdb(entry.tenant.id, patch, true, env);
-            }
+          inv = await lk.invoices.retrieve(payment.invoiceId);
+        } catch (err: unknown) {
+          const status =
+            err && typeof err === 'object' && 'status' in err
+              ? Number((err as { status?: unknown }).status)
+              : 0;
+          if (status !== 404) {
+            // Propagate transient lookup errors so Payments.lk retries instead of marking the event processed
+            throw err;
           }
-        } catch {
-          // ignore if invoice lookup unavailable
+        }
+        if (inv?.subscriptionId) {
+          const sub = await lk.subscriptions.retrieve(inv.subscriptionId);
+          const refParsed = parseReference(sub.reference);
+          const entry = await findTenantEntry(
+            {
+              tenantId: refParsed.tenantId,
+              subscriptionId: sub.id,
+              customerId: inv.customerId,
+            },
+            env
+          );
+          if (entry) {
+            resolvedTenantId = entry.tenant.id;
+            const patch = mapGatewaySubscriptionToPatch(sub, refParsed.billingCycle, {
+              lkrAmountCents: payment.amountCents,
+              extraSiteSlots: refParsed.extraSiteSlots,
+            });
+            patch.lastBillingDate = payment.succeededAt || new Date().toISOString();
+            patch.lastInvoiceId = inv.id;
+            patch.lastWebhookEventId = event.id;
+            await patchTenantSubscriptionInRtdb(entry.tenant.id, patch, true, env);
+          }
         }
       }
       break;

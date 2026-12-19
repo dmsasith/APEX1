@@ -1095,17 +1095,26 @@ export async function handleApiRequest(
           return true;
         }
       }
-      if (verifiedFbToken?.email) {
-        const uName = (u.username || '').trim().toLowerCase();
-        const uEmail = (u.email || '').trim().toLowerCase();
-        const ownerEmail =
-          u.id === tenant.ownerUserId && tenant.contactEmail
-            ? tenant.contactEmail.trim().toLowerCase()
-            : '';
+      if (verifiedFbToken) {
+        if (verifiedFbToken.email && verifiedFbToken.emailVerified === true) {
+          const uName = (u.username || '').trim().toLowerCase();
+          const uEmail = (u.email || '').trim().toLowerCase();
+          const ownerEmail =
+            u.id === tenant.ownerUserId && tenant.contactEmail
+              ? tenant.contactEmail.trim().toLowerCase()
+              : '';
+          if (
+            uEmail === verifiedFbToken.email ||
+            uName === verifiedFbToken.email ||
+            (ownerEmail && ownerEmail === verifiedFbToken.email)
+          ) {
+            return true;
+          }
+        }
         if (
-          uEmail === verifiedFbToken.email ||
-          uName === verifiedFbToken.email ||
-          (ownerEmail && ownerEmail === verifiedFbToken.email)
+          (!verifiedFbToken.tenantId || verifiedFbToken.tenantId === tenant.id) &&
+          (verifiedFbToken.uid === `${tenant.id}__${u.id}` ||
+            (verifiedFbToken.tenantId === tenant.id && verifiedFbToken.uid === u.id))
         ) {
           return true;
         }
@@ -1131,19 +1140,24 @@ export async function handleApiRequest(
           verified = await verifyPasswordHash(password, u.password);
         }
 
-        // Proof 2: Verified Firebase ID Token matching this user's verified email or UID
+        // Proof 2: Verified Firebase ID Token matching this user's VERIFIED email or tenant-scoped UID
         if (!verified && verifiedFbToken) {
           const uEmail = (u.email || (u.username?.includes('@') ? u.username : '')).trim().toLowerCase();
           const ownerEmail =
             u.id === tenant.ownerUserId && tenant.contactEmail
               ? tenant.contactEmail.trim().toLowerCase()
               : '';
-          if (
-            (verifiedFbToken.email &&
-              (verifiedFbToken.email === uEmail || (ownerEmail && verifiedFbToken.email === ownerEmail))) ||
-            verifiedFbToken.uid === `${tenant.id}__${u.id}` ||
-            verifiedFbToken.uid === u.id
-          ) {
+          const hasVerifiedEmailMatch = Boolean(
+            verifiedFbToken.email &&
+              verifiedFbToken.emailVerified === true &&
+              (verifiedFbToken.email === uEmail || (ownerEmail && verifiedFbToken.email === ownerEmail))
+          );
+          const hasScopedUidMatch = Boolean(
+            (!verifiedFbToken.tenantId || verifiedFbToken.tenantId === tenant.id) &&
+              (verifiedFbToken.uid === `${tenant.id}__${u.id}` ||
+                (verifiedFbToken.tenantId === tenant.id && verifiedFbToken.uid === u.id))
+          );
+          if (hasVerifiedEmailMatch || hasScopedUidMatch) {
             verified = true;
           }
         }
@@ -1484,17 +1498,19 @@ export async function handleApiRequest(
       );
     }
 
-    const updatedTenants = [...existingTenants, sanitizedTenant];
+    // Write ONLY the new tenant node keyed by tenantId so concurrent registrations or payment webhooks
+    // never overwrite each other via full-array read-modify-write races.
+    const safeTenantKey = encodeURIComponent(sanitizedTenant.id);
     const saasWriteIdx = writes.length;
     writes.push(
-      firebaseRtdbFetch(env, 'saasTenants', {
+      firebaseRtdbFetch(env, `saasTenants/${safeTenantKey}`, {
         method: 'PUT',
-        body: updatedTenants,
+        body: sanitizedTenant,
         timeoutMs: 5000,
       }),
-      firebaseRtdbFetch(env, 'tenantsData/tenant-apex-main/tenants', {
+      firebaseRtdbFetch(env, `tenantsData/tenant-apex-main/tenants/${safeTenantKey}`, {
         method: 'PUT',
-        body: updatedTenants,
+        body: sanitizedTenant,
         timeoutMs: 5000,
       })
     );

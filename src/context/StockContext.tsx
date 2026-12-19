@@ -19246,6 +19246,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     // Client Free-Issue entries (HQ vs Direct-to-Site Branch)
     const hqFocReceivedByItem = new Map<string, number>();
     const hqFocClientsByItem = new Map<string, Set<string>>();
+    const hqFocProjectIdsByItem = new Map<string, Set<string>>();
     const siteFocDirectByKey = new Map<string, number>();
     for (let i = 0; i < clientFreeIssues.length; i++) {
       const entry = clientFreeIssues[i];
@@ -19272,6 +19273,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           addNum(siteFocDirectByKey, `${directNonMainSiteId}::${row.itemId}`, qty);
         } else {
           addNum(hqFocReceivedByItem, row.itemId, qty);
+          if (entry.projectId || entry.parentProjectId) {
+            let projSet = hqFocProjectIdsByItem.get(row.itemId);
+            if (!projSet) {
+              projSet = new Set<string>();
+              hqFocProjectIdsByItem.set(row.itemId, projSet);
+            }
+            if (entry.projectId) projSet.add(entry.projectId);
+            if (entry.parentProjectId) projSet.add(entry.parentProjectId);
+          }
           if (clientTrim) {
             let set = hqFocClientsByItem.get(row.itemId);
             if (!set) {
@@ -19286,11 +19296,15 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     // Client FOC Balance Returned to Client (Reconciliation Handover Locked Projects):
     // Permanently deducts returned FOC balance from Main HQ & Site Branch stock so locked FOC items can NEVER be reused anywhere.
+    const projectParentById = new Map<string, string>();
     const hqFocReturnedToClientByItem = new Map<string, number>();
     const siteFocReturnedToClientByKey = new Map<string, number>();
     for (let i = 0; i < projects.length; i++) {
       const proj = projects[i];
       if (proj.isDeleted) continue;
+      if (proj.parentProjectId) {
+        projectParentById.set(proj.id, proj.parentProjectId);
+      }
       const rec = proj.focReconciliation;
       if (!rec?.isMaterialLocked || !Array.isArray(rec.returnedItems)) continue;
       for (let j = 0; j < rec.returnedItems.length; j++) {
@@ -19435,6 +19449,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     // Team Issues (HQ Main Teams and Site Teams)
     const hqDispatchedToMainTeamsByItem = new Map<string, number>();
     const siteTeamIssuedByKey = new Map<string, number>();
+    const siteTeamItemIssuedByTriple = new Map<string, number>();
     for (let i = 0; i < teamIssues.length; i++) {
       const iss = teamIssues[i];
       const isMainSite = Boolean(iss.siteId && mainWarehouseSiteIdsSet.has(iss.siteId));
@@ -19445,6 +19460,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const q = Number(row.quantity || 0);
         if (iss.siteId) {
           addNum(siteTeamIssuedByKey, `${iss.siteId}::${row.itemId}`, q);
+          addNum(siteTeamItemIssuedByTriple, `${iss.siteId}::${iss.teamId || '__none__'}::${row.itemId}`, q);
         }
         if (isMainSite) {
           addNum(hqDispatchedToMainTeamsByItem, row.itemId, q);
@@ -19452,19 +19468,56 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     }
 
-    // Project Usages (Site-level Used + Wastage)
+    // Project Usages (Site-level Used + Wastage, HQ FOC direct consumption, and per-team unbacked usage)
     const siteProjectUsedByKey = new Map<string, number>();
+    const hqFocDirectUsedByItem = new Map<string, number>();
+    const siteTeamItemUsedByTriple = new Map<string, { siteId: string; itemId: string; used: number }>();
     for (let i = 0; i < projectUsages.length; i++) {
       const pu = projectUsages[i];
       if (pu.isDeleted || !pu.siteId) continue;
+      const isMainSite = mainWarehouseSiteIdsSet.has(pu.siteId);
+      const puParentId = pu.parentProjectId || (pu.projectId ? projectParentById.get(pu.projectId) : undefined);
       const puItems = pu.items || [];
       for (let j = 0; j < puItems.length; j++) {
         const row = puItems[j];
         if (!row.itemId) continue;
         const q = Number(row.quantity || 0) + Number(row.wastageQuantity || 0);
+        if (q <= 0) continue;
         addNum(siteProjectUsedByKey, `${pu.siteId}::${row.itemId}`, q);
+        const tripleKey = `${pu.siteId}::${pu.teamId || '__none__'}::${row.itemId}`;
+        const existingTriple = siteTeamItemUsedByTriple.get(tripleKey);
+        if (existingTriple) {
+          existingTriple.used += q;
+        } else {
+          siteTeamItemUsedByTriple.set(tripleKey, { siteId: pu.siteId, itemId: row.itemId, used: q });
+        }
+        if (isMainSite) {
+          const focProjSet = hqFocProjectIdsByItem.get(row.itemId);
+          if (
+            focProjSet &&
+            ((pu.projectId && focProjSet.has(pu.projectId)) ||
+              (puParentId && focProjSet.has(puParentId)))
+          ) {
+            addNum(hqFocDirectUsedByItem, row.itemId, q);
+          }
+        }
       }
     }
+
+    // Compute per-team project usage that exceeds that team's logged Team Issue Notes at the same site
+    // so multi-team branches never lose unbacked usage inside Math.max(totalIssued, totalUsed).
+    const siteUnbackedProjectUsedByKey = new Map<string, number>();
+    const hqUnbackedProjectUsedByItem = new Map<string, number>();
+    siteTeamItemUsedByTriple.forEach((entry, tripleKey) => {
+      const issuedToTeam = siteTeamItemIssuedByTriple.get(tripleKey) || 0;
+      const excess = Math.max(0, entry.used - issuedToTeam);
+      if (excess > 0) {
+        addNum(siteUnbackedProjectUsedByKey, `${entry.siteId}::${entry.itemId}`, excess);
+        if (mainWarehouseSiteIdsSet.has(entry.siteId)) {
+          addNum(hqUnbackedProjectUsedByItem, entry.itemId, excess);
+        }
+      }
+    });
 
     // Supplier Returns (RTV)
     const hqReturnedToSuppliersByItem = new Map<string, number>();
@@ -19600,6 +19653,9 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       hqDispatchedToMainTeamsByItem,
       siteTeamIssuedByKey,
       siteProjectUsedByKey,
+      hqFocDirectUsedByItem,
+      siteUnbackedProjectUsedByKey,
+      hqUnbackedProjectUsedByItem,
       hqReturnedToSuppliersByItem,
       siteReturnedToSuppliersByKey,
       hqInServiceOutByItem,
@@ -19671,7 +19727,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
       const dispatchedToBranches = companyDispatched + focDispatched;
       const dispatchedToMainTeams = stockLedgerIndex.hqDispatchedToMainTeamsByItem.get(itemId) || 0;
-      const dispatched = dispatchedToBranches + dispatchedToMainTeams;
+      const hqUnbackedProjectUsed = stockLedgerIndex.hqUnbackedProjectUsedByItem.get(itemId) || 0;
+      const dispatched = dispatchedToBranches + dispatchedToMainTeams + hqUnbackedProjectUsed;
 
       const returnedToSuppliers = stockLedgerIndex.hqReturnedToSuppliersByItem.get(itemId) || 0;
       const inServiceOut = stockLedgerIndex.hqInServiceOutByItem.get(itemId) || 0;
@@ -19700,10 +19757,24 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           serviceTransferredOut
       );
 
-      // Audit H2: Separate $0 Client FOC stock from Company-Owned stock for accurate warehouse valuation
+      // Audit H2 & BUG-06: Separate $0 Client FOC stock from Company-Owned stock accurately,
+      // deducting HQ FOC project consumptions and FOC-only Main Warehouse team dispatches.
+      const hqNetMainTeamOut = Math.max(0, dispatchedToMainTeams + hqUnbackedProjectUsed - goodTeamReturnsToMain);
+      const hqFocDirectUsed = stockLedgerIndex.hqFocDirectUsedByItem.get(itemId) || 0;
+      const hqFocConsumedByTeams =
+        companyReceived === 0 && focReceived > 0
+          ? Math.max(hqNetMainTeamOut, hqFocDirectUsed)
+          : hqFocDirectUsed;
       const focAvailableBalance = Math.min(
         availableBalance,
-        Math.max(0, focReceived + focGoodBranchReturnsToMain - focDispatched - focReturnedToClient)
+        Math.max(
+          0,
+          focReceived +
+            focGoodBranchReturnsToMain -
+            focDispatched -
+            focReturnedToClient -
+            hqFocConsumedByTeams
+        )
       );
       const companyAvailableBalance = Math.max(0, availableBalance - focAvailableBalance);
 
@@ -19800,8 +19871,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const returnedFromSubSitesGood = stockLedgerIndex.siteReturnedFromSubSitesGoodByKey.get(key) || 0;
 
       const teamIssuedAtSite = stockLedgerIndex.siteTeamIssuedByKey.get(key) || 0;
-      const projectUsedAtSite = stockLedgerIndex.siteProjectUsedByKey.get(key) || 0;
-      const issued = Math.max(teamIssuedAtSite, projectUsedAtSite);
+      const unbackedProjectUsedAtSite = stockLedgerIndex.siteUnbackedProjectUsedByKey.get(key) || 0;
+      const issued = teamIssuedAtSite + unbackedProjectUsedAtSite;
 
       const issuedToSubSites = stockLedgerIndex.siteIssuedToSubSitesByKey.get(key) || 0;
 
