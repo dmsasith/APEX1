@@ -135,6 +135,7 @@ import {
   getApiSessionToken,
   clearApiSessionToken,
 } from '../utils/securityUtils';
+import { normalizeR2AssetUrlsDeep, R2_ASSET_BEARING_KEYS } from '../utils/r2AssetUrl';
 import {
   INITIAL_CONFIG,
   INITIAL_SITES,
@@ -1476,6 +1477,12 @@ export function filterPostFlushRecords<T>(tenantId: string, key: string, list: T
 }
 
 export function loadTenantData<T>(tenantId: string, key: string, fallback: T): T {
+  const finalizeLoaded = (val: unknown): T => {
+    const filtered = Array.isArray(val) ? filterPostFlushRecords(tenantId, key, val) : val;
+    return (R2_ASSET_BEARING_KEYS.has(key)
+      ? normalizeR2AssetUrlsDeep(filtered)
+      : filtered) as unknown as T;
+  };
   try {
     const flushMeta = getTenantFlushMeta(tenantId);
     const tenantKey = getTenantStorageKey(tenantId, key);
@@ -1484,49 +1491,26 @@ export function loadTenantData<T>(tenantId: string, key: string, fallback: T): T
     // If this workspace has been flushed, NEVER resurrect legacy or comtec keys and filter pre-flush records
     if (flushMeta && flushMeta.flushedAtMs) {
       if (item !== null) {
-        const parsed = JSON.parse(item);
-        if (Array.isArray(parsed)) {
-          return filterPostFlushRecords(tenantId, key, parsed) as unknown as T;
-        }
-        return parsed;
+        return finalizeLoaded(JSON.parse(item));
       }
-      if (Array.isArray(fallback)) {
-        return filterPostFlushRecords(tenantId, key, fallback) as unknown as T;
-      }
-      return fallback;
+      return finalizeLoaded(fallback);
     }
 
     if (tenantId === DEFAULT_TENANT.id || tenantId === 'tenant-apex-main') {
       if (item !== null) {
-        const parsedTenant = JSON.parse(item);
-        if (Array.isArray(parsedTenant)) {
-          return filterPostFlushRecords(tenantId, key, parsedTenant) as unknown as T;
-        }
-        return parsedTenant;
+        return finalizeLoaded(JSON.parse(item));
       }
       const legacyItem = localStorage.getItem(STORAGE_KEY_PREFIX + key);
       if (legacyItem !== null) {
-        const parsedLegacy = JSON.parse(legacyItem);
-        if (Array.isArray(parsedLegacy)) {
-          return filterPostFlushRecords(tenantId, key, parsedLegacy) as unknown as T;
-        }
-        return parsedLegacy;
+        return finalizeLoaded(JSON.parse(legacyItem));
       }
-      return Array.isArray(fallback)
-        ? (filterPostFlushRecords(tenantId, key, fallback) as unknown as T)
-        : fallback;
+      return finalizeLoaded(fallback);
     }
 
     if (item !== null) {
-      const parsed = JSON.parse(item);
-      if (Array.isArray(parsed)) {
-        return filterPostFlushRecords(tenantId, key, parsed) as unknown as T;
-      }
-      return parsed;
+      return finalizeLoaded(JSON.parse(item));
     }
-    return Array.isArray(fallback)
-      ? (filterPostFlushRecords(tenantId, key, fallback) as unknown as T)
-      : fallback;
+    return finalizeLoaded(fallback);
   } catch (err) {
     console.error(`Failed to load ${key} for tenant ${tenantId}:`, err);
     return fallback;

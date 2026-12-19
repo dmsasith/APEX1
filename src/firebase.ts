@@ -57,6 +57,7 @@ import {
   Tenant,
   PlatformPricingConfig,
 } from './types';
+import { normalizeR2AssetUrlsDeep, R2_ASSET_BEARING_KEYS } from './utils/r2AssetUrl';
 
 export const OFFICIAL_SYSTEM_DOMAIN = 'apexstox.com';
 export const OFFICIAL_SYSTEM_URL = 'https://apexstox.com';
@@ -1108,7 +1109,7 @@ export async function fetchTenantBackupsFromFirebase(
     const snap = await get(ref(rtdb, `tenantsData/${tenantId}/backups`));
     if (!snap.exists()) return [];
     const normalized = normalizeFirebaseList<StockBackup>(snap.val());
-    return sortAndDedupeBackups(normalized);
+    return sortAndDedupeBackups(normalizeR2AssetUrlsDeep(normalized));
   } catch (err) {
     console.warn(`Failed fetching backups for tenant ${tenantId} from Firebase:`, err);
     return null;
@@ -2260,7 +2261,10 @@ export function subscribeToFirebaseTenantData<T>(
       if (isObjectKey) {
         if (typeof val === 'object' && !Array.isArray(val)) {
           const cleanObj = key === 'config' ? stripInternalConfigMirrors(val) : val;
-          onData(cleanObj as T);
+          const normalizedObj = R2_ASSET_BEARING_KEYS.has(key)
+            ? normalizeR2AssetUrlsDeep(cleanObj)
+            : cleanObj;
+          onData(normalizedObj as T);
         }
         return;
       }
@@ -2269,7 +2273,10 @@ export function subscribeToFirebaseTenantData<T>(
         if (key === 'deletedRecordIds') {
           recordKnownDeletedIds(tenantId, normalized);
         }
-        onData((key === 'backups' ? sortAndDedupeBackups(normalized) : normalized) as T);
+        const assetNormalized = R2_ASSET_BEARING_KEYS.has(key)
+          ? normalizeR2AssetUrlsDeep(normalized)
+          : normalized;
+        onData((key === 'backups' ? sortAndDedupeBackups(assetNormalized) : assetNormalized) as T);
       } else {
         onData(val as T);
       }
@@ -2858,13 +2865,19 @@ export async function fetchTenantDataFromFirebase<T>(
       const val = snapshot.val();
       if (isObjectKey) {
         if (typeof val === 'object' && !Array.isArray(val)) {
-          return (key === 'config' ? stripInternalConfigMirrors(val) : val) as T;
+          const cleanObj = key === 'config' ? stripInternalConfigMirrors(val) : val;
+          return (R2_ASSET_BEARING_KEYS.has(key)
+            ? normalizeR2AssetUrlsDeep(cleanObj)
+            : cleanObj) as T;
         }
         return null;
       }
       if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
         const normalized = normalizeFirebaseList<any>(val);
-        return (key === 'backups' ? sortAndDedupeBackups(normalized) : normalized) as T;
+        const assetNormalized = R2_ASSET_BEARING_KEYS.has(key)
+          ? normalizeR2AssetUrlsDeep(normalized)
+          : normalized;
+        return (key === 'backups' ? sortAndDedupeBackups(assetNormalized) : assetNormalized) as T;
       }
       return val as T;
     }
@@ -2893,7 +2906,7 @@ export function subscribeToFirebasePlatformPricing(
     (snapshot: DataSnapshot) => {
       const val = snapshot.val();
       if (val && typeof val === 'object' && typeof val.monthlyPrice === 'number') {
-        onData(val as PlatformPricingConfig);
+        onData(normalizeR2AssetUrlsDeep(val as PlatformPricingConfig));
       }
     },
     (error) => {
@@ -2921,7 +2934,7 @@ export async function fetchPlatformPricingFromFirebase(): Promise<PlatformPricin
     if (snap.exists()) {
       const val = snap.val();
       if (val && typeof val === 'object' && typeof val.monthlyPrice === 'number') {
-        return val as PlatformPricingConfig;
+        return normalizeR2AssetUrlsDeep(val as PlatformPricingConfig);
       }
     }
     return null;

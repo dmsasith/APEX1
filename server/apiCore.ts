@@ -2434,7 +2434,6 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
       : `tenants/${sanitizedTenantId}/${rawCategory}/${Date.now()}-${randomId}.${ext}`;
 
     // 5. Persist to Cloudflare R2 bucket (or local dev fallback in non-production preview)
-    const isPrivateTenantCategory = !isMasterAsset && rawCategory === 'signature';
     const refreshedAssetToken = await signSessionToken(env, {
       sub: caller.uid,
       scope: caller.isMasterOwner ? 'master' : 'workspace',
@@ -2449,9 +2448,7 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
       await env.ASSETS_BUCKET.put(key, fileBytes, {
         httpMetadata: {
           contentType: finalMime,
-          cacheControl: isPrivateTenantCategory
-            ? 'private, max-age=3600'
-            : 'public, max-age=31536000, immutable',
+          cacheControl: 'private, no-store, max-age=0',
         },
         customMetadata: {
           tenantId: isMasterAsset ? 'master' : sanitizedTenantId,
@@ -2460,14 +2457,13 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
         },
       });
 
-      const publicBase = resolveR2PublicBaseUrl(env);
+      // Always return the same-origin authenticated proxy path (never a direct public R2 custom domain URL)
       const authenticatedServeUrl = `/api/assets/file/${key}`;
       return jsonResponse(
         request,
         env,
         {
-          // Private tenant digital signatures are always served via the authenticated tenant-checked endpoint (DB-03)
-          url: isPrivateTenantCategory ? authenticatedServeUrl : `${publicBase}/${key}`,
+          url: authenticatedServeUrl,
           fallbackUrl: authenticatedServeUrl,
           key,
           contentType: finalMime,
@@ -2572,17 +2568,16 @@ async function handleR2AssetServe(
   const extMatch = decodedKey.match(/\.(webp|png|jpg)$/);
   const fallbackMime = extMatch ? EXT_TO_SAFE_MIME[extMatch[1]] : 'application/octet-stream';
 
-  const buildPublicImageHeaders = (contentType: string, etag?: string): Headers => {
+  const buildImageHeaders = (contentType: string, etag?: string): Headers => {
     const safeContentType = ALLOWED_IMAGE_MIME_TO_EXT[contentType] ? contentType : fallbackMime;
     const headers = new Headers();
     headers.set('Content-Type', safeContentType);
-    headers.set(
-      'Cache-Control',
-      isTenantAsset ? 'private, max-age=3600' : 'public, max-age=31536000, immutable'
-    );
-    if (isTenantAsset) {
-      headers.set('Vary', 'Cookie, Authorization');
-    }
+    // Explicitly prevent Cloudflare Edge CDN from publicly caching authenticated .webp/.png/.jpg responses
+    headers.set('Cache-Control', 'private, no-store, max-age=0');
+    headers.set('CDN-Cache-Control', 'no-store');
+    headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+    headers.set('Pragma', 'no-cache');
+    headers.set('Vary', isTenantAsset ? 'Cookie, Authorization' : 'Cookie');
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Cross-Origin-Resource-Policy', 'same-origin');
     if (etag) {
@@ -2594,9 +2589,12 @@ async function handleR2AssetServe(
   if (env.ASSETS_BUCKET) {
     const obj = await env.ASSETS_BUCKET.get(decodedKey);
     if (!obj) {
-      return new Response('Asset not found.', { status: 404 });
+      return new Response('Asset not found.', {
+        status: 404,
+        headers: { 'Cache-Control': 'private, no-store, max-age=0', 'CDN-Cache-Control': 'no-store' },
+      });
     }
-    const headers = buildPublicImageHeaders(
+    const headers = buildImageHeaders(
       obj.httpMetadata?.contentType || fallbackMime,
       obj.httpEtag || obj.etag
     );
@@ -2610,7 +2608,7 @@ async function handleR2AssetServe(
   if (!isProductionRuntime(env)) {
     const devObj = devInMemoryR2Store.get(decodedKey);
     if (devObj) {
-      const headers = buildPublicImageHeaders(devObj.contentType, devObj.etag);
+      const headers = buildImageHeaders(devObj.contentType, devObj.etag);
       if (request.method.toUpperCase() === 'HEAD') {
         headers.set('Content-Length', String(devObj.bytes.byteLength));
         return new Response(null, { status: 200, headers });
@@ -2631,7 +2629,7 @@ async function handleR2AssetServe(
           const contentType =
             (upstreamRes.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() ||
             fallbackMime;
-          const headers = buildPublicImageHeaders(
+          const headers = buildImageHeaders(
             contentType,
             upstreamRes.headers.get('etag') || undefined
           );

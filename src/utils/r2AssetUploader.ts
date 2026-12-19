@@ -4,6 +4,7 @@
 
 import { getCurrentFirebaseIdToken } from '../firebase';
 import { getApiSessionToken } from './securityUtils';
+export { normalizeR2AssetUrl, normalizeR2AssetUrlsDeep } from './r2AssetUrl';
 
 export type R2AssetCategory = 'logo' | 'item' | 'letterhead' | 'signature' | 'qr';
 
