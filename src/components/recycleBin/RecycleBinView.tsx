@@ -148,6 +148,7 @@ export const RecycleBinView: React.FC = () => {
             msg
               .replace(/^ITEM_FLOW_LOCKED:\s*/, '')
               .replace(/^SUBSITE_STOCK_LOCKED:\s*/, '')
+              .replace(/^SITE_ACTIVITY_LOCKED:\s*/, '')
               .replace(/^ADMIN_ONLY:\s*/, '') || 'Could not permanently delete record.'
           );
         }
@@ -195,6 +196,7 @@ export const RecycleBinView: React.FC = () => {
             msg
               .replace(/^ITEM_FLOW_LOCKED:\s*/, '')
               .replace(/^SUBSITE_STOCK_LOCKED:\s*/, '')
+              .replace(/^SITE_ACTIVITY_LOCKED:\s*/, '')
               .replace(/^ADMIN_ONLY:\s*/, '') || 'Some locked records could not be permanently deleted.'
           );
         }

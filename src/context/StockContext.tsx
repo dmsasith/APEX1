@@ -908,6 +908,23 @@ interface StockContextType {
     totalUnitsReceived: number;
     summaryText: string;
   };
+  getSiteDeletionLockStatus: (siteId: string) => {
+    isLocked: boolean;
+    isMainWarehouse: boolean;
+    childSubSitesCount: number;
+    projectsCount: number;
+    transfersCount: number;
+    focEntriesCount: number;
+    teamIssuesCount: number;
+    usagesCount: number;
+    returnsCount: number;
+    teamsCount: number;
+    serializedUnitsCount: number;
+    serviceRepairsCount: number;
+    crossProjectRequestsCount: number;
+    reasons: string[];
+    summaryText: string;
+  };
   getItemFlowLockStatus: (itemId: string) => {
     isLocked: boolean;
     poHits: number;
@@ -9633,6 +9650,152 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [sites, stockRequests, clientFreeIssues, projects, teamIssues, projectUsages, teamReturns, branchReturns, supplierReturns]
   );
 
+  const getSiteDeletionLockStatus = useCallback(
+    (siteId: string) => {
+      const targetSite = sites.find((s) => s.id === siteId);
+      const isMainWarehouse = Boolean(targetSite?.isMainWarehouse);
+      const targetNameLower = (targetSite?.name || '').trim().toLowerCase();
+
+      const childSubSitesCount = sites.filter(
+        (s) => !s.isDeleted && s.parentSiteId === siteId
+      ).length;
+
+      const projectsCount = projects.filter(
+        (p) => !p.isDeleted && p.siteId === siteId
+      ).length;
+
+      const transfersCount = stockRequests.filter(
+        (req) =>
+          (req.siteId === siteId || req.sourceSiteId === siteId) &&
+          req.status !== 'Rejected'
+      ).length;
+
+      const focEntriesCount = clientFreeIssues.filter((v) => {
+        if (v.isDeleted) return false;
+        if (v.assignedSiteId === siteId) return true;
+        if (targetNameLower && v.storageLocation?.trim().toLowerCase() === targetNameLower) return true;
+        if (!v.assignedSiteId) {
+          const linkedProj = projects.find(
+            (p) => !p.isDeleted && (p.id === v.projectId || p.id === v.parentProjectId)
+          );
+          if (linkedProj?.siteId === siteId) return true;
+        }
+        return false;
+      }).length;
+
+      const teamIssuesCount = teamIssues.filter((iss) => iss.siteId === siteId).length;
+      const usagesCount = projectUsages.filter((pu) => !pu.isDeleted && pu.siteId === siteId).length;
+      const crossProjectRequestsCount = crossProjectRequests.filter(
+        (req) => req.siteId === siteId
+      ).length;
+
+      const returnsCount =
+        teamReturns.filter((ret) => ret.siteId === siteId).length +
+        branchReturns.filter(
+          (br) =>
+            !br.isDeleted &&
+            (br.fromSiteId === siteId || br.siteId === siteId || br.toSiteId === siteId)
+        ).length +
+        supplierReturns.filter((sr) => !sr.isDeleted && sr.siteId === siteId).length;
+
+      const teamsCount = teams.filter(
+        (t) =>
+          !t.isDeleted &&
+          (t.assignedSiteId === siteId ||
+            t.initialSiteId === siteId ||
+            t.pendingClearanceSiteId === siteId)
+      ).length;
+
+      const serializedUnitsCount = serializedUnits.filter(
+        (u) =>
+          !u.isDeleted &&
+          (u.currentLocationId === siteId || u.inTransitToLocationId === siteId)
+      ).length;
+
+      const serviceRepairsCount = serviceRepairs.filter(
+        (sr) =>
+          !sr.isDeleted &&
+          (sr.originLocationId === siteId ||
+            sr.parentRegionId === siteId ||
+            sr.designatedReturnLocationId === siteId ||
+            sr.receivedLocationId === siteId)
+      ).length;
+
+      const reasons: string[] = [];
+      if (isMainWarehouse) reasons.push('Central HQ Warehouse');
+      if (childSubSitesCount > 0) {
+        reasons.push(`${childSubSitesCount} Linked Sub-Site${childSubSitesCount === 1 ? '' : 's'}`);
+      }
+      if (projectsCount > 0) {
+        reasons.push(`${projectsCount} Registered Project${projectsCount === 1 ? '' : 's'}`);
+      }
+      if (transfersCount > 0) {
+        reasons.push(`${transfersCount} Stock Dispatch/Request${transfersCount === 1 ? '' : 's'}`);
+      }
+      if (focEntriesCount > 0) {
+        reasons.push(`${focEntriesCount} Client FOC Record${focEntriesCount === 1 ? '' : 's'}`);
+      }
+      if (teamIssuesCount > 0) {
+        reasons.push(`${teamIssuesCount} Material Issue${teamIssuesCount === 1 ? '' : 's'}`);
+      }
+      if (usagesCount > 0) {
+        reasons.push(`${usagesCount} Project Usage Log${usagesCount === 1 ? '' : 's'}`);
+      }
+      if (returnsCount > 0) {
+        reasons.push(`${returnsCount} Stock Return${returnsCount === 1 ? '' : 's'}`);
+      }
+      if (teamsCount > 0) {
+        reasons.push(`${teamsCount} Assigned Field Team${teamsCount === 1 ? '' : 's'}`);
+      }
+      if (serializedUnitsCount > 0) {
+        reasons.push(`${serializedUnitsCount} Tracked Asset${serializedUnitsCount === 1 ? '' : 's'}`);
+      }
+      if (serviceRepairsCount > 0) {
+        reasons.push(`${serviceRepairsCount} Service/Repair Record${serviceRepairsCount === 1 ? '' : 's'}`);
+      }
+      if (crossProjectRequestsCount > 0) {
+        reasons.push(
+          `${crossProjectRequestsCount} Override Request${crossProjectRequestsCount === 1 ? '' : 's'}`
+        );
+      }
+
+      const isLocked = reasons.length > 0;
+
+      return {
+        isLocked,
+        isMainWarehouse,
+        childSubSitesCount,
+        projectsCount,
+        transfersCount,
+        focEntriesCount,
+        teamIssuesCount,
+        usagesCount,
+        returnsCount,
+        teamsCount,
+        serializedUnitsCount,
+        serviceRepairsCount,
+        crossProjectRequestsCount,
+        reasons,
+        summaryText: reasons.join(' · ') || 'No recorded activity',
+      };
+    },
+    [
+      sites,
+      projects,
+      stockRequests,
+      clientFreeIssues,
+      teamIssues,
+      projectUsages,
+      crossProjectRequests,
+      teamReturns,
+      branchReturns,
+      supplierReturns,
+      teams,
+      serializedUnits,
+      serviceRepairs,
+    ]
+  );
+
   const updateSite = (
     id: string,
     updates: Partial<Site>,
@@ -11451,20 +11614,22 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
 
     const targetSite = sites.find((s) => s.id === id);
+    if (!targetSite || targetSite.isMainWarehouse) {
+      throw new Error('SITE_ACTIVITY_LOCKED: Central HQ Main Warehouse cannot be deleted.');
+    }
+
     const activeChildSubSites = sites.filter((s) => !s.isDeleted && s.parentSiteId === id);
     if (activeChildSubSites.length > 0) {
       throw new Error(
-        `SUBSITES_EXIST: Cannot archive "${targetSite?.name || 'Site Branch'}" while ${activeChildSubSites.length} active Sub-Site Branch(es) depend on it. Archive or reassign those Sub-Sites first.`
+        `SUBSITES_EXIST: Cannot delete "${targetSite.name}" while ${activeChildSubSites.length} active Sub-Site Branch(es) depend on it. Remove or reassign those Sub-Sites first.`
       );
     }
 
-    if (targetSite && isSubSite(targetSite)) {
-      const lockStatus = getSiteStockLockStatus(id);
-      if (lockStatus.isLocked) {
-        throw new Error(
-          `SUBSITE_STOCK_LOCKED: Cannot delete Sub-Site "${targetSite.name}" because stock or Client FOC items have already been issued to it (${lockStatus.summaryText}). Deleting it would break FOC and material traceability.`
-        );
-      }
+    const deletionLock = getSiteDeletionLockStatus(id);
+    if (deletionLock.isLocked) {
+      throw new Error(
+        `SITE_ACTIVITY_LOCKED: Cannot delete "${targetSite.name}" because operational records exist (${deletionLock.summaryText}). Only completely unused branches with no registered projects, stock, teams, or issues can be deleted.`
+      );
     }
 
     setSites((prev) => {
@@ -11717,20 +11882,18 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     for (const id of ids) {
       const site = sites.find((s) => s.id === id);
       if (!site || site.isMainWarehouse) continue;
-      if (isSubSite(site)) {
-        const lockStatus = getSiteStockLockStatus(id);
-        if (lockStatus.isLocked) {
-          throw new Error(
-            `SUBSITE_STOCK_LOCKED: Cannot delete Sub-Site "${site.name}" because stock or Client FOC items have already been issued to it (${lockStatus.summaryText}).`
-          );
-        }
-      }
       const unremovedChildren = sites.filter(
         (s) => !s.isDeleted && s.parentSiteId === id && !idSet.has(s.id)
       );
       if (unremovedChildren.length > 0) {
         throw new Error(
           `SUBSITES_EXIST: Cannot delete "${site.name}" while active Sub-Sites (${unremovedChildren.map((c) => c.name).join(', ')}) depend on it.`
+        );
+      }
+      const deletionLock = getSiteDeletionLockStatus(id);
+      if (deletionLock.isLocked) {
+        throw new Error(
+          `SITE_ACTIVITY_LOCKED: Cannot delete "${site.name}" because operational records exist (${deletionLock.summaryText}). Only completely unused branches can be deleted.`
         );
       }
       removableIds.add(id);
@@ -12276,11 +12439,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     assertPermission('central-admin');
     const site = sites.find((s) => s.id === id);
     if (site?.isMainWarehouse) return;
-    if (site && isSubSite(site)) {
-      const lockStatus = getSiteStockLockStatus(id);
-      if (lockStatus.isLocked) {
+    if (site) {
+      const deletionLock = getSiteDeletionLockStatus(id);
+      if (deletionLock.isLocked) {
         throw new Error(
-          `SUBSITE_STOCK_LOCKED: Cannot permanently delete Sub-Site "${site.name}" because stock or Client FOC items are linked to it (${lockStatus.summaryText}).`
+          `SITE_ACTIVITY_LOCKED: Cannot permanently delete "${site.name}" because operational records are linked to it (${deletionLock.summaryText}).`
         );
       }
     }
@@ -12466,11 +12629,11 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
     for (const id of siteIds) {
       const site = sites.find((s) => s.id === id);
-      if (site && isSubSite(site)) {
-        const lockStatus = getSiteStockLockStatus(id);
-        if (lockStatus.isLocked) {
+      if (site) {
+        const deletionLock = getSiteDeletionLockStatus(id);
+        if (deletionLock.isLocked) {
           throw new Error(
-            `SUBSITE_STOCK_LOCKED: Cannot permanently delete Sub-Site "${site.name}" because stock or Client FOC items are linked to it (${lockStatus.summaryText}).`
+            `SITE_ACTIVITY_LOCKED: Cannot permanently delete "${site.name}" because operational records are linked to it (${deletionLock.summaryText}).`
           );
         }
       }
@@ -12573,8 +12736,13 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const isMain = isSuperAdmin(currentUser?.role) || currentUser?.username === 'admin';
     const count = recycleBinItems.filter((r) => isMain || r.type !== 'team').length;
     const activeTenantId = currentTenantIdRef.current || currentTenantId;
+    const lockedSiteIds = new Set(
+      sites
+        .filter((s) => s.isDeleted && (s.isMainWarehouse || getSiteDeletionLockStatus(s.id).isLocked))
+        .map((s) => s.id)
+    );
     const purgedIds = recycleBinItems
-      .filter((r) => isMain || r.type !== 'team')
+      .filter((r) => (isMain || r.type !== 'team') && !(r.type === 'site' && lockedSiteIds.has(r.id)))
       .map((r) => r.id);
     if (purgedIds.length > 0) {
       markTenantRecordsDeleted(activeTenantId, purgedIds);
@@ -12596,7 +12764,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setSites((prev) => {
       const updated = sanitizeTenantSites(
         activeTenantId,
-        prev.filter((s) => !s.isDeleted),
+        prev.filter((s) => !s.isDeleted || lockedSiteIds.has(s.id)),
         tenantsRef.current
       );
       saveTenantData(activeTenantId, 'sites', updated);
@@ -12665,33 +12833,8 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const clearAllSites = () => {
     assertPermission('central-admin');
-    const timestamp = new Date().toISOString();
-    const deletedBy = actorDisplayName;
-    const activeTenantId = currentTenantIdRef.current || currentTenantId;
-    const isMaster = activeTenantId === DEFAULT_TENANT.id || activeTenantId === 'tenant-apex-main';
-    const lockedSubSiteParentIds = new Set(
-      sites
-        .filter((s) => !s.isDeleted && isSubSite(s) && getSiteStockLockStatus(s.id).isLocked && s.parentSiteId)
-        .map((s) => s.parentSiteId as string)
-    );
-    setSites((prev) => {
-      const updated = prev.map((s) => {
-        if (s.isMainWarehouse || s.isDeleted) return s;
-        if (isSubSite(s) && getSiteStockLockStatus(s.id).isLocked) return s;
-        if (lockedSubSiteParentIds.has(s.id)) return s;
-        return { ...s, isDeleted: true, deletedAt: timestamp, deletedBy, updatedAt: timestamp };
-      });
-      saveTenantData(activeTenantId, 'sites', updated);
-      if (isMaster) {
-        writeSitesToFirebase(updated).catch(console.warn);
-      }
-      return updated;
-    });
-    addAuditLog(
-      'MASTER_SITE_SOFT_DELETED',
-      'CLEAR-SITES',
-      'All Sites',
-      'Moved unlocked site branches (excluding Central Main & stock-locked Sub-Sites) to Recycle Bin.'
+    throw new Error(
+      'CLEAR_ALL_SITES_DISABLED: Bulk clearing sites is disabled to protect active branches. Delete completely unused sites one by one.'
     );
   };
 
@@ -20866,6 +21009,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       getMainWarehouseStock,
       getSiteItemStock,
       getSiteStockLockStatus,
+      getSiteDeletionLockStatus,
       getItemFlowLockStatus,
       getSiteDamagedStock,
       getTeamInHandStock,
@@ -21045,6 +21189,7 @@ export const StockProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       totalLowStockAlertsCount,
       pendingRequestsCount,
       getSiteStockLockStatus,
+      getSiteDeletionLockStatus,
       getItemFlowLockStatus,
       canUserViewServiceRepair,
       canUserSendLocationToService,

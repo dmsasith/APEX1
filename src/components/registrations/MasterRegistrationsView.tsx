@@ -164,15 +164,14 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     restoreTeam,
     permanentlyDeleteUser,
     bulkSoftDeleteItems,
-    bulkSoftDeleteSites,
     bulkSoftDeleteUsers,
     bulkSoftDeleteTeams,
     clearAllItems,
-    clearAllSites,
     clearAllUsers,
     clearAllTeams,
     getMainWarehouseStock,
     getSiteStockLockStatus,
+    getSiteDeletionLockStatus,
     getItemFlowLockStatus,
     getTeamInHandStock,
     getTeamSiteInHandStock,
@@ -254,7 +253,6 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
   // Checkbox selections for Bulk Delete
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
-  const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
 
@@ -1451,41 +1449,6 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
     });
   };
 
-  const handleBulkDeleteSites = () => {
-    const lockedSelected = selectedSiteIds
-      .map((id) => activeSites.find((s) => s.id === id))
-      .filter((s): s is Site => Boolean(s && isSubSite(s) && getSiteStockLockStatus(s.id).isLocked));
-
-    if (lockedSelected.length > 0) {
-      showToast(
-        `Cannot delete Sub-Site(s) ${lockedSelected.map((s) => `"${s.name}"`).join(', ')} because stock or Client FOC items have already been issued to them.`
-      );
-      return;
-    }
-
-    setConfirmState({
-      isOpen: true,
-      title: `Move ${selectedSiteIds.length} Site(s) to Recycle Bin?`,
-      message: `Are you sure you want to move ${selectedSiteIds.length} selected site branches to the Recycle Bin?`,
-      confirmLabel: `Move (${selectedSiteIds.length}) to Recycle Bin`,
-      onConfirm: () => {
-        try {
-          bulkSoftDeleteSites(selectedSiteIds);
-          showToast(`Moved ${selectedSiteIds.length} sites to Recycle Bin.`);
-          setSelectedSiteIds([]);
-        } catch (err: any) {
-          const msg = String(err?.message || '');
-          showToast(
-            msg
-              .replace('SUBSITE_STOCK_LOCKED:', '')
-              .replace('SUBSITES_EXIST:', '')
-              .trim() || 'Could not delete selected sites.'
-          );
-        }
-      },
-    });
-  };
-
   const handleBulkDeleteUsers = () => {
     const validIds = selectedUserIds.filter((id) => id !== currentUser?.id);
     if (validIds.length === 0) {
@@ -1574,38 +1537,44 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
   };
 
   const handleDeleteSite = (s: Site) => {
-    if (isSubSite(s)) {
-      const lockStatus = getSiteStockLockStatus(s.id);
-      if (lockStatus.isLocked) {
-        showToast(
-          `Locked: Sub-Site "${s.name}" cannot be deleted because stock or Client FOC items have already been issued (${lockStatus.summaryText}).`
-        );
-        return;
-      }
+    if (s.isMainWarehouse) {
+      showToast('Central HQ Main Warehouse cannot be deleted.', 'warning');
+      return;
     }
     const childSubs = getChildSubSites(s.id, activeSites);
     if (childSubs.length > 0) {
       showToast(
-        `Cannot delete "${s.name}" because ${childSubs.length} Sub-Site Branch(es) (${childSubs.map((c) => c.name).join(', ')}) are linked under it. Remove or reassign those Sub-Sites first.`
+        `Cannot delete "${s.name}" because ${childSubs.length} Sub-Site Branch(es) (${childSubs.map((c) => c.name).join(', ')}) are linked under it. Remove or reassign those Sub-Sites first.`,
+        'warning'
+      );
+      return;
+    }
+    const deletionLock = getSiteDeletionLockStatus(s.id);
+    if (deletionLock.isLocked) {
+      showToast(
+        `Locked: "${s.name}" cannot be deleted because operational records exist (${deletionLock.summaryText}). Only completely unused branches with no projects, stock, teams, or issues can be deleted.`,
+        'warning'
       );
       return;
     }
     setConfirmState({
       isOpen: true,
-      title: `Move Site "${s.name}" to Recycle Bin?`,
-      message: `Are you sure you want to move ${isSubSite(s) ? 'Sub-Site Branch' : 'site branch'} "${s.name}" (${s.location}) to the Recycle Bin?`,
+      title: `Delete Unused Site "${s.name}"?`,
+      message: `This ${isSubSite(s) ? 'Sub-Site Branch' : 'site branch'} "${s.name}" (${s.location}) has no registered projects, stock, teams, or transactions. Move it to the Recycle Bin?`,
       confirmLabel: 'Move to Recycle Bin',
       onConfirm: () => {
         try {
           softDeleteSite(s.id);
-          showToast(`Site "${s.name}" moved to Recycle Bin.`);
+          showToast(`Unused site "${s.name}" moved to Recycle Bin.`);
         } catch (err: any) {
           const msg = String(err?.message || '');
           showToast(
             msg
               .replace('SUBSITES_EXIST:', '')
               .replace('SUBSITE_STOCK_LOCKED:', '')
-              .trim() || 'Could not remove site.'
+              .replace('SITE_ACTIVITY_LOCKED:', '')
+              .trim() || 'Could not remove site.',
+            'warning'
           );
         }
       },
@@ -1689,49 +1658,6 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
           lockedItems.length > 0
             ? `Moved ${deletableItems.length} unused item(s) to Recycle Bin (${lockedItems.length} flow-locked items preserved).`
             : 'All active items moved to Recycle Bin.'
-        );
-      },
-    });
-  };
-
-  const handleClearAllSites = () => {
-    const lockedSubSites = activeSites.filter(
-      (s) => !s.isMainWarehouse && isSubSite(s) && getSiteStockLockStatus(s.id).isLocked
-    );
-    const lockedParentIds = new Set(
-      lockedSubSites.map((s) => s.parentSiteId).filter((id): id is string => Boolean(id))
-    );
-    const deletableSites = activeSites.filter(
-      (s) =>
-        !s.isMainWarehouse &&
-        !(isSubSite(s) && getSiteStockLockStatus(s.id).isLocked) &&
-        !lockedParentIds.has(s.id)
-    );
-
-    if (deletableSites.length === 0) {
-      showToast(
-        'No removable site branches found. Sub-Sites with issued stock or FOC (and their Parent Regional Branches) are locked from deletion.'
-      );
-      return;
-    }
-
-    const lockNotice =
-      lockedSubSites.length > 0
-        ? ` Note: ${lockedSubSites.length} stock/FOC-locked Sub-Site(s) and their Parent Regional Branch(es) will remain safely preserved.`
-        : '';
-
-    setConfirmState({
-      isOpen: true,
-      title: 'Clear Unlocked Site Branches?',
-      message: `Are you sure you want to move ${deletableSites.length} unlocked site branch(es) (excluding Central Main Warehouse) to the Recycle Bin?${lockNotice}`,
-      confirmLabel: 'Clear Unlocked Sites',
-      onConfirm: () => {
-        clearAllSites();
-        setSelectedSiteIds([]);
-        showToast(
-          lockedSubSites.length > 0
-            ? `Moved ${deletableSites.length} unlocked site branch(es) to Recycle Bin (stock-locked Sub-Sites kept intact).`
-            : 'All site branches moved to Recycle Bin.'
         );
       },
     });
@@ -3502,29 +3428,6 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     <span>View All on Map</span>
                   </button>
                 )}
-                {isCentralAdmin && (
-                  <>
-                    {selectedSiteIds.length > 0 && (
-                      <button
-                        onClick={handleBulkDeleteSites}
-                        className="px-3 py-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete Selected ({selectedSiteIds.length})</span>
-                      </button>
-                    )}
-                    {activeSites.filter((s) => !s.isMainWarehouse).length > 0 && (
-                      <button
-                        onClick={handleClearAllSites}
-                        className="px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30 border border-slate-200/90 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-                        title="Move branch sites to Recycle Bin"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Clear All Sites</span>
-                      </button>
-                    )}
-                  </>
-                )}
               </div>
             </div>
 
@@ -3677,9 +3580,8 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                 const isSub = isSubSite(s);
                 const parentSiteObj = isSub ? getParentSite(s, activeSites) : undefined;
                 const childSubs = isRegionalSiteBranch(s) ? getChildSubSites(s.id, activeSites) : [];
-                const siteStockLock = !s.isMainWarehouse ? getSiteStockLockStatus(s.id) : null;
-                const isSubSiteStockLocked = Boolean(isSub && siteStockLock?.isLocked);
-                const isChecked = selectedSiteIds.includes(s.id);
+                const siteDeletionLock = !s.isMainWarehouse ? getSiteDeletionLockStatus(s.id) : null;
+                const isSiteDeleteLocked = Boolean(siteDeletionLock?.isLocked);
                 const supervisorInitials = (s.supervisorName || 'S')
                   .split(' ')
                   .filter(Boolean)
@@ -3696,8 +3598,6 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                     } ${
                       s.isMainWarehouse
                         ? 'bg-gradient-to-br from-emerald-50/95 via-white/95 to-teal-50/80 dark:from-emerald-950/40 dark:via-slate-900/95 dark:to-slate-900 border border-emerald-400/60 dark:border-emerald-500/40 shadow-[0_14px_34px_-12px_rgba(16,185,129,0.22)] hover:shadow-[0_20px_42px_-12px_rgba(16,185,129,0.3)]'
-                        : isChecked
-                        ? 'bg-emerald-50/40 dark:bg-slate-900 border-2 border-emerald-500 shadow-md'
                         : isSub
                         ? 'bg-gradient-to-br from-sky-50/80 via-white/95 to-slate-50/90 dark:from-sky-950/30 dark:via-slate-900/95 dark:to-slate-900 border border-sky-300/80 dark:border-sky-700/60 shadow-[0_8px_22px_-12px_rgba(14,165,233,0.2)] hover:border-sky-400'
                         : 'bg-gradient-to-br from-white/95 via-white/90 to-slate-50/85 dark:from-slate-900/95 dark:via-slate-900/90 dark:to-slate-800/80 backdrop-blur-xl border border-white/95 dark:border-slate-800 ring-1 ring-slate-900/[0.06] dark:ring-white/[0.06] shadow-[0_10px_28px_-12px_rgba(15,23,42,0.1)] hover:shadow-[0_18px_38px_-12px_rgba(16,185,129,0.16)] hover:border-emerald-400/50'
@@ -3760,23 +3660,41 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                                 <span className="text-sky-800 dark:text-sky-300">
                                   Parent Hub: {parentSiteObj?.name || s.parentSiteName || 'Regional Branch'}
                                 </span>
-                                {isSubSiteStockLocked && (
+                                {isSiteDeleteLocked && (
                                   <>
                                     <span aria-hidden="true" className="text-slate-400">·</span>
                                     <span
                                       className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300"
-                                      title={`Parent Branch & Delete Locked: ${siteStockLock?.summaryText}`}
+                                      title={`Delete Protected: ${siteDeletionLock?.summaryText}`}
                                     >
                                       <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                                      <span>Locked (Stock / FOC Issued)</span>
+                                      <span>Active Branch · Delete Locked</span>
                                     </span>
                                   </>
                                 )}
                               </div>
                             )}
-                            {!isSub && childSubs.length > 0 && (
-                              <div className="mt-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                                Regional Hub · {childSubs.length} Linked Sub-Site{childSubs.length === 1 ? '' : 's'} ({childSubs.map((c) => c.name).join(', ')})
+                            {!isSub && !s.isMainWarehouse && (childSubs.length > 0 || isSiteDeleteLocked) && (
+                              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-bold">
+                                {childSubs.length > 0 && (
+                                  <span className="text-emerald-700 dark:text-emerald-400">
+                                    Regional Hub · {childSubs.length} Linked Sub-Site{childSubs.length === 1 ? '' : 's'} ({childSubs.map((c) => c.name).join(', ')})
+                                  </span>
+                                )}
+                                {isSiteDeleteLocked && (
+                                  <>
+                                    {childSubs.length > 0 && (
+                                      <span aria-hidden="true" className="text-slate-400">·</span>
+                                    )}
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[10px] text-amber-800 dark:text-amber-300"
+                                      title={`Delete Protected: ${siteDeletionLock?.summaryText}`}
+                                    >
+                                      <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                      <span>Active Branch · Delete Locked</span>
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             )}
                           </div>
@@ -3784,19 +3702,6 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
 
                         {/* Unified Glass Action Bar */}
                         <div className="flex items-center gap-1 bg-slate-100/85 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-1.5 py-1 shrink-0">
-                          {!s.isMainWarehouse && isCentralAdmin && !isSubSiteStockLocked && (
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() =>
-                                setSelectedSiteIds((prev) =>
-                                  prev.includes(s.id) ? prev.filter((id) => id !== s.id) : [...prev, s.id]
-                                )
-                              }
-                              title="Select branch for bulk action"
-                              className="w-3.5 h-3.5 mx-1 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                            />
-                          )}
                           {isCentralAdmin && (
                             <>
                               <button
@@ -3825,17 +3730,17 @@ export const MasterRegistrationsView: React.FC<MasterRegistrationsViewProps> = (
                                 <button
                                   onClick={() => handleDeleteSite(s)}
                                   className={`p-1.5 rounded-lg transition-colors ${
-                                    isSubSiteStockLocked
+                                    isSiteDeleteLocked
                                       ? 'text-amber-600/80 dark:text-amber-400/80 bg-amber-50/80 dark:bg-amber-950/30 cursor-not-allowed'
                                       : 'text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer'
                                   }`}
                                   title={
-                                    isSubSiteStockLocked
-                                      ? `Delete Locked (${siteStockLock?.summaryText})`
-                                      : 'Move to Recycle Bin'
+                                    isSiteDeleteLocked
+                                      ? `Delete Locked (${siteDeletionLock?.summaryText})`
+                                      : 'Delete unused site (Move to Recycle Bin)'
                                   }
                                 >
-                                  {isSubSiteStockLocked ? (
+                                  {isSiteDeleteLocked ? (
                                     <Lock className="w-3.5 h-3.5" />
                                   ) : (
                                     <Trash2 className="w-3.5 h-3.5" />
