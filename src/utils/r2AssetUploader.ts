@@ -296,6 +296,7 @@ async function performUploadRequest(
 
   return fetch('/api/assets/upload', {
     method: 'POST',
+    credentials: 'same-origin',
     headers,
     body: formData,
   });
@@ -325,8 +326,8 @@ export async function uploadImageAssetToR2({
 
   let res = await performUploadRequest(fileOrBlob, tenantId, category, primaryToken, masterPasscode);
 
-  // If Firebase ID token returned 401 (e.g. local dev without FIREBASE_PROJECT_ID), retry with verified HMAC session token
-  if (res.status === 401 && sessionToken && sessionToken !== primaryToken) {
+  // If Firebase ID token returned 401/403, retry with verified HMAC session token
+  if ((res.status === 401 || res.status === 403) && sessionToken && sessionToken !== primaryToken) {
     res = await performUploadRequest(fileOrBlob, tenantId, category, sessionToken, masterPasscode);
   }
 

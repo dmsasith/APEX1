@@ -480,6 +480,8 @@ async function getFirebaseIdTokenJwks(): Promise<Map<string, GoogleJwk>> {
   return map;
 }
 
+const DEFAULT_FIREBASE_PROJECT_ID = 'apexdevoloper-31068';
+
 function resolveFirebaseProjectId(env: RuntimeEnv): string {
   const explicit = String(env.FIREBASE_PROJECT_ID || '').trim();
   if (explicit) return explicit;
@@ -489,7 +491,7 @@ function resolveFirebaseProjectId(env: RuntimeEnv): string {
   const dbUrl = String(env.FIREBASE_DATABASE_URL || '').trim();
   const dbMatch = dbUrl.match(/^https:\/\/([a-z0-9-]+)-default-rtdb\./i);
   if (dbMatch && dbMatch[1]) return dbMatch[1];
-  return '';
+  return DEFAULT_FIREBASE_PROJECT_ID;
 }
 
 /**
@@ -568,13 +570,27 @@ export async function verifyFirebaseIdToken(
     );
     if (!valid) return null;
 
+    const inferredIsMaster = Boolean(payload.isMasterOwner || payload.sub === 'usr-admin-1');
+    let resolvedTenantId = typeof payload.tenantId === 'string' && payload.tenantId.trim()
+      ? payload.tenantId.trim()
+      : undefined;
+    if (!resolvedTenantId && payload.sub.includes('__')) {
+      const prefix = payload.sub.split('__')[0].trim();
+      if (/^tenant-[a-zA-Z0-9_-]{1,100}$/.test(prefix)) {
+        resolvedTenantId = prefix;
+      }
+    }
+    if (!resolvedTenantId && inferredIsMaster) {
+      resolvedTenantId = 'tenant-apex-main';
+    }
+
     return {
       uid: payload.sub,
       email: typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : undefined,
       emailVerified: Boolean(payload.email_verified),
-      tenantId: typeof payload.tenantId === 'string' ? payload.tenantId : undefined,
+      tenantId: resolvedTenantId,
       role: typeof payload.role === 'string' ? payload.role : undefined,
-      isMasterOwner: Boolean(payload.isMasterOwner),
+      isMasterOwner: inferredIsMaster,
     };
   } catch {
     return null;

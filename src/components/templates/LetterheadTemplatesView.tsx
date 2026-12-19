@@ -212,11 +212,14 @@ export const LetterheadTemplatesView: React.FC = () => {
   const [sigDept, setSigDept] = useState('Warehouse & Site Logistics');
   const [sigInputMode, setSigInputMode] = useState<'draw' | 'upload'>('draw');
   const [sigDataUrl, setSigDataUrl] = useState('');
+  const [sigLocalPreviewUrl, setSigLocalPreviewUrl] = useState('');
+  const [sigModalError, setSigModalError] = useState<string | null>(null);
   const [deleteSigId, setDeleteSigId] = useState<string | null>(null);
 
   // Canvas & unsaved R2 cleanup refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawing = useRef<boolean>(false);
+  const hasDrawnStrokeRef = useRef<boolean>(false);
   const unsavedLetterheadLogosRef = useRef<Set<string>>(new Set());
   const unsavedSigUrlsRef = useRef<Set<string>>(new Set());
 
@@ -695,6 +698,9 @@ export const LetterheadTemplatesView: React.FC = () => {
   const openSignatureCaptureFor = (slot: 'prepared' | 'approved' | 'library') => {
     setSigTargetSlot(slot);
     setSigDataUrl('');
+    setSigLocalPreviewUrl('');
+    setSigModalError(null);
+    hasDrawnStrokeRef.current = false;
     setSigInputMode('draw');
     if (slot === 'prepared') {
       setSigName(preparedBy || autoTenantOfficer);
@@ -715,18 +721,36 @@ export const LetterheadTemplatesView: React.FC = () => {
   const handleCloseSigModal = () => {
     discardUnsavedSigUploads();
     setSigDataUrl('');
+    setSigLocalPreviewUrl('');
+    setSigModalError(null);
+    hasDrawnStrokeRef.current = false;
     setShowSigModal(false);
+  };
+
+  const getCanvasPoint = (
+    e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>,
+    canvas: HTMLCanvasElement
+  ) => {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = 'touches' in e ? (e.touches[0]?.clientX ?? e.changedTouches[0]?.clientX ?? 0) : e.clientX;
+    const clientY = 'touches' in e ? (e.touches[0]?.clientY ?? e.changedTouches[0]?.clientY ?? 0) : e.clientY;
+    const scaleX = rect.width > 0 ? canvas.width / rect.width : 1;
+    const scaleY = rect.height > 0 ? canvas.height / rect.height : 1;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
   };
 
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     isDrawing.current = true;
+    hasDrawnStrokeRef.current = true;
+    setSigModalError(null);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e, canvas);
     ctx.beginPath();
     ctx.moveTo(x, y);
   };
@@ -737,9 +761,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e, canvas);
     ctx.lineTo(x, y);
     ctx.strokeStyle = '#0f2b5c';
     ctx.lineWidth = 2.5;
@@ -752,7 +774,7 @@ export const LetterheadTemplatesView: React.FC = () => {
     if (!isDrawing.current) return;
     isDrawing.current = false;
     const canvas = canvasRef.current;
-    if (canvas) {
+    if (canvas && hasDrawnStrokeRef.current) {
       setSigDataUrl(canvas.toDataURL('image/png'));
     }
   };
@@ -763,19 +785,27 @@ export const LetterheadTemplatesView: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawnStrokeRef.current = false;
     setSigDataUrl('');
+    setSigLocalPreviewUrl('');
+    setSigModalError(null);
   };
 
   const handleFileUploadSig = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    setSigModalError(null);
     if (!file.type.startsWith('image/')) {
-      showFeedback('Please select a valid signature image (PNG, JPG, or WebP).', 'error');
+      const msg = 'Please select a valid signature image (PNG, JPG, or WebP).';
+      setSigModalError(msg);
+      showFeedback(msg, 'error');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      showFeedback('Signature image exceeds the 5MB limit.', 'error');
+      const msg = 'Signature image exceeds the 5MB limit.';
+      setSigModalError(msg);
+      showFeedback(msg, 'error');
       return;
     }
     setIsUploadingSig(true);
@@ -786,6 +816,13 @@ export const LetterheadTemplatesView: React.FC = () => {
         maxHeight: 300,
         preserveTransparency: true,
         preferPng: true,
+      });
+      // Generate immediate local preview so preview is always visible even before network image decode
+      const previewDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(compressed.blob);
       });
       const uploaded = await uploadImageAssetToR2({
         fileOrBlob: compressed.blob,
@@ -798,8 +835,13 @@ export const LetterheadTemplatesView: React.FC = () => {
       }
       unsavedSigUrlsRef.current.add(uploaded.url);
       setSigDataUrl(uploaded.url);
+      if (previewDataUrl) {
+        setSigLocalPreviewUrl(previewDataUrl);
+      }
     } catch (err) {
-      showFeedback(err instanceof Error ? err.message : 'Failed to upload signature image.', 'error');
+      const msg = err instanceof Error ? err.message : 'Failed to upload signature image.';
+      setSigModalError(msg);
+      showFeedback(msg, 'error');
     } finally {
       setIsUploadingSig(false);
     }
@@ -807,18 +849,30 @@ export const LetterheadTemplatesView: React.FC = () => {
 
   const handleSaveSignature = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSigModalError(null);
     if (!sigName.trim()) {
-      showFeedback('Please enter Signer Full Name.', 'error');
+      const msg = 'Please enter Signer Full Name.';
+      setSigModalError(msg);
+      showFeedback(msg, 'error');
       return;
     }
-    if (!sigDataUrl) {
-      showFeedback('Please draw or upload a signature image.', 'error');
+
+    let resolvedSigInput = sigDataUrl;
+    if (!resolvedSigInput && sigInputMode === 'draw' && canvasRef.current && hasDrawnStrokeRef.current) {
+      resolvedSigInput = canvasRef.current.toDataURL('image/png');
+      setSigDataUrl(resolvedSigInput);
+    }
+
+    if (!resolvedSigInput) {
+      const msg = 'Please draw or upload a signature image.';
+      setSigModalError(msg);
+      showFeedback(msg, 'error');
       return;
     }
 
     setIsUploadingSig(true);
     try {
-      let finalSigUrl = sigDataUrl;
+      let finalSigUrl = resolvedSigInput;
       if (finalSigUrl.startsWith('data:image/')) {
         const uploaded = await uploadImageAssetToR2({
           fileOrBlob: dataUrlToBlob(finalSigUrl),
@@ -858,9 +912,14 @@ export const LetterheadTemplatesView: React.FC = () => {
       setShowSigModal(false);
       setSigName('');
       setSigDataUrl('');
+      setSigLocalPreviewUrl('');
+      setSigModalError(null);
+      hasDrawnStrokeRef.current = false;
       showFeedback(`Saved digital signature for ${trimmedName}.`);
     } catch (err) {
-      showFeedback(err instanceof Error ? err.message : 'Failed to save signature.', 'error');
+      const msg = err instanceof Error ? err.message : 'Failed to save signature.';
+      setSigModalError(msg);
+      showFeedback(msg, 'error');
     } finally {
       setIsUploadingSig(false);
     }
@@ -2857,11 +2916,21 @@ export const LetterheadTemplatesView: React.FC = () => {
                       className="hidden"
                     />
                   </label>
-                  {sigDataUrl && (
+                  {(sigLocalPreviewUrl || sigDataUrl) && (
                     <div className="h-16 bg-slate-50 border rounded-lg flex items-center justify-center p-2">
-                      <img src={sigDataUrl} alt="Signature Preview" className="max-h-14 object-contain" />
+                      <img
+                        src={sigLocalPreviewUrl || sigDataUrl}
+                        alt="Signature Preview"
+                        className="max-h-14 object-contain"
+                      />
                     </div>
                   )}
+                </div>
+              )}
+
+              {sigModalError && (
+                <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                  {sigModalError}
                 </div>
               )}
 

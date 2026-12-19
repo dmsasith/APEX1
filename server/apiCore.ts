@@ -218,7 +218,7 @@ function buildAssetSessionCookieHeader(
     isHttps ? 'SameSite=None' : 'SameSite=Lax',
   ];
   if (isHttps) {
-    attrs.push('Secure');
+    attrs.push('Secure', 'Partitioned');
   }
   return attrs.join('; ');
 }
@@ -2250,6 +2250,19 @@ async function verifyAssetUploadCaller(
     }
   }
 
+  // 3. Also accept verified HttpOnly apex_asset_session cookie for authenticated browser sessions
+  const cookieToken = extractCookieValue(request, ASSET_SESSION_COOKIE_NAME);
+  if (cookieToken) {
+    const cookieSession = await verifySessionToken(env, cookieToken);
+    if (cookieSession) {
+      return {
+        uid: cookieSession.sub,
+        tenantId: cookieSession.tenantId,
+        isMasterOwner: Boolean(cookieSession.isMasterOwner || cookieSession.scope === 'master'),
+      };
+    }
+  }
+
   return null;
 }
 
@@ -2419,6 +2432,16 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
 
     // 5. Persist to Cloudflare R2 bucket (or local dev fallback in non-production preview)
     const isPrivateTenantCategory = !isMasterAsset && rawCategory === 'signature';
+    const refreshedAssetToken = await signSessionToken(env, {
+      sub: caller.uid,
+      scope: caller.isMasterOwner ? 'master' : 'workspace',
+      tenantId: isMasterAsset ? 'tenant-apex-main' : sanitizedTenantId,
+      isMasterOwner: caller.isMasterOwner,
+    }).catch(() => null);
+    const assetCookieHeaders = refreshedAssetToken
+      ? { 'Set-Cookie': buildAssetSessionCookieHeader(request, env, refreshedAssetToken) }
+      : undefined;
+
     if (env.ASSETS_BUCKET) {
       await env.ASSETS_BUCKET.put(key, fileBytes, {
         httpMetadata: {
@@ -2436,14 +2459,20 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
 
       const publicBase = resolveR2PublicBaseUrl(env);
       const authenticatedServeUrl = `/api/assets/file/${key}`;
-      return jsonResponse(request, env, {
-        // Private tenant digital signatures are always served via the authenticated tenant-checked endpoint (DB-03)
-        url: isPrivateTenantCategory ? authenticatedServeUrl : `${publicBase}/${key}`,
-        fallbackUrl: authenticatedServeUrl,
-        key,
-        contentType: finalMime,
-        sizeBytes: fileBytes.byteLength,
-      });
+      return jsonResponse(
+        request,
+        env,
+        {
+          // Private tenant digital signatures are always served via the authenticated tenant-checked endpoint (DB-03)
+          url: isPrivateTenantCategory ? authenticatedServeUrl : `${publicBase}/${key}`,
+          fallbackUrl: authenticatedServeUrl,
+          key,
+          contentType: finalMime,
+          sizeBytes: fileBytes.byteLength,
+        },
+        200,
+        assetCookieHeaders
+      );
     }
 
     if (!isProductionRuntime(env)) {
@@ -2458,14 +2487,20 @@ async function handleR2AssetUpload(request: Request, env: RuntimeEnv): Promise<R
         etag: `"dev-${randomId}"`,
       });
       const devUrl = `/api/assets/file/${key}`;
-      return jsonResponse(request, env, {
-        url: devUrl,
-        fallbackUrl: devUrl,
-        key,
-        contentType: finalMime,
-        sizeBytes: fileBytes.byteLength,
-        storageMode: 'dev-memory-fallback',
-      });
+      return jsonResponse(
+        request,
+        env,
+        {
+          url: devUrl,
+          fallbackUrl: devUrl,
+          key,
+          contentType: finalMime,
+          sizeBytes: fileBytes.byteLength,
+          storageMode: 'dev-memory-fallback',
+        },
+        200,
+        assetCookieHeaders
+      );
     }
 
     return jsonResponse(
