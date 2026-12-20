@@ -1,17 +1,62 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const APP_BUILD_ID = `${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 8)}`;
+
+function buildVersionPlugin(buildId: string): Plugin {
+  const payload = JSON.stringify({ buildId, builtAt: new Date().toISOString() });
+  return {
+    name: 'apexstox-build-version',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const cleanUrl = (req.url || '').split('?')[0];
+        if (cleanUrl === '/version.json') {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.end(payload);
+          return;
+        }
+        next();
+      });
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: payload,
+      });
+    },
+    closeBundle() {
+      // Never ship workspace chat attachment screenshots in the production dist bundle
+      const aistudioAssetsDir = path.resolve('dist/assets/aistudio');
+      try {
+        if (fs.existsSync(aistudioAssetsDir)) {
+          fs.rmSync(aistudioAssetsDir, { recursive: true, force: true });
+        }
+      } catch {
+        // Ignore cleanup errors
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(APP_BUILD_ID),
+    },
     plugins: [
       react(),
       tailwindcss(),
+      buildVersionPlugin(APP_BUILD_ID),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'og-share-card.jpg'],
+        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
           name: 'ApexStox – Multi-Site Stock & Field ERP',
@@ -49,25 +94,51 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /\/[^/?]+\.[^/]+$/],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          // Precache index.html atomically alongside its exact matching hashed JS/CSS chunks
-          // so cached HTML can never reference deleted chunks from a previous deployment.
-          globPatterns: ['**/*.{html,js,css,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/standalone*.html', '**/index-standalone.html'],
+          // Never intercept page navigations with a stale precached index.html.
+          // Online mobile loads/refreshes always hit the network first for instant updates.
+          navigateFallback: null,
+          // Precache ONLY lightweight app icons (< 90 KB) so mobile Service Worker installs in milliseconds
+          // instead of downloading megabytes of lazy bundles or workspace attachments.
+          globPatterns: ['icon.svg', 'apple-touch-icon.png', 'pwa-*.png'],
+          globIgnores: [
+            '**/assets/aistudio/**',
+            '**/standalone*.html',
+            '**/index-standalone.html',
+            '**/version.json',
+          ],
           runtimeCaching: [
             {
-              urlPattern: ({ url, request }) =>
+              urlPattern: ({ request, url }) =>
+                request.mode === 'navigate' &&
+                url.origin === self.location.origin &&
+                !url.pathname.startsWith('/api/'),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'apexstox-html-v1',
+                networkTimeoutSeconds: 3,
+                fetchOptions: {
+                  cache: 'no-store',
+                },
+                expiration: {
+                  maxEntries: 5,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              urlPattern: ({ url }) =>
                 url.origin === self.location.origin &&
                 url.pathname.startsWith('/assets/') &&
-                request.destination === 'image',
+                !url.pathname.startsWith('/assets/aistudio/'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'hashed-images-cache',
+                cacheName: 'apexstox-hashed-assets-v1',
                 expiration: {
-                  maxEntries: 60,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
                   statuses: [200],

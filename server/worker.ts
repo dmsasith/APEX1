@@ -28,23 +28,30 @@ export default {
       return new Response('Static assets binding (ASSETS) is not configured.', { status: 500 });
     }
 
+    const isNoCachePath = (pathname: string): boolean =>
+      pathname === '/' ||
+      pathname === '/index.html' ||
+      pathname === '/sw.js' ||
+      pathname === '/registerSW.js' ||
+      pathname === '/manifest.webmanifest' ||
+      pathname === '/version.json' ||
+      pathname.startsWith('/workbox-') ||
+      pathname.endsWith('.html');
+
     const applyCacheHeaders = (resp: Response, pathname: string): Response => {
       const headers = new Headers(resp.headers);
-      const isNoCacheEntry =
-        pathname === '/' ||
-        pathname === '/index.html' ||
-        pathname === '/sw.js' ||
-        pathname === '/registerSW.js' ||
-        pathname === '/manifest.webmanifest' ||
-        pathname.startsWith('/workbox-') ||
-        pathname.endsWith('.html');
+      const isNoCacheEntry = isNoCachePath(pathname);
 
       if (resp.status >= 400) {
         headers.set('Cache-Control', 'no-store');
       } else if (isNoCacheEntry) {
         headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+        headers.set('CDN-Cache-Control', 'no-store');
+        headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
         headers.set('Pragma', 'no-cache');
         headers.set('Expires', '0');
+        headers.delete('ETag');
+        headers.delete('Last-Modified');
         if (pathname === '/sw.js') {
           headers.set('Service-Worker-Allowed', '/');
         }
@@ -58,7 +65,20 @@ export default {
       });
     };
 
-    const assetResponse = await env.ASSETS.fetch(request);
+    const buildUnconditionalAssetRequest = (targetUrl: string): Request => {
+      const reqHeaders = new Headers(request.headers);
+      reqHeaders.delete('If-None-Match');
+      reqHeaders.delete('If-Modified-Since');
+      return new Request(targetUrl, {
+        method: request.method,
+        headers: reqHeaders,
+      });
+    };
+
+    const assetRequest = isNoCachePath(url.pathname)
+      ? buildUnconditionalAssetRequest(request.url)
+      : request;
+    const assetResponse = await env.ASSETS.fetch(assetRequest);
 
     // 3. SPA fallback to /index.html ONLY for extensionless client-side routes (never for /assets/* or file requests)
     if (
@@ -69,7 +89,7 @@ export default {
     ) {
       const indexUrl = new URL('/index.html', url.origin);
       const fallbackResp = await env.ASSETS.fetch(
-        new Request(indexUrl.toString(), { method: 'GET', headers: request.headers })
+        buildUnconditionalAssetRequest(indexUrl.toString())
       );
       return applyCacheHeaders(fallbackResp, '/index.html');
     }
